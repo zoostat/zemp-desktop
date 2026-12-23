@@ -203,10 +203,19 @@ export function commandFaults({ listed, capabilities, answered, defined, asked }
 export const fileCommands = (listed) => listed.filter((name) => name.startsWith("files_"));
 
 /**
- * The commands of the start window by which a project is made: the choice of a place, and
- * the making. The bridge of the tests answers these too, by the core's own code.
+ * The commands of the start window by which a project is made, or a zip opened as one: the
+ * choice of a place and the making; and the choice of a zip, and the folder made of what the
+ * page proved of it. The bridge of the tests answers these too, by the core's own code.
  */
-export const MAKING = ["choose_place", "new_project"];
+export const MAKING = [
+  "choose_place",
+  "new_project",
+  "choose_zip",
+  "zip_begin",
+  "zip_file",
+  "zip_folder",
+  "zip_finish",
+];
 
 /** The names a list of a source holds, where it is written `const LIST … = ["a", "b"]`. */
 export function namesIn(text, list) {
@@ -662,7 +671,7 @@ function main() {
       ? `${arm.linked} crates linked on each kind of Mac`
       : `${arm.linked} crates linked on a Mac with Apple's chip and ${intel.linked} on one with Intel's`;
   console.log(
-    `the check of the core: ${linked}, each under a permissive licence, and none that speaks to a network; ${arm.tools} more are tools of the build, ${arm.toolOnly} of them under the ${TOOL_ONLY} and not linked; the page may ask the core for ${listed.length} commands (${listed.join(", ")}) and nothing else; the bridge of the tests answers the ${fileCommands(listed).length} of them that act on a project's files and the ${MAKING.length} by which a project is made, as the app does, and is in no app; what a text was typed over is named alike by the core, the page and the tests; the page loads nothing but the app itself; the versions agree, the compiler is the engine's, and the app's language is named as British English`,
+    `the check of the core: ${linked}, each under a permissive licence, and none that speaks to a network; ${arm.tools} more are tools of the build, ${arm.toolOnly} of them under the ${TOOL_ONLY} and not linked; the page may ask the core for ${listed.length} commands (${listed.join(", ")}) and nothing else; the bridge of the tests answers the ${fileCommands(listed).length} of them that act on a project's files and the ${MAKING.length} by which a project is made or a zip opened as one, as the app does, and is in no app; what a text was typed over is named alike by the core, the page and the tests; the page loads nothing but the app itself; the versions agree, the compiler is the engine's, and the app's language is named as British English`,
   );
 }
 

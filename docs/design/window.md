@@ -35,6 +35,36 @@ Built at step 4c.
   there already, and a folder that is there is not changed. Choose another name, or another place."
 - **File, New project** (Command-N) shows the start window with the form open.
 
+### A zip opened as a new folder
+
+Built at step 4e; the item of the File menu at step 4f.
+
+- **Open a zip** asks for the file in the Mac's own dialog: a zip exported from Zemp Lite, or a
+  project's folder zipped on the computer. The zip is read by Zemp Lite's own reader, which proves
+  it before anything is written: every file is held to what the zip says of it, and a zip that is
+  damaged, that holds no project, or that would write outside its folder is refused in a sentence
+  under the control. "That zip holds no project: a project's zip has `zeff.toml` at its top, or in
+  the one folder at its top, as Export project writes it."
+- **A zip that is proved opens a form** in the column, in the control's place: what the zip is
+  called, how many files it holds and their size, where its folder will lie, **Choose place**,
+  **Open** and **Cancel**. Return opens; Escape cancels. Nothing is written until **Open**.
+- **The folder is called what the project is called** in its `zeff.toml`, as a new project's folder
+  is; where the project has no name, what the zip is called. Where a folder of that name is there,
+  a number follows the name (`wages 2`, `wages 3`), and the folder that is there is never changed.
+- **It lies in Zeff, in the reader's documents,** unless the reader chooses another place, and never
+  inside another project. It opens in a window of its own, and the start window goes.
+- **The whole project is made, or none of it.** The folder is built beside its place and given its
+  name only when every file is on the disk. Where a file cannot be written, nothing is left, and
+  the sentence under the form says which file and why.
+- **What is left out:** what the Finder adds to a zip (`__MACOSX`, `.DS_Store`), the interface's own
+  folder (`.zemp`) and the engine's (`.zeff`), as an exported zip leaves them out. The project's
+  `zeff.toml` is the zip's own, to the byte, whatever the folder is called.
+- **The most a zip may hold here:** the zip itself 250 MB, its files 1 GB together and 250 MB each,
+  and 65,534 files and folders. A larger one is unzipped in the Finder and opened with **Open
+  folder**, and the sentence says so.
+- **The two forms share the column,** one at a time: a zip chosen closes the form of a new project,
+  and **New project** closes the zip's.
+
 ### How the windows behave
 
 Built at step 3.

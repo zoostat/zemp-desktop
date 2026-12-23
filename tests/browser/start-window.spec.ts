@@ -62,7 +62,11 @@ for (const theme of ["light", "dark"] as const) {
       // What can be begun: a project made, and a folder opened. Nothing leads to a part not
       // built.
       const start = page.getByRole("region", { name: "Start" });
-      await expect(start.getByRole("button")).toHaveText(["New project", "Open folder"]);
+      await expect(start.getByRole("button")).toHaveText([
+        "New project",
+        "Open folder",
+        "Open a zip",
+      ]);
       await expect(start).toContainText("Projects are folders on this computer.");
 
       // The projects opened last, the latest first, each as its own `zeff.toml` names it.
@@ -282,7 +286,7 @@ test.describe("the start window", () => {
     expect(told?.args["drawn"]).toMatchObject({
       title: "Zemp Desktop",
       heading: "Your projects",
-      buttons: ["New project", "Open folder", "Wages panel"],
+      buttons: ["New project", "Open folder", "Open a zip", "Wages panel"],
       making: null,
       columns: ["Project", "Folder", "Engine", "Opened"],
       rows: [["Wages panel", "~/Documents/Zeff/wages-panel", "Zeff 0.10.0", "today, 10:42"]],

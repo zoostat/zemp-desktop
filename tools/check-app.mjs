@@ -257,6 +257,7 @@ function startFaults(which, window, facts, listed, open = "No project open") {
   expect("what can be pressed", window.buttons, [
     "New project",
     "Open folder",
+    "Open a zip",
     ...(listed ? [facts.name] : []),
   ]);
   expect("the form of a new project", window.making, null);
@@ -298,6 +299,7 @@ function formFaults(which, window, facts, making, listed, open) {
     "Create",
     "Cancel",
     "Open folder",
+    "Open a zip",
     ...(listed ? [facts.name] : []),
   ]);
   expect("the form of a new project", window.making, making);

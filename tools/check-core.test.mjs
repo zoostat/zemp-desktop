@@ -354,6 +354,11 @@ const LISTED = [
   "this_window",
   "choose_place",
   "new_project",
+  "choose_zip",
+  "zip_begin",
+  "zip_file",
+  "zip_folder",
+  "zip_finish",
   "files_list",
   "files_read",
   "files_write",
@@ -397,18 +402,29 @@ test("a bridge or a stand-in that carries more or fewer commands is told so", ()
 });
 
 test("a bridge or a stand-in that makes a project by other commands than the app is told so", () => {
-  assert.deepEqual(MAKING, ["choose_place", "new_project"]);
+  assert.deepEqual(MAKING, [
+    "choose_place",
+    "new_project",
+    "choose_zip",
+    "zip_begin",
+    "zip_file",
+    "zip_folder",
+    "zip_finish",
+  ]);
   const making = (over) => ({ making: { bridge: MAKING, standIn: MAKING, ...over } });
   assert.deepEqual(bridgeFaults(bridged(making({ bridge: [...MAKING].reverse() }))), []);
-  assert.deepEqual(bridgeFaults(bridged(making({ bridge: ["new_project"] }))), [
+  assert.deepEqual(bridgeFaults(bridged(making({ bridge: MAKING.slice(1) }))), [
     "the bridge of the tests makes a project by not choose_place, which the core answers",
   ]);
   assert.deepEqual(bridgeFaults(bridged(making({ bridge: [...MAKING, "open_folder"] }))), [
     "the bridge of the tests makes a project by open_folder, which is no command by which a project is made",
   ]);
-  assert.deepEqual(bridgeFaults(bridged(making({ standIn: ["choose_place"] }))), [
-    "the stand-in of the browser tests makes a project by not new_project, which the core answers",
-  ]);
+  assert.deepEqual(
+    bridgeFaults(bridged(making({ standIn: MAKING.filter((name) => name !== "new_project") }))),
+    [
+      "the stand-in of the browser tests makes a project by not new_project, which the core answers",
+    ],
+  );
   assert.deepEqual(bridgeFaults(bridged(making({ standIn: null }))), [
     "the commands the stand-in of the browser tests makes a project by could not be read",
   ]);

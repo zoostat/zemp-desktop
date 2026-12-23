@@ -15,7 +15,11 @@
 //! (`zemp_desktop_core::making`), in the usual place it was given or in one the test chose as
 //! a reader chooses one in the system's dialog. It says `{"ready": {"place": {"folder": …,
 //! "shown": …}}}`, and answers `new_project`, whose `"path"` is the place and whose `"name"`
-//! the project's, and `choose_place`, whose `"path"` is the place chosen.
+//! the project's, and `choose_place`, whose `"path"` is the place chosen. And it opens a zip
+//! as the app does (`zemp_desktop_core::zipped`): `choose_zip`, whose `"path"` is the file
+//! chosen, answered with the file as it crosses to the page, in hexadecimal digits;
+//! `zip_begin`, whose `"path"` is the place; `zip_file` and `zip_folder`, each with its path
+//! in the project; and `zip_finish`, whose `"name"` is what the zip is called.
 //!
 //! It is given a project's folder. It says on one line of its output that it is ready,
 //! `{"ready": {"label": …, "name": …, "root": …}}`, or why the folder was not opened,
@@ -44,6 +48,7 @@ use zemp_desktop_core::keeping::{Disk, File, Saver};
 use zemp_desktop_core::lock::{self, Holder};
 use zemp_desktop_core::making::{self, Place, Places};
 use zemp_desktop_core::words::{self, Refusal};
+use zemp_desktop_core::zipped::{self, NotUnpacked, Unpacking};
 
 /// What a project's lock names as its holder while the bridge has it.
 const PROGRAM: &str = "the bridge of Zemp Desktop's tests";
@@ -60,7 +65,7 @@ struct Asked {
     /// With a text to be kept: what it was typed over, as the page says it beside the text.
     #[serde(default)]
     over: Option<String>,
-    /// What a new project is to be called.
+    /// What a new project is to be called; or, with `zip_finish`, what the zip is called.
     #[serde(default)]
     name: Option<String>,
 }
@@ -89,9 +94,17 @@ const COMMANDS: [&str; 9] = [
     "files_forget",
 ];
 
-/// The commands of the start window by which a project is made, as `src-tauri/commands.in`
-/// lists them.
-const STARTING: [&str; 2] = ["choose_place", "new_project"];
+/// The commands of the start window by which a project is made, or a zip opened as one, as
+/// `src-tauri/commands.in` lists them.
+const STARTING: [&str; 7] = [
+    "choose_place",
+    "new_project",
+    "choose_zip",
+    "zip_begin",
+    "zip_file",
+    "zip_folder",
+    "zip_finish",
+];
 
 /// The command that is answered late: once what was typed is on the disk.
 const KEPT: &str = "files_kept";
@@ -102,6 +115,8 @@ struct Starting {
     usual: PathBuf,
     home: Option<PathBuf>,
     places: Mutex<Places>,
+    /// The folder being made from a zip, between the first of its files and the last.
+    unpacking: Mutex<Option<Unpacking>>,
 }
 
 impl Starting {
@@ -110,6 +125,79 @@ impl Starting {
             usual,
             home,
             places: Mutex::new(Places::default()),
+            unpacking: Mutex::new(None),
+        }
+    }
+
+    fn unpacking(&self) -> MutexGuard<'_, Option<Unpacking>> {
+        self.unpacking
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Take a file or a folder of a zip into the folder being made, as the app does: where
+    /// it is refused the folder is given up, and what was built is taken away.
+    fn take(&self, work: impl FnOnce(&mut Unpacking) -> Result<(), NotUnpacked>) -> Answer {
+        let mut held = self.unpacking();
+        let Some(mut unpacking) = held.take() else {
+            return Answer::Refused(words::nothing_unpacking());
+        };
+        match work(&mut unpacking) {
+            Ok(()) => {
+                *held = Some(unpacking);
+                Answer::Ok(Value::Null)
+            }
+            Err(why) => Answer::Refused(words::not_unpacked(&why, self.home.as_deref())),
+        }
+    }
+
+    /// Answer a command by which a zip is opened, as the app answers its start window. The
+    /// choice of the file is the test's, as it is the reader's in the system's dialog: the
+    /// file a question names is the file chosen.
+    fn zip(&self, asked: &Asked) -> Answer {
+        let home = self.home.as_deref();
+        match asked.command.as_str() {
+            "choose_zip" => match zipped::read(Path::new(&asked.path)) {
+                Ok(chosen) => Answer::Ok(json!(files::hex_of(&zipped::framed(&chosen)))),
+                Err(why) => Answer::Refused(words::zip_not_read(&why, home)),
+            },
+            "zip_begin" => {
+                let place = PathBuf::from(&asked.path);
+                if !self.places().known(Some(&self.usual), &place) {
+                    return Answer::Refused(words::place_not_chosen());
+                }
+                let mut held = self.unpacking();
+                // A folder begun before and never finished is given up first.
+                held.take();
+                match Unpacking::begin(&place) {
+                    Ok(begun) => {
+                        *held = Some(begun);
+                        Answer::Ok(Value::Null)
+                    }
+                    Err(why) => Answer::Refused(words::not_unpacked(&why, home)),
+                }
+            }
+            "zip_file" => {
+                let Some(bytes) = asked.hex.as_deref().and_then(files::bytes_of_hex) else {
+                    return Answer::Error(
+                        "zip_file is given a file's bytes as hexadecimal digits".to_string(),
+                    );
+                };
+                self.take(|unpacking| unpacking.file(&asked.path, &bytes))
+            }
+            "zip_folder" => self.take(|unpacking| unpacking.folder(&asked.path)),
+            _ => {
+                let Some(zip) = asked.name.as_deref() else {
+                    return Answer::Error("zip_finish is given what the zip is called".to_string());
+                };
+                let Some(unpacking) = self.unpacking().take() else {
+                    return Answer::Refused(words::nothing_unpacking());
+                };
+                match unpacking.finish(zip) {
+                    Ok(folder) => Answer::Ok(json!({ "folder": folder })),
+                    Err(why) => Answer::Refused(words::not_unpacked(&why, home)),
+                }
+            }
         }
     }
 
@@ -127,6 +215,9 @@ impl Starting {
     /// choice of a place is the test's, as it is the reader's in the system's dialog: the
     /// place a question names is the place chosen.
     fn answer(&self, asked: &Asked) -> Answer {
+        if asked.command.contains("zip") {
+            return self.zip(asked);
+        }
         let place = PathBuf::from(&asked.path);
         if asked.command == "choose_place" {
             self.places().chose(&place);
@@ -674,6 +765,149 @@ mod tests {
         assert_eq!(
             ask(r#"{"id":5,"command":"files_list","path":""}"#),
             json!({ "id": 5, "refused": { "code": "no-project", "said": words::NO_PROJECT_HERE } })
+        );
+    }
+
+    #[test]
+    fn a_zip_is_opened_from_the_start_window_as_the_app_opens_one() {
+        let (_dir, home, usual, behind) = starting();
+        let ask = |asked: &str| reply(&behind, START, asked);
+        let toml = "[project]\nname = \"wages\"\n";
+        let hex = |bytes: &[u8]| files::hex_of(bytes);
+
+        // The file the test chose crosses as the app gives it: its name and the most a zip
+        // may hold, and then its bytes as they are. The bridge does not ask what it holds.
+        let zip = home.join("Downloads").join("Wages panel.zip");
+        std::fs::create_dir_all(zip.parent().unwrap()).unwrap();
+        std::fs::write(&zip, [80, 75, 5, 6]).unwrap();
+        let chosen = ask(&json!({ "id": 1, "command": "choose_zip", "path": zip }).to_string());
+        let framed = files::bytes_of_hex(chosen["ok"].as_str().unwrap()).unwrap();
+        let head = u32::from_le_bytes(framed[..4].try_into().unwrap()) as usize;
+        let said: Value = serde_json::from_slice(&framed[4..4 + head]).unwrap();
+        assert_eq!(said["name"], "Wages panel.zip");
+        assert_eq!(said["limits"], json!(zipped::LIMITS));
+        assert_eq!(&framed[4 + head..], [80, 75, 5, 6]);
+        let gone = ask(
+            &json!({ "id": 2, "command": "choose_zip", "path": home.join("gone.zip") }).to_string(),
+        );
+        assert_eq!(gone["refused"]["code"], "zip-gone");
+        assert_eq!(
+            gone["refused"]["said"],
+            "`~/gone.zip` is no longer there, so it was not opened."
+        );
+
+        // A file before anything was begun is the app's fault, and is said so.
+        let early = json!({ "id": 3, "command": "zip_file", "path": "zeff.toml", "hex": hex(toml.as_bytes()) });
+        assert_eq!(
+            ask(&early.to_string()),
+            json!({ "id": 3, "refused": words::nothing_unpacking() })
+        );
+
+        // What the page proved is given file by file, and the folder is named when it is whole.
+        let begin = json!({ "id": 4, "command": "zip_begin", "path": usual }).to_string();
+        assert_eq!(ask(&begin), json!({ "id": 4, "ok": null }));
+        for (id, path, bytes) in [
+            (5, "zeff.toml", toml.as_bytes()),
+            (6, "scripts/main.zeff", b"let a = 1\n".as_slice()),
+            (7, "data/every.bin", &[0, 255, 13, 10]),
+        ] {
+            let file = json!({ "id": id, "command": "zip_file", "path": path, "hex": hex(bytes) });
+            assert_eq!(ask(&file.to_string()), json!({ "id": id, "ok": null }));
+        }
+        assert_eq!(
+            ask(r#"{"id":8,"command":"zip_folder","path":"output"}"#),
+            json!({ "id": 8, "ok": null })
+        );
+        assert!(!usual.join("wages").exists());
+        let finish = |id: u64| {
+            json!({ "id": id, "command": "zip_finish", "name": "Wages panel.zip" }).to_string()
+        };
+        let made = usual.join("wages");
+        assert_eq!(
+            ask(&finish(9)),
+            json!({ "id": 9, "ok": { "folder": made } })
+        );
+        assert_eq!(
+            std::fs::read_to_string(made.join("zeff.toml")).unwrap(),
+            toml
+        );
+        assert_eq!(
+            std::fs::read(made.join("data/every.bin")).unwrap(),
+            [0, 255, 13, 10]
+        );
+        assert!(made.join("output").is_dir());
+        // Finished, nothing is being made: a second finish is the app's fault.
+        assert_eq!(
+            ask(&finish(10)),
+            json!({ "id": 10, "refused": words::nothing_unpacking() })
+        );
+        assert_eq!(
+            ask(r#"{"id":11,"command":"zip_finish"}"#),
+            json!({ "id": 11, "error": "zip_finish is given what the zip is called" })
+        );
+
+        // Opened again, the folder is given a number, and the first is as it was.
+        assert_eq!(ask(&begin)["ok"], Value::Null);
+        let file = json!({ "id": 12, "command": "zip_file", "path": "zeff.toml", "hex": hex(toml.as_bytes()) });
+        assert_eq!(ask(&file.to_string())["ok"], Value::Null);
+        assert_eq!(
+            ask(&finish(13)),
+            json!({ "id": 13, "ok": { "folder": usual.join("wages 2") } })
+        );
+        assert!(made.join("scripts/main.zeff").is_file());
+
+        // A file that would be written outside the folder is refused, the folder is given
+        // up, and nothing of it is left.
+        assert_eq!(ask(&begin)["ok"], Value::Null);
+        assert_eq!(ask(&file.to_string())["ok"], Value::Null);
+        let outside =
+            json!({ "id": 14, "command": "zip_file", "path": "../outside.txt", "hex": "78" });
+        let refused = ask(&outside.to_string());
+        assert_eq!(refused["refused"]["code"], "bad-path");
+        assert_eq!(
+            refused["refused"]["said"],
+            "Nothing was made from the zip: it holds `../outside.txt`, which is not a path inside the project's folder."
+        );
+        assert_eq!(
+            ask(&finish(15)),
+            json!({ "id": 15, "refused": words::nothing_unpacking() })
+        );
+        let mut left: Vec<String> = std::fs::read_dir(&usual)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["wages", "wages 2"]);
+        assert!(!usual.parent().unwrap().join("outside.txt").exists());
+        assert_eq!(
+            ask(r#"{"id":16,"command":"zip_file","path":"a.txt"}"#),
+            json!({ "id": 16, "error": "zip_file is given a file's bytes as hexadecimal digits" })
+        );
+    }
+
+    #[test]
+    fn a_zip_is_made_a_folder_only_in_the_usual_place_or_one_that_was_chosen() {
+        let (_dir, home, usual, behind) = starting();
+        let ask = |asked: &str| reply(&behind, START, asked);
+        let begin = |id: u64, place: &Path| {
+            json!({ "id": id, "command": "zip_begin", "path": place }).to_string()
+        };
+        assert_eq!(
+            ask(&begin(1, &home)),
+            json!({ "id": 1, "refused": words::place_not_chosen() })
+        );
+        let elsewhere = home.join("Elsewhere");
+        ask(&json!({ "id": 2, "command": "choose_place", "path": elsewhere }).to_string());
+        assert_eq!(ask(&begin(3, &elsewhere)), json!({ "id": 3, "ok": null }));
+        assert_eq!(ask(&begin(4, &usual)), json!({ "id": 4, "ok": null }));
+        // The folder begun in the first place was given up when the second was begun.
+        assert_eq!(std::fs::read_dir(&elsewhere).unwrap().count(), 0);
+        // A window of a project opens no zip.
+        let (_dir, root, behind, label) = opened();
+        let refused = reply(&behind, &label, &begin(5, root.parent().unwrap()));
+        assert_eq!(
+            refused,
+            json!({ "id": 5, "refused": words::not_the_start_window() })
         );
     }
 

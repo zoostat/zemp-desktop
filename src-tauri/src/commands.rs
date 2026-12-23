@@ -17,6 +17,7 @@ use crate::leaving;
 use crate::making;
 use crate::opening::{self, Opening};
 use crate::state::Shared;
+use crate::zips;
 
 /// What a window is, as its page is told when it asks.
 #[derive(Debug, Serialize)]
@@ -176,6 +177,75 @@ pub async fn new_project(
         return Err(words::not_the_start_window());
     }
     making::create(&app, window, name, place).await
+}
+
+/// The start window alone opens a zip, as it alone makes a project.
+fn from_the_start(window: &WebviewWindow) -> Result<(), Refusal> {
+    if window.label() == START {
+        Ok(())
+    } else {
+        Err(words::not_the_start_window())
+    }
+}
+
+/// Open a zip: the system's own choice of a file, given to the window as it is, with what
+/// it is called and the most a zip may hold here (`zipped::framed`); or nothing where none
+/// was chosen. The window's reader proves it before anything is written.
+#[tauri::command]
+pub async fn choose_zip(app: AppHandle, window: WebviewWindow) -> Result<Response, Refusal> {
+    from_the_start(&window)?;
+    Ok(match zips::choose(&app, window).await? {
+        Some(framed) => Response::new(framed),
+        None => Response::new("null".to_string()),
+    })
+}
+
+/// Begin the folder of a zip's project in `place`, beside which it is built until it is whole.
+#[tauri::command]
+pub async fn zip_begin(
+    app: AppHandle,
+    window: WebviewWindow,
+    place: String,
+) -> Result<(), Refusal> {
+    from_the_start(&window)?;
+    zips::begin(&app, place).await
+}
+
+/// A file of the zip, as the window's reader proved it: the message is the file's bytes
+/// themselves, and its path in the project travels beside them (`files::PATH_HEADER`).
+#[tauri::command]
+pub async fn zip_file(
+    app: AppHandle,
+    window: WebviewWindow,
+    request: Request<'_>,
+) -> Result<(), Refusal> {
+    from_the_start(&window)?;
+    let (path, bytes) = sent(&request)?;
+    zips::file(&app, path, bytes).await
+}
+
+/// A folder of the zip that holds nothing, by its path in the project.
+#[tauri::command]
+pub async fn zip_folder(
+    app: AppHandle,
+    window: WebviewWindow,
+    path: String,
+) -> Result<(), Refusal> {
+    from_the_start(&window)?;
+    zips::folder(&app, path).await
+}
+
+/// The zip's project is whole: its folder is given its name, with a number after it where a
+/// folder of that name is there, and opened in a window of its own. `zip` is what the zip is
+/// called.
+#[tauri::command]
+pub async fn zip_finish(
+    app: AppHandle,
+    window: WebviewWindow,
+    zip: String,
+) -> Result<Opening, Refusal> {
+    from_the_start(&window)?;
+    zips::finish(&app, window, zip).await
 }
 
 /// In a check: what this window drew, for the report. Outside a check the app keeps nothing of

@@ -28,7 +28,7 @@ fn place_of(app: &AppHandle, folder: &Path) -> Place {
 /// Where a new project is made unless the reader chooses another place: Zeff, in the
 /// reader's documents. While the app checks itself it is a folder of the check's own, so that
 /// a check never writes in the reader's documents.
-fn usual(app: &AppHandle) -> Option<PathBuf> {
+pub fn usual(app: &AppHandle) -> Option<PathBuf> {
     match &app.state::<Shared>().mode {
         Mode::App => Some(app.path().document_dir().ok()?.join("Zeff")),
         Mode::Check(check) => Some(check.place()),

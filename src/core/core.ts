@@ -188,6 +188,49 @@ const files: Files = {
 };
 
 /**
+ * Open a zip, as the core does its part of it (`src-tauri/core/src/zipped.rs`): the choice
+ * of the file, and the folder made of what the start window's reader proved of it
+ * (`src/start/zip.ts`). The start window alone is answered.
+ */
+export interface Zips {
+  /**
+   * The system's own choice of a file: the file chosen, as it crosses in one message with
+   * what it is called and the most a zip may hold here, or `null` where none was chosen.
+   * A file that is not read fails with a `Refusal`.
+   */
+  choose(): Promise<Uint8Array | null>;
+  /**
+   * Begin the folder of a zip's project in `place`, one the core gave: the usual place, or
+   * one the reader chose. It is built beside its place until it is whole.
+   */
+  begin(place: string): Promise<void>;
+  /** A file of the project, by its path in it. Refused, the whole folder is given up. */
+  file(path: string, bytes: Uint8Array): Promise<void>;
+  /** A folder of the project that holds nothing. Refused, the whole folder is given up. */
+  folder(path: string): Promise<void>;
+  /**
+   * The project is whole: its folder is given its name, with a number after it where a
+   * folder of that name is there, and opened in a window of its own. `zip` is what the zip
+   * is called.
+   */
+  finish(zip: string): Promise<Opening>;
+}
+
+const zips: Zips = {
+  choose: async () => bytesOf(await invoke<unknown>("choose_zip")),
+  begin: async (place) => {
+    await invoke<null>("zip_begin", { place });
+  },
+  file: async (path, bytes) => {
+    await invoke<null>("zip_file", bytes, { headers: { [PATH_HEADER]: hex(path) } });
+  },
+  folder: async (path) => {
+    await invoke<null>("zip_folder", { path });
+  },
+  finish: (zip) => invoke<Opening>("zip_finish", { zip }),
+};
+
+/**
  * The event by which the core tells a window's page that there is something new to ask for
  * (`src-tauri/src/windows.rs`). It carries nothing: the page asks what this window is, again.
  */
@@ -221,6 +264,8 @@ export const core = {
    */
   newProject: (name: string, place: string): Promise<Opening> =>
     invoke<Opening>("new_project", { name, place }),
+  /** Open a zip: the choice of the file, and the folder made of what was proved of it. */
+  zips,
   /** In a check of the app by itself: what this window drew. */
   checkDrawn: (drawn: unknown): Promise<void> => invoke<undefined>("check_drawn", { drawn }),
   /** The files of the project this window holds. */

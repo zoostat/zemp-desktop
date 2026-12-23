@@ -10,6 +10,12 @@
   // projects does, and says where the project will lie: Zeff, in the reader's documents,
   // unless the reader chooses another place. The project is made by the app's core, as the
   // engine's command line makes one, and opens in a window of its own.
+  //
+  // **Open a zip** asks for the file in the system's own dialog, proves it with Zemp Lite's
+  // own reader before anything is written (`./zip.ts`), and then says, in the column again,
+  // what the zip is and where its folder will lie: in the same place as a new project,
+  // unless the reader chooses another. **Open** has the core make the folder, whole, and
+  // open it in a window of its own.
   import { onMount, tick } from "svelte";
   import { CHECK_NAME, CHECK_NEW, typeIn } from "../app/check-making";
   import { drawn } from "../app/drawn";
@@ -25,6 +31,7 @@
   } from "../core/core";
   import { tidy } from "./naming";
   import { rowsOf } from "./rows";
+  import { heldSaid, NotOpened, proved, unframed, unpack, type Proved } from "./zip";
 
   let { first }: { first: StartWindow } = $props();
 
@@ -55,6 +62,17 @@
   let making = $state(false);
   /** The field of the name. */
   let field = $state<HTMLInputElement | null>(null);
+
+  /** The zip that was chosen and proved, while the form that opens it is on the screen. */
+  let zip = $state.raw<Proved | null>(null);
+  /** A zip is being chosen or proved: a second is not asked for meanwhile. */
+  let choosing = $state(false);
+  /** Why a file was not opened as a zip, in a sentence. */
+  let zipProblem = $state("");
+  /** The button that opens the zip. */
+  let opener = $state<HTMLButtonElement | null>(null);
+  /** The control that begins a zip, to which the caret goes back. */
+  let zipper = $state<HTMLButtonElement | null>(null);
 
   const place = $derived(chosen ?? usual);
   const rows = $derived(recents === null ? [] : rowsOf(recents, now));
@@ -88,6 +106,9 @@
 
   /** Open the form of a new project, or come back to it as it stands, with the caret in the name. */
   async function begin(): Promise<void> {
+    // One form at a time: the two share the column, and the place that was chosen.
+    if (zip !== null && !making) cancelZip();
+    if (zip !== null) return;
     naming = true;
     await tick();
     field?.focus();
@@ -150,8 +171,89 @@
   function keyed(event: KeyboardEvent): void {
     if (event.key === "Escape" && !making) {
       event.preventDefault();
-      cancel();
+      if (zip !== null) cancelZip();
+      else cancel();
     }
+  }
+
+  /**
+   * Open a zip: the reader chooses the file in the system's own dialog, and Zemp Lite's
+   * reader proves it. Nothing is written meanwhile. A file that is not a project's zip is
+   * said so under the control; one that is opens the form, which says where its folder goes.
+   */
+  async function chooseZip(): Promise<void> {
+    if (choosing || making || busy) return;
+    choosing = true;
+    zipProblem = "";
+    try {
+      const given = await core.zips.choose();
+      if (given !== null) {
+        const found = await proved(unframed(given));
+        // One form at a time.
+        if (naming) cancel();
+        chosen = null;
+        zip = found;
+      }
+    } catch (why) {
+      zipProblem =
+        why instanceof NotOpened
+          ? why.message
+          : isRefusal(why)
+            ? why.said
+            : `The zip could not be opened: ${String(why)}`;
+    } finally {
+      choosing = false;
+    }
+    await tick();
+    (zip === null ? zipper : opener)?.focus();
+  }
+
+  /** Close the form of a zip: nothing was written, and the next zip goes to the usual place. */
+  function cancelZip(): void {
+    zip = null;
+    chosen = null;
+    zipProblem = "";
+    void tick().then(() => zipper?.focus());
+  }
+
+  /** Choose place, for the zip's folder: the system's own choice of a folder. */
+  async function chooseForZip(): Promise<void> {
+    if (making) return;
+    try {
+      const got = await core.choosePlace();
+      if (got !== null) {
+        chosen = got;
+        zipProblem = "";
+      }
+    } catch (why) {
+      zipProblem = isRefusal(why) ? why.said : `The place could not be chosen: ${String(why)}`;
+    }
+    opener?.focus();
+  }
+
+  /**
+   * Open: the core makes the zip's project a folder, whole, and opens it in a window of its
+   * own, and this window goes. Where the folder is not made, nothing of it is left, the
+   * core's sentence says why under the form, and the form stays for another place.
+   */
+  async function openZip(event?: SubmitEvent): Promise<void> {
+    event?.preventDefault();
+    if (making || zip === null || place === null) return;
+    making = true;
+    zipProblem = "";
+    try {
+      await unpack(core.zips, zip, place.folder);
+      // The folder is made. Where it could not then be opened, the app has said why itself.
+      zip = null;
+      chosen = null;
+    } catch (why) {
+      zipProblem = isRefusal(why) ? why.said : `The zip could not be opened: ${String(why)}`;
+    } finally {
+      making = false;
+    }
+    await read();
+    await tick();
+    (zip === null ? zipper : opener)?.focus();
   }
 
   /**
@@ -262,6 +364,50 @@
         <button class="act" data-kind="row" onclick={() => void begin()}>New project</button>
       {/if}
       <button class="act" data-kind="row" onclick={() => void openFolder()}>Open folder</button>
+      {#if zip !== null}
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+        <form class="naming" aria-label="Open a zip" onsubmit={openZip} onkeydown={keyed}>
+          <p class="title">Open a zip</p>
+          <p class="place">
+            <span class="mono" data-zip>{zip.zip}</span><br />
+            <span data-held>{heldSaid(zip)}</span>
+          </p>
+          <p class="place">
+            In <span class="mono" data-place title={place?.folder}
+              >{place === null ? "no place yet" : place.shown}</span
+            >
+          </p>
+          <div class="row">
+            <button
+              type="button"
+              data-kind="form"
+              disabled={making}
+              onclick={() => void chooseForZip()}>Choose place</button
+            >
+          </div>
+          <div class="row">
+            <button
+              data-kind="filled"
+              type="submit"
+              bind:this={opener}
+              disabled={place === null || making}>Open</button
+            >
+            <button type="button" data-kind="form" disabled={making} onclick={cancelZip}
+              >Cancel</button
+            >
+          </div>
+          {#if zipProblem}<p class="problem" role="alert">{zipProblem}</p>{/if}
+        </form>
+      {:else}
+        <button
+          class="act"
+          data-kind="row"
+          bind:this={zipper}
+          disabled={choosing}
+          onclick={() => void chooseZip()}>Open a zip</button
+        >
+        {#if zipProblem}<p class="problem said" role="alert">{zipProblem}</p>{/if}
+      {/if}
       <span class="gap"></span>
       <p class="about"><b>Projects are folders</b> on this computer.</p>
     </section>
@@ -358,11 +504,16 @@
     margin-bottom: 4px;
     padding: 10px 12px 12px;
   }
-  .naming label {
+  .naming label,
+  .naming .title {
     display: block;
     font-size: calc(14.5px * var(--ui-scale, 1));
     font-weight: 700;
-    margin-bottom: 8px;
+    margin: 0 0 8px;
+  }
+  /* The form of a zip stands under the controls above it, and not against them. */
+  .act + .naming {
+    margin-top: 4px;
   }
   .naming input {
     margin-bottom: 8px;
@@ -388,6 +539,10 @@
     font-size: calc(13.5px * var(--ui-scale, 1));
     margin: 8px 0 0;
     overflow-wrap: anywhere;
+  }
+  /* Why a file was not opened as a zip, under the control that was pressed. */
+  .problem.said {
+    margin: 4px 8px 0;
   }
   .gap {
     flex: 1;

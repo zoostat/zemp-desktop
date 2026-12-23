@@ -13,6 +13,7 @@ use crate::keeping::NotTold;
 use crate::lock::{self, Held, Holder};
 use crate::making::{NotMade, LONGEST_NAME};
 use crate::project::{self, NotAProject};
+use crate::zipped::{self, NotRead, NotUnpacked};
 
 /// A message: a short title, and under it what happened and what can be done.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -428,6 +429,121 @@ pub fn not_the_start_window() -> Refusal {
     }
 }
 
+/// The way out for a zip that is more than the app opens as one.
+const UNZIP_IT: &str = "Unzip it in the Finder, and open its folder with Open folder.";
+
+/// A size beside the most that is taken: a size a little over the limit rounds to the limit
+/// itself, and is then said to be just over it.
+fn over_said(size: u64, limit: u64) -> (String, String) {
+    let limit = size_said(limit);
+    let is = match size_said(size) {
+        is if is == limit => format!("just over {limit}"),
+        is => is,
+    };
+    (is, limit)
+}
+
+/// What is said when the file chosen for **Open a zip** is not given to the window. The file
+/// is written as a window shows a path: from the reader's own folder, `home`, where it lies
+/// in it.
+pub fn zip_not_read(why: &NotRead, home: Option<&Path>) -> Refusal {
+    let shown = |path: &Path| project::shown(path, home);
+    let (code, said) = match why {
+        NotRead::Gone(zip) => (
+            "zip-gone",
+            format!("`{}` is no longer there, so it was not opened.", shown(zip)),
+        ),
+        NotRead::NotAFile(zip) => (
+            "zip-not-a-file",
+            format!(
+                "`{}` is not a file, so it is not opened as a zip. A project's folder is opened with Open folder.",
+                shown(zip)
+            ),
+        ),
+        NotRead::TooLarge { zip, size } => {
+            let (is, limit) = over_said(*size, zipped::LARGEST_ZIP);
+            (
+                "zip-too-large",
+                format!(
+                    "`{}` is {is}, more than Zemp Desktop opens as a zip ({limit}). {UNZIP_IT}",
+                    project::folder_name(zip)
+                ),
+            )
+        }
+        NotRead::Unreadable { zip, why } => (
+            "system",
+            format!("`{}` could not be read: {why}.", shown(zip)),
+        ),
+    };
+    Refusal { code, said }
+}
+
+/// What is said when a zip's project is not made a folder. Nothing of it is left then, and
+/// the sentence begins by saying so.
+pub fn not_unpacked(why: &NotUnpacked, home: Option<&Path>) -> Refusal {
+    use folder::Refused as R;
+    const NOTHING: &str = "Nothing was made from the zip";
+    match why {
+        NotUnpacked::Refused(R::Taken { path }) => Refusal {
+            code: "taken",
+            said: format!(
+                "{NOTHING}: it holds `{path}` twice, or under two names that this disk takes for one."
+            ),
+        },
+        NotUnpacked::Refused(R::BadPath(path)) if path.contains('\\') => Refusal {
+            code: "bad-path",
+            said: format!(
+                "{NOTHING}: it holds `{path}`, which has a backslash in a name. A project's files and folders are named without one, so that a project reads alike on every computer."
+            ),
+        },
+        NotUnpacked::Refused(R::BadPath(path)) => Refusal {
+            code: "bad-path",
+            said: format!(
+                "{NOTHING}: it holds `{path}`, which is not a path inside the project's folder."
+            ),
+        },
+        NotUnpacked::Refused(refused) => Refusal {
+            code: refused.code(),
+            said: format!("{NOTHING}. {}", file_refused(refused)),
+        },
+        NotUnpacked::OverTheLimits => Refusal {
+            code: "ill-asked",
+            said: format!(
+                "Zemp Desktop asked for more to be made from a zip than it opens from one, so nothing was made. This is a fault of the app. {UNZIP_IT}"
+            ),
+        },
+        NotUnpacked::NoManifest => Refusal {
+            code: "ill-asked",
+            said: "Zemp Desktop asked for a folder to be made from a zip without the project's `zeff.toml`, so nothing was made. This is a fault of the app.".to_string(),
+        },
+        // Every numbered name that was tried is taken.
+        NotUnpacked::NotMade(NotMade::Exists(there)) => Refusal {
+            code: "exists",
+            said: format!(
+                "{NOTHING}: `{}` is there already, and so is every name with a number after it that was tried. Choose another place.",
+                project::shown(there, home)
+            ),
+        },
+        NotUnpacked::NotMade(NotMade::Io { place, why }) => Refusal {
+            code: "system",
+            said: format!(
+                "{NOTHING}: its folder could not be made in `{}`: {why}.",
+                project::shown(place, home)
+            ),
+        },
+        NotUnpacked::NotMade(why) => not_made(why, home),
+    }
+}
+
+/// What is said when a file of a zip reaches the core and no folder is being made for it: a
+/// fault of the app, not of the reader, which a reader should never meet.
+pub fn nothing_unpacking() -> Refusal {
+    Refusal {
+        code: "ill-asked",
+        said: "Zemp Desktop gave a file of a zip that it had not begun to open, so nothing was written. This is a fault of the app.".to_string(),
+    }
+}
+
 /// What is said when the app could not finish an action on a project's files for a reason
 /// of its own.
 pub fn not_finished(why: &str) -> Refusal {
@@ -472,12 +588,7 @@ pub fn file_refused(refused: &folder::Refused) -> String {
             format!("`{path}` is not an ordinary file, so it is not read or written here.")
         }
         R::TooLarge { path, size } => {
-            let limit = size_said(folder::LARGEST_READ);
-            // A file a little over the limit rounds to the limit itself.
-            let is = match size_said(*size) {
-                is if is == limit => format!("just over {limit}"),
-                is => is,
-            };
+            let (is, limit) = over_said(*size, folder::LARGEST_READ);
             format!("`{path}` is {is}, more than a window is given of one file ({limit}).")
         }
         R::EnginesOwn { path } => format!(
@@ -486,6 +597,9 @@ pub fn file_refused(refused: &folder::Refused) -> String {
         R::AppsOwn { path } => format!(
             "`{path}` has a name that Zemp Desktop gives a file while it is being saved, and removes afterwards. Choose another name."
         ),
+        R::Taken { path } => {
+            format!("`{path}` is there already, so nothing was put in its place.")
+        }
         R::Io { deed, path, why } => {
             let done = match deed {
                 Deed::List => "listed",
@@ -962,6 +1076,10 @@ mod tests {
                 format!("`data/raw` could not be {done}: Permission denied (os error 13).")
             );
         }
+        assert_eq!(
+            said(R::Taken { path: path() }),
+            "`data/raw` is there already, so nothing was put in its place."
+        );
         assert_eq!(said(R::Gone), FOLDER_MOVED);
         // Each is a whole sentence, and none trails off.
         for text in [FOLDER_MOVED, NO_PROJECT_HERE] {
@@ -1113,6 +1231,161 @@ mod tests {
             }
         );
         assert_eq!(about("0.1.0").version, "0.1");
+    }
+
+    #[test]
+    fn a_zip_that_is_not_read_is_said_so_with_what_to_do() {
+        let home = PathBuf::from("/Users/asha");
+        let said = |why: NotRead| zip_not_read(&why, Some(&home));
+        let zip = home.join("Downloads").join("wages.zip");
+
+        let gone = said(NotRead::Gone(zip.clone()));
+        assert_eq!(gone.code, "zip-gone");
+        assert_eq!(
+            gone.said,
+            "`~/Downloads/wages.zip` is no longer there, so it was not opened."
+        );
+        let folder = said(NotRead::NotAFile(home.join("Downloads").join("wages")));
+        assert_eq!(folder.code, "zip-not-a-file");
+        assert_eq!(
+            folder.said,
+            "`~/Downloads/wages` is not a file, so it is not opened as a zip. A project's folder is opened with Open folder."
+        );
+        let large = said(NotRead::TooLarge {
+            zip: zip.clone(),
+            size: 2_140_000_000,
+        });
+        assert_eq!(large.code, "zip-too-large");
+        assert_eq!(
+            large.said,
+            "`wages.zip` is 2.1 GB, more than Zemp Desktop opens as a zip (250 MB). Unzip it in the Finder, and open its folder with Open folder."
+        );
+        // A zip a byte over the limit is not said to be as large as the limit.
+        assert_eq!(
+            said(NotRead::TooLarge {
+                zip: zip.clone(),
+                size: zipped::LARGEST_ZIP + 1
+            })
+            .said,
+            "`wages.zip` is just over 250 MB, more than Zemp Desktop opens as a zip (250 MB). Unzip it in the Finder, and open its folder with Open folder."
+        );
+        let system = said(NotRead::Unreadable {
+            zip: zip.clone(),
+            why: "Permission denied (os error 13)".to_string(),
+        });
+        assert_eq!(system.code, "system");
+        assert_eq!(
+            system.said,
+            "`~/Downloads/wages.zip` could not be read: Permission denied (os error 13)."
+        );
+        // Without the reader's own folder known, the file is written whole.
+        assert_eq!(
+            zip_not_read(&NotRead::Gone(zip), None).said,
+            "`/Users/asha/Downloads/wages.zip` is no longer there, so it was not opened."
+        );
+    }
+
+    #[test]
+    fn a_zip_that_is_not_made_a_folder_says_that_nothing_was_made_and_why() {
+        use folder::Refused as R;
+        let home = PathBuf::from("/Users/asha");
+        let said = |why: NotUnpacked| not_unpacked(&why, Some(&home));
+        let zeff = home.join("Documents").join("Zeff");
+
+        let twice = said(NotUnpacked::Refused(R::Taken {
+            path: "Data/wages.csv".to_string(),
+        }));
+        assert_eq!(twice.code, "taken");
+        assert_eq!(
+            twice.said,
+            "Nothing was made from the zip: it holds `Data/wages.csv` twice, or under two names that this disk takes for one."
+        );
+        let outside = said(NotUnpacked::Refused(R::BadPath("../wages.csv".to_string())));
+        assert_eq!(outside.code, "bad-path");
+        assert_eq!(
+            outside.said,
+            "Nothing was made from the zip: it holds `../wages.csv`, which is not a path inside the project's folder."
+        );
+        let backslash = said(NotUnpacked::Refused(R::BadPath(
+            "data\\wages.csv".to_string(),
+        )));
+        assert_eq!(backslash.code, "bad-path");
+        assert_eq!(
+            backslash.said,
+            "Nothing was made from the zip: it holds `data\\wages.csv`, which has a backslash in a name. A project's files and folders are named without one, so that a project reads alike on every computer."
+        );
+        // Any other refusal of a file is said as it is said of a file, after the same words.
+        let in_the_way = said(NotUnpacked::Refused(R::FileInTheWay {
+            path: "data".to_string(),
+        }));
+        assert_eq!(in_the_way.code, "file-in-the-way");
+        assert_eq!(
+            in_the_way.said,
+            "Nothing was made from the zip. `data` is a file, so nothing can be put inside it."
+        );
+        let full = said(NotUnpacked::Refused(R::Io {
+            deed: Deed::Write,
+            path: "data/wages.csv".to_string(),
+            why: "No space left on device (os error 28)".to_string(),
+        }));
+        assert_eq!(full.code, "system");
+        assert_eq!(
+            full.said,
+            "Nothing was made from the zip. `data/wages.csv` could not be written: No space left on device (os error 28)."
+        );
+
+        // The place, said as it is said of a new project's.
+        let inside = said(NotUnpacked::NotMade(NotMade::InsideProject {
+            place: zeff.join("wages").join("data"),
+            outer: zeff.join("wages").join("zeff.toml"),
+        }));
+        assert_eq!(inside.code, "inside-project");
+        assert_eq!(
+            inside.said,
+            "`~/Documents/Zeff/wages/data` lies in another project, whose file is `~/Documents/Zeff/wages/zeff.toml`. A project inside another is read as part of it, so none is made there. Choose a place outside `~/Documents/Zeff/wages`."
+        );
+        let denied = said(NotUnpacked::NotMade(NotMade::Denied(zeff.clone())));
+        assert_eq!(denied.code, "denied");
+        assert_eq!(
+            denied.said,
+            "The Mac does not let Zemp Desktop write in `~/Documents/Zeff`. Choose another place."
+        );
+        let taken = said(NotUnpacked::NotMade(NotMade::Exists(zeff.join("wages"))));
+        assert_eq!(taken.code, "exists");
+        assert_eq!(
+            taken.said,
+            "Nothing was made from the zip: `~/Documents/Zeff/wages` is there already, and so is every name with a number after it that was tried. Choose another place."
+        );
+        let system = said(NotUnpacked::NotMade(NotMade::Io {
+            place: PathBuf::from("/Volumes/Stick/projects"),
+            why: "No space left on device (os error 28)".to_string(),
+        }));
+        assert_eq!(system.code, "system");
+        assert_eq!(
+            system.said,
+            "Nothing was made from the zip: its folder could not be made in `/Volumes/Stick/projects`: No space left on device (os error 28)."
+        );
+
+        // What only a fault of the app comes to says so.
+        for (why, begins) in [
+            (
+                NotUnpacked::OverTheLimits,
+                "Zemp Desktop asked for more to be made from a zip than it opens from one, so nothing was made. This is a fault of the app.",
+            ),
+            (
+                NotUnpacked::NoManifest,
+                "Zemp Desktop asked for a folder to be made from a zip without the project's `zeff.toml`, so nothing was made. This is a fault of the app.",
+            ),
+        ] {
+            let told = said(why);
+            assert_eq!(told.code, "ill-asked");
+            assert!(told.said.starts_with(begins), "{}", told.said);
+        }
+        assert_eq!(nothing_unpacking().code, "ill-asked");
+        assert_eq!(
+            nothing_unpacking().said,
+            "Zemp Desktop gave a file of a zip that it had not begun to open, so nothing was written. This is a fault of the app."
+        );
     }
 
     #[test]

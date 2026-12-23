@@ -230,6 +230,10 @@ pub fn outer_project(place: &Path) -> Option<PathBuf> {
         .find(|file| file.is_file())
 }
 
+/// How many folders of one name a place is looked through for a free one: `wages`, `wages 2`
+/// and on to `wages 9999`.
+pub const MOST_OF_A_NAME: u32 = 9999;
+
 /// Each folder being made has a number of its own in this program.
 static MADE: AtomicU32 = AtomicU32::new(0);
 
@@ -336,6 +340,13 @@ impl Making {
         self.inside.write(path, bytes)
     }
 
+    /// Put a file that is not there yet into the folder being made, by its path in it; the
+    /// folders above it are made. What lies at the path already is left as it is, and the
+    /// file is refused.
+    pub fn put(&self, path: &str, bytes: &[u8]) -> Result<(), folder::Refused> {
+        self.inside.put(path, bytes)
+    }
+
     /// Make a folder of the folder being made, by its path in it.
     pub fn make(&self, path: &str) -> Result<(), folder::Refused> {
         self.inside.make(path)
@@ -345,14 +356,36 @@ impl Making {
     /// lies under that name the folder is not named, what was built is taken away, and what
     /// lies there is as it was. The folder's place on the disk is given.
     pub fn finish(mut self, name: &str) -> Result<PathBuf, NotMade> {
+        match self.named_as(name)? {
+            Some(target) => Ok(target),
+            None => Err(NotMade::Exists(self.place.join(name))),
+        }
+    }
+
+    /// Give the folder its name, with a number after it where anything lies under that
+    /// name: `wages`, then `wages 2`, `wages 3` and so on, the first that is free. What
+    /// lies in the place is as it was, whatever it is called.
+    pub fn finish_numbered(mut self, name: &str) -> Result<PathBuf, NotMade> {
+        if let Some(target) = self.named_as(name)? {
+            return Ok(target);
+        }
+        for number in 2..=MOST_OF_A_NAME {
+            if let Some(target) = self.named_as(&format!("{name} {number}"))? {
+                return Ok(target);
+            }
+        }
+        Err(NotMade::Exists(self.place.join(name)))
+    }
+
+    /// The folder under `name`, if nothing lay there; nothing, and the folder still to be
+    /// named, if something did.
+    fn named_as(&mut self, name: &str) -> Result<Option<PathBuf>, NotMade> {
         let target = self.place.join(name);
         // The name is taken first, by an empty folder of it: the system makes one only
         // where nothing is there, in one step, so that nothing of anyone's is ever replaced.
         match fs::create_dir(&target) {
             Ok(()) => {}
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                return Err(NotMade::Exists(target));
-            }
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => return Ok(None),
             Err(error) => return Err(refused_by_system(&self.place, &error)),
         }
         // The folder that was built takes the empty folder's place, in one step again. Had
@@ -367,7 +400,7 @@ impl Making {
         if let Ok(place) = fs::File::open(&self.place) {
             let _ = place.sync_all();
         }
-        Ok(target)
+        Ok(Some(target))
     }
 }
 

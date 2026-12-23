@@ -11,6 +11,7 @@ use zemp_desktop_core::keeping::Saver;
 use zemp_desktop_core::leaving::Leaving;
 use zemp_desktop_core::making::Places;
 use zemp_desktop_core::recent::Recents;
+use zemp_desktop_core::zipped::Unpacking;
 
 /// What changes while the app runs.
 #[derive(Default)]
@@ -29,6 +30,9 @@ pub struct Held {
     /// What the start window is to begin when it next asks, said once: the form of a new
     /// project, asked for from the menu.
     pub begin: Option<&'static str>,
+    /// The folder being made from a zip, between the first of its files and the last: one at
+    /// a time, as there is one start window.
+    pub unpacking: Option<Unpacking>,
     /// The windows that are closing, and whether the app is quitting.
     pub leaving: Leaving,
     /// In a check: each page a window began or finished loading, in order.

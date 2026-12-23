@@ -14,6 +14,7 @@ mod menus;
 mod opening;
 mod state;
 mod windows;
+mod zips;
 
 use tauri::{Manager, RunEvent};
 use zemp_desktop_core::check::{self, Mode};
@@ -54,6 +55,11 @@ pub fn run() {
             commands::open_project,
             commands::choose_place,
             commands::new_project,
+            commands::choose_zip,
+            commands::zip_begin,
+            commands::zip_file,
+            commands::zip_folder,
+            commands::zip_finish,
             commands::check_drawn,
             commands::files_list,
             commands::files_kind,

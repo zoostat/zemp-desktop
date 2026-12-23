@@ -6,7 +6,9 @@
 // A new project is made the same way: where a test puts the bridge behind the start window,
 // **Create** is carried to it, and the core's own code makes the project in a real folder.
 // The choice of a place, which in the app is the reader's in the system's own dialog, is the
-// test's here; the bridge is told of it as the core is.
+// test's here; the bridge is told of it as the core is. A zip is opened the same way: the
+// file the test's reader chooses is read by the bridge, proved by the page itself, and made a
+// real folder by the core's own code behind the bridge.
 //
 // What the page asks of a project's files is not scripted. It is carried to the bridge of the
 // tests (`../bridge.ts`), behind which the app's core holds a real folder: so what a test
@@ -51,6 +53,11 @@ export interface Script {
    * the choice given up, by default.
    */
   placeChosen?: Place | null;
+  /**
+   * The file the reader chooses in the system's dialog when **Open a zip** is pressed, by its
+   * place on the disk; the choice given up, by default. The bridge reads it, as the core does.
+   */
+  zipChosen?: string | null;
   /**
    * Where no bridge stands behind the start window: what `new_project` answers, by the name
    * asked for, an opening or the core's refusal. Made and opened, by default.
@@ -183,14 +190,35 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
      * is told of a choice in the system's dialog, and the project is made on the disk.
      * Without it, the answer is the one scripted.
      */
-    const starting = async (command: string, args: Record<string, unknown>): Promise<unknown> => {
+    const starting = async (
+      command: string,
+      args: Record<string, unknown> | Uint8Array,
+      options?: { headers?: Record<string, string> },
+    ): Promise<unknown> => {
+      // A file of a zip crosses as a file to be written does: its bytes, and its path beside
+      // them. It is noted by its path and its size.
+      let file: { path: string; hex: string } | undefined;
+      if (command === "zip_file") {
+        if (!(args instanceof Uint8Array)) throw "zip_file was not given a file's bytes";
+        const sent = options?.headers?.["zemp-path"];
+        if (typeof sent !== "string" || !/^([0-9a-f]{2})*$/.test(sent)) {
+          throw "zip_file was not given its path as hexadecimal digits";
+        }
+        file = {
+          path: new TextDecoder("utf-8", { fatal: true }).decode(bytesOf(sent)),
+          hex: hexOf(args),
+        };
+        args = { path: file.path, size: args.length };
+      } else if (args instanceof Uint8Array) {
+        throw `${command} was given bytes, and takes none`;
+      }
       held.asked.push({ command, args });
       if (held.fails?.includes(command)) throw `the core could not answer ${command}`;
       const late = held.slow?.[command] ?? 0;
       if (late > 0) await new Promise((wait) => setTimeout(wait, late));
-      const carried = async (path: string, name?: string): Promise<unknown> => {
+      const carried = async (path: string, name?: string, hex?: string): Promise<unknown> => {
         if (window.__bridge === undefined) throw "no bridge stands behind this start window";
-        const answer = await window.__bridge(command, path, undefined, name);
+        const answer = await window.__bridge(command, path, hex, name);
         if ("refused" in answer) throw answer.refused;
         if ("error" in answer) throw answer.error;
         return answer.ok;
@@ -201,6 +229,25 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
         return carried(chosen.folder);
       }
       const opened: Opening = { outcome: "opened", label: "project-1", said: null };
+      switch (command) {
+        case "choose_zip": {
+          const chosen = held.zipChosen ?? null;
+          if (chosen === null || window.__bridge === undefined) return null;
+          // The file as it crosses in the app: its bytes, as they are.
+          return bytesOf((await carried(chosen)) as string).buffer;
+        }
+        case "zip_begin":
+          return carried(String(args["place"]));
+        case "zip_file":
+          return carried(file?.path ?? "", undefined, file?.hex);
+        case "zip_folder":
+          return carried(String(args["path"]));
+        case "zip_finish": {
+          const made = (await carried("", String(args["zip"]))) as { folder: string };
+          held.made.push(made.folder);
+          return opened;
+        }
+      }
       const name = String(args["name"]);
       if (window.__bridge === undefined) {
         const scripted = held.makings?.[name] ?? opened;
@@ -211,7 +258,15 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       held.made.push(made.folder);
       return opened;
     };
-    const STARTING = ["choose_place", "new_project"];
+    const STARTING = [
+      "choose_place",
+      "new_project",
+      "choose_zip",
+      "zip_begin",
+      "zip_file",
+      "zip_folder",
+      "zip_finish",
+    ];
     const FILES = [
       "files_list",
       "files_kind",
@@ -229,7 +284,7 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       options?: { headers?: Record<string, string> },
     ): Promise<unknown> => {
       if (FILES.includes(command)) return files(command, args, options);
-      if (STARTING.includes(command)) return starting(command, args);
+      if (STARTING.includes(command)) return starting(command, args, options);
       held.asked.push({ command, args });
       if (held.fails?.includes(command)) {
         return Promise.reject(`the core could not answer ${command}`);

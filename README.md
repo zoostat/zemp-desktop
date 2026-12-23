@@ -21,7 +21,7 @@ after it are for the Mac; Windows and Linux follow in a later version.
 | `docs/spec/` | The specification, copied from the Zeff repository. The plan of this app is decision #443 of `zeff_open_decisions.md`, until section 15 of `zemp_specification.md` gains its rows |
 | `lite/` | Zemp Lite, the base, at the exact commit named in `base.json`. It is never edited here |
 | `src/` | The app's page: the start window and a project's window, drawn with Zemp Lite's own parts |
-| `src-tauri/` | The app's core, in Rust: the windows, each project's lock, a project's files held inside its folder, what is typed in a window kept until it is on the disk and never written over another program's change, a new project made as `zeff new` makes one, the Mac's menu bar, and the answers to the page. `src-tauri/bridge/` is a small program of the tests, in no app |
+| `src-tauri/` | The app's core, in Rust: the windows, each project's lock, a project's files held inside its folder, what is typed in a window kept until it is on the disk and never written over another program's change, a new project made as `zeff new` makes one, a zip made a folder that is whole or not there, the Mac's menu bar, and the answers to the page. `src-tauri/bridge/` is a small program of the tests, in no app |
 | `tests/` | The tests of the page in two browsers, over a real folder, and what is kept to hold them to: what `zeff new` makes, what it says of a name, and how a size is written |
 | `tools/` | The checks of this repository |
 

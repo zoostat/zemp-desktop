@@ -81,7 +81,7 @@ const page = {
 const startWindow = (listed, open = "No project open") => ({
   ...page,
   heading: "Your projects",
-  buttons: listed ? ["New project", "Open folder", "wages-panel"] : ["New project", "Open folder"],
+  buttons: ["New project", "Open folder", "Open a zip", ...(listed ? ["wages-panel"] : [])],
   making: null,
   columns: listed ? ["Project", "Folder", "Engine", "Opened"] : [],
   rows: listed ? [["wages-panel", "~/Documents/Zeff/wages", "Zeff 0.10.0", "today, 9:05"]] : [],
@@ -354,7 +354,7 @@ test("a start window that lists what it should not, or not what it should, is to
     facts,
   );
   assert.deepEqual(unlisted, [
-    'the start window, come back: what can be pressed is ["New project","Open folder"], not ["New project","Open folder","wages-panel"]',
+    'the start window, come back: what can be pressed is ["New project","Open folder","Open a zip"], not ["New project","Open folder","Open a zip","wages-panel"]',
     'the start window, come back: the list of projects is [], not [["wages-panel","~/Documents/Zeff/wages","Zeff 0.10.0"]]',
     'the start window, come back: the columns is [], not ["Project","Folder","Engine","Opened"]',
     "the start window, come back: the project was opened nothing, not today at a time",
@@ -982,7 +982,14 @@ const REFUSED =
 /** The start window with the form of a new project open in it. */
 const formWindow = (making, listed, open) => ({
   ...startWindow(listed, open),
-  buttons: ["Choose place", "Create", "Cancel", "Open folder", ...(listed ? ["wages-panel"] : [])],
+  buttons: [
+    "Choose place",
+    "Create",
+    "Cancel",
+    "Open folder",
+    "Open a zip",
+    ...(listed ? ["wages-panel"] : []),
+  ],
   rows: listed
     ? [["wages-panel", "~/Documents/Zeff/wages-panel", "Zeff 0.10.0", "today, 9:05"]]
     : [],
@@ -1074,9 +1081,9 @@ test("a form that does not open, or says another place, is told so", () => {
   );
   assert.match(
     makingFault((report) => {
-      report.form.buttons = ["New project", "Open folder"];
+      report.form.buttons = ["New project", "Open folder", "Open a zip"];
     }),
-    /^the form of a new project: what can be pressed is \["New project","Open folder"\], not \["Choose place","Create","Cancel","Open folder"\]$/,
+    /^the form of a new project: what can be pressed is \["New project","Open folder","Open a zip"\], not \["Choose place","Create","Cancel","Open folder","Open a zip"\]$/,
   );
   // The start window as the app shows it at first has no form open.
   assert.match(

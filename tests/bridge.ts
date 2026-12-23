@@ -283,7 +283,7 @@ export class Home {
   }
 
   /** Write a file of the reader's own folder, as another program would. */
-  put(inside: string, content: string): void {
+  put(inside: string, content: string | Uint8Array): void {
     fs.mkdirSync(path.dirname(this.at(inside)), { recursive: true });
     fs.writeFileSync(this.at(inside), content);
   }

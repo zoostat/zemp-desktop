@@ -114,6 +114,9 @@ pub enum Refused {
     EnginesOwn { path: String },
     /// Under a name the app keeps for a file while it is being written.
     AppsOwn { path: String },
+    /// Something lies at the path already, where a file was to be put that is not there yet
+    /// (`put`).
+    Taken { path: String },
     /// The system refused; its own words are given.
     Io {
         deed: Deed,
@@ -139,6 +142,7 @@ impl Refused {
             Refused::TooLarge { .. } => "too-large",
             Refused::EnginesOwn { .. } => "engines-own",
             Refused::AppsOwn { .. } => "apps-own",
+            Refused::Taken { .. } => "taken",
             Refused::Io { .. } => "system",
         }
     }
@@ -788,6 +792,57 @@ impl Folder {
         Ok(true)
     }
 
+    /// Write a file that is not there yet, plainly: its bytes go into the file itself, with
+    /// no file beside it to take its place, and are put on the disk before this returns. It
+    /// is for a folder that is being made and that no reader sees yet (`making`): there a
+    /// file cut short is taken away with the folder. A file of a project that is open is
+    /// written by `write`. The folders above the file are made. Refused where anything lies
+    /// at the path already, which is left as it is: so of two files of a zip whose names the
+    /// disk takes for one, the second is refused, and never written over the first.
+    pub fn put(&self, path: &str, bytes: &[u8]) -> Result<(), Refused> {
+        let parts = Self::written_at(path)?;
+        let Some((last, above)) = parts.split_last() else {
+            return Err(Refused::BadPath(path.to_string()));
+        };
+        let (way, made) = self.folder_made(above, Deed::Write)?;
+        let done = self.put_in(&way, last, path, bytes);
+        if done.is_err() {
+            unmake(&made);
+        }
+        done
+    }
+
+    /// Put the file called `last` in the folder that `way` leads to; `path` is its path as
+    /// it was written.
+    fn put_in(&self, way: &Way, last: &str, path: &str, bytes: &[u8]) -> Result<(), Refused> {
+        let taken = || Refused::Taken {
+            path: path.to_string(),
+        };
+        let target = match self.find(way, last, path, Deed::Write)? {
+            Found::Nothing => way.real.join(last),
+            Found::Folder(_) | Found::File { .. } => return Err(taken()),
+            Found::Unfollowed(why) => return Err(why),
+        };
+        self.not_the_engines(&target, path, Deed::Write)?;
+        // The file is made anew and never opened: what another program put there in this
+        // instant stays, and is not written through.
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&target)
+            .map_err(|error| match error.kind() {
+                io::ErrorKind::AlreadyExists => taken(),
+                _ => io_refused(Deed::Write, path, &error),
+            })?;
+        file.write_all(bytes)
+            .and_then(|()| file.sync_all())
+            .map_err(|error| {
+                // What was made here and cut short is taken away.
+                let _ = fs::remove_file(&target);
+                io_refused(Deed::Write, path, &error)
+            })
+    }
+
     /// Make the folder at `path`, and the folders above it. One that is there stays as it is.
     pub fn make(&self, path: &str) -> Result<(), Refused> {
         let parts = parts(path)?;
@@ -1233,6 +1288,118 @@ mod tests {
         assert!(cut.is_err());
         assert_eq!(all(&place.project), before);
         assert!(place.project.join("data").is_dir());
+    }
+
+    #[test]
+    fn a_file_is_put_plainly_where_nothing_lies_and_nowhere_else() {
+        let place = place();
+        let folder = Folder::at(&place.project).unwrap();
+        let every: Vec<u8> = (0..=255).collect();
+        // A file that is not there is written, with the folders above it, and nothing is left
+        // beside it of the way it was written.
+        let before = all(&place.project);
+        folder.put("output/tables/every.bin", &every).unwrap();
+        folder.put("notes.md", b"").unwrap();
+        assert_eq!(
+            fs::read(place.project.join("output/tables/every.bin")).unwrap(),
+            every
+        );
+        assert_eq!(fs::read(place.project.join("notes.md")).unwrap(), b"");
+        let mut wanted = before.clone();
+        wanted.extend([
+            "notes.md".to_string(),
+            "output/tables/every.bin".to_string(),
+        ]);
+        wanted.sort();
+        let mut now = all(&place.project);
+        now.sort();
+        assert_eq!(now, wanted);
+
+        // What lies at the path already is left as it is: a file, and a folder.
+        let before = all(&place.project);
+        let taken = |path: &str| {
+            Err(Refused::Taken {
+                path: path.to_string(),
+            })
+        };
+        assert_eq!(
+            folder.put("scripts/main.zeff", b"let a = 2\n"),
+            taken("scripts/main.zeff")
+        );
+        assert_eq!(
+            fs::read_to_string(place.project.join("scripts/main.zeff")).unwrap(),
+            "let a = 1\n"
+        );
+        assert_eq!(folder.put("scripts", b"x"), taken("scripts"));
+        // A path that is never written is refused as a writing refuses it, and a file on
+        // the way is not written through.
+        assert_eq!(
+            folder.put(".zeff/cache/x", b"x"),
+            Err(Refused::EnginesOwn {
+                path: ".zeff/cache/x".to_string()
+            })
+        );
+        assert_eq!(
+            folder.put(".ZEFF/cache/x", b"x"),
+            Err(Refused::EnginesOwn {
+                path: ".ZEFF/cache/x".to_string()
+            })
+        );
+        assert_eq!(
+            folder.put("data/.x.csv.zemp-saving", b"x"),
+            Err(Refused::AppsOwn {
+                path: "data/.x.csv.zemp-saving".to_string()
+            })
+        );
+        for bad in ["", "../out.txt", "a//b", "a/./b", "a\\b", "a/\0"] {
+            assert_eq!(
+                folder.put(bad, b"x"),
+                Err(Refused::BadPath(bad.to_string())),
+                "{bad:?}"
+            );
+        }
+        assert_eq!(
+            folder.put("scripts/main.zeff/inside.txt", b"x"),
+            Err(Refused::FileInTheWay {
+                path: "scripts/main.zeff".to_string()
+            })
+        );
+        // And none of the folders made for a file that was then refused is left.
+        let long = "n".repeat(LONGEST_NAME + 1);
+        assert!(matches!(
+            folder.put(&format!("new/deeper/{long}"), b"x"),
+            Err(Refused::Io { .. })
+        ));
+        assert_eq!(all(&place.project), before);
+    }
+
+    #[test]
+    fn a_file_is_not_put_through_a_link_out_of_the_folder() {
+        let place = place();
+        let outside = place.project.parent().unwrap().join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        std::os::unix::fs::symlink(&outside, place.project.join("out")).unwrap();
+        std::os::unix::fs::symlink(outside.join("file.txt"), place.project.join("link.txt"))
+            .unwrap();
+        let folder = Folder::at(&place.project).unwrap();
+        assert!(matches!(
+            folder.put("out/new.txt", b"x"),
+            Err(Refused::LinkOut { .. })
+        ));
+        assert!(folder.put("link.txt", b"x").is_err());
+        assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
+
+        // Nor through a link inside the folder that leads into the engine's own.
+        let caches = place.project.join(".zeff").join("cache");
+        fs::create_dir_all(&caches).unwrap();
+        std::os::unix::fs::symlink(&caches, place.project.join("shortcut")).unwrap();
+        assert_eq!(
+            folder.put("shortcut/x.bin", b"x"),
+            Err(Refused::EnginesOwn {
+                path: "shortcut/x.bin".to_string()
+            })
+        );
+        assert_eq!(fs::read_dir(&caches).unwrap().count(), 0);
     }
 
     #[test]

@@ -1,4 +1,4 @@
-//! The system's own dialogs: the choice of a folder, and a message.
+//! The system's own dialogs: the choice of a folder, the choice of a file, and a message.
 //!
 //! Each is the Mac's own sheet, on the window that asked. A dialog is made on the main thread,
 //! as the system requires, and waited for off it, so that the windows stay alive meanwhile.
@@ -59,6 +59,38 @@ pub async fn choose_folder(
             dialog = dialog.set_parent(window);
         }
         dialog.pick_folder()
+    })
+    .await
+    .flatten()
+    .map(|chosen| chosen.path().to_path_buf())
+}
+
+/// What a choice of a file is for.
+#[derive(Debug, Clone, Copy)]
+pub struct Kind {
+    /// What the system's dialog is called.
+    pub title: &'static str,
+    /// What the files that may be chosen are called.
+    pub called: &'static str,
+    /// How their names end, without the dot.
+    pub endings: &'static [&'static str],
+}
+
+/// Ask the reader for a file of a kind. `None` if none was chosen. The dialog begins where
+/// the system last left one: a file to be opened lies where the reader put it.
+pub async fn choose_file(
+    app: &AppHandle,
+    on: Option<WebviewWindow>,
+    kind: Kind,
+) -> Option<PathBuf> {
+    asked(app, move || {
+        let mut dialog = rfd::AsyncFileDialog::new()
+            .set_title(kind.title)
+            .add_filter(kind.called, kind.endings);
+        if let Some(window) = &on {
+            dialog = dialog.set_parent(window);
+        }
+        dialog.pick_file()
     })
     .await
     .flatten()

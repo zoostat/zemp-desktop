@@ -804,3 +804,97 @@ every choice here is this app's. Each is one the owner may overrule.
   file first, and a file that has grown beyond 250 MB cannot be read; the window then says so and
   keeps the text. (5) A change made outside to a file that is not shown, and in which nothing typed
   waits, is seen when the file is next chosen.
+
+## 23 December 2026: step 4e split in two
+
+**Choice.** **Open a zip** is two steps in the checklist: **4e**, the zip opened from the start window,
+and **4f**, its item in the File menu and the app's check of itself opening one. Step 4 is six parts in
+all, and the release 39 steps.
+
+**Reason.** The same rule: a step is small enough to finish and commit in one session. 4e is the whole
+of what a reader does: the core's reading of the file and its making of the folder, five commands, the
+bridge of the tests, Zemp Lite's reader in the page, the form, and the tests in two browsers over a real
+folder. It leaves the app whole: a reader opens a zip from the start window. 4f adds the second way in
+and the proof through the Mac's own window. Nothing of the step is dropped or moved to another release.
+
+## 23 December 2026: step 4e, Open a zip
+
+The specification says that a zip from Zemp Lite is opened as a new folder (sections 4 and 10; #443)
+and no more, so every choice here is this app's. Each is one the owner may overrule.
+
+- **The zip is read in the page, by Zemp Lite's own reader** (`readZip` and `projectOf`), and proved
+  before anything is written. The core never looks inside a zip. *Reason:* the checklist asks for
+  Lite's reader; one reader then decides for both editions what a project's zip is; and the core
+  needs no zip library, so no dependency is added.
+- **The file is chosen in the Mac's own dialog, which the core shows,** and crosses to the page in one
+  message: its name, the most a zip may hold here, and its bytes as they are. *Reason:* the page asks
+  the system for nothing itself, as everywhere else; and the app's check of itself can be handed its
+  own zip by the same road (step 4f).
+- **A zip that is proved opens a form; nothing is written until Open.** The form says what the zip is
+  called, how many files it holds and their size, and where its folder will lie, with **Choose
+  place**, **Open** and **Cancel**. *Reason:* "unless the reader chooses another place" needs a
+  moment in which to choose; and a reader sees what is about to be written before it is.
+- **The folder is called what the project is called in its `zeff.toml`;** where the project has no
+  name, what the zip is called, without its `.zip`; and `project` where neither gives one. The name
+  is made one part of a path by Zemp Lite's own rule for the name of an exported zip, and cut at 200
+  bytes. *Reason:* it is the engine's own habit (`zeff new wages` makes a folder `wages`) and Lite's
+  (a zip opened there is a project called by its `zeff.toml`); a project exported from Lite lies
+  here in a folder called as its zip was.
+- **Where a folder of the name is there, a number follows it:** `wages 2`, `wages 3`, the first that is
+  free, up to 9,999. A folder, a file or a link of the name all count as taken, and none is ever
+  changed. *Reason:* the checklist's own words; the Finder and Lite number the same way.
+- **The project's `zeff.toml` is the zip's own, to the byte,** whatever its folder is called. Lite
+  writes the new name into the file when it has to change a name; here it is not. *Reason:* in Lite
+  two projects of one name could not be told apart, and here their folders tell them apart in the
+  list; and a zip, a replication package above all, is not changed by being opened.
+- **The most a zip may hold here:** the zip itself 250 MB, its files 1 GB together and 250 MB each,
+  and 65,534 files and folders. *Reason:* the proved files are held in the page's memory together,
+  and a file crosses to the core in one message; 250 MB is what a window is given of one file
+  already. A larger zip is unzipped in the Finder and opened with **Open folder**, and the sentence
+  that refuses it says so. The core counts the same limits again. *The owner may overrule the
+  figures.*
+- **The core takes the proved files one by one,** through five commands of the start window alone
+  (`choose_zip`, `zip_begin`, `zip_file`, `zip_folder`, `zip_finish`), into one folder that is being
+  made. *Reason:* one message of a whole project could be 1 GB. The page may ask the core for
+  twenty-two commands now.
+- **The whole project is made, or none of it.** The folder is built beside its place, under a name
+  no reader sees, and given its name in one step when the last file is in it. At the first thing
+  the core refuses, the core gives the folder up and takes away what was built; the page need not
+  ask. A project given no `zeff.toml` at its top is not named.
+- **Each file is on the disk before the folder is named.** *Reason:* a folder that has its name is
+  whole, through a power cut too. It costs about 3 thousandths of a second a file on this Mac
+  (measured: 2.7), so a project of a thousand files takes about three seconds.
+- **A file is never put over one that is there.** Two files of a zip whose names the disk takes for
+  one (they differ in their capitals, or in how an accented letter is written) would otherwise leave
+  one file holding the second's bytes, without a word. The zip is refused whole: "Nothing was made
+  from the zip: it holds `notes/été.md` twice, or under two names that this disk takes for one."
+  The refusal has a short name of its own, `taken`. Lite's reader refuses names that differ only
+  in capitals itself; the core's guard is for what the reader cannot know of this disk.
+- **What the app never writes in a project is left out, not refused:** the engine's own folder at
+  the project's top, in any spelling the disk takes for `.zeff`, and a file under a name the app
+  gives a file while it is being saved. Lite's reader leaves out `.zemp`, `.zeff`, `__MACOSX` and
+  `.DS_Store` before that.
+- **Nothing is written outside the folder being made.** Lite's reader refuses a zip that names a path
+  outside its folder, a path from the disk's top, or a backslash; and the core holds every path
+  inside the folder again, by the rule that holds a window's writing inside its project.
+- **A link in a zip is not made a link.** Lite's reader gives it as a small file that holds the
+  link's words. *Reason:* no link from a zip can then lead anywhere.
+- **The place is the usual one, or one the reader chose in this run of the app,** as for a new
+  project, and never inside another project. The place chosen goes with the form.
+- **Zemp Lite's sentences are said as they are, with two changes:** where the reader names "Zemp
+  Lite" the app's own name is said, and "the most a project here may hold" becomes "the most Zemp
+  Desktop opens from a zip", with the way out after it. *Reason:* the first is the reader's own
+  edition, and the second is true of a browser and not of a folder on a disk. The tests hold both,
+  so a later Lite that words them otherwise fails here. It is noted for the Lite session
+  (`docs/releases/0.1-built.md`, part 2).
+- **The two forms share the column, one at a time,** and a second file is not asked for while one is
+  being chosen or a folder made.
+
+Known limits, recorded and not mended here:
+
+- A folder left half built by a crash or a power cut stays in the place under its hidden name
+  (`.zemp-making-…`), as one of **New project** does: the app cannot tell whose it is.
+- The app's own five commands are the core's code and the bridge's twin of it, tested there; the app
+  as built first runs them at step 4f, where its check opens a zip through the real window.
+- One file of 250 MB in one message has not yet crossed the real window. It is tried at step 4f.
+- The Mac's own dialog for the file was not seen on the screen.

@@ -74,7 +74,11 @@ for (const theme of ["light", "dark"] as const) {
       await standIn(page, { window: START, recents: [] });
       await page.goto("/");
       const start = page.getByRole("region", { name: "Start" });
-      await expect(start.getByRole("button")).toHaveText(["New project", "Open folder"]);
+      await expect(start.getByRole("button")).toHaveText([
+        "New project",
+        "Open folder",
+        "Open a zip",
+      ]);
       await begin(page);
 
       // The form takes the button's place; **Open folder** stays under it.
@@ -83,6 +87,7 @@ for (const theme of ["light", "dark"] as const) {
         "Create",
         "Cancel",
         "Open folder",
+        "Open a zip",
       ]);
       await expect(form(page).locator("label")).toHaveText("The name of the new project");
       await expect(form(page).locator(".place")).toHaveText("In ~/Documents/Zeff");
@@ -407,7 +412,7 @@ test.describe("the form of a new project", () => {
     const drawn = async (): Promise<Record<string, unknown>[]> =>
       (await askedFor(page, "check_drawn")).map((args) => args["drawn"] as Record<string, unknown>);
     expect((await drawn())[0]).toMatchObject({
-      buttons: ["New project", "Open folder"],
+      buttons: ["New project", "Open folder", "Open a zip"],
       making: null,
     });
     // The app asks: the name is typed as keys would type it, and Create pressed.
@@ -420,7 +425,7 @@ test.describe("the form of a new project", () => {
       .poll(async () => (await drawn()).at(-1)?.["making"])
       .toEqual({ name: "wages-panel", place: "~/Documents/Zeff", refused: EXISTS.said });
     expect((await drawn()).at(-1)).toMatchObject({
-      buttons: ["Choose place", "Create", "Cancel", "Open folder"],
+      buttons: ["Choose place", "Create", "Cancel", "Open folder", "Open a zip"],
       status: ["No project open", ...RUNNING],
     });
   });
