@@ -98,97 +98,84 @@ folder under **Choose place**.
 
 ## 23 December 2026: step 4d, changes outside noticed
 
-**Done.** A project is a folder, and other programs write in it too. A project's window now looks at its
-folder when it is come back to, every 3 seconds while it can be seen, and before any file is written. A
-file that another program has changed is shown anew, with the reader's place kept, and Undo takes that
-change back as one step. What was typed is never written over another program's change: the core
-compares what the window last saw of the file with the file itself, byte for byte, before it writes and
-once more as the new file is about to take its name. Where both have happened, the text stays as typed
-and the window asks under the bar of the file: **Keep what was typed** or **Show the changed file**; for
-a file that was removed, **Keep what was typed** or **Leave it removed**. The app's check of itself
-writes a line in the script as another program would, and the window shows it of its own accord.
+A project's window looks at its folder when it is come back to, every 3 seconds while it can be seen,
+and before any file is written. A file another program has changed is shown anew, and what was typed is
+never written over another program's change: the window asks which to keep. Green on commit 79cfae8.
+Taken as recommended, and each can be overruled: the 3 seconds; that a changed file is shown anew
+without a word where nothing typed waits; the words of the question; that it stands under the bar of
+the file, and that Return presses neither answer. Three limits to know (`docs/decisions.md`): **Leave
+it removed** gives up what was typed for good; where a file is changed above and below the reader's
+place at once, the place moves to the start of the change; and a change made in the instant the core
+gives the new file its name is not seen. A paragraph for section 4 of the Zemp Specification is worded
+in `docs/releases/0.1-built.md`, part 1.7.
 
-The question was looked at in the Mac's web engine, light and dark, wide and narrow, for a file changed
-and a file removed.
+## 23 December 2026: steps 4e and 4f, Open a zip
 
-**Green.** The routine here (110 tests of the tools, 72 unit tests, 165 tests of the core and 10 of the
-bridge, 164 browser tests in WebKit and Chromium, the app's own check in four starts), and GitHub's
-check on commit 79cfae8 (`words`, and `routine` on a Mac in 9 minutes 24 seconds). Twenty-seven faults put in on
-purpose, in the page, the core and the app as built, were each caught.
+**Open a zip** is the third control of the start window and an item of the File menu
+(Shift-Command-O). A zip exported from Zemp Lite, or a project's folder zipped on the Mac, is proved by
+Lite's own reader before anything is written and made a new folder, whole or not at all, called by the
+project's name with a number where that name is taken. The app's check of itself opens one through the
+real window. Green on commits d0255cd and 0fdf34e. Taken as recommended, and each can be overruled: the
+most a zip may hold (250 MB; its files 1 GB together and 250 MB each), which could be lowered, since one
+file of 240 MB took about 3.6 GB of memory for the seconds it lasted; the folder's name; the form's
+words; Shift-Command-O. To know: a link inside a zip is made a plain file; the Mac's own dialog for the
+file was not seen on the screen; #448, **Create data**, is for Desktop 0.2 and no part of 0.1; and a
+menu closed by the click that opened it, seen in the mockup, is to be watched for at step 7. A
+paragraph for the specification is in `0.1-built.md`, part 1.8.
 
-**For the owner to decide.** Nothing is waiting. Taken as recommended, and each can be overruled: the 3
-seconds; that a changed file is shown anew without a word where nothing typed waits; the words of the
-question and of its answers; that the question stands under the bar and not on a sheet, and that Return
-presses neither answer. Three limits to know (`docs/decisions.md`): **Leave it removed** gives up what
-was typed for good; where a file is changed above and below the reader's place at once, the place moves
-to the start of the change; and a change made in the instant the core gives the new file its name, a
-small part of a thousandth of a second, is not seen. A paragraph on all this for section 4 of the Zemp
-Specification is worded in `docs/releases/0.1-built.md`, part 1.7, for the Zeff session.
+## 24 December 2026: step 5a, the engine program
 
-**Next.** Step 4e, `[engine]` (model 1 · high): **Open a zip**.
+**Done.** The engine is a program of its own, `zemp-engine`: Zemp Lite's engine host, the one a browser
+runs, linked natively and unchanged on Zeff 0.10.0, and built from the very crates, with the very
+options, by the very compiler. It answers every message of Lite's worker, so Lite's own engine class
+stands above it unchanged. Started on a project's folder it reads the folder itself, so a data file
+never passes through a window: before each run and each check it reads what has changed and forgets
+what is gone, and after a run it writes into the folder what the run wrote, each file whole. A run may
+use three quarters of the computer's memory (12 GB on a Mac of 16 GB; a browser's tab has 3.5 GB at
+most).
 
-## 23 December 2026: step 4e, Open a zip
+**Every sample is identical:** the example, the kept scripts, the Scratch project, the paper's table
+and figure, 30 figures, and a figure and a graph each saved as SVG, PDF and PNG are, through the
+program, byte for byte what Zemp Lite keeps and the released command line printed and wrote. Zemp Lite's own 29 tests of its
+worker's messages pass against the program as Lite wrote them.
 
-**Done.** **Open a zip** is the third control of the start window. It asks for the file in the Mac's own
-dialog and proves it with Zemp Lite's own reader before anything is written: a zip exported from Lite,
-or a project's folder zipped on the Mac, is taken, and a zip that is damaged, holds no project or would
-write outside its folder is refused in a sentence. A zip that is proved opens a form: what it is called,
-how many files it holds, where its folder will lie, **Choose place**, **Open** and **Cancel**. The core
-then makes the folder: built beside its place, every file on the disk, and given its name in one step.
-The folder is called what the project is called in its `zeff.toml`, with a number after the name where a
-folder of that name is there (`wages 2`); a folder that is there is never changed, the project's file is
-the zip's own to the byte, and the whole project is made or none of it.
+The step was more than one session finishes and is two now: 5a, this, proved without the app; and 5b,
+the app starting the program for each window, where a script is first run from the window. Progress,
+Cancel and Stop is 5c and the identity checks 5d; the release is 40 steps.
 
-The step was more than one session finishes and is two now: 4e, this, and 4f, **Open a zip** in the File
-menu and in the app's check of itself. Step 4 is six parts, and the release 39 steps.
+One thing was found: the engine knows a folder only by a file in it, so a folder made empty in the
+Finder would have been refused as not there. The program now tells the engine of folders too.
 
-The control, a refusal under it, the form and a refusal under the form were looked at in the Mac's web
-engine, light and dark.
+**Green.** The routine here (135 tests of the tools, 144 unit tests, Lite's 29 tests of the messages, 23
+tests of the engine program, 182 of the core and 12 of the bridge, 200 browser tests in WebKit and
+Chromium, the app's own check in five starts), and GitHub's check on commit 07406d7 (`words`, and `routine` on a Mac in 24 minutes 20 seconds, the
+first time the engine program was built there; a later run begins from the build kept).
+Nineteen faults put in on purpose, in the program, the page's carrier and the program's manifest, were
+each caught.
 
-**Green.** The routine here (110 tests of the tools, 86 unit tests, 181 tests of the core and 12 of the
-bridge, 190 browser tests in WebKit and Chromium, the app's own check in four starts), and GitHub's
-check on commit d0255cd (`words`, and `routine` on a Mac in 10 minutes 29 seconds). Thirty-one faults put in on
-purpose, in the core, the bridge and the page, were each caught, five of them only once the tests had
-been sharpened.
+**Not yet ticked.** The owner's rule of 24 December 2026 on ultracode (the standing instructions) came
+while the step was under way. By it this step wants a review after its one writer, before it is called
+done: the program writes into the reader's own folder (the rule's fourth use), and "every fault was
+caught" is a claim a refuter should try (its sixth). Only the owner switches ultracode on. So the step
+is built, green and pushed, and its tick waits for his word: with "ultracode" the review is run and
+what it finds is mended first; with a no, the step is ticked as it stands.
 
-**For the owner to decide.** Nothing is waiting. Taken as recommended, and each can be overruled: the
-most a zip may hold here (the zip 250 MB, its files 1 GB together and 250 MB each; a larger one is
-unzipped in the Finder and opened with **Open folder**, and the sentence says so); that the folder is
-called by the project's own name, numbered where the name is taken, and the project's file left as it
-is; the form's words; that Zemp Lite's sentences are shown with this app's name in them. Three to know:
-a link inside a zip is made a plain file, never a link; the Mac's own dialog for the file was not seen
-on the screen; and the app as built first runs its five new commands at step 4f, where one file of the
-largest size is also tried through the real window. A paragraph for section 4 of the Zemp Specification
-is worded in `docs/releases/0.1-built.md`, part 1.8, for the Zeff session, and two notes for the Lite
-session in its part 2.
+**For the owner to decide.** Whether step 5a is reviewed with ultracode. Taken as recommended, and each
+can be overruled: that a run may use three quarters of the computer's memory, and that a project's files are held in memory up
+to a quarter of that, smallest first, a larger file being left out and said so; that the budget is
+given to the engine as one line in its own copy of `zeff.toml` and never written to the file; that a
+name is exact as the disk writes it, capitals and all, as on every other computer. Known limits
+(`docs/decisions.md`): a project's files are in memory while it is open, in each of a window's two
+engine programs; `today()` and `now()` have no clock yet, as in the browser. For the other sessions
+(`docs/releases/0.1-built.md`): an entry on the memory share for the register (part 1.9), and two more
+things to ask of Zemp Lite (part 2, points 9 and 10). To know: the Zeff session sent word that the menu
+item **Table 1** is renamed **Descriptive** (#352 amended); `docs/design/` takes the new name at the
+step that builds that table, which needs Zeff 0.12.0, so nothing is due at 0.1. And one slip of mine:
+I undid a one-line change of my own in `tsconfig.json` with a Git command that discards changes, which
+the standing rules keep for the owner's yes; nothing else was lost by it, and it will not be done
+again.
 
-**Next.** Step 4f, `[engine]` (model 1 · high): **Open a zip** in the menu and in the app's check.
-
-## 23 December 2026: step 4f, Open a zip in the menu and in the app's check
-
-**Done.** **Open a zip** is in the File menu, after **Open folder**, under Shift-Command-O: it shows the
-start window and asks for the file there. The app's check of itself has a fifth start: a project's
-folder is zipped by the Mac's own tool, with what a folder on a Mac gathers in it; the app chooses
-**Open a zip** from its own menu bar, its window proves the zip, shows the form and has the folder made,
-and the same zip is opened a second time into a folder with a number after its name. Each folder is held
-to the zip by the digest of every file. The check now chooses its items from the menu bar as it is in
-place, **New project** too, so an item that led nowhere would fail it. Step 4 is finished, all six parts.
-
-One file of 240 MB was carried through the real window by hand: opened twice in 8.3 seconds and the same
-to the byte, at a cost of about 3.6 GB of memory in the window's process, and 1.3 GB in the app's, for
-those seconds.
-
-**Green.** The routine here (116 tests of the tools, 86 unit tests, 182 tests of the core and 12 of the
-bridge, 200 browser tests in WebKit and Chromium, the app's own check in five starts), and GitHub's
-check on commit 0fdf34e (`words`, and `routine` on a Mac in 10 minutes 11 seconds). Thirty-two faults put in on
-purpose, in the page, the core, the checking tool and the app as built, were each caught, one of them
-only once a test had been sharpened.
-
-**For the owner to decide.** Nothing is waiting. Taken as recommended, and each can be overruled:
-Shift-Command-O for **Open a zip**; and, in the light of the memory a very large zip takes, the most a
-zip may hold (250 MB), which can be lowered, or large files carried in pieces at a later step. To know:
-the Zeff session sent word that #448, **Create data**, is recorded for Desktop 0.2 and is no part of 0.1;
-and that in the 0.1 mockup a menu opened by a click was closed by the same click, which is to be watched
-for at the step that builds the window's menus (step 7).
-
-**Next.** Step 5a, `[engine]` (model 1 · xhigh): the engine in a process of its own.
+**Next.** Step 5a's review and its tick, `[engine]` (model 1 · xhigh · review); then step 5b,
+`[engine]` (model 1 · high): the engine in the window. From 24 December 2026 the owner sets the model
+and the effort himself: a session goes on through steps that share them, and stops and asks where the
+next step needs another.
