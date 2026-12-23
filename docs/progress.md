@@ -75,3 +75,41 @@ seconds).
 **For the owner to decide.** Nothing.
 
 **Next.** Step 3, `[engine]` (model 1 · high): the window on the Mac.
+
+## 23 December 2026: step 3, the window on the Mac
+
+**Done.** Zemp Desktop is an app for the Mac: Tauri 2 on the Mac's own web view. A start window lists the
+projects opened last and has **Open folder**. Each project opens in a window of its own, the first in the
+middle of what the screen has free and each later one a step down and to the right; opening a project
+closes the start window, and closing the last project's window brings it back. A project is held by a
+lock in its `.zeff/` folder, written as Zeff 0.11.0 writes its own, so that two programs never open one
+project. A folder that is no project, a project open elsewhere, a lock left by another computer and a
+folder that has gone are each said in a sheet, with at most one thing to do about it. The Mac's menu bar
+has Zemp Desktop, File, Edit and Window. The page asks the core through five commands and reaches nothing
+else; what the core decides is a crate with no window in it, so that it is tested without one. The routine
+gained the Rust's format, lint and tests, `check:core` (the licence of everything linked, what the page
+may ask and load), the build of the app, and the app checking itself in three real starts.
+
+The app was opened and looked at on this Mac, with a settings folder of its own, so that the owner's was
+never made. Five things found by looking were mended: the Window menu's list of windows, British spelling
+in the Mac's own items, the version in the About panel, the count of open projects at the foot of the
+start window, and a second window laid exactly over the first.
+
+Two things met and recorded (`docs/releases/0.1-built.md`, 1.4). Five crates under the MPL-2.0 come with
+Tauri: four are tools of the build and are not linked, and the fifth is replaced by an empty stand-in,
+since nothing of it is used on a Mac; a question for #172 is worded for the Zeff session. And `serde`
+1.0.229, which the lock files of Zeff and of Zemp Lite name, has been withdrawn by its authors.
+
+**Green.** The routine here (76 tests of the tools, 9 unit tests, 69 tests of the core, 54 browser tests
+in WebKit and Chromium, the app's own check in three starts), and GitHub's check on commit d38b645
+(`words`, and `routine` on a Mac in 7 minutes 7 seconds, the app built and checking itself there).
+
+**For the owner to decide.** Nothing is waiting. Taken as recommended, and each can be overruled: the one
+thing a refusal may offer (**Clear the lock**, **Remove from the list**); **Start window** in the File and
+Window menus, as the drawing has it; that the start window goes when a project opens, and counts the open
+projects at its foot; where the windows are placed; what a project's window shows until step 4; and the
+stand-in for the crate under the MPL-2.0. Two to know: while the routine runs, the app's windows show on
+the screen for a second or two; and the Mac's own Writing Tools button appears beside text selected in the
+editor, left as the Mac offers it.
+
+**Next.** Step 4, `[engine]` (model 1 · high): projects as folders on disk.
