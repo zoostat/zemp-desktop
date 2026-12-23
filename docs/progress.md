@@ -113,3 +113,35 @@ the screen for a second or two; and the Mac's own Writing Tools button appears b
 editor, left as the Mac offers it.
 
 **Next.** Step 4, `[engine]` (model 1 · high): projects as folders on disk.
+
+## 23 December 2026: step 4a, a project's folder on disk
+
+**Done.** Step 4 was more than one session finishes, and is four parts now: 4a, the folder on disk; 4b,
+files edited and saved; 4c, **New project** and **Open a zip**; 4d, changes outside noticed. The release
+has 37 steps. This is 4a. The app's core answers Zemp Lite's six actions on a project's files over the
+real folder, and holds each inside it: no path leaves the folder, a link that leads out is refused in a
+sentence that says where it leads, a file is written whole or not at all, and nothing of the engine's
+own folder is changed from a window. A project's window now lists the project's files and shows the one
+chosen in Lite's editor, to be read: a script in Zeff's colours, and a sentence where a file cannot be
+shown. The browser tests work on a real project in a temporary folder, through a small program built
+from the core's own code and used by the tests alone. What `zeff new` makes is kept as the real command
+line of Zeff 0.10.0 made it, and the app's check of itself opens such a project and does a window's work
+on its files through the real window.
+
+The page was looked at in the Mac's web engine over a real project, light and dark. One thing was found
+and mended: the heading of the list of files went out of view over a long list.
+
+**Green.** The routine here (92 tests of the tools, 31 unit tests, 108 tests of the core and 3 of the
+bridge, 78 browser tests in WebKit and Chromium, the app's own check in three starts), and GitHub's check
+on commit 889bb7c (`words`, and `routine` on a Mac in 7 minutes 6 seconds).
+
+**For the owner to decide.** Nothing is waiting. Taken as recommended, and each can be overruled: a link
+that leads out of a project's folder is never followed; the list leaves out `.zeff`, `.zemp`, `.git` and
+`.DS_Store`; sizes are written as Lite writes them. Three limits to know, each in `docs/decisions.md`:
+a file's Finder tags are not carried over when it is written anew; removing a file is not yet the Mac's
+Trash, which is asked when the window gains that control; and a move is a copy and a removal for now.
+One more to know: a copy of the app was found open on this Mac, not started by this work, and was left
+as it was. While it is open a second start joins it, so the app's own window was not opened for the look
+at this part; it was driven by the app's check of itself.
+
+**Next.** Step 4b, `[engine]` (model 1 · high): files edited and saved.

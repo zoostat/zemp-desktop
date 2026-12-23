@@ -447,7 +447,7 @@ release, and its number is kept, as for the steps split when the release was pla
   reading the code again, and held by a test with a slow answer.
 - **The window asks again when it is come back to,** and when the core says there is news: its list,
   the folders it has open, and the file it shows. A folder that has gone is closed in the list, and a
-  file that has gone is said so. Noticing a change while the window stays in front is step 4b.
+  file that has gone is said so. Noticing a change while the window stays in front is step 4d.
 - **Six more commands, eleven in all:** `files_list`, `files_kind`, `files_read`, `files_write`,
   `files_make`, `files_remove`. A file's bytes travel as they are, not as numbers in text; the path of
   a write travels beside them in a header, written in hexadecimal because a header carries plain
@@ -484,3 +484,18 @@ release, and its number is kept, as for the steps split when the release was pla
   the core's own is to be added with the first control that moves a file.
 - **One thing found by looking, and mended.** The heading of the list of files went out of view when a
   long list was moved, while the bar of the file beside it stayed. It stays now, and a test holds it.
+
+## 23 December 2026: step 4b split in two
+
+**Choice.** The second part of step 4 is two steps in the checklist: **4b**, files edited and saved, and
+**4d**, changes outside noticed, with the question which to keep. **4c**, **New project** and **Open a
+zip**, keeps its letter and its place, so 4d follows it. Step 4 is four parts in all, and the release 37
+steps.
+
+**Reason.** The same rule as before: a step is small enough to finish and commit in one session. Read
+closely, saving is a piece of its own. So that nothing typed can be lost when a window closes or the app
+quits, what is typed is held by the app's core, which writes it, and that is work in the core, the
+bridge, the page and the app's check of itself. Noticing a change made by another program, and asking
+which text to keep, builds on it and does not hold it up. Between the two steps a file changed by another
+program while the window stays in front is written over by what is typed next, as in any editor that
+does not look; 4d ends that. Nothing of the step is dropped or moved to another release.
