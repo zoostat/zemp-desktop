@@ -1,6 +1,6 @@
 // The version of Zemp Desktop, and of the Zemp Lite it is built on (open decision #443, point
 // 4: each preview names the Lite and the Zeff it is built on). The engine's version is told by
-// the engine itself, from step 5a.
+// the engine itself, from step 5b.
 import { shown, VERSION as LITE_VERSION } from "$lite/app/version";
 
 /** The version of this build, as `package.json` has it: `0.1.0` or, before the release, `0.1.0-dev`. */

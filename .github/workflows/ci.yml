@@ -102,22 +102,38 @@ jobs:
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install
 
-      - name: Keep the core's build between runs
+      - name: Keep the core's build and the engine program's between runs
         uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             src-tauri/target
-          key: core-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src-tauri/Cargo.lock', 'rust-toolchain.toml') }}
+            engine/target
+          key: core-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src-tauri/Cargo.lock', 'engine/Cargo.lock', 'rust-toolchain.toml') }}
+          # Where a lock file has changed, the last build kept is begun from, and what has
+          # not changed is not built again.
+          restore-keys: |
+            core-${{ runner.os }}-${{ runner.arch }}-
 
       # The tests of the page work a real folder through the app's core: a small program of
       # the tests' own holds the folder with the core's code, in the app's place.
       - name: Build the bridge of the tests
         run: npm run build:bridge
 
-      - name: Unit tests, Zemp Lite's operations on a real folder among them
+      # The engine as a program of its own: Zemp Lite's host, linked natively on the engine
+      # carried, with the engine's own release profile.
+      - name: Build the engine program
+        run: npm run build:engine
+
+      - name: Engine check (the very crates of Zemp Lite's host, the engine's profile, compiler and options; permissive licences)
+        run: npm run check:engine
+
+      - name: Unit tests, Zemp Lite's operations on a real folder among them, and the engine program on the engine's samples, byte for byte
         run: npm run test:unit
+
+      - name: Zemp Lite's own tests of its worker's messages, against the engine program
+        run: npm run test:engine
 
       - name: Build
         run: npm run build
@@ -132,10 +148,10 @@ jobs:
       - name: Browser tests, in WebKit and Chromium, on real folders through the bridge
         run: npm run test:browser
 
-      - name: The Rust of the core, formatted and linted with warnings denied
+      - name: The Rust of the core and of the engine program, formatted and linted with warnings denied
         run: npm run check:rust
 
-      - name: The tests of the core
+      - name: The tests of the core and of the engine program
         run: npm run test:rust
 
       - name: Core check (permissive licences; nothing that speaks to a network; the page asks only the listed commands; the bridge answers as the app does)

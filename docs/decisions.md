@@ -87,7 +87,8 @@ of Zemp Lite fetched from GitHub; nothing in `~/dev/zemp-lite` or `~/dev/zeff` w
   for it is raised from high to xhigh, since it is a reading of figures that moved.
 - **Both kinds of Mac,** Apple silicon and Intel, in one installer, if the engine's identity checks pass
   on Intel; otherwise Apple silicon alone, and the gap goes to the register. *Reason:* no check anywhere
-  has yet compared the engine's results on an Intel Mac, so it cannot be promised before step 5c.
+  has yet compared the engine's results on an Intel Mac, so it cannot be promised before step 5d
+  (5c when this was written; step 5 was split again on 24 December 2026).
 - **Not signed at 0.1,** as #443 rules. On macOS 15 and later the first opening then needs **Open Anyway**
   in System Settings, which is more than the one click #443 expects; the release page and the README give
   the exact steps. The other way is an Apple developer account in the owner's name.
@@ -938,3 +939,159 @@ that holds one file of 240 MB that no zip makes smaller, made by the Mac's own t
   it unpacks to, and the copies made as each crosses. *Known limit.* A project from Zemp Lite is
   far smaller, and the cost falls with the size. Two remedies stand ready if it proves a burden:
   the owner may lower the most a zip may hold, and a large file may be carried in pieces.
+
+
+## 24 December 2026: step 5a split in two
+
+**Choice.** The engine in a process of its own is two steps in the checklist: **5a**, the engine
+program itself, `zemp-engine`, built and proved on its own; and **5b**, the app starting it for each
+window, with a script run and the editor's checks shown. The steps after them move one letter:
+Progress, Cancel and Stop is **5c**, and the identity checks inside the app **5d**. Step 5 is four
+parts, and the release 40 steps.
+
+**Reason.** The same rule: a step is small enough to finish and commit in one session. 5a is the whole
+of the program: Zemp Lite's host linked natively, every message of Lite's worker as a frame, the
+project's folder read from the disk and written back, the memory a run may use, and the proofs (Lite's
+own tests of the messages against the program, and the engine's samples byte for byte). It is proved
+without the app, and leaves the app as it was. 5b joins the two: the core starts and ends the
+programs, the page speaks to them through Lite's own engine class, and a reader runs a script. Nothing
+of the step is dropped or moved to another release.
+
+
+## 24 December 2026: step 5a, the engine program
+
+Each choice is one the owner may overrule.
+
+**How it is built**
+
+- **The engine program is a workspace of its own, `engine/`, beside the app's (`src-tauri/`).**
+  *Reason:* its lock file is Zemp Lite's own for the engine host (`lite/worker/Cargo.lock`), crate
+  for crate, so that the engine is built here from the very sources it is built from for the browser;
+  and its release profile is the engine's own (full optimisation across the whole program, overflow
+  checks on), which the window's program is not held to. One workspace has one lock file and one
+  profile.
+- **`check:engine` holds it there, on every run:** the 128 crates of the lock file are those of Lite's
+  host, each at the same version, from the same source, with the same checksum and dependencies, and
+  the program itself is the only one more; the engine is the commit `base.json` names; the release
+  profile is the Zeff repository's and Lite's host's; the compiler is the one the Zeff repository pins
+  (1.99.1) and is the one in use; and on each kind of Mac every crate is built with the options Lite's
+  host builds it with.
+- **The program names three dependencies and adds no crate:** Zemp Lite's host (`zemp-worker`, by its
+  path in `lite/`, Apache-2.0), the engine (`zeff-engine` 0.10.0, by the commit of its tag,
+  Apache-2.0), and `serde_json` 1.0.154 (MIT or Apache-2.0), which the engine's own language server
+  already links. 78 crates are linked on a Mac with Apple's chip and 80 on one with Intel's, every one
+  the engine's or the host's own; the check reads the licence of each at every run, and a linked crate
+  must be permissive. Fourteen more are tools of the build and are not linked, and the check holds
+  them to a permissive licence too. (The lock file names crates that no Mac builds, since it is the
+  lock file for every kind of computer; one of those, `tiny-keccak`, is under CC0-1.0 alone. It is
+  neither linked nor built here, and the check would refuse it if it ever were.)
+- **`serde_json` is taken with its usual options and no other.** *Reason:* Cargo builds a crate once
+  for a whole program, with every option anybody asked for. An option switched on here would be
+  switched on for the engine's language server too, and the engine would no longer be the engine
+  built everywhere else. One was tried and taken out for that reason.
+- **The routine builds the program before the unit tests** (`build:engine`), since those tests run
+  it; the first build takes some minutes, and a later one about a minute and a half.
+
+**How it speaks**
+
+- **A message crosses as a frame:** the length of its head, the length of its body, the head (the
+  message of Lite's worker as it is, as JSON), and the body (the bytes a message carries: a file put
+  in, a file or a frame of data read out). *Reason:* Lite's messages stay as they are, and bytes
+  cross as bytes, not as text four thirds their size.
+- **A stream of frames that ends between two frames has ended; one that ends inside a frame is
+  broken.** The program then ends with a line saying which part was cut short, and code 2.
+- **The cancel flag crosses as its value, with the number of what it belongs to.** In a browser the
+  page and the worker share four bytes of memory; two programs share none. The page keeps the
+  flag, sends its value before each run and each example of Help, and looks at it every 15
+  thousandths of a second while one is going. Each project that is opened has a flag of its own,
+  and each example another, as in a browser; a value names the project or the example it is for, so
+  that a Cancel meant for one can never stop another. The thread that reads the frames keeps the
+  value while the engine computes on a thread of its own, with the 64 MB of stack `zeff run` gives
+  it.
+- **When the app closes its end, the program answers what it was asked before, stops a run before
+  its next step, and ends.** It never ends with a file half written.
+- **A report of a failure names the machine as `zeff report-bug` does** (`aarch64 macos`), where
+  Lite's worker says `wasm32 browser`. It is the one line of Lite's tests of the messages that is
+  changed when they are run against the program.
+
+**The project's folder**
+
+- **The program reads the folder itself, and a data file never crosses to the window.** It is
+  started on the folder; when the project is opened, and before a script is run or checked (and
+  before the other questions that read the project's code: what a script depends on, the language's
+  answers, Help of the project's own functions, the variables, a report), it looks at the folder and
+  reads again every file that has changed, forgets every file that is gone, and learns of every
+  folder made or removed. The disk is the truth. Questions about a run that is over (its rows, its
+  figures) look at nothing: they are of that run.
+- **A file has changed where its size, its times or its place on the disk differ** (the length, the
+  time it was last written to the nanosecond, the time its record last changed, and the file's
+  number on its disk). *Reason:* reading every file to compare it would make each run of a project
+  with large data slow. A file changed to other bytes of the same length with its time put back is
+  still seen, by the time its record changed, which no program can put back.
+- **Not held:** the engine's own folder `.zeff/`, any `.git` folder, the Finder's `.DS_Store`, and
+  files of the program's own names (a file half written by it, were it ever cut off).
+- **A link is followed only where it stays inside the folder,** a link to a folder only once along a
+  path and never back to a folder the path has passed through: the rules of the app's own reading
+  of a folder (step 4a).
+- **Folders are told to the engine too, also one that holds nothing.** *Found at this step:* the
+  engine writes a file only into a folder that is there (it makes `output/` alone as needed), and
+  Lite's host knows a folder only by a file put into it. A folder the reader made in the Finder,
+  still empty, would have been refused as not there. Since the host is not changed here, the
+  program gives it a file of its own name in such a folder and has it forgotten at once, which
+  leaves the folder and nothing in it. A folder removed from the disk is removed for the engine.
+- **Names are held exactly as the disk gives them.** A Mac's own disk takes `Data.csv` and
+  `data.csv` for one file; the engine does not, and a script must write a name as it is written on
+  the disk. *Known difference,* which keeps a project the same on every computer.
+- **A text the window puts in stands until the disk has another at that path.** The window gives
+  the engine what is typed before the core has written it, so that the editor's checks follow the
+  keys. A file the window tells the engine to forget is read again from the disk if the disk still
+  has it.
+- **A folder without a `zeff.toml` is no project,** and the engine says so in its own words (Z0709).
+  The program never makes one.
+- **What a run wrote is written into the folder when the run ends,** each file whole: written beside
+  its place, made safe on the disk, and given its name in one step, so that the folder never holds
+  half of it. A file that was there keeps who may read and write it. A link to a file inside the
+  project is written through and stays a link; nothing is ever written through a link that leads
+  out of the folder, nor into `.zeff/`.
+- **Two messages of the program's own,** which Lite's worker has not: `unread` (the files of the
+  folder it did not bring into the engine, each with the reason) and `unwritten` (the files a run
+  wrote that it could not write into the folder, each with the reason; the engine forgets such a
+  file, so that it holds nothing the disk has not). The page's carrier gives them to a listener of
+  its own, never to Lite's engine class. The window shows them from step 5b.
+
+**The memory a run may use**
+
+- **A run may use three quarters of the computer's memory.** The specification (Engine and Project
+  Specification, section 8.3, point 7) gives the desktop app "available memory minus a safety
+  margin"; the quarter kept back is the margin, for the system, the window and the second engine
+  program. On a Mac of 16 GB that is 12 GB, where a browser's tab has at most 3.5 GB. *Open to the
+  owner:* the share.
+- **It is given as the project's own `memory`, in the engine's copy of `zeff.toml` and never on the
+  disk.** *Reason:* Lite's host takes its budget from the size of the device and never above a
+  browser's 3.5 GB, and it is not changed here; but a project's own `memory` in `zeff.toml` is
+  honoured by the engine everywhere. So where the project sets none, the copy of `zeff.toml` the
+  engine holds in memory is given one line, `memory = "…MB"`, placed so that no line of the file
+  moves, and accepted only if the engine's own reader finds the copy equal to the file in
+  everything else. A project that sets its own `memory` keeps it. The file on the disk is never
+  touched. The engine's message when a step would exceed the budget (Z0704) then names the right
+  figure, and its advice, to raise `memory` in `zeff.toml`, is true.
+- **The files held in memory are bounded: a quarter of the budget, smallest first.** A file that
+  does not fit is left out and named in `unread` with its size; a script that reads it is told by
+  the engine that it is not there. *Open to the owner:* the share. *Known limit of 0.1,* until the
+  host reads from the disk itself (asked of Lite, `0.1-built.md`): a project's files are in memory
+  while it is open, in each of a window's two engine programs.
+
+**How it is proved**
+
+- **Zemp Lite's own tests of its worker's messages are run against the program, each as Lite wrote
+  it** (`test:engine`): 29 tests, all passing, with the one line above changed. A tool takes Lite's
+  file from a marked line on and puts a head of its own before it, which starts the program where
+  Lite's starts a worker thread; it refuses a file of Lite's that is no longer laid out as it reads
+  it, or that holds more or fewer tests than this base is known to hold, since a test lost in the
+  taking would pass unseen.
+- **Lite's tests of the host in Rust are not run again here.** They are Lite's, run by Lite's own
+  check on the same host at the same commit, and the lock file is held equal.
+- **The page's frames and its carrier are one module** (`src/engine/carried.ts`) that imports no
+  other of the app's. *Reason:* the tests run it under Node itself, which finds a module only by
+  its whole file name; and the type checker's settings, which the base check holds equal to
+  Lite's, do not allow a whole file name in an import.

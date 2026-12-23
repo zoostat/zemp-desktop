@@ -1,0 +1,47 @@
+# The Zeff engine as a program of its own: Zemp Lite's host (`../lite/worker`), which in a
+# browser is compiled to WebAssembly and run in a worker, linked here natively and unchanged,
+# and answering the messages of Lite's worker, one for one, as frames on its standard input
+# and output (release 0.1, step 5a; docs/decisions.md). The app starts it for each window.
+#
+# It is a workspace of its own, apart from the app's (`../src-tauri`), for two reasons. Its
+# lock file is Zemp Lite's own for the engine (`../lite/worker/Cargo.lock`), version for
+# version, so that the engine is built here from the very sources it is built from for the
+# browser; and its release profile is the engine's own, which the window's program is not held
+# to. `tools/check-engine.mjs` holds both.
+[package]
+name = "zemp-engine"
+description = "The Zeff engine as Zemp Desktop's engine program: Zemp Lite's host, linked natively."
+version = "0.1.0-dev"
+edition = "2024"
+rust-version = "1.99.1"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+
+[[bin]]
+name = "zemp-engine"
+path = "src/main.rs"
+
+# The host is Lite's, as it stands in `../lite`; the engine is the released Zeff 0.10.0, by
+# the commit of its tag, exactly as the host names it. Every version is exact.
+[dependencies]
+zemp-worker = { path = "../lite/worker" }
+zeff-engine = { git = "https://github.com/zoostat/zeff", rev = "80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98" }
+# With the options the engine's own language server takes it with, and no other: an option
+# switched on here would be switched on for the engine too.
+serde_json = "=1.0.154"
+
+# The engine's own release profile, as the Zeff repository and Lite's host have it.
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "fat"
+overflow-checks = true
+debug-assertions = false

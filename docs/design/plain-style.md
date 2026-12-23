@@ -64,7 +64,7 @@ the pictures of the window kept with the browser tests.
 | 7, 8 | `check:style` on the colours of figures and small charts; the pictures |
 | 9 | `check:style`: the two families and no other; the code font only on code and the command line |
 | 10 to 14 | `check:style` on the words: no sentence in a placeholder, no chain of "·" or "▸", the status bar's parts; a reading of each new pane at its step |
-| 15 | The identity checks of step 5c, and in every browser test that shows a result: the text on the page equal to the engine's, byte for byte |
+| 15 | The identity checks of step 5d, and in every browser test that shows a result: the text on the page equal to the engine's, byte for byte |
 
 A rule that a tool cannot check fully (6, and the words of 10 to 14 in part) is read by eye at each step
 that adds a pane, and the reading is noted in `docs/progress.md`.

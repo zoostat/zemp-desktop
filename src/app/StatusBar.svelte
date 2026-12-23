@@ -1,6 +1,6 @@
 <script lang="ts">
   // The line at the foot of a window: what is open, and what is running. The engine joins it
-  // when it is there to tell its own version (step 5a).
+  // when it is there to tell its own version (step 5b).
   import { named } from "./version";
 
   let { open }: { open: string } = $props();
