@@ -163,3 +163,32 @@ is worded in `docs/releases/0.1-built.md`, part 1.8, for the Zeff session, and t
 session in its part 2.
 
 **Next.** Step 4f, `[engine]` (model 1 · high): **Open a zip** in the menu and in the app's check.
+
+## 23 December 2026: step 4f, Open a zip in the menu and in the app's check
+
+**Done.** **Open a zip** is in the File menu, after **Open folder**, under Shift-Command-O: it shows the
+start window and asks for the file there. The app's check of itself has a fifth start: a project's
+folder is zipped by the Mac's own tool, with what a folder on a Mac gathers in it; the app chooses
+**Open a zip** from its own menu bar, its window proves the zip, shows the form and has the folder made,
+and the same zip is opened a second time into a folder with a number after its name. Each folder is held
+to the zip by the digest of every file. The check now chooses its items from the menu bar as it is in
+place, **New project** too, so an item that led nowhere would fail it. Step 4 is finished, all six parts.
+
+One file of 240 MB was carried through the real window by hand: opened twice in 8.3 seconds and the same
+to the byte, at a cost of about 3.6 GB of memory in the window's process, and 1.3 GB in the app's, for
+those seconds.
+
+**Green.** The routine here (116 tests of the tools, 86 unit tests, 182 tests of the core and 12 of the
+bridge, 200 browser tests in WebKit and Chromium, the app's own check in five starts), and GitHub's
+check on commit 0fdf34e (`words`, and `routine` on a Mac in 10 minutes 11 seconds). Thirty-two faults put in on
+purpose, in the page, the core, the checking tool and the app as built, were each caught, one of them
+only once a test had been sharpened.
+
+**For the owner to decide.** Nothing is waiting. Taken as recommended, and each can be overruled:
+Shift-Command-O for **Open a zip**; and, in the light of the memory a very large zip takes, the most a
+zip may hold (250 MB), which can be lowered, or large files carried in pieces at a later step. To know:
+the Zeff session sent word that #448, **Create data**, is recorded for Desktop 0.2 and is no part of 0.1;
+and that in the 0.1 mockup a menu opened by a click was closed by the same click, which is to be watched
+for at the step that builds the window's menus (step 7).
+
+**Next.** Step 5a, `[engine]` (model 1 · xhigh): the engine in a process of its own.
