@@ -50,71 +50,37 @@ and the Mac's own Writing Tools button appears beside text selected in the edito
 
 ## 23 December 2026: step 4a, a project's folder on disk
 
-**Done.** Step 4 was more than one session finishes, and is four parts now: 4a, the folder on disk; 4b,
-files edited and saved; 4c, **New project** and **Open a zip**; 4d, changes outside noticed. The release
-has 37 steps. This is 4a. The app's core answers Zemp Lite's six actions on a project's files over the
-real folder, and holds each inside it: no path leaves the folder, a link that leads out is refused in a
-sentence that says where it leads, a file is written whole or not at all, and nothing of the engine's
-own folder is changed from a window. A project's window now lists the project's files and shows the one
-chosen in Lite's editor, to be read: a script in Zeff's colours, and a sentence where a file cannot be
-shown. The browser tests work on a real project in a temporary folder, through a small program built
-from the core's own code and used by the tests alone. What `zeff new` makes is kept as the real command
-line of Zeff 0.10.0 made it, and the app's check of itself opens such a project and does a window's work
-on its files through the real window.
-
-The page was looked at in the Mac's web engine over a real project, light and dark. One thing was found
-and mended: the heading of the list of files went out of view over a long list.
-
-**Green.** The routine here (92 tests of the tools, 31 unit tests, 108 tests of the core and 3 of the
-bridge, 78 browser tests in WebKit and Chromium, the app's own check in three starts), and GitHub's check
-on commit 889bb7c (`words`, and `routine` on a Mac in 7 minutes 6 seconds).
-
-**For the owner to decide.** Nothing is waiting. Taken as recommended, and each can be overruled: a link
-that leads out of a project's folder is never followed; the list leaves out `.zeff`, `.zemp`, `.git` and
-`.DS_Store`; sizes are written as Lite writes them. Three limits to know, each in `docs/decisions.md`:
-a file's Finder tags are not carried over when it is written anew; removing a file is not yet the Mac's
-Trash, which is asked when the window gains that control; and a move is a copy and a removal for now.
-One more to know: a copy of the app was found open on this Mac, not started by this work, and was left
-as it was. While it is open a second start joins it, so the app's own window was not opened for the look
-at this part; it was driven by the app's check of itself.
-
-**Next.** Step 4b, `[engine]` (model 1 · high): files edited and saved.
+Step 4 was more than one session finishes and was split; it is six parts now, 4a to 4f. The app's core
+answers Zemp Lite's six actions on a project's files over the real folder and holds each inside it: no
+path leaves the folder, a link that leads out is refused, a file is written whole or not at all, and
+nothing of the engine's own folder is changed from a window. A project's window lists the project's
+files and shows the one chosen in Lite's editor. The browser tests work on a real project in a temporary
+folder, through a small program built from the core's own code. Green on commit 889bb7c. Taken as
+recommended, and each can be overruled: a link that leads out of a project's folder is never followed;
+the list leaves out `.zeff`, `.zemp`, `.git` and `.DS_Store`; sizes are written as Lite writes them.
+Three limits to know (`docs/decisions.md`): a file's Finder tags are not carried over when it is written
+anew; removing a file is not yet the Mac's Trash; a move is a copy and a removal for now. A copy of the
+app was found open on this Mac, not started by this work, and was left as it was.
 
 ## 23 December 2026: step 4b, files edited and saved
 
-**Done.** A script, the project file and a plain note are now edited in the window, in Zemp Lite's
-editor, by Lite's own rule of which files are edited. What is typed is given to the app's core, which
-keeps the latest text of each file and writes it 0.3 seconds after the last key, and within two seconds
+A script, the project file and a plain note are edited in the window, in Zemp Lite's editor. What is
+typed is given to the app's core, which writes it 0.3 seconds after the last key, and within two seconds
 however the typing goes on, whole or not at all. The bar over the file says `saved`, `saving` or
-`not saved`, with the reason in a line under it; a text that cannot be written is kept and tried again.
-A window closes only when what was typed in it is on the disk, and where a file cannot be written the
-reader is asked first (**Cancel**, or **Close without saving**). Quit is now the app's own menu item and
-closes each window in that way. A file keeps the line endings it had.
+`not saved`. A window closes only when what was typed in it is on the disk, and where a file cannot be
+written the reader is asked first (**Cancel**, or **Close without saving**). Quit is the app's own menu
+item and closes each window in that way. A file keeps the line endings it had. Green on commit 0c5b82c.
 
-A fault was met in the library that keeps the windows, not in this app's own code: a window made in the
-moment another is destroyed can be taken for the one that went, and a project is then left open with
-nothing to show it. The app's check of itself met it about one start in three. It is worked round: the
-start window is made before the last project's window is destroyed, and 50 starts in a row passed
-afterwards. The row for the risk register is ready to be copied (`docs/releases/0.1-built.md`, part 1.5).
-
-Step 4c was more than one session finishes and is two steps now: 4c, **New project**, and 4e, **Open a
-zip**, after 4d. The release has 38 steps.
-
-**Green.** The routine here (94 tests of the tools, 41 unit tests, 126 tests of the core and 5 of the
-bridge, 96 browser tests in WebKit and Chromium, the app's own check in three starts, which now types in
-the real window, closes it and quits as the menu does), and GitHub's check on commit 0c5b82c (`words`,
-and `routine` on a Mac in 7 minutes 5 seconds). Nine faults put in on purpose, seven in the page and two
-in the app, were each caught.
-
-**For the owner to decide.** One thing is the owner's alone: whether the library's fault is reported to
-its authors, which would be a public report; nothing has been sent. Taken as recommended, and each can be
-overruled: the 0.3 seconds and the two; the three words of the bar; the sheet's two buttons; that Quit
-from the menu asks about a file that cannot be written, while the Dock's Quit and a logout write what
-they can and ask nobody. Not seen on the screen, since the copy of the app found open at step 4a is open
-still: the sheet that asks before a window closes, and a window closed by its red button. Both run the
-code the app's check runs, and are to be looked at when the app can next be opened by hand.
-
-**Next.** Step 4c, `[engine]` (model 1 · high): **New project**.
+A fault was met in the library that keeps the windows: a window made in the moment another is destroyed
+can be taken for the one that went. It is worked round (the start window is made before the last
+project's window is destroyed; 50 starts in a row passed), and the row for the risk register is ready to
+be copied (`docs/releases/0.1-built.md`, part 1.5). One thing is the owner's alone: whether the fault is
+reported to the library's authors, which would be a public report; nothing has been sent. Taken as
+recommended, and each can be overruled: the 0.3 seconds and the two; the three words of the bar; the
+sheet's two buttons; that Quit from the menu asks about a file that cannot be written, while the Dock's
+Quit and a logout write what they can and ask nobody. Not seen on the screen, since the copy of the app
+found open at step 4a is open still: the sheet that asks before a window closes, and a window closed by
+its red button.
 
 ## 23 December 2026: step 4c, New project
 
@@ -176,3 +142,40 @@ small part of a thousandth of a second, is not seen. A paragraph on all this for
 Specification is worded in `docs/releases/0.1-built.md`, part 1.7, for the Zeff session.
 
 **Next.** Step 4e, `[engine]` (model 1 · high): **Open a zip**.
+
+## 23 December 2026: step 4e, Open a zip
+
+**Done.** **Open a zip** is the third control of the start window. It asks for the file in the Mac's own
+dialog and proves it with Zemp Lite's own reader before anything is written: a zip exported from Lite,
+or a project's folder zipped on the Mac, is taken, and a zip that is damaged, holds no project or would
+write outside its folder is refused in a sentence. A zip that is proved opens a form: what it is called,
+how many files it holds, where its folder will lie, **Choose place**, **Open** and **Cancel**. The core
+then makes the folder: built beside its place, every file on the disk, and given its name in one step.
+The folder is called what the project is called in its `zeff.toml`, with a number after the name where a
+folder of that name is there (`wages 2`); a folder that is there is never changed, the project's file is
+the zip's own to the byte, and the whole project is made or none of it.
+
+The step was more than one session finishes and is two now: 4e, this, and 4f, **Open a zip** in the File
+menu and in the app's check of itself. Step 4 is six parts, and the release 39 steps.
+
+The control, a refusal under it, the form and a refusal under the form were looked at in the Mac's web
+engine, light and dark.
+
+**Green.** The routine here (110 tests of the tools, 86 unit tests, 181 tests of the core and 12 of the
+bridge, 190 browser tests in WebKit and Chromium, the app's own check in four starts), and GitHub's
+check on commit d0255cd (`words`, and `routine` on a Mac in 10 minutes 29 seconds). Thirty-one faults put in on
+purpose, in the core, the bridge and the page, were each caught, five of them only once the tests had
+been sharpened.
+
+**For the owner to decide.** Nothing is waiting. Taken as recommended, and each can be overruled: the
+most a zip may hold here (the zip 250 MB, its files 1 GB together and 250 MB each; a larger one is
+unzipped in the Finder and opened with **Open folder**, and the sentence says so); that the folder is
+called by the project's own name, numbered where the name is taken, and the project's file left as it
+is; the form's words; that Zemp Lite's sentences are shown with this app's name in them. Three to know:
+a link inside a zip is made a plain file, never a link; the Mac's own dialog for the file was not seen
+on the screen; and the app as built first runs its five new commands at step 4f, where one file of the
+largest size is also tried through the real window. A paragraph for section 4 of the Zemp Specification
+is worded in `docs/releases/0.1-built.md`, part 1.8, for the Zeff session, and two notes for the Lite
+session in its part 2.
+
+**Next.** Step 4f, `[engine]` (model 1 · high): **Open a zip** in the menu and in the app's check.
