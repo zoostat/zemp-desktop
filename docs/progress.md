@@ -145,3 +145,34 @@ no test may write there. And two small findings for the Zeff session are worded 
 **Choose place**, which no test can press.
 
 **Next.** Step 4d, `[engine]` (model 1 · high): changes outside noticed.
+
+## 23 December 2026: step 4d, changes outside noticed
+
+**Done.** A project is a folder, and other programs write in it too. A project's window now looks at its
+folder when it is come back to, every 3 seconds while it can be seen, and before any file is written. A
+file that another program has changed is shown anew, with the reader's place kept, and Undo takes that
+change back as one step. What was typed is never written over another program's change: the core
+compares what the window last saw of the file with the file itself, byte for byte, before it writes and
+once more as the new file is about to take its name. Where both have happened, the text stays as typed
+and the window asks under the bar of the file: **Keep what was typed** or **Show the changed file**; for
+a file that was removed, **Keep what was typed** or **Leave it removed**. The app's check of itself
+writes a line in the script as another program would, and the window shows it of its own accord.
+
+The question was looked at in the Mac's web engine, light and dark, wide and narrow, for a file changed
+and a file removed.
+
+**Green.** The routine here (110 tests of the tools, 72 unit tests, 165 tests of the core and 10 of the
+bridge, 164 browser tests in WebKit and Chromium, the app's own check in four starts), and GitHub's
+check on commit 79cfae8 (`words`, and `routine` on a Mac in 9 minutes 24 seconds). Twenty-seven faults put in on
+purpose, in the page, the core and the app as built, were each caught.
+
+**For the owner to decide.** Nothing is waiting. Taken as recommended, and each can be overruled: the 3
+seconds; that a changed file is shown anew without a word where nothing typed waits; the words of the
+question and of its answers; that the question stands under the bar and not on a sheet, and that Return
+presses neither answer. Three limits to know (`docs/decisions.md`): **Leave it removed** gives up what
+was typed for good; where a file is changed above and below the reader's place at once, the place moves
+to the start of the change; and a change made in the instant the core gives the new file its name, a
+small part of a thousandth of a second, is not seen. A paragraph on all this for section 4 of the Zemp
+Specification is worded in `docs/releases/0.1-built.md`, part 1.7, for the Zeff session.
+
+**Next.** Step 4e, `[engine]` (model 1 · high): **Open a zip**.
