@@ -7,6 +7,8 @@
     "recent_projects",
     "open_folder",
     "open_project",
+    "choose_place",
+    "new_project",
     "check_drawn",
     "files_list",
     "files_kind",

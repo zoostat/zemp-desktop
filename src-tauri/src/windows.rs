@@ -198,11 +198,16 @@ pub fn closing(app: &AppHandle, label: &str) {
 /// What happens when a window is asked to close, and when it has gone.
 pub fn event(window: &Window, event: &WindowEvent) {
     let label = window.label();
+    let app = window.app_handle();
+    let shared = app.state::<Shared>();
+    if label == START && matches!(event, WindowEvent::Destroyed) {
+        // The start window has gone. What it was still to begin goes with it: a form asked
+        // for of a window that closed before it heard is not opened in the next one.
+        shared.with(|held| held.begin = None);
+    }
     if !desk::is_project(label) {
         return;
     }
-    let app = window.app_handle();
-    let shared = app.state::<Shared>();
     match event {
         // The reader closes a project's window. It does not close at once: what was typed in
         // it is written first, and then it closes (`leaving`).

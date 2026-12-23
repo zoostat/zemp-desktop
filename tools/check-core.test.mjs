@@ -17,6 +17,7 @@ import {
   headerReadIn,
   languageFaults,
   listedIn,
+  MAKING,
   minor,
   namesIn,
   pageFaults,
@@ -345,12 +346,20 @@ test("the commands are read from each place they are written", () => {
   );
 });
 
-const LISTED = ["this_window", "files_list", "files_read", "files_write"];
+const LISTED = [
+  "this_window",
+  "choose_place",
+  "new_project",
+  "files_list",
+  "files_read",
+  "files_write",
+];
 const FILES = ["files_list", "files_read", "files_write"];
 const bridged = (over = {}) => ({
   listed: LISTED,
   bridge: FILES,
   standIn: FILES,
+  making: { bridge: MAKING, standIn: MAKING },
   headers: { core: "zemp-path", page: "zemp-path", standIn: "zemp-path" },
   ...over,
 });
@@ -377,9 +386,33 @@ test("a bridge or a stand-in that carries more or fewer commands is told so", ()
   assert.deepEqual(bridgeFaults(bridged({ bridge: null })), [
     "the commands the bridge of the tests answers could not be read",
   ]);
-  assert.deepEqual(bridgeFaults(bridged({ listed: ["this_window"], bridge: [], standIn: [] })), [
-    "commands.in lists no command on files",
+  assert.deepEqual(
+    bridgeFaults(bridged({ listed: ["this_window", ...MAKING], bridge: [], standIn: [] })),
+    ["commands.in lists no command on files"],
+  );
+});
+
+test("a bridge or a stand-in that makes a project by other commands than the app is told so", () => {
+  assert.deepEqual(MAKING, ["choose_place", "new_project"]);
+  const making = (over) => ({ making: { bridge: MAKING, standIn: MAKING, ...over } });
+  assert.deepEqual(bridgeFaults(bridged(making({ bridge: [...MAKING].reverse() }))), []);
+  assert.deepEqual(bridgeFaults(bridged(making({ bridge: ["new_project"] }))), [
+    "the bridge of the tests makes a project by not choose_place, which the core answers",
   ]);
+  assert.deepEqual(bridgeFaults(bridged(making({ bridge: [...MAKING, "open_folder"] }))), [
+    "the bridge of the tests makes a project by open_folder, which is no command by which a project is made",
+  ]);
+  assert.deepEqual(bridgeFaults(bridged(making({ standIn: ["choose_place"] }))), [
+    "the stand-in of the browser tests makes a project by not new_project, which the core answers",
+  ]);
+  assert.deepEqual(bridgeFaults(bridged(making({ standIn: null }))), [
+    "the commands the stand-in of the browser tests makes a project by could not be read",
+  ]);
+  // The commands themselves are the app's: the list of the core's commands names them.
+  assert.deepEqual(
+    bridgeFaults(bridged({ listed: LISTED.filter((name) => name !== "new_project") })),
+    ["commands.in does not list new_project, by which a project is made"],
+  );
 });
 
 test("a file's path that travels under another name in the page or the stand-in is told so", () => {

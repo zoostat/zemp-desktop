@@ -31,16 +31,27 @@ where
         .flatten()
 }
 
+/// What a choice of a folder is for.
+#[derive(Debug, Clone, Copy)]
+pub struct Choice {
+    /// What the system's dialog is called.
+    pub title: &'static str,
+    /// Whether a folder may be made in the dialog: where a project is to go, and not where
+    /// one is opened.
+    pub may_make: bool,
+}
+
 /// Ask the reader for a folder, beginning in `begin_in`. `None` if none was chosen.
 pub async fn choose_folder(
     app: &AppHandle,
     on: Option<WebviewWindow>,
     begin_in: Option<PathBuf>,
+    choice: Choice,
 ) -> Option<PathBuf> {
     asked(app, move || {
         let mut dialog = rfd::AsyncFileDialog::new()
-            .set_title("Open folder")
-            .set_can_create_directories(false);
+            .set_title(choice.title)
+            .set_can_create_directories(choice.may_make);
         if let Some(folder) = begin_in {
             dialog = dialog.set_directory(folder);
         }

@@ -5,11 +5,29 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Entry } from "$lite/project/folder";
 
+/** A place for a new project: the folder, and the same as a window shows it. */
+export interface Place {
+  /** Where the place lies. */
+  folder: string;
+  /** The same, from the reader's own folder (`~/…`). */
+  shown: string;
+}
+
+/** What the start window is asked to begin when New project is chosen from the menu. */
+export const NEW_PROJECT = "new-project";
+
 /** The start window, as the core says what this window is. */
 export interface StartWindow {
   kind: "start";
   /** What its foot says of the projects open, each in a window of its own. */
   open: string;
+  /**
+   * Where a new project is made unless the reader chooses another place; `null` where the
+   * system names no folder of documents.
+   */
+  place: Place | null;
+  /** What the window is to begin, said once: `NEW_PROJECT`, asked for from the menu. */
+  begin: string | null;
   /** Whether the app is checking itself, and wants to be told what was drawn. */
   checking: boolean;
 }
@@ -53,9 +71,9 @@ export interface Opening {
   said: { title: string; body: string } | null;
 }
 
-/** What the core says when it does not do what a window asked with its project's files. */
+/** What the core says when it does not do what a window asked. */
 export interface Refusal {
-  /** The kind of refusal, by a short name: `link-out`, `read-only`, `gone` and the rest. */
+  /** The kind of refusal, by a short name: `link-out`, `read-only`, `bad-name` and the rest. */
   code: string;
   /** The sentence for the reader: what lies there, and what to do. */
   said: string;
@@ -172,6 +190,18 @@ export const core = {
   openFolder: (): Promise<Opening> => invoke<Opening>("open_folder"),
   /** Open a project the start window lists. */
   openProject: (folder: string): Promise<Opening> => invoke<Opening>("open_project", { folder }),
+  /**
+   * Choose place: the system's own choice of a folder for a new project to be made in. The
+   * place chosen, or `null` where none was.
+   */
+  choosePlace: (): Promise<Place | null> => invoke<Place | null>("choose_place"),
+  /**
+   * New project: a project called `name` made in `place`, as `zeff new` makes one, and opened
+   * in a window of its own. `place` is one the core gave: the usual place, or one the reader
+   * chose. Where the project is not made it fails with a `Refusal`, whose sentence says why.
+   */
+  newProject: (name: string, place: string): Promise<Opening> =>
+    invoke<Opening>("new_project", { name, place }),
   /** In a check of the app by itself: what this window drew. */
   checkDrawn: (drawn: unknown): Promise<void> => invoke<undefined>("check_drawn", { drawn }),
   /** The files of the project this window holds. */

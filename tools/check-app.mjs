@@ -1,4 +1,4 @@
-// The built app checking itself (release 0.1, steps 3 to 4b). A Mac's own web view cannot be
+// The built app checking itself (release 0.1, steps 3 to 4c). A Mac's own web view cannot be
 // driven by a test tool, so the app is started with `--check`: it shows the start window,
 // opens the project it is given through the real window, is asked for it a second time, has a
 // line typed in the script shown, shows the start window beside it, has another line typed
@@ -12,7 +12,7 @@
 // another name than the project's, as a reader who has renamed the folder has it, so that the
 // name a window shows is known to be the one `zeff.toml` gives.
 //
-// It starts the app three times, on folders of its own under `node_modules/.cache`:
+// It starts the app four times, on folders of its own under `node_modules/.cache`:
 //   1. a first start: nothing has been opened yet; the project opens in a window of its own,
 //      in the middle of what its screen has free, and its lock is held, written as the engine
 //      writes one; the window lists the project's files and shows the script a run starts
@@ -32,7 +32,16 @@
 //   2. a later start: the list of projects was kept between the two starts; a lock left in the
 //      project by a program that has ended is cleared, and the window says so; the script is
 //      shown as the first start left it, and three more lines are typed and saved;
-//   3. a folder that is no project: the app says so plainly and writes nothing in it.
+//   3. a folder that is no project: the app says so plainly and writes nothing in it;
+//   4. a project made by the app itself (`--check-new`): **New project**, asked for as the
+//      menu asks for it, opens the form in the start window, which says where the project
+//      will lie; the name is typed in it with capitals, which the field writes small, and
+//      **Create** pressed; the project is made in a place that was not there, and opens in a
+//      window of its own, which shows it as it shows the one the command line made; asked
+//      for a second time under the same name, the form says that the folder is there
+//      already; a line is typed in the script and the app quit, and once it has gone the
+//      folder holds what `zeff new` makes, to the character, the line typed, the lock,
+//      emptied, and nothing else, and the place holds that folder and nothing else.
 //
 // Usage: node tools/check-app.mjs [the app's program]
 //        (`npm run build:app` first; the program is `src-tauri/target/release/zemp-desktop`
@@ -68,7 +77,7 @@ export const MENUS = [
       "Quit Zemp Desktop",
     ],
   },
-  { title: "File", items: ["Open folder", "Start window", null, "Close window"] },
+  { title: "File", items: ["New project", "Open folder", "Start window", null, "Close window"] },
   { title: "Edit", items: ["Undo", "Redo", null, "Cut", "Copy", "Paste", "Select all"] },
   { title: "Window", items: ["Minimise", "Zoom", null, "Start window"] },
 ];
@@ -227,7 +236,12 @@ function startFaults(which, window, facts, listed, open = "No project open") {
   };
   expect("the heading", window.heading, "Your projects");
   expect("the status", window.status, [open, ...running]);
-  expect("what can be pressed", window.buttons, ["Open folder", ...(listed ? [facts.name] : [])]);
+  expect("what can be pressed", window.buttons, [
+    "New project",
+    "Open folder",
+    ...(listed ? [facts.name] : []),
+  ]);
+  expect("the form of a new project", window.making, null);
   const rows = Array.isArray(window.rows) ? window.rows : [];
   expect(
     "the list of projects",
@@ -243,6 +257,32 @@ function startFaults(which, window, facts, listed, open = "No project open") {
   } else if (!String(window.words).includes("No project has been opened yet.")) {
     said.push(`${which} does not say that no project has been opened yet`);
   }
+  return said;
+}
+
+/**
+ * What the start window must show with the form of a new project open in it: the form in
+ * the button's place, with `making` in it (the name in its field, the place under it, and
+ * why a project was not made), the project made in its list or not (`listed`), and at its
+ * foot the count of the projects open (`open`).
+ */
+function formFaults(which, window, facts, making, listed, open) {
+  const said = windowFaults(which, window, facts);
+  if (window === null || typeof window !== "object") return said;
+  const running = [`Zemp Desktop ${shown(facts.version)}`, `Zemp Lite ${shown(facts.lite)}`];
+  const expect = (what, got, wanted) => {
+    if (!same(got, wanted)) said.push(`${which}: ${what} is ${quoted(got)}, not ${quoted(wanted)}`);
+  };
+  expect("the heading", window.heading, "Your projects");
+  expect("the status", window.status, [open, ...running]);
+  expect("what can be pressed", window.buttons, [
+    "Choose place",
+    "Create",
+    "Cancel",
+    "Open folder",
+    ...(listed ? [facts.name] : []),
+  ]);
+  expect("the form of a new project", window.making, making);
   return said;
 }
 
@@ -378,18 +418,7 @@ export function faults(report, facts) {
   );
 
   // The lock, while the window is open: the engine's own file, in the engine's own words.
-  const lock = String(report.lock_while_open);
-  const written = lockText({
-    machine: /^machine = "([^"\n]+)"$/m.exec(lock)?.[1],
-    program: "Zemp Desktop",
-    process: /^process = (\d+)$/m.exec(lock)?.[1],
-    since: /^since = "(\d{4}-\d\d-\d\d \d\d:\d\d)"$/m.exec(lock)?.[1],
-  });
-  if (lock !== written) {
-    said.push(
-      `the lock held while the project is open is not written as the engine writes one: ${quoted(report.lock_while_open)}`,
-    );
-  }
+  said.push(...lockFaults(report.lock_while_open));
   if (!/^Zemp Desktop, process \d+, since \d{4}-\d\d-\d\d \d\d:\d\d$/.test(report.holder ?? "")) {
     said.push(`the holder of the lock is named ${quoted(report.holder)}`);
   }
@@ -473,6 +502,97 @@ export function faults(report, facts) {
   return said;
 }
 
+/** What is wrong with the lock a project's folder holds while the app has it open. */
+function lockFaults(held) {
+  const lock = String(held);
+  const written = lockText({
+    machine: /^machine = "([^"\n]+)"$/m.exec(lock)?.[1],
+    program: "Zemp Desktop",
+    process: /^process = (\d+)$/m.exec(lock)?.[1],
+    since: /^since = "(\d{4}-\d\d-\d\d \d\d:\d\d)"$/m.exec(lock)?.[1],
+  });
+  return lock === written
+    ? []
+    : [
+        `the lock held while the project is open is not written as the engine writes one: ${quoted(held)}`,
+      ];
+}
+
+/** The name the check types in the form of a new project (`src/app/check-making.ts`). */
+export const TYPED_NAME = "Wages-Panel";
+
+/** What the form says of a name whose folder is there already; `shown` is that folder, as a window shows it. */
+export const thereAlready = (shown) =>
+  `\`${shown}\` is there already, and a folder that is there is not changed. Choose another name, or another place.`;
+
+/**
+ * What is wrong with the report of a start in which the app made a project itself
+ * (`--check-new`). `facts` is as for `faults`, of the project made: `folder` is where it
+ * must lie, `name` what the form must make of the name typed, and `place` the place it is
+ * made in, as a window shows it.
+ */
+export function makingFaults(report, facts) {
+  if (report === null || typeof report !== "object") return ["the app wrote no report"];
+  const said = [];
+  const expect = (what, got, wanted) => {
+    if (!same(got, wanted)) said.push(`${what} is ${quoted(got)}, not ${quoted(wanted)}`);
+  };
+  if (report.failed !== null) said.push(`the app says its check failed: ${report.failed}`);
+  expect("what the app calls itself", report.app, `Zemp Desktop ${facts.version}`);
+  said.push(...startFaults("the start window", report.start, facts, false));
+
+  // New project, asked for as the menu asks for it: the form, with no name yet, and the
+  // place the project will lie in.
+  const empty = { name: "", place: facts.place, refused: null };
+  said.push(
+    ...formFaults("the form of a new project", report.form, facts, empty, false, "No project open"),
+  );
+
+  // The project made, in a window of its own: shown as the one the command line made is.
+  expect("the window the project made opened in", report.made_label, "project-1");
+  expect("the folder of the project made", report.folder, facts.folder);
+  expect("the title of the window of the project made", report.made_title, facts.name);
+  said.push(...projectFaults("the window of the project made", report.made, facts, []));
+  said.push(...lockFaults(report.lock_while_open));
+  expect(
+    "whether the start window closed when the project was made",
+    report.start_closed_on_making,
+    true,
+  );
+  expect("the windows once the project is made", report.windows_after_making, ["project-1"]);
+  expect(
+    "the projects opened last",
+    Array.isArray(report.recent) ? report.recent.map((recent) => recent.folder) : report.recent,
+    [facts.folder],
+  );
+
+  // Asked for a second time, beside the project: the form again, and under the same name
+  // the sentence that says the folder is there already.
+  said.push(
+    ...formFaults(
+      "the form of a new project, asked for a second time",
+      report.form_again,
+      facts,
+      empty,
+      true,
+      "1 project open",
+    ),
+  );
+  said.push(
+    ...formFaults(
+      "the form, asked for a project whose folder is there",
+      report.refused,
+      facts,
+      { name: facts.name, place: facts.place, refused: thereAlready(facts.shown) },
+      true,
+      "1 project open",
+    ),
+  );
+  expect("the windows at the end", report.windows_at_the_end, ["project-1", "start"]);
+  expect("the projects open at the end", report.open_at_the_end, ["project-1"]);
+  return said;
+}
+
 /**
  * What is wrong with the report of a start on a folder that is no project. `facts` is as for
  * `faults`: the project of the starts before, which the start window lists or not (`listed`);
@@ -515,15 +635,20 @@ export function filesIn(folder) {
   return found.sort(([a], [b]) => a.localeCompare(b));
 }
 
-/** Start the app on a folder; its report, what it printed, and how it ended. */
-function start(program, folder, work, name) {
+/**
+ * Start the app on a folder; its report, what it printed, and how it ended. `how` is the
+ * check asked for: of a project that is there (`--check`), with the settings the starts
+ * share, or of a project the app makes itself (`--check-new`), with settings of its own, in
+ * which nothing has been opened yet.
+ */
+function start(program, folder, work, name, how = "--check") {
   const report = path.join(work, `${name}.json`);
   fs.rmSync(report, { force: true });
-  const ran = spawnSync(
-    program,
-    ["--check", folder, "--report", report, "--settings", path.join(work, "settings")],
-    { encoding: "utf8", timeout: 240_000 },
-  );
+  const settings = path.join(work, how === "--check" ? "settings" : `settings-${name}`);
+  const ran = spawnSync(program, [how, folder, "--report", report, "--settings", settings], {
+    encoding: "utf8",
+    timeout: 240_000,
+  });
   let read = null;
   try {
     read = JSON.parse(fs.readFileSync(report, "utf8"));
@@ -576,6 +701,21 @@ async function main() {
   if (marksOf(kept.files?.[SHOWN] ?? "", "") === null) {
     unkept.push(
       `${SHOWN} as \`zeff new\` makes it is no longer comments alone, and this check has not been taught its colours`,
+    );
+  }
+  // The name the page types in the form, when the app makes a project itself: with capitals,
+  // which the field is to write small, and then the name of the project that is kept.
+  const typedName = /\bexport const CHECK_NAME = "([^"]+)"/.exec(
+    fs.readFileSync(path.join(root, "src/app/check-making.ts"), "utf8"),
+  )?.[1];
+  if (typedName !== TYPED_NAME) {
+    unkept.push(
+      `the page types ${quoted(typedName)} in the form of a new project, and this check expects ${TYPED_NAME}`,
+    );
+  }
+  if (TYPED_NAME === kept.name || TYPED_NAME.toLowerCase() !== kept.name) {
+    unkept.push(
+      `${TYPED_NAME}, typed in the form of a new project, is not ${kept.name} with capitals, the name of the project that is kept`,
     );
   }
   if (unkept.length > 0) {
@@ -681,6 +821,41 @@ async function main() {
     1,
   );
 
+  // 4. A project made by the app itself, in a place that is not there yet. Its folder is
+  // held to what the engine's command line makes: the same folders, the same files to the
+  // character, the line the check typed, the lock emptied, and nothing else.
+  const place = path.join(at, "made");
+  const madeAt = path.join(place, kept.name);
+  const making = start(program, place, at, "made", "--check-new");
+  held(
+    "a project made by the app",
+    making,
+    makingFaults(making.report, {
+      ...project,
+      folder: madeAt,
+      shown: fromHome(madeAt, os.homedir()),
+      place: fromHome(place, os.homedir()),
+    }),
+    0,
+  );
+  const lies = fs.existsSync(place) ? fs.readdirSync(place) : null;
+  if (!same(lies, [kept.name])) {
+    said.push(
+      `a project made by the app: the place it was made in holds ${quoted(lies)}, not the folder ${kept.name} alone`,
+    );
+  } else {
+    const wanted = {
+      folders: [".zeff", ...kept.folders],
+      files: { ...kept.files, [SHOWN]: kept.files[SHOWN] + typed(1), ".zeff/open.lock": "" },
+    };
+    const now = holds(madeAt);
+    if (!same(now, wanted)) {
+      said.push(
+        `a project made by the app: its folder holds ${quoted(now)}, not ${quoted(wanted)}`,
+      );
+    }
+  }
+
   if (said.length > 0) {
     console.error(`the app's check of itself: ${said.length} fault(s)`);
     for (const fault of said) console.error(`  ${fault}`);
@@ -689,7 +864,7 @@ async function main() {
   }
   fs.rmSync(at, { recursive: true, force: true });
   console.log(
-    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with both lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; and refused a folder that is no project, writing nothing in it`,
+    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with both lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; refused a folder that is no project, writing nothing in it; and, started anew, opened the form of a new project as its menu asks for it, typed ${TYPED_NAME} in it, which the field wrote as ${kept.name}, and made the project in a place that was not there, to the character what \`zeff new\` makes, opened it in a window of its own, refused a second of the same name in a sentence, typed a line in its script and quit, leaving the folder with that line, the lock emptied and nothing else`,
   );
 }
 

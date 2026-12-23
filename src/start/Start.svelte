@@ -1,14 +1,29 @@
 <script lang="ts">
-  // The start window (release 0.1, step 3; `docs/design/window.md`): where a project is chosen.
-  // At its left, what can be begun; at its right, the projects opened last. It holds what is
-  // built and nothing else: **New project** and **Open a zip** join **Open folder** at step 4,
-  // and the examples at theirs. Opening a project closes this window; the app brings it back
-  // when the last project's window is closed, and File, Start window shows it beside the
-  // projects that are open, which its foot then counts.
-  import { onMount } from "svelte";
+  // The start window (release 0.1, steps 3 and 4c; `docs/design/window.md`): where a project
+  // is chosen. At its left, what can be begun; at its right, the projects opened last. It
+  // holds what is built and nothing else: **New project** joined **Open folder** at step 4c,
+  // **Open a zip** joins them at step 4e, and the examples at theirs. Opening a project closes
+  // this window; the app brings it back when the last project's window is closed, and File,
+  // Start window shows it beside the projects that are open, which its foot then counts.
+  //
+  // **New project** asks for a name in the column itself, as Zemp Lite's own screen of
+  // projects does, and says where the project will lie: Zeff, in the reader's documents,
+  // unless the reader chooses another place. The project is made by the app's core, as the
+  // engine's command line makes one, and opens in a window of its own.
+  import { onMount, tick } from "svelte";
+  import { CHECK_NAME, CHECK_NEW, typeIn } from "../app/check-making";
   import { drawn } from "../app/drawn";
   import StatusBar from "../app/StatusBar.svelte";
-  import { core, TOLD, type Recent, type StartWindow } from "../core/core";
+  import {
+    core,
+    isRefusal,
+    NEW_PROJECT,
+    TOLD,
+    type Place,
+    type Recent,
+    type StartWindow,
+  } from "../core/core";
+  import { tidy } from "./naming";
   import { rowsOf } from "./rows";
 
   let { first }: { first: StartWindow } = $props();
@@ -24,6 +39,24 @@
   /** A folder is being chosen or opened: a second is not begun meanwhile. */
   let busy = false;
 
+  /** Where a new project is made unless the reader chooses another place, as the core last said. */
+  // svelte-ignore state_referenced_locally
+  let usual = $state(first.place);
+  /** The form of a new project is open. */
+  // svelte-ignore state_referenced_locally
+  let naming = $state(first.begin === NEW_PROJECT);
+  /** The name in its field, as the field writes it. */
+  let name = $state("");
+  /** The place the reader chose for this project; `null` while it is the usual one. */
+  let chosen = $state<Place | null>(null);
+  /** Why the project was not made, in a sentence. */
+  let problem = $state("");
+  /** The project is being made: a second is not asked for meanwhile. */
+  let making = $state(false);
+  /** The field of the name. */
+  let field = $state<HTMLInputElement | null>(null);
+
+  const place = $derived(chosen ?? usual);
   const rows = $derived(recents === null ? [] : rowsOf(recents, now));
 
   async function read(): Promise<void> {
@@ -53,6 +86,86 @@
   const openFolder = (): Promise<void> => opening(() => core.openFolder());
   const open = (folder: string): Promise<void> => opening(() => core.openProject(folder));
 
+  /** Open the form of a new project, or come back to it as it stands, with the caret in the name. */
+  async function begin(): Promise<void> {
+    naming = true;
+    await tick();
+    field?.focus();
+  }
+
+  /** Close the form: the next project begins with no name, in the usual place. */
+  function cancel(): void {
+    naming = false;
+    name = "";
+    chosen = null;
+    problem = "";
+  }
+
+  /** The name was typed in: it is written as a project's name is, and what was refused is no longer said. */
+  function typed(event: Event): void {
+    const composing = event instanceof InputEvent && event.isComposing;
+    name = tidy(event.currentTarget as HTMLInputElement, composing);
+    problem = "";
+  }
+
+  /** Choose place: the system's own choice of a folder. Given up, the place stays as it was. */
+  async function choose(): Promise<void> {
+    if (making) return;
+    try {
+      const got = await core.choosePlace();
+      if (got !== null) {
+        chosen = got;
+        problem = "";
+      }
+    } catch (why) {
+      problem = isRefusal(why) ? why.said : `The place could not be chosen: ${String(why)}`;
+    }
+    field?.focus();
+  }
+
+  /**
+   * Create: the core makes the project and opens it in a window of its own, and this window
+   * goes. Where the project is not made, the core's sentence says why, under the form, and
+   * the name stays to be mended.
+   */
+  async function create(event?: SubmitEvent): Promise<void> {
+    event?.preventDefault();
+    if (making || name === "" || place === null) return;
+    making = true;
+    problem = "";
+    try {
+      await core.newProject(name, place.folder);
+      // The project is made. Where it could not then be opened, the app has said why itself.
+      cancel();
+    } catch (why) {
+      problem = isRefusal(why) ? why.said : `The project could not be made: ${String(why)}`;
+    } finally {
+      making = false;
+    }
+    if (naming) field?.focus();
+    await read();
+  }
+
+  /** Escape closes the form, as Cancel does. */
+  function keyed(event: KeyboardEvent): void {
+    if (event.key === "Escape" && !making) {
+      event.preventDefault();
+      cancel();
+    }
+  }
+
+  /**
+   * In a check of the app by itself: the name is typed in the form and Create pressed, and
+   * the app is told what the window then shows (`src/app/check-making.ts`).
+   */
+  async function checkNew(): Promise<void> {
+    if (!first.checking) return;
+    await begin();
+    if (field !== null) typeIn(field, CHECK_NAME);
+    await create();
+    await core.checkDrawn(await drawn()).catch(() => undefined);
+  }
+
   /** A press on a row opens its project, unless it was on the name, which opens it itself. */
   function rowPressed(event: MouseEvent, folder: string): void {
     const at = event.target as HTMLElement | null;
@@ -68,7 +181,12 @@
     asking = asking.then(async () => {
       try {
         const now = await core.thisWindow();
-        if (now.kind === "start") foot = now.open;
+        if (now.kind === "start") {
+          foot = now.open;
+          usual = now.place;
+          // New project was chosen from the menu: the form opens, or stays as it stands.
+          if (now.begin === NEW_PROJECT) await begin();
+        }
       } catch {
         // The foot stays as it was; the list, read next, says what could not be asked.
       }
@@ -85,10 +203,15 @@
     // so that no news falls between what it was given and what it hears.
     window.addEventListener("focus", ask);
     window.addEventListener(TOLD, ask);
+    const check = (): void => void checkNew();
+    window.addEventListener(CHECK_NEW, check);
+    // The form was asked for as the window was made: the caret goes into the name.
+    if (naming) void begin();
     ask();
     return () => {
       window.removeEventListener("focus", ask);
       window.removeEventListener(TOLD, ask);
+      window.removeEventListener(CHECK_NEW, check);
     };
   });
 </script>
@@ -97,6 +220,47 @@
   <div class="body">
     <section class="side" aria-label="Start">
       <p class="over" aria-hidden="true">Start</p>
+      {#if naming}
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+        <form class="naming" aria-label="New project" onsubmit={create} onkeydown={keyed}>
+          <label for="project-name">The name of the new project</label>
+          <input
+            id="project-name"
+            data-kind="field"
+            bind:this={field}
+            value={name}
+            oninput={typed}
+            oncompositionend={typed}
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            maxlength="64"
+          />
+          <p class="place">
+            In <span class="mono" data-place title={place?.folder}
+              >{place === null ? "no place yet" : place.shown}</span
+            >
+          </p>
+          <div class="row">
+            <button type="button" data-kind="form" disabled={making} onclick={() => void choose()}
+              >Choose place</button
+            >
+          </div>
+          <div class="row">
+            <button
+              data-kind="filled"
+              type="submit"
+              disabled={name === "" || place === null || making}>Create</button
+            >
+            <button type="button" data-kind="form" disabled={making} onclick={cancel}>Cancel</button
+            >
+          </div>
+          {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+        </form>
+      {:else}
+        <button class="act" data-kind="row" onclick={() => void begin()}>New project</button>
+      {/if}
       <button class="act" data-kind="row" onclick={() => void openFolder()}>Open folder</button>
       <span class="gap"></span>
       <p class="about"><b>Projects are folders</b> on this computer.</p>
@@ -110,8 +274,8 @@
         <!-- The list is being read: nothing yet. -->
       {:else if rows.length === 0}
         <p class="none">
-          No project has been opened yet. <b>Open folder</b> opens one: a folder with a
-          <span class="mono">zeff.toml</span> in it.
+          No project has been opened yet. <b>New project</b> makes one, and <b>Open folder</b>
+          opens one: a folder with a <span class="mono">zeff.toml</span> in it.
         </p>
       {:else}
         <table>
@@ -183,6 +347,47 @@
     font-size: calc(13.5px * var(--ui-scale, 1));
     padding: 6px 8px;
     width: 100%;
+  }
+  /* The form of a new project, as Zemp Lite's own screen of projects has it. Its field and
+     its buttons are drawn by the sheet of the controls; here they are only placed. */
+  .naming {
+    background: var(--window);
+    border: 1px solid var(--accent);
+    border-radius: var(--corner);
+    box-sizing: border-box;
+    margin-bottom: 4px;
+    padding: 10px 12px 12px;
+  }
+  .naming label {
+    display: block;
+    font-size: calc(14.5px * var(--ui-scale, 1));
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .naming input {
+    margin-bottom: 8px;
+    min-width: 0;
+    width: 100%;
+  }
+  .place {
+    color: var(--ink-2);
+    font-size: calc(12.5px * var(--ui-scale, 1));
+    margin: 0 0 8px;
+    overflow-wrap: anywhere;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .row + .row {
+    margin-top: 8px;
+  }
+  .problem {
+    color: var(--warning);
+    font-size: calc(13.5px * var(--ui-scale, 1));
+    margin: 8px 0 0;
+    overflow-wrap: anywhere;
   }
   .gap {
     flex: 1;

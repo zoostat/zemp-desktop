@@ -628,3 +628,94 @@ Share.
   what is typed next. (6) The dot that the Mac puts in a window's close button while a document has
   changes not yet saved is not shown: the bar says how the file stands, and it is rarely unsaved for
   longer than a moment.
+
+## 23 December 2026: step 4c, New project
+
+- **New project makes what `zeff new` makes, to the character.** The folder, its `zeff.toml`,
+  `scripts/main.zeff`, `data/` and the `.gitignore` are those of the engine the app carries (Zeff
+  0.10.0), written out in the app's core (`src-tauri/core/src/making.rs`) and held to the engine by
+  tests: to what its command line made (`tests/kept/zeff-new.json`, kept since step 4a) and to what
+  it said of each of 28 names (`tests/kept/zeff-names.json`, new). `npm run check:kept` holds both
+  files to the engine named in `base.json`; `node tools/zeff-new.mjs <the zeff program> --check`
+  runs the command line itself against them. *Reason for writing it out:* the app does not link
+  the engine until step 13a, when the engine's own function takes this one's place; until then
+  the app must not drift from the command line by a character, and the tests say so if it does.
+- **A project's name is held to the engine's own rule:** lowercase letters and digits, with `_` or
+  `-` between words, beginning with a letter or a digit, of 64 characters at most. *Reason:* a
+  project the app makes is one the command line would have made, and one that `zeff new` refuses
+  is refused here.
+- **The field of the name writes it that way as it is typed:** each capital of the English alphabet
+  its small letter, each space an underscore, which is what the command line itself advises
+  ("write it in lowercase with `_` or `-` between words"). The caret keeps its place, and a letter
+  still being put together from several keys is left alone until it is done. Any other letter
+  stays as typed, so that the reader sees which one is meant when the core says the name is not
+  one. The core holds the rule again at **Create** and is the authority; the page's writing is a
+  help and nothing more. *The owner may overrule:* the name could instead be taken as typed and
+  refused with the advice.
+- **A new project lies in Zeff, in the reader's documents, unless the reader chooses another
+  place.** **Choose place** shows the system's own choice of a folder, in which a folder may be
+  made. The place chosen holds for the project being made; the next begins in Zeff again.
+  *Reason:* #443 names Documents/Zeff as where the examples are copied, and one known place is
+  easier to find again than the last place used. Zeff is made with the first project, not when the
+  app starts. *The owner may overrule both the place and that it is not remembered.*
+- **The page names no place of its own.** A project is made in the usual place, or in one the
+  reader chose in the system's dialog while the app has run, and in no other
+  (`making::Places`). *Reason:* nothing a page could be brought to ask can then have a folder
+  made anywhere on the disk.
+- **A folder is made whole or not at all, and a folder that is there is never changed.** The
+  project is built beside its place, under a name of the app's own that begins with a full stop
+  (`.zemp-making-…`), and given its name in one step when all of it is on the disk. The name is
+  first taken by making an empty folder of it, which the system refuses where anything lies there;
+  the folder that was built then takes the empty folder's place, which the system refuses if
+  anything was put there meanwhile. Whatever fails, what was built is taken away. *Known limits:*
+  an app killed in the very moment of making can leave the hidden folder behind; it is never
+  reused and never read as a project. And the second step leans on how a Mac moves a folder onto an
+  empty one; where the app comes to another system the naming is to be written for that system.
+- **A project is never made inside another.** A place that lies in a folder with a `zeff.toml`, or
+  under one, is refused, links followed. *Reason:* the engine reads every file under a project's
+  folder as that project's, so the inner project's files would be read twice. Zeff 0.10.0's
+  command line does not yet refuse this; the engine's next release does (its fault Z0707), and the
+  app's sentence is written after it.
+- **What is refused is said under the form, in a sentence that says what to do.** Seven kinds: no
+  name; a name not written as one is, with the name that would do where there is one; a place that
+  is no folder; a place inside another project; a folder that is there already; a place the Mac
+  does not let the app write in; and anything else the system refuses, in the system's own words.
+  The sentences are the core's (`words::not_made`), tested there, and a place is written as the
+  windows write one (`~/Documents/Zeff/…`).
+- **The form is Zemp Lite's own, in the start window's column.** **New project** opens it in the
+  button's place: Lite's label ("The name of the new project"), its field, **Create** and
+  **Cancel**, in Lite's styles. Desktop adds one line, where the project will lie, and **Choose
+  place**. Return creates, Escape cancels. *Reason:* the two editions ask for a new project in the
+  same words and the same shape. No control ends in an ellipsis.
+- **File, New project (Command-N) shows the start window with the form open.** It is the first
+  item of File. Chosen while a name stands in the form, the name stays. *Reason:* the Mac's own key
+  for a new document; and the start window is where a project is begun, so the menu leads there
+  and does not put up a dialog of its own.
+- **Two more commands, sixteen in all:** `choose_place` and `new_project`. Both are answered to the
+  start window alone. The start window is told where a new project is made, and once, what it is
+  to begin (`this_window`).
+- **The bridge of the tests makes projects too.** Started behind the start window
+  (`bridge --start <place> --home <folder>`), it answers `new_project` and `choose_place` by the
+  core's own code, in a reader's own folder that is a temporary one. A browser test that presses
+  **Create** then reads the folder from the real disk and holds it to what the command line makes.
+  `check:core` holds the bridge and the stand-in to exactly these two commands beside the eight on
+  files.
+- **The app's check of itself makes a project** (`--check-new`, a fourth start). **New project** is
+  asked for as the menu asks for it; the page types the name with capitals in the real form and
+  presses **Create** (the event `zemp-desktop:check-new`, heard only in a check); the project is
+  made in a place that was not there and opens in a window of its own; asked for again under the
+  same name, the form says that the folder is there already; a line is typed in the script and
+  the app quit. The tool that started it holds the folder to the command line's, the line typed
+  and an emptied lock, and the place to that folder alone. *A check never writes in the reader's
+  documents:* while the app checks itself, the usual place is a folder of the check's own.
+- **What the start window was still to begin goes with it.** If the window closes before it has
+  heard that the form was asked for, the form does not open in the next start window.
+- **No crate and no package was added.**
+- **Known limits, recorded.** (1) The hidden folder left by an app killed in the moment of making,
+  as above. (2) The first time the app writes in the reader's documents the Mac asks the reader
+  whether it may; that question has not been seen, since no test may write there. If the reader
+  says no, the form says "The Mac does not let Zemp Desktop write in `~/Documents/Zeff`. Choose
+  another place." To be looked at when the app is next opened by hand, and worded with the first
+  run (step 6). (3) A path in a sentence is shown between backticks as it is written, as since
+  step 4a. (4) Command-N pressed in the instant the start window is closing is not acted on; it
+  is pressed again.

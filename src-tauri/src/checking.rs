@@ -4,6 +4,12 @@
 //! the window at once, opens the project once more, writes what happened to a file, has a
 //! last line typed and quits as its menu quits it.
 //!
+//! Started with `--check-new`, it makes a project instead: it shows the start window, asks
+//! for **New project** as its menu asks for it, has the name typed in the form and **Create**
+//! pressed, waits for the project to be made and opened in a window of its own, asks for
+//! another under the same name, which the form refuses, writes what happened to a file, has
+//! a line typed in the project made and quits as its menu quits it.
+//!
 //! Nothing here stands in for the app: the windows are the app's windows, the page is the
 //! app's page, the lock is the project's lock. The check only waits, reads and writes down.
 
@@ -27,6 +33,10 @@ const PATIENCE: Duration = Duration::from_secs(30);
 /// the file it shows (`src/app/check-typing.ts`).
 const CHECK_TYPE: &str = "zemp-desktop:check-type";
 
+/// The name of the event by which the start window is asked, in a check, to type a name in
+/// the form of a new project and press Create (`src/app/check-making.ts`).
+const CHECK_NEW: &str = "zemp-desktop:check-new";
+
 /// The line a window types in a check, the first or the second.
 fn typed_line(which: u32) -> String {
     format!("// typed by the check, {which}")
@@ -39,7 +49,11 @@ pub fn begin(app: AppHandle, check: Check) {
             "app": format!("{} {}", crate::windows::APP, app.package_info().version),
             "webview": tauri::webview_version().unwrap_or_default(),
         });
-        let failed = run(&app, &check, &mut report).err();
+        let failed = if check.making {
+            run_new(&app, &mut report).err()
+        } else {
+            run(&app, &check, &mut report).err()
+        };
         report["failed"] = json!(failed);
         if failed.is_some() {
             // What went wrong is easier to mend when the report says what was on the screen.
@@ -205,6 +219,77 @@ fn run(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String>
     };
     report["project_to_quit"] = drawn(app, &label)?;
     Ok(())
+}
+
+/// The check of **New project**: a project made through the start window's own form, in the
+/// place the check was given, and a second of the same name refused.
+fn run_new(app: &AppHandle, report: &mut Value) -> Result<(), String> {
+    let shared = app.state::<Shared>();
+    report["start"] = drawn(app, START)?;
+
+    // New project, asked for as the menu asks for it: the form opens in the start window,
+    // and says where the project will lie.
+    shared.with(|held| held.drawn.remove(START));
+    crate::making::begin(app);
+    report["form"] = drawn_where(app, START, "opened the form of a new project", |seen| {
+        seen["making"].is_object()
+    })?;
+
+    // The name is typed in the form and Create pressed, by the page itself. The project is
+    // made, and opened in a window of its own, and the start window goes.
+    make(app)?;
+    if !until(|| !shared.with(|held| held.desk.is_empty())) {
+        return Err(format!(
+            "no project was made and opened: the start window shows {}",
+            look(app, START)
+        ));
+    }
+    let label = shared
+        .with(|held| held.desk.labels().into_iter().next())
+        .ok_or("the project made is no longer open")?;
+    report["made_label"] = json!(label);
+    report["made"] = drawn(app, &label)?;
+    report["made_title"] = json!(title_of(app, &label));
+    let root = shared
+        .with(|held| held.desk.root_of(&label).map(Path::to_path_buf))
+        .ok_or("the window of the project made holds no project")?;
+    report["folder"] = json!(root.display().to_string());
+    report["lock_while_open"] = json!(lock_text(&root));
+    report["start_closed_on_making"] = json!(until(|| app.get_webview_window(START).is_none()));
+    report["windows_after_making"] = json!(labels(app));
+    report["recent"] = json!(shared.with(|held| {
+        held.recents
+            .as_ref()
+            .map(|recents| recents.list().to_vec())
+            .unwrap_or_default()
+    }));
+
+    // Asked for once more under the same name, with the project open: the start window comes
+    // beside it with the form open, and the form says that the folder is there already.
+    // Nothing is made, and the project made is as it was.
+    shared.with(|held| held.drawn.remove(START));
+    crate::making::begin(app);
+    report["form_again"] = drawn_where(
+        app,
+        START,
+        "opened the form of a new project a second time",
+        |seen| seen["making"].is_object(),
+    )?;
+    make(app)?;
+    report["refused"] = drawn_where(app, START, "said why no project was made", |seen| {
+        seen["making"]["refused"].is_string()
+    })?;
+    report["windows_at_the_end"] = json!(labels(app));
+    report["open_at_the_end"] = json!(shared.with(|held| held.desk.labels()));
+    Ok(())
+}
+
+/// Ask the start window to type a name in the form of a new project and press Create.
+fn make(app: &AppHandle) -> Result<(), String> {
+    app.get_webview_window(START)
+        .ok_or("the start window has gone")?
+        .eval(format!("window.dispatchEvent(new Event('{CHECK_NEW}'))"))
+        .map_err(|why| why.to_string())
 }
 
 /// Where a window lies on its screen: the free area of the screen, and the window, each as

@@ -61,7 +61,16 @@ pub async fn choose_and_open(app: &AppHandle, from: Option<WebviewWindow>) -> Op
         return Opening::of("cancelled", None);
     }
     let on = from.clone().or_else(|| windows::in_front(app));
-    let chosen = dialogs::choose_folder(app, on, begin_in(app)).await;
+    let chosen = dialogs::choose_folder(
+        app,
+        on,
+        begin_in(app),
+        dialogs::Choice {
+            title: "Open folder",
+            may_make: false,
+        },
+    )
+    .await;
     shared.with(|held| held.choosing = false);
     match chosen {
         Some(folder) => open(app, &folder, from, false).await,

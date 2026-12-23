@@ -1,4 +1,4 @@
-//! The bridge of the browser tests (release 0.1, steps 4a and 4b).
+//! The bridge of the browser tests (release 0.1, steps 4a to 4c).
 //!
 //! The page is tested in a browser, where no app stands behind it. This small program stands
 //! behind the tests in the app's place. It opens one project as a window of the app does, by
@@ -7,6 +7,13 @@
 //! What the page gives it of what was typed it keeps and writes as the app does, by the same
 //! code again (`zemp_desktop_core::keeping`). So what a test sees of a folder is what the app
 //! does with one. The tests alone start it: it is never part of the app.
+//!
+//! Or it stands behind the start window, `bridge --start <place> [--home <folder>]`, where no
+//! project is open: it makes a new project as the app does, by the core's own code
+//! (`zemp_desktop_core::making`), in the usual place it was given or in one the test chose as
+//! a reader chooses one in the system's dialog. It says `{"ready": {"place": {"folder": …,
+//! "shown": …}}}`, and answers `new_project`, whose `"path"` is the place and whose `"name"`
+//! the project's, and `choose_place`, whose `"path"` is the place chosen.
 //!
 //! It is given a project's folder. It says on one line of its output that it is ready,
 //! `{"ready": {"label": …, "name": …, "root": …}}`, or why the folder was not opened,
@@ -20,17 +27,18 @@
 //! closes does, and gives the project up.
 
 use std::io::{self, BufRead, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::{Mutex, MutexGuard};
 
 use serde::Deserialize;
 use serde_json::{json, Value};
-use zemp_desktop_core::desk::{Arrival, Desk, NotHeld};
+use zemp_desktop_core::desk::{Arrival, Desk, NotHeld, START};
 use zemp_desktop_core::files;
 use zemp_desktop_core::folder::Folder;
 use zemp_desktop_core::keeping::{File, Saver};
 use zemp_desktop_core::lock::{self, Holder};
+use zemp_desktop_core::making::{self, Place, Places};
 use zemp_desktop_core::words::{self, Refusal};
 
 /// What a project's lock names as its holder while the bridge has it.
@@ -45,6 +53,9 @@ struct Asked {
     path: String,
     #[serde(default)]
     hex: Option<String>,
+    /// What a new project is to be called.
+    #[serde(default)]
+    name: Option<String>,
 }
 
 /// What a question comes to.
@@ -70,15 +81,69 @@ const COMMANDS: [&str; 8] = [
     "files_kept",
 ];
 
+/// The commands of the start window by which a project is made, as `src-tauri/commands.in`
+/// lists them.
+const STARTING: [&str; 2] = ["choose_place", "new_project"];
+
 /// The command that is answered late: once what was typed is on the disk.
 const KEPT: &str = "files_kept";
 
+/// What the start window has behind it: where a new project is made unless another place is
+/// chosen, the reader's own folder, from which a place is shown, and the places chosen.
+struct Starting {
+    usual: PathBuf,
+    home: Option<PathBuf>,
+    places: Mutex<Places>,
+}
+
+impl Starting {
+    fn new(usual: PathBuf, home: Option<PathBuf>) -> Starting {
+        Starting {
+            usual,
+            home,
+            places: Mutex::new(Places::default()),
+        }
+    }
+
+    fn places(&self) -> MutexGuard<'_, Places> {
+        self.places
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn place(&self, folder: &Path) -> Place {
+        Place::of(folder, self.home.as_deref())
+    }
+
+    /// Answer a command by which a project is made, as the app answers its start window. The
+    /// choice of a place is the test's, as it is the reader's in the system's dialog: the
+    /// place a question names is the place chosen.
+    fn answer(&self, asked: &Asked) -> Answer {
+        let place = PathBuf::from(&asked.path);
+        if asked.command == "choose_place" {
+            self.places().chose(&place);
+            return Answer::Ok(json!(self.place(&place)));
+        }
+        let Some(name) = asked.name.as_deref() else {
+            return Answer::Error("new_project is given the project's name".to_string());
+        };
+        if !self.places().known(Some(&self.usual), &place) {
+            return Answer::Refused(words::place_not_chosen());
+        }
+        match making::new_project(&place, name) {
+            Ok(folder) => Answer::Ok(json!({ "folder": folder })),
+            Err(why) => Answer::Refused(words::not_made(&why, self.home.as_deref())),
+        }
+    }
+}
+
 /// What stands behind the page: the open project, and what was typed in it that the disk
-/// does not yet hold.
+/// does not yet hold; or, behind the start window, what a new project is made with.
 #[derive(Default)]
 struct Behind {
     desk: Mutex<Desk>,
     saver: Saver,
+    starting: Option<Starting>,
 }
 
 impl Behind {
@@ -113,6 +178,13 @@ impl Behind {
 /// Answer one question for the window under `label`, as the app answers its page. The
 /// answer to `files_kept` comes when what was typed is on the disk, and not before.
 fn answer(behind: &Behind, label: &str, asked: &Asked) -> Answer {
+    if STARTING.contains(&asked.command.as_str()) {
+        // A project is made from the start window, and from no other.
+        return match &behind.starting {
+            Some(starting) if label == START => starting.answer(asked),
+            _ => Answer::Refused(words::not_the_start_window()),
+        };
+    }
     if !COMMANDS.contains(&asked.command.as_str()) {
         return Answer::Error(format!("the core has no command {}", asked.command));
     }
@@ -205,33 +277,83 @@ fn say(said: &Value) -> io::Result<()> {
     out.flush()
 }
 
+/// How the bridge is asked for.
+const USAGE: &str =
+    "usage: bridge <a project's folder>\n       bridge --start <a place for projects> [--home <the reader's own folder>]";
+
+/// What the bridge is started on.
+#[derive(Debug, PartialEq)]
+enum Given {
+    /// A project's folder, opened as a window of the app opens one.
+    Project(PathBuf),
+    /// The start window: the usual place of new projects, and the reader's own folder.
+    Start {
+        place: PathBuf,
+        home: Option<PathBuf>,
+    },
+}
+
+/// What the words the bridge was started with ask for; nothing, where they ask for neither.
+fn given(words: &[String]) -> Option<Given> {
+    match words {
+        [folder] if !folder.starts_with("--") => Some(Given::Project(PathBuf::from(folder))),
+        [start, place] if start == "--start" => Some(Given::Start {
+            place: PathBuf::from(place),
+            home: None,
+        }),
+        [start, place, at, home] if start == "--start" && at == "--home" => Some(Given::Start {
+            place: PathBuf::from(place),
+            home: Some(PathBuf::from(home)),
+        }),
+        _ => None,
+    }
+}
+
 fn main() -> ExitCode {
-    let mut given = std::env::args_os().skip(1);
-    let (Some(folder), None) = (given.next(), given.next()) else {
-        eprintln!("usage: bridge <a project's folder>");
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    let Some(given) = given(&words) else {
+        eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
-    let behind = Behind::default();
-    let holder = Holder::this_process(PROGRAM, &lock::now());
-    let arrival = behind.desk().arrive(Path::new(&folder), &holder);
-    let label = match arrival {
-        Ok(Arrival::New {
-            label,
-            name,
-            project,
-            ..
-        }) => {
-            let ready = json!({ "ready": { "label": label, "name": name, "root": project.root } });
+    let (behind, label) = match given {
+        Given::Start { place, home } => {
+            let starting = Starting::new(place, home);
+            let ready = json!({ "ready": { "place": starting.place(&starting.usual) } });
             if say(&ready).is_err() {
                 return ExitCode::FAILURE;
             }
-            label
+            let behind = Behind {
+                starting: Some(starting),
+                ..Behind::default()
+            };
+            (behind, START.to_string())
         }
-        Ok(Arrival::Forward(label)) => label,
-        Err(refused) => {
-            let said = words::refused(&refused, false);
-            let _ = say(&json!({ "refused": { "title": said.title, "body": said.body } }));
-            return ExitCode::FAILURE;
+        Given::Project(folder) => {
+            let behind = Behind::default();
+            let holder = Holder::this_process(PROGRAM, &lock::now());
+            let arrival = behind.desk().arrive(&folder, &holder);
+            let label = match arrival {
+                Ok(Arrival::New {
+                    label,
+                    name,
+                    project,
+                    ..
+                }) => {
+                    let ready =
+                        json!({ "ready": { "label": label, "name": name, "root": project.root } });
+                    if say(&ready).is_err() {
+                        return ExitCode::FAILURE;
+                    }
+                    label
+                }
+                Ok(Arrival::Forward(label)) => label,
+                Err(refused) => {
+                    let said = words::refused(&refused, false);
+                    let _ = say(&json!({ "refused": { "title": said.title, "body": said.body } }));
+                    return ExitCode::FAILURE;
+                }
+            };
+            (behind, label)
         }
     };
     let (behind, label) = (&behind, label.as_str());
@@ -402,12 +524,182 @@ mod tests {
                             id: 5,
                             command: command.to_string(),
                             path: String::new(),
-                            hex
+                            hex,
+                            name: None,
                         }
                     )
                 ),
                 json!({ "id": 5, "refused": { "code": "no-project", "said": words::NO_PROJECT_HERE } })
             );
+        }
+    }
+
+    /// The start window with nothing open, as the bridge stands behind it: the usual place
+    /// of new projects is `Documents/Zeff` in a reader's own folder, which is a temporary one.
+    fn starting() -> (tempfile::TempDir, PathBuf, PathBuf, Behind) {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().canonicalize().unwrap();
+        let usual = home.join("Documents").join("Zeff");
+        let behind = Behind {
+            starting: Some(Starting::new(usual.clone(), Some(home.clone()))),
+            ..Behind::default()
+        };
+        (dir, home, usual, behind)
+    }
+
+    /// The question that asks for a project called `name` in `place`.
+    fn new_project(id: u64, place: &Path, name: &str) -> String {
+        json!({ "id": id, "command": "new_project", "path": place, "name": name }).to_string()
+    }
+
+    #[test]
+    fn a_project_is_made_from_the_start_window_as_the_app_makes_one() {
+        let (_dir, _home, usual, behind) = starting();
+        let ask = |asked: &str| reply(&behind, START, asked);
+        // The usual place is made with the project where it is not there yet.
+        assert!(!usual.exists());
+        let made = usual.join("wages-panel");
+        assert_eq!(
+            ask(&new_project(1, &usual, "wages-panel")),
+            json!({ "id": 1, "ok": { "folder": made } })
+        );
+        assert_eq!(
+            std::fs::read_to_string(made.join("zeff.toml")).unwrap(),
+            making::manifest_text("wages-panel")
+        );
+        assert_eq!(
+            std::fs::read_to_string(made.join(making::MAIN_SCRIPT_AT)).unwrap(),
+            making::MAIN_SCRIPT
+        );
+        assert!(made.join(making::DATA).is_dir());
+        // No lock is left in it: nothing has opened it yet.
+        assert!(!made.join(".zeff").exists());
+
+        // Asked again, it is refused in the app's words, and the folder is as it was.
+        let again = ask(&new_project(2, &usual, "wages-panel"));
+        assert_eq!(again["refused"]["code"], "exists");
+        assert_eq!(
+            again["refused"]["said"],
+            "`~/Documents/Zeff/wages-panel` is there already, and a folder that is there is not changed. Choose another name, or another place."
+        );
+        // A name that is not written as one is, with the name that would do.
+        let bad = ask(&new_project(3, &usual, "Wages panel"));
+        assert_eq!(bad["refused"]["code"], "bad-name");
+        assert_eq!(
+            bad["refused"]["said"],
+            "`Wages panel` is not written as a project's name is: in lowercase letters and digits, with `_` or `-` between words. `wages_panel` would do."
+        );
+        assert_eq!(
+            ask(&new_project(4, &usual, ""))["refused"]["code"],
+            "no-name"
+        );
+        // Never inside another project.
+        let inside = ask(
+            &json!({ "id": 5, "command": "choose_place", "path": made.join("data") }).to_string(),
+        );
+        assert_eq!(
+            inside,
+            json!({ "id": 5, "ok": {
+                "folder": made.join("data"),
+                "shown": "~/Documents/Zeff/wages-panel/data",
+            } })
+        );
+        let refused = ask(&new_project(6, &made.join("data"), "inner"));
+        assert_eq!(refused["refused"]["code"], "inside-project");
+        assert_eq!(
+            refused["refused"]["said"],
+            "`~/Documents/Zeff/wages-panel/data` lies in another project, whose file is `~/Documents/Zeff/wages-panel/zeff.toml`. A project inside another is read as part of it, so none is made there. Choose a place outside `~/Documents/Zeff/wages-panel`."
+        );
+        assert!(!made.join("data").join("inner").exists());
+        let names: Vec<_> = std::fs::read_dir(&usual)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(names, ["wages-panel"]);
+    }
+
+    #[test]
+    fn a_project_is_made_only_in_the_usual_place_or_one_that_was_chosen() {
+        let (_dir, home, usual, behind) = starting();
+        let ask = |asked: &str| reply(&behind, START, asked);
+        // A place the page was never given: nothing is made there, and the app says that the
+        // fault is its own.
+        let refused = ask(&new_project(1, &home, "wages"));
+        assert_eq!(
+            refused,
+            json!({ "id": 1, "refused": words::place_not_chosen() })
+        );
+        assert!(!home.join("wages").exists());
+        // Chosen, as a reader chooses it in the system's dialog, it is a place for a project.
+        let elsewhere = home.join("Desktop");
+        assert_eq!(
+            ask(&json!({ "id": 2, "command": "choose_place", "path": elsewhere }).to_string()),
+            json!({ "id": 2, "ok": { "folder": elsewhere, "shown": "~/Desktop" } })
+        );
+        assert_eq!(
+            ask(&new_project(3, &elsewhere, "wages")),
+            json!({ "id": 3, "ok": { "folder": elsewhere.join("wages") } })
+        );
+        assert!(!usual.exists());
+        // Without a name, the question is not one the page asks.
+        assert_eq!(
+            ask(&json!({ "id": 4, "command": "new_project", "path": usual }).to_string()),
+            json!({ "id": 4, "error": "new_project is given the project's name" })
+        );
+        // The start window holds no project: a question on files is refused as in the app.
+        assert_eq!(
+            ask(r#"{"id":5,"command":"files_list","path":""}"#),
+            json!({ "id": 5, "refused": { "code": "no-project", "said": words::NO_PROJECT_HERE } })
+        );
+    }
+
+    #[test]
+    fn a_window_of_a_project_makes_none() {
+        let (_dir, root, behind, label) = opened();
+        let place = root.parent().unwrap();
+        let refused = reply(&behind, &label, &new_project(1, place, "second"));
+        assert_eq!(
+            refused,
+            json!({ "id": 1, "refused": words::not_the_start_window() })
+        );
+        assert!(!place.join("second").exists());
+        // Nor does the bridge started on a project let its start window make one.
+        let refused = reply(&behind, START, &new_project(2, place, "second"));
+        assert_eq!(refused["refused"]["code"], "ill-asked");
+        assert!(!place.join("second").exists());
+    }
+
+    #[test]
+    fn the_bridge_is_started_on_a_project_or_behind_the_start_window() {
+        let words =
+            |given: &[&str]| -> Vec<String> { given.iter().map(|w| w.to_string()).collect() };
+        assert_eq!(
+            given(&words(&["/tmp/wages"])),
+            Some(Given::Project(PathBuf::from("/tmp/wages")))
+        );
+        assert_eq!(
+            given(&words(&["--start", "/tmp/Zeff"])),
+            Some(Given::Start {
+                place: PathBuf::from("/tmp/Zeff"),
+                home: None
+            })
+        );
+        assert_eq!(
+            given(&words(&["--start", "/tmp/h/Zeff", "--home", "/tmp/h"])),
+            Some(Given::Start {
+                place: PathBuf::from("/tmp/h/Zeff"),
+                home: Some(PathBuf::from("/tmp/h"))
+            })
+        );
+        for wrong in [
+            &[][..],
+            &["--start"],
+            &["--home", "/tmp/h"],
+            &["/tmp/a", "/tmp/b"],
+            &["--start", "/tmp/Zeff", "--home"],
+            &["--start", "/tmp/Zeff", "/tmp/h", "--home"],
+        ] {
+            assert_eq!(given(&words(wrong)), None, "{wrong:?}");
         }
     }
 

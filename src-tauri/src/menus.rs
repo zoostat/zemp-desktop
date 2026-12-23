@@ -10,7 +10,7 @@ use tauri::{AppHandle, Wry};
 use zemp_desktop_core::menu::{self, Kind, System};
 use zemp_desktop_core::words;
 
-use crate::{leaving, opening, windows};
+use crate::{leaving, making, opening, windows};
 
 /// The menu bar.
 pub fn bar(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
@@ -111,6 +111,11 @@ pub fn in_place(app: &AppHandle) -> tauri::Result<Value> {
 pub fn chosen(app: &AppHandle, event: MenuEvent) {
     let app = app.clone();
     match event.id().as_ref() {
+        menu::NEW_PROJECT => {
+            tauri::async_runtime::spawn(async move {
+                making::begin(&app);
+            });
+        }
         menu::OPEN_FOLDER => {
             tauri::async_runtime::spawn(async move {
                 opening::choose_and_open(&app, None).await;

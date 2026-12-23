@@ -17,12 +17,15 @@ import {
   fromHome,
   listedOf,
   lockText,
+  makingFaults,
   marksOf,
   placedFaults,
   refusalFaults,
   shown,
+  thereAlready,
   typed,
   typedInAll,
+  TYPED_NAME,
 } from "./check-app.mjs";
 
 // The project of the check: what `zeff new wages-panel` makes, in a folder since renamed.
@@ -76,7 +79,8 @@ const page = {
 const startWindow = (listed, open = "No project open") => ({
   ...page,
   heading: "Your projects",
-  buttons: listed ? ["Open folder", "wages-panel"] : ["Open folder"],
+  buttons: listed ? ["New project", "Open folder", "wages-panel"] : ["New project", "Open folder"],
+  making: null,
   columns: listed ? ["Project", "Folder", "Engine", "Opened"] : [],
   rows: listed ? [["wages-panel", "~/Documents/Zeff/wages", "Zeff 0.10.0", "today, 9:05"]] : [],
   code: [],
@@ -340,7 +344,7 @@ test("a start window that lists what it should not, or not what it should, is to
     facts,
   );
   assert.deepEqual(unlisted, [
-    'the start window, come back: what can be pressed is ["Open folder"], not ["Open folder","wages-panel"]',
+    'the start window, come back: what can be pressed is ["New project","Open folder"], not ["New project","Open folder","wages-panel"]',
     'the start window, come back: the list of projects is [], not [["wages-panel","~/Documents/Zeff/wages","Zeff 0.10.0"]]',
     'the start window, come back: the columns is [], not ["Project","Folder","Engine","Opened"]',
     "the start window, come back: the project was opened nothing, not today at a time",
@@ -881,4 +885,209 @@ test("the small readers: a colour, a version, a folder from home, a lock, the fi
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// A project made by the app itself (`--check-new`).
+const MADE = {
+  ...facts,
+  folder: "/Users/reader/Documents/Zeff/wages-panel",
+  shown: "~/Documents/Zeff/wages-panel",
+  place: "~/Documents/Zeff",
+};
+const REFUSED =
+  "`~/Documents/Zeff/wages-panel` is there already, and a folder that is there is not changed. Choose another name, or another place.";
+
+/** The start window with the form of a new project open in it. */
+const formWindow = (making, listed, open) => ({
+  ...startWindow(listed, open),
+  buttons: ["Choose place", "Create", "Cancel", "Open folder", ...(listed ? ["wages-panel"] : [])],
+  rows: listed
+    ? [["wages-panel", "~/Documents/Zeff/wages-panel", "Zeff 0.10.0", "today, 9:05"]]
+    : [],
+  making,
+});
+
+/** The window of the project the app made. */
+const madeWindow = () => ({
+  ...projectWindow([]),
+  words:
+    "wages-panel ~/Documents/Zeff/wages-panel Open in this window. Files data scripts main.zeff .gitignore zeff.toml scripts/main.zeff saved",
+});
+
+/** The report of an app that made a project as it should. */
+const goodMaking = () => ({
+  app: "Zemp Desktop 0.1.0-dev",
+  webview: "22625.2.8.11.9",
+  failed: null,
+  start: startWindow(false),
+  form: formWindow(
+    { name: "", place: "~/Documents/Zeff", refused: null },
+    false,
+    "No project open",
+  ),
+  made_label: "project-1",
+  made: madeWindow(),
+  made_title: "wages-panel",
+  folder: "/Users/reader/Documents/Zeff/wages-panel",
+  lock_while_open: lockText({
+    machine: "readers-mac",
+    program: "Zemp Desktop",
+    process: 25692,
+    since: "2026-12-23 21:40",
+  }),
+  start_closed_on_making: true,
+  windows_after_making: ["project-1"],
+  recent: [{ folder: "/Users/reader/Documents/Zeff/wages-panel", opened: 1798040000000 }],
+  form_again: formWindow(
+    { name: "", place: "~/Documents/Zeff", refused: null },
+    true,
+    "1 project open",
+  ),
+  refused: formWindow(
+    { name: "wages-panel", place: "~/Documents/Zeff", refused: REFUSED },
+    true,
+    "1 project open",
+  ),
+  windows_at_the_end: ["project-1", "start"],
+  open_at_the_end: ["project-1"],
+});
+
+/** The one fault a changed report of a making has. */
+const makingFault = (change) => {
+  const said = makingFaults(but(change, goodMaking()), MADE);
+  assert.equal(said.length, 1, JSON.stringify(said));
+  return said[0];
+};
+
+test("a report of an app that made a project as it should has no fault", () => {
+  assert.deepEqual(makingFaults(goodMaking(), MADE), []);
+  assert.equal(thereAlready("~/Documents/Zeff/wages-panel"), REFUSED);
+  // The name typed is the project's with capitals, which the field is to write small.
+  assert.equal(TYPED_NAME.toLowerCase(), facts.name);
+  assert.notEqual(TYPED_NAME, facts.name);
+});
+
+test("an app that wrote no report of a making, or says it failed, is told so", () => {
+  assert.deepEqual(makingFaults(null, MADE), ["the app wrote no report"]);
+  assert.equal(
+    makingFault((report) => {
+      report.failed = "no project was made and opened";
+    }),
+    "the app says its check failed: no project was made and opened",
+  );
+});
+
+test("a form that does not open, or says another place, is told so", () => {
+  assert.equal(
+    makingFault((report) => {
+      report.form.making = null;
+    }),
+    'the form of a new project: the form of a new project is null, not {"name":"","place":"~/Documents/Zeff","refused":null}',
+  );
+  assert.match(
+    makingFault((report) => {
+      report.form.making.place = "~/Documents";
+    }),
+    /^the form of a new project: the form of a new project is \{"name":"","place":"~\/Documents","refused":null\}, not /,
+  );
+  assert.match(
+    makingFault((report) => {
+      report.form.buttons = ["New project", "Open folder"];
+    }),
+    /^the form of a new project: what can be pressed is \["New project","Open folder"\], not \["Choose place","Create","Cancel","Open folder"\]$/,
+  );
+  // The start window as the app shows it at first has no form open.
+  assert.match(
+    makingFault((report) => {
+      report.start.making = { name: "", place: "~/Documents/Zeff", refused: null };
+    }),
+    /^the start window: the form of a new project is \{.*\}, not null$/,
+  );
+});
+
+test("a project made elsewhere, under another name, or shown otherwise than the command line's, is told so", () => {
+  assert.equal(
+    makingFault((report) => {
+      report.folder = "/Users/reader/Documents/Zeff/Wages-Panel";
+      report.recent[0].folder = "/Users/reader/Documents/Zeff/wages-panel";
+    }),
+    'the folder of the project made is "/Users/reader/Documents/Zeff/Wages-Panel", not "/Users/reader/Documents/Zeff/wages-panel"',
+  );
+  assert.equal(
+    makingFault((report) => {
+      report.made_title = "Wages-Panel";
+    }),
+    'the title of the window of the project made is "Wages-Panel", not "wages-panel"',
+  );
+  assert.match(
+    makingFault((report) => {
+      report.made.files.listed = ["scripts", "scripts/main.zeff", "zeff.toml"];
+    }),
+    /^the window of the project made: the files listed is /,
+  );
+  assert.match(
+    makingFault((report) => {
+      report.made.code[0] = "// another script";
+      report.made.marks[0].text = "// scripts/main.zeff — the script `zeff run` starts from.";
+    }),
+    /^the window of the project made: the file shown is /,
+  );
+  assert.equal(
+    makingFault((report) => {
+      report.made_label = "project-2";
+    }),
+    'the window the project made opened in is "project-2", not "project-1"',
+  );
+  assert.equal(
+    makingFault((report) => {
+      report.lock_while_open = "";
+    }),
+    'the lock held while the project is open is not written as the engine writes one: ""',
+  );
+  assert.equal(
+    makingFault((report) => {
+      report.start_closed_on_making = false;
+    }),
+    "whether the start window closed when the project was made is false, not true",
+  );
+  assert.equal(
+    makingFault((report) => {
+      report.recent = [];
+    }),
+    'the projects opened last is [], not ["/Users/reader/Documents/Zeff/wages-panel"]',
+  );
+});
+
+test("a second project of the same name that is not refused in the form's sentence is told so", () => {
+  assert.match(
+    makingFault((report) => {
+      report.refused.making.refused = "The project could not be made.";
+    }),
+    /^the form, asked for a project whose folder is there: the form of a new project is \{"name":"wages-panel","place":"~\/Documents\/Zeff","refused":"The project could not be made\."\}, not /,
+  );
+  // The name as typed, not as a project's name is written.
+  assert.match(
+    makingFault((report) => {
+      report.refused.making.name = "Wages-Panel";
+    }),
+    /^the form, asked for a project whose folder is there: the form of a new project is \{"name":"Wages-Panel"/,
+  );
+  assert.equal(
+    makingFault((report) => {
+      report.windows_at_the_end = ["project-1", "project-2"];
+    }),
+    'the windows at the end is ["project-1","project-2"], not ["project-1","start"]',
+  );
+  assert.equal(
+    makingFault((report) => {
+      report.open_at_the_end = ["project-1", "project-2"];
+    }),
+    'the projects open at the end is ["project-1","project-2"], not ["project-1"]',
+  );
+  assert.match(
+    makingFault((report) => {
+      report.form_again.status[0] = "No project open";
+    }),
+    /^the form of a new project, asked for a second time: the status is /,
+  );
 });

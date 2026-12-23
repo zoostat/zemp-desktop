@@ -20,9 +20,10 @@
 //   8. the app does not name its language as British English, in which its own words are
 //      written: the items the Mac itself adds to the menus then come in another spelling;
 //   9. the bridge of the tests, or the stand-in before it, carries anything but the commands
-//      on a project's files that the core answers, or carries a file otherwise than the app
-//      does: the tests of the page in a browser are worth what they say only where the two
-//      stand exactly where the app's core stands (from step 4a). The bridge is a tool of the
+//      on a project's files that the core answers and the commands by which a project is
+//      made, or carries a file otherwise than the app does: the tests of the page in a
+//      browser are worth what they say only where the two stand exactly where the app's core
+//      stands (from step 4a; a project made, from step 4c). The bridge is a tool of the
 //      tests, and is in no app.
 //
 // Usage: node tools/check-core.mjs [root]      (the root is this repository by default)
@@ -196,6 +197,12 @@ export function commandFaults({ listed, capabilities, answered, defined, asked }
 /** The commands on a project's files: those of the list that begin `files_`. */
 export const fileCommands = (listed) => listed.filter((name) => name.startsWith("files_"));
 
+/**
+ * The commands of the start window by which a project is made: the choice of a place, and
+ * the making. The bridge of the tests answers these too, by the core's own code.
+ */
+export const MAKING = ["choose_place", "new_project"];
+
 /** The names a list of a source holds, where it is written `const LIST … = ["a", "b"]`. */
 export function namesIn(text, list) {
   const held = new RegExp(`\\bconst ${list}\\b[^=]*=\\s*\\[([^\\]]*)\\]`).exec(text)?.[1];
@@ -211,16 +218,21 @@ export const headerReadIn = (text) => /\bheaders\?\.\["([^"]+)"\]/.exec(text)?.[
 
 /**
  * What is wrong with the bridge of the tests and the stand-in before it. `listed` is the
- * commands of `commands.in`; `bridge` is the commands the bridge answers, and `standIn` the
- * commands the stand-in of the browser tests carries to it (`null` where the list could not
- * be read); `headers` is the name under which the path of a file to be written travels, as
- * the core, the page and the stand-in each have it.
+ * commands of `commands.in`; `bridge` is the commands on files the bridge answers, and
+ * `standIn` those the stand-in of the browser tests carries to it (`null` where the list
+ * could not be read); `making` is the commands by which a project is made, as the bridge and
+ * the stand-in each have them; `headers` is the name under which the path of a file to be
+ * written travels, as the core, the page and the stand-in each have it.
  */
-export function bridgeFaults({ listed, bridge, standIn, headers }) {
+export function bridgeFaults({ listed, bridge, standIn, making, headers }) {
   const said = [];
-  const wanted = fileCommands(listed).sort();
-  if (wanted.length === 0) said.push("commands.in lists no command on files");
-  const differs = (who, names) => {
+  const files = fileCommands(listed).sort();
+  if (files.length === 0) said.push("commands.in lists no command on files");
+  const unlisted = MAKING.filter((name) => !listed.includes(name));
+  if (unlisted.length > 0) {
+    said.push(`commands.in does not list ${unlisted.join(", ")}, by which a project is made`);
+  }
+  const differs = (who, names, wanted, kind) => {
     if (names === null) {
       said.push(`the commands ${who} could not be read`);
       return;
@@ -229,12 +241,15 @@ export function bridgeFaults({ listed, bridge, standIn, headers }) {
     const missing = wanted.filter((name) => !got.includes(name));
     const extra = got.filter((name) => !wanted.includes(name));
     if (missing.length > 0) said.push(`${who} not ${missing.join(", ")}, which the core answers`);
-    if (extra.length > 0) {
-      said.push(`${who} ${extra.join(", ")}, which is no command on files of commands.in`);
-    }
+    if (extra.length > 0) said.push(`${who} ${extra.join(", ")}, which is no ${kind}`);
   };
-  differs("the bridge of the tests answers", bridge);
-  differs("the stand-in of the browser tests carries to the bridge", standIn);
+  const onFiles = "command on files of commands.in";
+  differs("the bridge of the tests answers", bridge, files, onFiles);
+  differs("the stand-in of the browser tests carries to the bridge", standIn, files, onFiles);
+  const made = [...MAKING].sort();
+  const byWhich = "command by which a project is made";
+  differs("the bridge of the tests makes a project by", making.bridge, made, byWhich);
+  differs("the stand-in of the browser tests makes a project by", making.standIn, made, byWhich);
   if (headers.core === null) {
     said.push("the core does not name the header a file's path travels under");
   } else {
@@ -544,6 +559,10 @@ function main() {
       listed,
       bridge: namesIn(text("src-tauri/bridge/src/main.rs"), "COMMANDS"),
       standIn: namesIn(standIn, "FILES"),
+      making: {
+        bridge: namesIn(text("src-tauri/bridge/src/main.rs"), "STARTING"),
+        standIn: namesIn(standIn, "STARTING"),
+      },
       headers: {
         core: headerIn(text("src-tauri/core/src/files.rs")),
         page: headerIn(text("src/core/core.ts")),
@@ -580,7 +599,7 @@ function main() {
       ? `${arm.linked} crates linked on each kind of Mac`
       : `${arm.linked} crates linked on a Mac with Apple's chip and ${intel.linked} on one with Intel's`;
   console.log(
-    `the check of the core: ${linked}, each under a permissive licence, and none that speaks to a network; ${arm.tools} more are tools of the build, ${arm.toolOnly} of them under the ${TOOL_ONLY} and not linked; the page may ask the core for ${listed.length} commands (${listed.join(", ")}) and nothing else; the bridge of the tests answers the ${fileCommands(listed).length} of them that act on a project's files, as the app does, and is in no app; the page loads nothing but the app itself; the versions agree, the compiler is the engine's, and the app's language is named as British English`,
+    `the check of the core: ${linked}, each under a permissive licence, and none that speaks to a network; ${arm.tools} more are tools of the build, ${arm.toolOnly} of them under the ${TOOL_ONLY} and not linked; the page may ask the core for ${listed.length} commands (${listed.join(", ")}) and nothing else; the bridge of the tests answers the ${fileCommands(listed).length} of them that act on a project's files and the ${MAKING.length} by which a project is made, as the app does, and is in no app; the page loads nothing but the app itself; the versions agree, the compiler is the engine's, and the app's language is named as British English`,
   );
 }
 

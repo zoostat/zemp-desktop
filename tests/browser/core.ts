@@ -1,7 +1,12 @@
 // A stand-in for the app's core, for the tests of the page in a browser (release 0.1, steps 3
-// to 4b). The page asks the core through Tauri's one way in, and a test puts this in its
+// to 4c). The page asks the core through Tauri's one way in, and a test puts this in its
 // place: it answers as it was scripted, notes everything asked, and refuses any command that
 // is not one of the core's, so that a page reaching for anything else fails its test.
+//
+// A new project is made the same way: where a test puts the bridge behind the start window,
+// **Create** is carried to it, and the core's own code makes the project in a real folder.
+// The choice of a place, which in the app is the reader's in the system's own dialog, is the
+// test's here; the bridge is told of it as the core is.
 //
 // What the page asks of a project's files is not scripted. It is carried to the bridge of the
 // tests (`../bridge.ts`), behind which the app's core holds a real folder: so what a test
@@ -12,11 +17,20 @@ import type { Page } from "@playwright/test";
 import { TOKENS, type Token } from "../../lite/src/theme/tokens";
 import lite from "../../lite/package.json" with { type: "json" };
 import manifest from "../../package.json" with { type: "json" };
-import type { Opening, Recent, StartWindow, ThisWindow } from "../../src/core/core";
+import type { Opening, Place, Recent, Refusal, StartWindow, ThisWindow } from "../../src/core/core";
 import type { Answer, Bridge } from "../bridge";
 
+/** Where the core says a new project is made, to the tests' reader: Zeff, in the documents. */
+export const USUAL: Place = { folder: "/Users/reader/Documents/Zeff", shown: "~/Documents/Zeff" };
+
 /** The start window as the core describes it when no project is open. */
-export const START: StartWindow = { kind: "start", open: "No project open", checking: false };
+export const START: StartWindow = {
+  kind: "start",
+  open: "No project open",
+  place: USUAL,
+  begin: null,
+  checking: false,
+};
 
 /** What the stand-in answers. */
 export interface Script {
@@ -31,11 +45,22 @@ export interface Script {
   folderOpening?: Opening;
   /** What `open_project` answers, by folder; opened, by default. */
   openings?: Record<string, Opening>;
+  /**
+   * The place the reader chooses in the system's dialog when **Choose place** is pressed;
+   * the choice given up, by default.
+   */
+  placeChosen?: Place | null;
+  /**
+   * Where no bridge stands behind the start window: what `new_project` answers, by the name
+   * asked for, an opening or the core's refusal. Made and opened, by default.
+   */
+  makings?: Record<string, Opening | { refused: Refusal }>;
   /** Commands that fail, as the core fails one: with words. */
   fails?: string[];
   /**
-   * How late the answer to a command on a file is, in milliseconds, by the command and the
-   * path, as `files_read notes.txt`; at once, where nothing is given.
+   * How late the answer to a command is, in milliseconds: to one on a file by the command
+   * and the path, as `files_read notes.txt`, and to one that makes a project by the command
+   * alone, as `new_project`; at once, where nothing is given.
    */
   slow?: Record<string, number>;
 }
@@ -57,25 +82,30 @@ interface Held extends Script {
   /** How many texts of each file are on their way to the core now, and the most there were at once. */
   keeping: Record<string, number>;
   mostKeeping: number;
+  /** The folders of the projects the bridge made, in the order made. */
+  made: string[];
 }
 
 declare global {
   interface Window {
     __core: Held;
     /** The bridge of the tests, where a test has put a real folder behind the stand-in. */
-    __bridge?: (command: string, path: string, hex?: string) => Promise<Answer>;
+    __bridge?: (command: string, path: string, hex?: string, name?: string) => Promise<Answer>;
   }
 }
 
 /**
  * Put the stand-in in the core's place, before the page starts. `behind` is the bridge that
- * holds the project's folder, for a window of a project; without it the stand-in has no
- * folder, and a page that asks for a file fails its test.
+ * holds the project's folder, for a window of a project, or that makes new projects, for the
+ * start window; without it the stand-in has no folder, and a page that asks for a file fails
+ * its test.
  */
 export async function standIn(page: Page, script: Script, behind?: Bridge): Promise<void> {
   if (behind !== undefined) {
-    await page.exposeFunction("__bridge", (command: string, path: string, hex?: string) =>
-      behind.ask(command, path, hex),
+    await page.exposeFunction(
+      "__bridge",
+      (command: string, path: string, hex?: string, name?: string) =>
+        behind.ask(command, path, hex ?? undefined, name ?? undefined),
     );
   }
   await page.addInitScript((given) => {
@@ -86,6 +116,7 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       filesAnswered: [],
       keeping: {},
       mostKeeping: 0,
+      made: [],
     };
     window.__core = held;
     const hexOf = (bytes: Uint8Array): string =>
@@ -136,6 +167,41 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       }
       return answer.ok;
     };
+    /**
+     * A command by which a project is made. With the bridge behind the start window, the
+     * core's own code answers: the place the test's reader chooses is told to it as the core
+     * is told of a choice in the system's dialog, and the project is made on the disk.
+     * Without it, the answer is the one scripted.
+     */
+    const starting = async (command: string, args: Record<string, unknown>): Promise<unknown> => {
+      held.asked.push({ command, args });
+      if (held.fails?.includes(command)) throw `the core could not answer ${command}`;
+      const late = held.slow?.[command] ?? 0;
+      if (late > 0) await new Promise((wait) => setTimeout(wait, late));
+      const carried = async (path: string, name?: string): Promise<unknown> => {
+        if (window.__bridge === undefined) throw "no bridge stands behind this start window";
+        const answer = await window.__bridge(command, path, undefined, name);
+        if ("refused" in answer) throw answer.refused;
+        if ("error" in answer) throw answer.error;
+        return answer.ok;
+      };
+      if (command === "choose_place") {
+        const chosen = held.placeChosen ?? null;
+        if (chosen === null || window.__bridge === undefined) return chosen;
+        return carried(chosen.folder);
+      }
+      const opened: Opening = { outcome: "opened", label: "project-1", said: null };
+      const name = String(args["name"]);
+      if (window.__bridge === undefined) {
+        const scripted = held.makings?.[name] ?? opened;
+        if ("refused" in scripted) throw scripted.refused;
+        return scripted;
+      }
+      const made = (await carried(String(args["place"]), name)) as { folder: string };
+      held.made.push(made.folder);
+      return opened;
+    };
+    const STARTING = ["choose_place", "new_project"];
     const FILES = [
       "files_list",
       "files_kind",
@@ -152,6 +218,7 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       options?: { headers?: Record<string, string> },
     ): Promise<unknown> => {
       if (FILES.includes(command)) return files(command, args, options);
+      if (STARTING.includes(command)) return starting(command, args);
       held.asked.push({ command, args });
       if (held.fails?.includes(command)) {
         return Promise.reject(`the core could not answer ${command}`);
@@ -159,8 +226,9 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       switch (command) {
         case "this_window": {
           const told = held.window;
-          // The notes of a window are given once.
+          // The notes of a window are given once, and so is what the start window is to begin.
           if (told.kind === "project") held.window = { ...told, notes: [] };
+          else held.window = { ...told, begin: null };
           const late = held.late?.shift() ?? 0;
           return new Promise((answer) => {
             const give = (): void => {
@@ -210,6 +278,9 @@ export const answered = (page: Page): Promise<number> =>
 /** The commands on files the page has been answered, each with its path, in the order answered. */
 export const filesAnswered = (page: Page): Promise<string[]> =>
   page.evaluate(() => window.__core.filesAnswered);
+
+/** The folders of the projects the bridge behind the start window made, in the order made. */
+export const made = (page: Page): Promise<string[]> => page.evaluate(() => window.__core.made);
 
 /** The most texts of one file that were on their way to the core at once. */
 export const mostKeeping = (page: Page): Promise<number> =>

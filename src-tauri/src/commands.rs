@@ -9,10 +9,12 @@ use zemp_desktop_core::desk::NotHeld;
 use zemp_desktop_core::desk::{self, START};
 use zemp_desktop_core::folder::{Entry, Folder, Kind};
 use zemp_desktop_core::keeping::File;
+use zemp_desktop_core::making::Place;
 use zemp_desktop_core::words::Refusal;
 use zemp_desktop_core::{files, project, words};
 
 use crate::leaving;
+use crate::making;
 use crate::opening::{self, Opening};
 use crate::state::Shared;
 
@@ -24,6 +26,12 @@ pub enum ThisWindow {
     Start {
         /// What its foot says of the projects open, each in a window of its own.
         open: String,
+        /// Where a new project is made unless the reader chooses another place; nothing
+        /// where the system names no folder of documents.
+        place: Option<Place>,
+        /// What the window is to begin, said once: the form of a new project, where it was
+        /// asked for from the menu.
+        begin: Option<&'static str>,
         /// Whether the app is checking itself, and wants to be told what was drawn.
         checking: bool,
     },
@@ -70,9 +78,11 @@ pub async fn this_window(
     let label = window.label().to_string();
     let checking = shared.checking();
     if label == START {
-        let open = shared.with(|held| held.desk.labels().len());
+        let (open, begin) = shared.with(|held| (held.desk.labels().len(), held.begin.take()));
         return Ok(ThisWindow::Start {
             open: words::open_said(open),
+            place: making::usual_place(&app),
+            begin,
             checking,
         });
     }
@@ -141,6 +151,31 @@ pub async fn open_project(
     folder: String,
 ) -> Result<Opening, String> {
     Ok(opening::open(&app, &PathBuf::from(folder), Some(window), true).await)
+}
+
+/// Choose place: the system's own choice of a folder, for a new project to be made in. The
+/// place chosen, or nothing where none was.
+#[tauri::command]
+pub async fn choose_place(app: AppHandle, window: WebviewWindow) -> Result<Option<Place>, Refusal> {
+    if window.label() != START {
+        return Err(words::not_the_start_window());
+    }
+    Ok(making::choose(&app, window).await)
+}
+
+/// New project: a project called `name` made in `place`, as `zeff new` makes one, and opened
+/// in a window of its own. Where it is not made, the reason is given for the form to show.
+#[tauri::command]
+pub async fn new_project(
+    app: AppHandle,
+    window: WebviewWindow,
+    name: String,
+    place: String,
+) -> Result<Opening, Refusal> {
+    if window.label() != START {
+        return Err(words::not_the_start_window());
+    }
+    making::create(&app, window, name, place).await
 }
 
 /// In a check: what this window drew, for the report. Outside a check the app keeps nothing of

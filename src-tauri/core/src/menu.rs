@@ -55,6 +55,9 @@ pub struct Menu {
     pub lists_windows: bool,
 }
 
+/// File, New project: the start window, with the form of a new project open in it.
+pub const NEW_PROJECT: &str = "new-project";
+
 /// File, Open folder: the system's own choice of a folder, then the project in its window.
 pub const OPEN_FOLDER: &str = "open-folder";
 
@@ -105,6 +108,7 @@ pub fn bar() -> Vec<Menu> {
         Menu {
             title: "File",
             entries: vec![
+                own("New project", NEW_PROJECT, Some("CmdOrCtrl+N")),
                 own("Open folder", OPEN_FOLDER, Some("CmdOrCtrl+O")),
                 own("Start window", START_WINDOW, Some("CmdOrCtrl+Shift+1")),
                 LINE,
@@ -193,8 +197,11 @@ mod tests {
         let file = bar.iter().find(|menu| menu.title == "File").unwrap();
         assert_eq!(
             texts(file),
-            vec!["Open folder", "Start window", "Close window"]
+            vec!["New project", "Open folder", "Start window", "Close window"]
         );
+        assert!(file
+            .entries
+            .contains(&own("New project", NEW_PROJECT, Some("CmdOrCtrl+N"))));
         assert!(file
             .entries
             .contains(&own("Open folder", OPEN_FOLDER, Some("CmdOrCtrl+O"))));

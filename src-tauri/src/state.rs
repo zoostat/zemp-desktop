@@ -1,6 +1,6 @@
 //! What the app holds while it runs: the open projects, the projects opened last, the notes
-//! each window is still to show, what was typed and is not yet on the disk, and the windows
-//! that are closing.
+//! each window is still to show, what was typed and is not yet on the disk, the windows that
+//! are closing, and the places the reader chose for new projects.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -9,6 +9,7 @@ use zemp_desktop_core::check::Mode;
 use zemp_desktop_core::desk::Desk;
 use zemp_desktop_core::keeping::Saver;
 use zemp_desktop_core::leaving::Leaving;
+use zemp_desktop_core::making::Places;
 use zemp_desktop_core::recent::Recents;
 
 /// What changes while the app runs.
@@ -22,6 +23,12 @@ pub struct Held {
     pub notes: BTreeMap<String, Vec<String>>,
     /// The choice of a folder is on the screen: a second is not put up behind it.
     pub choosing: bool,
+    /// The places the reader chose for a new project while the app has run: beside the usual
+    /// place, the only ones a project is made in.
+    pub places: Places,
+    /// What the start window is to begin when it next asks, said once: the form of a new
+    /// project, asked for from the menu.
+    pub begin: Option<&'static str>,
     /// The windows that are closing, and whether the app is quitting.
     pub leaving: Leaving,
     /// In a check: each page a window began or finished loading, in order.

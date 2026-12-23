@@ -1,18 +1,21 @@
-// What `zeff new` makes, kept (release 0.1, step 4a; Engine and Project Specification,
-// section 2). A project made by the app is to be what the command line makes, and the app's
-// check of itself opens a project "as the command line makes one". So what the command makes
-// is kept here once, read from the command itself and never written out by hand:
-// `tests/kept/zeff-new.json` holds the folders and every file of `zeff new wages-panel`, made
-// by the engine this app carries (`base.json`).
+// What `zeff new` makes, kept (release 0.1, steps 4a and 4c; Engine and Project
+// Specification, section 2). A project made by the app is to be what the command line makes,
+// and the app's check of itself opens a project "as the command line makes one". So what the
+// command makes is kept here once, read from the command itself and never written out by
+// hand: `tests/kept/zeff-new.json` holds the folders and every file of `zeff new wages-panel`,
+// made by the engine this app carries (`base.json`). And a project's name is held to the
+// engine's own rule, so what the command says of each of a list of names is kept beside it:
+// `tests/kept/zeff-names.json` holds, for each, whether the project was made and the name the
+// command advised in its place.
 //
 // Usage: node tools/zeff-new.mjs
-//          holds the kept listing to the base: it was made by the engine carried, at its
-//          commit, and it is whole. This is the routine's part.
+//          holds what is kept to the base: it was made by the engine carried, at its commit,
+//          and it is whole. This is the routine's part.
 //        node tools/zeff-new.mjs <the zeff program>
-//          runs `zeff new` and writes the listing anew. The program must be the carried
+//          runs `zeff new` and writes what is kept anew. The program must be the carried
 //          engine's own command line (`zeff --version`).
 //        node tools/zeff-new.mjs <the zeff program> --check
-//          runs `zeff new` and fails where it makes anything but what is kept.
+//          runs `zeff new` and fails where it makes or says anything but what is kept.
 // The command line is built from the engine's own repository at the commit `base.json` names:
 //   cargo install --locked --git <repository> --rev <commit> zeff-cli --root <a folder>
 import { spawnSync } from "node:child_process";
@@ -27,6 +30,45 @@ export const NAME = "wages-panel";
 
 /** Where the listing is kept, from the repository's root. */
 export const KEPT = "tests/kept/zeff-new.json";
+
+/** Where what the command line says of each name is kept, from the repository's root. */
+export const KEPT_NAMES = "tests/kept/zeff-names.json";
+
+/**
+ * The names asked of the command line, one at a time: names as they are written, names it
+ * advises writing otherwise, and names it has no advice for. None begins with a hyphen, which
+ * the command line reads as an option and never as a name.
+ */
+export const NAMES = [
+  "schooling",
+  NAME,
+  "wages_panel",
+  "2026-survey",
+  "a",
+  "x1",
+  "a--b",
+  "a_",
+  "a".repeat(64),
+  "a".repeat(65),
+  "",
+  "Wages panel",
+  "WAGES",
+  "Wages-Panel",
+  "Wages Panel 2026",
+  "wages\tpanel",
+  "wages\u00a0panel",
+  "wages panel ",
+  " wages",
+  `A${"a".repeat(64)}`,
+  "_wages",
+  "étude",
+  "Étude",
+  "wages.panel",
+  "wages/panel",
+  "..",
+  "wages!",
+  "数据",
+];
 
 /** What a folder holds: its folders, and every file with its text, each by its path. */
 export function holds(folder) {
@@ -66,6 +108,94 @@ export function make(program) {
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
+}
+
+/**
+ * Ask `zeff new` for each of the names, each in a folder made for it: whether the project was
+ * made, and the name the command advised writing in its place, where it advised one.
+ */
+export function ask(program) {
+  return NAMES.map((name) => {
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), "zeff-names-"));
+    try {
+      const ran = spawnSync(program, ["new", name], { cwd: work, encoding: "utf8" });
+      if (ran.error) throw new Error(`${program} new failed: ${ran.error.message}`);
+      const made = fs.readdirSync(work);
+      if (ran.status === 0 && !(made.length === 1 && made[0] === name)) {
+        throw new Error(`${program} new ${JSON.stringify(name)} made ${JSON.stringify(made)}`);
+      }
+      if (ran.status !== 0 && made.length > 0) {
+        throw new Error(`${program} new ${JSON.stringify(name)} failed and left ${made}`);
+      }
+      return { name, made: ran.status === 0, advised: advisedIn(ran.stderr) };
+    } finally {
+      fs.rmSync(work, { recursive: true, force: true });
+    }
+  });
+}
+
+/** The name the command line advises in what it printed, or `null` where it advises none. */
+export function advisedIn(printed) {
+  return /between words: `zeff new ([^`\n]+)`/.exec(printed)?.[1] ?? null;
+}
+
+/**
+ * What is wrong with the kept names, as far as the base says: `kept` is what is kept and
+ * `zeff` what `base.json` says of the engine.
+ */
+export function namesFaults(kept, zeff) {
+  if (kept === null || typeof kept !== "object" || !Array.isArray(kept.names)) {
+    return [`${KEPT_NAMES} is not there, or is not a list of names`];
+  }
+  const said = [];
+  if (kept.engine !== zeff.version) {
+    said.push(
+      `${KEPT_NAMES} was made by Zeff ${kept.engine}, and the engine carried is ${zeff.version}: make it anew with that engine's command line`,
+    );
+  }
+  if (kept.commit !== zeff.commit) {
+    said.push(
+      `${KEPT_NAMES} names the engine's commit ${kept.commit}, and base.json names ${zeff.commit}`,
+    );
+  }
+  const asked = kept.names.map((row) => row?.name);
+  if (!isDeepStrictEqual(asked, NAMES)) {
+    said.push(
+      `${KEPT_NAMES} holds the names ${JSON.stringify(asked)}, not the ${NAMES.length} this tool asks: make it anew`,
+    );
+  }
+  for (const row of kept.names) {
+    const shaped =
+      row !== null &&
+      typeof row === "object" &&
+      typeof row.name === "string" &&
+      typeof row.made === "boolean" &&
+      (row.advised === null || typeof row.advised === "string");
+    if (!shaped) said.push(`${KEPT_NAMES} holds a row that is not a name: ${JSON.stringify(row)}`);
+    else if (row.made && row.advised !== null) {
+      said.push(`${KEPT_NAMES} says ${JSON.stringify(row.name)} was made and advised against`);
+    }
+  }
+  if (!kept.names.some((row) => row?.made === true)) said.push(`${KEPT_NAMES} holds no name made`);
+  if (!kept.names.some((row) => row?.made === false)) {
+    said.push(`${KEPT_NAMES} holds no name refused`);
+  }
+  return said;
+}
+
+/** How what a command said of the names differs from what is kept, each difference a sentence. */
+export function nameDifferences(kept, asked) {
+  const said = [];
+  for (const now of asked) {
+    const before = kept.names.find((row) => row.name === now.name);
+    if (before === undefined) said.push(`${JSON.stringify(now.name)} was asked and is not kept`);
+    else if (before.made !== now.made || before.advised !== now.advised) {
+      said.push(
+        `of ${JSON.stringify(now.name)} the command line says ${JSON.stringify({ made: now.made, advised: now.advised })}, not ${JSON.stringify({ made: before.made, advised: before.advised })}`,
+      );
+    }
+  }
+  return said;
 }
 
 /**
@@ -162,25 +292,38 @@ function main() {
     fs.mkdirSync(path.dirname(path.join(root, KEPT)), { recursive: true });
     fs.writeFileSync(path.join(root, KEPT), `${JSON.stringify(kept, null, 2)}\n`);
     console.log(`${KEPT} written from \`zeff new ${NAME}\` of Zeff ${made.engine}`);
+    const names = {
+      made_by: "zeff new, a name at a time",
+      engine: made.engine,
+      commit: zeff.commit,
+      names: ask(path.resolve(program)),
+    };
+    fs.writeFileSync(path.join(root, KEPT_NAMES), `${JSON.stringify(names, null, 2)}\n`);
+    console.log(`${KEPT_NAMES} written from \`zeff new\` of Zeff ${made.engine}`);
     return;
   }
 
-  let kept = null;
-  try {
-    kept = read(KEPT);
-  } catch {
-    // Not there, or not JSON: the faults say so.
-  }
-  const said = listingFaults(kept, zeff);
+  const kept = (file) => {
+    try {
+      return read(file);
+    } catch {
+      // Not there, or not JSON: the faults say so.
+      return null;
+    }
+  };
+  const [listing, names] = [kept(KEPT), kept(KEPT_NAMES)];
+  const said = [...listingFaults(listing, zeff), ...namesFaults(names, zeff)];
   if (said.length === 0 && program !== undefined) {
-    said.push(...differences(kept, make(path.resolve(program))));
+    said.push(...differences(listing, make(path.resolve(program))));
+    said.push(...nameDifferences(names, ask(path.resolve(program))));
   }
   if (said.length > 0) failing(said);
-  const count = Object.keys(kept.files).length;
+  const count = Object.keys(listing.files).length;
+  const taken = names.names.filter((row) => row.made).length;
   console.log(
     program === undefined
-      ? `what \`zeff new\` makes: kept for Zeff ${kept.engine}, the engine carried: ${kept.folders.length} folders and ${count} files`
-      : `what \`zeff new\` makes: the command line of Zeff ${kept.engine} makes what is kept, ${kept.folders.length} folders and ${count} files`,
+      ? `what \`zeff new\` makes: kept for Zeff ${listing.engine}, the engine carried: ${listing.folders.length} folders and ${count} files, and of ${names.names.length} names the ${taken} it takes`
+      : `what \`zeff new\` makes: the command line of Zeff ${listing.engine} makes what is kept, ${listing.folders.length} folders and ${count} files, and says of ${names.names.length} names what is kept, taking ${taken}`,
   );
 }
 

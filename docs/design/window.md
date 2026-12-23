@@ -15,7 +15,25 @@ project open, the app shows the **start window**:
 - the projects opened last.
 
 The start window holds what is built and nothing else: **Open folder** and the projects opened last
-from step 3, **New project** and **Open a zip** from step 4, the examples from step 27.
+from step 3, **New project** from step 4c, **Open a zip** from step 4e, the examples from step 27.
+
+### A new project
+
+Built at step 4c.
+
+- **New project** opens a form in the start window's column, in the button's place: the name of the
+  new project, where it will lie, **Choose place**, **Create** and **Cancel**. It is Zemp Lite's own
+  form, with the place added. Return creates; Escape cancels.
+- **The project is what `zeff new` makes,** to the character: its `zeff.toml`, `scripts/main.zeff`,
+  `data/` and the `.gitignore`. It opens in a window of its own, and the start window goes.
+- **Its name is written as the engine writes one:** lowercase letters and digits, with `_` or `-`
+  between words. The field writes capitals small and spaces as underscores while the reader types.
+- **It lies in Zeff, in the reader's documents,** unless the reader chooses another place for it.
+  The next project begins in Zeff again.
+- **A folder that is there is never changed,** and a project is never made inside another. What is
+  refused is said under the form, in a sentence that says what to do: "`~/Documents/Zeff/wages` is
+  there already, and a folder that is there is not changed. Choose another name, or another place."
+- **File, New project** (Command-N) shows the start window with the form open.
 
 ### How the windows behave
 
@@ -182,7 +200,7 @@ A menu gains an item at the step that builds what the item does. From step 3 the
 | Menu | Items | Keys |
 | --- | --- | --- |
 | Zemp Desktop | About Zemp Desktop, Hide Zemp Desktop, Hide Others, Show All, Quit Zemp Desktop | the Mac's own |
-| File | Open folder, Start window, Close window | Command-O, Shift-Command-1, Command-W |
+| File | New project (from step 4c), Open folder, Start window, Close window | Command-N, Command-O, Shift-Command-1, Command-W |
 | Edit | Undo, Redo, Cut, Copy, Paste, Select all | the Mac's own |
 | Window | Minimise, Zoom, Start window, and under them the open windows, the one in front ticked | the Mac's own |
 

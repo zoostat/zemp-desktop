@@ -1,10 +1,12 @@
-// The bridge of the tests, from the tests' side (release 0.1, step 4a). A page tested in a
-// browser has no app behind it; the bridge stands there in the app's place: a small program
-// (`src-tauri/bridge`) that opens one project as a window of the app does and answers the
-// page's commands on its files, by the core's own code. This module makes a project in a
+// The bridge of the tests, from the tests' side (release 0.1, steps 4a to 4c). A page tested
+// in a browser has no app behind it; the bridge stands there in the app's place: a small
+// program (`src-tauri/bridge`) that opens one project as a window of the app does and answers
+// the page's commands on its files, by the core's own code. This module makes a project in a
 // temporary folder of the computer, starts the bridge on it, and carries questions to it and
 // answers back. The unit tests use it under Zemp Lite's own code, and the browser tests under
-// the page itself (`browser/core.ts`).
+// the page itself (`browser/core.ts`). Behind the start window the bridge holds no project:
+// it makes a new one as the app does, in a reader's own folder that is a temporary one
+// (`Home`).
 //
 // `npm run build:bridge` builds the program; the routine does so before the tests that use it.
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -14,7 +16,7 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import type { Entry } from "../lite/src/project/folder";
-import type { Files, Keeping, Refusal } from "../src/core/core";
+import type { Files, Keeping, Place, Refusal } from "../src/core/core";
 import kept from "./kept/zeff-new.json" with { type: "json" };
 
 /** The bridge's program, as `npm run build:bridge` leaves it. */
@@ -29,12 +31,20 @@ export type Answer = { ok: unknown } | { refused: Refusal } | { error: string };
 export const hexOf = (bytes: Uint8Array): string => Buffer.from(bytes).toString("hex");
 export const bytesOf = (hex: string): Uint8Array => new Uint8Array(Buffer.from(hex, "hex"));
 
-/** The bridge, started on one project and holding it as a window of the app would. */
+/** What the bridge says when it is ready: the project it holds, or the usual place of new ones. */
+type Ready = { root: string; name: string } | { place: Place };
+
+/**
+ * The bridge, started on one project and holding it as a window of the app would; or started
+ * behind the start window, where it holds none and makes new ones.
+ */
 export class Bridge {
-  /** The project's folder, by its one true path, as the bridge says it. */
+  /** The project's folder, by its one true path, as the bridge says it; behind the start window, the usual place of new projects. */
   readonly root: string;
-  /** What the project is called. */
+  /** What the project is called; nothing, behind the start window. */
   readonly name: string;
+  /** Behind the start window: the usual place of new projects, as the core says it. `null` on a project. */
+  readonly place: Place | null;
   readonly #program: ChildProcessWithoutNullStreams;
   /** Who waits for an answer, by the number of the question. */
   readonly #waiting: Map<number, (answer: Answer) => void>;
@@ -43,26 +53,39 @@ export class Bridge {
 
   private constructor(
     program: ChildProcessWithoutNullStreams,
-    ready: { root: string; name: string },
+    ready: Ready,
     waiting: Map<number, (answer: Answer) => void>,
     ended: Promise<void>,
   ) {
     this.#program = program;
-    this.root = ready.root;
-    this.name = ready.name;
+    this.place = "place" in ready ? ready.place : null;
+    this.root = "place" in ready ? ready.place.folder : ready.root;
+    this.name = "place" in ready ? "" : ready.name;
     this.#waiting = waiting;
     this.#ended = ended;
   }
 
   /** Start the bridge on a project's folder. It fails, with the app's words, where the app would not open it. */
   static open(folder: string): Promise<Bridge> {
+    return Bridge.#begin([folder]);
+  }
+
+  /**
+   * Start the bridge behind the start window: `place` is where a new project is made unless
+   * another place is chosen, and `home` the reader's own folder, from which a place is shown.
+   */
+  static start(place: string, home: string): Promise<Bridge> {
+    return Bridge.#begin(["--start", place, "--home", home]);
+  }
+
+  static #begin(given: string[]): Promise<Bridge> {
     if (!fs.existsSync(PROGRAM)) {
       return Promise.reject(
         new Error(`the bridge is not built: ${PROGRAM} is not there (npm run build:bridge)`),
       );
     }
     return new Promise((opened, failed) => {
-      const program = spawn(PROGRAM, [folder], { stdio: ["pipe", "pipe", "pipe"] });
+      const program = spawn(PROGRAM, given, { stdio: ["pipe", "pipe", "pipe"] });
       let bridge: Bridge | null = null;
       const waiting = new Map<number, (answer: Answer) => void>();
       let complained = "";
@@ -83,8 +106,7 @@ export class Bridge {
         const said = JSON.parse(line) as Record<string, unknown>;
         if (bridge === null) {
           if (said["ready"] !== undefined) {
-            const ready = said["ready"] as { root: string; name: string };
-            bridge = new Bridge(program, ready, waiting, ended);
+            bridge = new Bridge(program, said["ready"] as Ready, waiting, ended);
             opened(bridge);
           } else {
             const why = said["refused"] as { title: string; body: string } | undefined;
@@ -99,12 +121,15 @@ export class Bridge {
     });
   }
 
-  /** Ask the bridge one question; `hex` is a file's bytes, for a file to be written. */
-  ask(command: string, at: string, hex?: string): Promise<Answer> {
+  /**
+   * Ask the bridge one question; `hex` is a file's bytes, for a file to be written, and
+   * `name` what a new project is to be called.
+   */
+  ask(command: string, at: string, hex?: string, name?: string): Promise<Answer> {
     const id = ++this.#asked;
     return new Promise((answered) => {
       this.#waiting.set(id, answered);
-      this.#program.stdin.write(`${JSON.stringify({ id, command, path: at, hex })}\n`);
+      this.#program.stdin.write(`${JSON.stringify({ id, command, path: at, hex, name })}\n`);
     });
   }
 
@@ -168,6 +193,118 @@ export type Given = Record<string, string | Uint8Array>;
 export const ZEFF_NEW: { name: string; engine: string; folders: string[]; files: Given } = kept;
 
 /**
+ * Everything under a folder of the disk, each by its path from it, in order: a file as it is,
+ * a folder that holds nothing with `/` after it, and a link with ` -> ` and where it leads.
+ */
+export function allUnder(from: string): string[] {
+  const found: string[] = [];
+  const walk = (dir: string): void => {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    if (entries.length === 0 && dir !== from) found.push(`${path.relative(from, dir)}/`);
+    for (const entry of entries) {
+      const here = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) {
+        found.push(`${path.relative(from, here)} -> ${fs.readlinkSync(here)}`);
+      } else if (entry.isDirectory()) walk(here);
+      else found.push(path.relative(from, here));
+    }
+  };
+  walk(from);
+  return found.sort();
+}
+
+/**
+ * A reader's own folder in a temporary place of this computer, with the bridge started behind
+ * the start window. As in the app, a new project is made in `Documents/Zeff` of it unless
+ * another place is chosen; the folder is not there until a project is made in it, as on a Mac
+ * that has never held one.
+ */
+export class Home {
+  /** The reader's own folder, by its one true path. */
+  readonly home: string;
+  /** Where a new project is made unless another place is chosen: `Documents/Zeff`. */
+  readonly place: Place;
+  readonly bridge: Bridge;
+
+  private constructor(home: string, bridge: Bridge) {
+    this.home = home;
+    this.bridge = bridge;
+    if (bridge.place === null) throw new Error("the bridge was not started behind a start window");
+    this.place = bridge.place;
+  }
+
+  static async make(): Promise<Home> {
+    const home = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "zemp-desktop-home-"));
+    fs.mkdirSync(path.join(home, "Documents"));
+    try {
+      return new Home(home, await Bridge.start(path.join(home, "Documents", "Zeff"), home));
+    } catch (why) {
+      fs.rmSync(home, { recursive: true, force: true });
+      throw why;
+    }
+  }
+
+  /** The place on the disk of a path of the reader's own folder. */
+  at(inside: string): string {
+    return path.join(this.home, inside);
+  }
+
+  /** A place of the reader's own folder as the core says one: the folder, and the same as a window shows it. */
+  placeAt(inside: string): Place {
+    return { folder: this.at(inside), shown: `~/${inside}` };
+  }
+
+  /** Everything under the reader's own folder, or under a folder of it (`allUnder`). */
+  all(inside = ""): string[] {
+    return allUnder(this.at(inside));
+  }
+
+  /** The text of a file of the reader's own folder, or `null` where there is none. */
+  text(inside: string): string | null {
+    try {
+      return fs.readFileSync(this.at(inside), "utf8");
+    } catch {
+      return null;
+    }
+  }
+
+  /** Write a file of the reader's own folder, as another program would. */
+  put(inside: string, content: string): void {
+    fs.mkdirSync(path.dirname(this.at(inside)), { recursive: true });
+    fs.writeFileSync(this.at(inside), content);
+  }
+
+  /** Make a folder of the reader's own folder, as another program would. */
+  folder(inside: string): void {
+    fs.mkdirSync(this.at(inside), { recursive: true });
+  }
+
+  /** Take a file or a folder of the reader's own folder away, as another program would. */
+  remove(inside: string): void {
+    fs.rmSync(this.at(inside), { recursive: true, force: true });
+  }
+
+  /** Mark a folder read only, as Get Info in the Finder does, or give it back to be written. */
+  readOnly(inside: string, marked = true): void {
+    fs.chmodSync(this.at(inside), marked ? 0o555 : 0o755);
+  }
+
+  /** End the bridge and take the temporary folder away. */
+  async close(): Promise<void> {
+    await this.bridge.close();
+    // A folder a test marked read only is given back first, so that it can be taken away.
+    const give = (dir: string): void => {
+      fs.chmodSync(dir, 0o755);
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory() && !entry.isSymbolicLink()) give(path.join(dir, entry.name));
+      }
+    };
+    give(this.home);
+    fs.rmSync(this.home, { recursive: true, force: true });
+  }
+}
+
+/**
  * A project in a temporary folder of this computer, with the bridge started on it. The folder
  * beside it, `elsewhere`, is not the project's: a link may lead there. What a test holds the
  * bridge's answers to is the disk itself, read here without the bridge; and a test changes the
@@ -179,13 +316,23 @@ export class OnDisk {
   /** A folder beside the project that is not the project's. */
   readonly elsewhere: string;
   readonly bridge: Bridge;
-  readonly #top: string;
+  /** The temporary folder that is this project's to take away; `null` where the project was there already. */
+  readonly #top: string | null;
 
-  private constructor(top: string, root: string, bridge: Bridge) {
+  private constructor(top: string | null, root: string, bridge: Bridge) {
     this.#top = top;
     this.root = root;
-    this.elsewhere = path.join(top, "elsewhere");
+    this.elsewhere = path.join(top ?? path.dirname(root), "elsewhere");
     this.bridge = bridge;
+  }
+
+  /**
+   * Open a project that is on the disk already, as the app opens the one it has just made.
+   * Its folder is whoever made it's to take away.
+   */
+  static async at(root: string): Promise<OnDisk> {
+    const bridge = await Bridge.open(root);
+    return new OnDisk(null, bridge.root, bridge);
   }
 
   /**
@@ -252,26 +399,9 @@ export class OnDisk {
     return about.isSymbolicLink() ? "link" : about.isDirectory() ? "folder" : "file";
   }
 
-  /**
-   * Everything under a folder of the disk, each by its path from it, in order: a file as it
-   * is, a folder that holds nothing with `/` after it, and a link with ` -> ` and where it
-   * leads. The project's own folder, where none is named.
-   */
+  /** Everything under a folder of the disk (`allUnder`): the project's own, where none is named. */
   all(from = this.root): string[] {
-    const found: string[] = [];
-    const walk = (dir: string): void => {
-      const entries = fs.readdirSync(dir, { withFileTypes: true });
-      if (entries.length === 0 && dir !== from) found.push(`${path.relative(from, dir)}/`);
-      for (const entry of entries) {
-        const here = path.join(dir, entry.name);
-        if (entry.isSymbolicLink()) {
-          found.push(`${path.relative(from, here)} -> ${fs.readlinkSync(here)}`);
-        } else if (entry.isDirectory()) walk(here);
-        else found.push(path.relative(from, here));
-      }
-    };
-    walk(from);
-    return found.sort();
+    return allUnder(from);
   }
 
   /** Write a file of the project as another program would: in place, with no word to the app. */
@@ -320,9 +450,9 @@ export class OnDisk {
     return moved;
   }
 
-  /** End the bridge and take the temporary folder away. */
+  /** End the bridge and take the temporary folder away, where it is this project's. */
   async close(): Promise<void> {
     await this.bridge.close();
-    fs.rmSync(this.#top, { recursive: true, force: true });
+    if (this.#top !== null) fs.rmSync(this.#top, { recursive: true, force: true });
   }
 }

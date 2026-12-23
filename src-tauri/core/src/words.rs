@@ -5,9 +5,12 @@
 //! the engine's command line says the same thing (a project held open elsewhere, its code
 //! Z0722), these are its words, set as sentences for a window.
 
+use std::path::Path;
+
 use crate::desk::{NotHeld, Refused};
 use crate::folder::{self, Deed};
 use crate::lock::{self, Held, Holder};
+use crate::making::{NotMade, LONGEST_NAME};
 use crate::project::{self, NotAProject};
 
 /// A message: a short title, and under it what happened and what can be done.
@@ -286,6 +289,75 @@ impl From<NotHeld> for Refusal {
     }
 }
 
+/// How a project's name is written, as the engine's command line says it.
+const HOW_A_NAME_IS_WRITTEN: &str =
+    "in lowercase letters and digits, with `_` or `-` between words";
+
+/// What is said when a new project is not made. The place and what lies in it are written
+/// as a window shows a folder: from the reader's own folder, `home`, where they lie in it.
+pub fn not_made(why: &NotMade, home: Option<&Path>) -> Refusal {
+    let shown = |path: &Path| project::shown(path, home);
+    let (code, said) = match why {
+        NotMade::NoName => ("no-name", "A project needs a name.".to_string()),
+        NotMade::BadName {
+            name,
+            would_do: Some(would_do),
+        } => (
+            "bad-name",
+            format!(
+                "`{name}` is not written as a project's name is: {HOW_A_NAME_IS_WRITTEN}. `{would_do}` would do."
+            ),
+        ),
+        NotMade::BadName {
+            name,
+            would_do: None,
+        } => (
+            "bad-name",
+            format!(
+                "`{name}` is not written as a project's name is: {HOW_A_NAME_IS_WRITTEN}, beginning with a letter or a digit, and of {LONGEST_NAME} characters at most."
+            ),
+        ),
+        NotMade::NoPlace(place) => (
+            "no-place",
+            format!(
+                "`{}` is not a folder, so no project is made there. Choose another place.",
+                shown(place)
+            ),
+        ),
+        NotMade::InsideProject { place, outer } => (
+            "inside-project",
+            format!(
+                "`{}` lies in another project, whose file is `{}`. A project inside another is read as part of it, so none is made there. Choose a place outside `{}`.",
+                shown(place),
+                shown(outer),
+                shown(outer.parent().unwrap_or(outer))
+            ),
+        ),
+        NotMade::Exists(there) => (
+            "exists",
+            format!(
+                "`{}` is there already, and a folder that is there is not changed. Choose another name, or another place.",
+                shown(there)
+            ),
+        ),
+        NotMade::Denied(place) => (
+            "denied",
+            format!(
+                "The Mac does not let Zemp Desktop write in `{}`. Choose another place.",
+                shown(place)
+            ),
+        ),
+        NotMade::Io { place, why } => (
+            "system",
+            format!(
+                "The project could not be made in `{}`: {why}.",
+                shown(place)
+            ),
+        ),
+    };
+    Refusal { code, said }
+}
+
 /// What is said when a command on a project's files reaches the core without what it needs:
 /// a fault of the app, not of the reader, which a reader should never meet.
 pub fn ill_asked(missing: &str) -> Refusal {
@@ -294,6 +366,24 @@ pub fn ill_asked(missing: &str) -> Refusal {
         said: format!(
             "Zemp Desktop asked for a file to be written without {missing}, so nothing was written. This is a fault of the app, not of the project."
         ),
+    }
+}
+
+/// What is said when a window asks for a project in a place that is neither the usual one
+/// nor one the reader chose: a fault of the app, not of the reader, which a reader should
+/// never meet.
+pub fn place_not_chosen() -> Refusal {
+    Refusal {
+        code: "ill-asked",
+        said: "Zemp Desktop asked for a project in a place that was not chosen in this window, so nothing was made. This is a fault of the app.".to_string(),
+    }
+}
+
+/// What is said to a window that asks for what only the start window does.
+pub fn not_the_start_window() -> Refusal {
+    Refusal {
+        code: "ill-asked",
+        said: "Zemp Desktop asked for a new project from a window that makes none, so nothing was made. This is a fault of the app.".to_string(),
     }
 }
 
@@ -942,5 +1032,81 @@ mod tests {
             }
         );
         assert_eq!(about("0.1.0").version, "0.1");
+    }
+
+    #[test]
+    fn a_project_that_is_not_made_is_said_so_with_what_to_do() {
+        let home = PathBuf::from("/Users/asha");
+        let said = |why: NotMade| not_made(&why, Some(&home));
+        let zeff = home.join("Documents").join("Zeff");
+
+        let no_name = said(NotMade::NoName);
+        assert_eq!(no_name.code, "no-name");
+        assert_eq!(no_name.said, "A project needs a name.");
+
+        let advised = said(NotMade::BadName {
+            name: "Wages panel".to_string(),
+            would_do: Some("wages_panel".to_string()),
+        });
+        assert_eq!(advised.code, "bad-name");
+        assert_eq!(
+            advised.said,
+            "`Wages panel` is not written as a project's name is: in lowercase letters and digits, with `_` or `-` between words. `wages_panel` would do."
+        );
+        let plain = said(NotMade::BadName {
+            name: "étude".to_string(),
+            would_do: None,
+        });
+        assert_eq!(plain.code, "bad-name");
+        assert_eq!(
+            plain.said,
+            "`étude` is not written as a project's name is: in lowercase letters and digits, with `_` or `-` between words, beginning with a letter or a digit, and of 64 characters at most."
+        );
+
+        let no_place = said(NotMade::NoPlace(home.join("notes.txt")));
+        assert_eq!(no_place.code, "no-place");
+        assert_eq!(
+            no_place.said,
+            "`~/notes.txt` is not a folder, so no project is made there. Choose another place."
+        );
+
+        let inside = said(NotMade::InsideProject {
+            place: zeff.join("wages").join("data"),
+            outer: zeff.join("wages").join("zeff.toml"),
+        });
+        assert_eq!(inside.code, "inside-project");
+        assert_eq!(
+            inside.said,
+            "`~/Documents/Zeff/wages/data` lies in another project, whose file is `~/Documents/Zeff/wages/zeff.toml`. A project inside another is read as part of it, so none is made there. Choose a place outside `~/Documents/Zeff/wages`."
+        );
+
+        let exists = said(NotMade::Exists(zeff.join("schooling")));
+        assert_eq!(exists.code, "exists");
+        assert_eq!(
+            exists.said,
+            "`~/Documents/Zeff/schooling` is there already, and a folder that is there is not changed. Choose another name, or another place."
+        );
+
+        let denied = said(NotMade::Denied(zeff.clone()));
+        assert_eq!(denied.code, "denied");
+        assert_eq!(
+            denied.said,
+            "The Mac does not let Zemp Desktop write in `~/Documents/Zeff`. Choose another place."
+        );
+
+        let system = said(NotMade::Io {
+            place: PathBuf::from("/Volumes/Stick/projects"),
+            why: "No space left on device (os error 28)".to_string(),
+        });
+        assert_eq!(system.code, "system");
+        assert_eq!(
+            system.said,
+            "The project could not be made in `/Volumes/Stick/projects`: No space left on device (os error 28)."
+        );
+        // Without the reader's own folder known, a place is written whole.
+        assert_eq!(
+            not_made(&NotMade::Denied(zeff), None).said,
+            "The Mac does not let Zemp Desktop write in `/Users/asha/Documents/Zeff`. Choose another place."
+        );
     }
 }

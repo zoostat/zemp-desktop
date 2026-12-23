@@ -9,6 +9,7 @@ mod checking;
 mod commands;
 mod dialogs;
 mod leaving;
+mod making;
 mod menus;
 mod opening;
 mod state;
@@ -51,6 +52,8 @@ pub fn run() {
             commands::recent_projects,
             commands::open_folder,
             commands::open_project,
+            commands::choose_place,
+            commands::new_project,
             commands::check_drawn,
             commands::files_list,
             commands::files_kind,

@@ -21,8 +21,8 @@ after it are for the Mac; Windows and Linux follow in a later version.
 | `docs/spec/` | The specification, copied from the Zeff repository. The plan of this app is decision #443 of `zeff_open_decisions.md`, until section 15 of `zemp_specification.md` gains its rows |
 | `lite/` | Zemp Lite, the base, at the exact commit named in `base.json`. It is never edited here |
 | `src/` | The app's page: the start window and a project's window, drawn with Zemp Lite's own parts |
-| `src-tauri/` | The app's core, in Rust: the windows, each project's lock, a project's files held inside its folder, what is typed in a window kept until it is on the disk, the Mac's menu bar, and the answers to the page. `src-tauri/bridge/` is a small program of the tests, in no app |
-| `tests/` | The tests of the page in two browsers, over a real folder, and what is kept to hold them to: what `zeff new` makes, and how a size is written |
+| `src-tauri/` | The app's core, in Rust: the windows, each project's lock, a project's files held inside its folder, what is typed in a window kept until it is on the disk, a new project made as `zeff new` makes one, the Mac's menu bar, and the answers to the page. `src-tauri/bridge/` is a small program of the tests, in no app |
+| `tests/` | The tests of the page in two browsers, over a real folder, and what is kept to hold them to: what `zeff new` makes, what it says of a name, and how a size is written |
 | `tools/` | The checks of this repository |
 
 ## Working on it
@@ -44,12 +44,12 @@ npm run routine
 ```
 
 `npm run routine` is what is run before every commit and what GitHub runs on a Mac: the format, the lint,
-the types, the base at its commit and untouched, no name ending in an ellipsis, the kept listing of what
-`zeff new` makes, the bridge of the tests built, the unit tests, the build with its check that Zemp Lite's
+the types, the base at its commit and untouched, no name ending in an ellipsis, the kept listings of what
+`zeff new` makes and of the names it takes, the bridge of the tests built, the unit tests, the build with its check that Zemp Lite's
 code is used as it stands, the tests in two browsers (which `npm run browsers` fetches once into the
 project's own folder), the format, lint and tests of the Rust, the check of what the app links and what its
-page may ask of it, and at the end the app itself, built and started three times to check itself. Its
-windows show for a second or two then, and it never touches your own list of projects. The routine grows
+page may ask of it, and at the end the app itself, built and started four times to check itself. Its
+windows show for a second or two then, and it never touches your own list of projects or your documents. The routine grows
 with the steps of the release.
 
 ```

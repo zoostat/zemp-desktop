@@ -59,9 +59,10 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page).toHaveTitle("Zemp Desktop");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your projects");
 
-      // What can be begun: at this step, a folder opened. Nothing leads to a part not built.
+      // What can be begun: a project made, and a folder opened. Nothing leads to a part not
+      // built.
       const start = page.getByRole("region", { name: "Start" });
-      await expect(start.getByRole("button")).toHaveText(["Open folder"]);
+      await expect(start.getByRole("button")).toHaveText(["New project", "Open folder"]);
       await expect(start).toContainText("Projects are folders on this computer.");
 
       // The projects opened last, the latest first, each as its own `zeff.toml` names it.
@@ -136,7 +137,7 @@ test.describe("the start window", () => {
     await standIn(page, { window: START, recents: [] });
     await page.goto("/");
     await expect(page.getByRole("main")).toContainText(
-      "No project has been opened yet. Open folder opens one: a folder with a zeff.toml in it.",
+      "No project has been opened yet. New project makes one, and Open folder opens one: a folder with a zeff.toml in it.",
     );
     await expect(page.getByRole("table")).toHaveCount(0);
   });
@@ -281,7 +282,8 @@ test.describe("the start window", () => {
     expect(told?.args["drawn"]).toMatchObject({
       title: "Zemp Desktop",
       heading: "Your projects",
-      buttons: ["Open folder", "Wages panel"],
+      buttons: ["New project", "Open folder", "Wages panel"],
+      making: null,
       columns: ["Project", "Folder", "Engine", "Opened"],
       rows: [["Wages panel", "~/Documents/Zeff/wages-panel", "Zeff 0.10.0", "today, 10:42"]],
       code: [],

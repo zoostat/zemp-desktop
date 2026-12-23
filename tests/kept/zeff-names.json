@@ -1,0 +1,147 @@
+{
+  "made_by": "zeff new, a name at a time",
+  "engine": "0.10.0",
+  "commit": "80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98",
+  "names": [
+    {
+      "name": "schooling",
+      "made": true,
+      "advised": null
+    },
+    {
+      "name": "wages-panel",
+      "made": true,
+      "advised": null
+    },
+    {
+      "name": "wages_panel",
+      "made": true,
+      "advised": null
+    },
+    {
+      "name": "2026-survey",
+      "made": true,
+      "advised": null
+    },
+    {
+      "name": "a",
+      "made": true,
+      "advised": null
+    },
+    {
+      "name": "x1",
+      "made": true,
+      "advised": null
+    },
+    {
+      "name": "a--b",
+      "made": true,
+      "advised": null
+    },
+    {
+      "name": "a_",
+      "made": true,
+      "advised": null
+    },
+    {
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "made": true,
+      "advised": null
+    },
+    {
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "made": false,
+      "advised": null
+    },
+    {
+      "name": "",
+      "made": false,
+      "advised": null
+    },
+    {
+      "name": "Wages panel",
+      "made": false,
+      "advised": "wages_panel"
+    },
+    {
+      "name": "WAGES",
+      "made": false,
+      "advised": "wages"
+    },
+    {
+      "name": "Wages-Panel",
+      "made": false,
+      "advised": "wages-panel"
+    },
+    {
+      "name": "Wages Panel 2026",
+      "made": false,
+      "advised": "wages_panel_2026"
+    },
+    {
+      "name": "wages\tpanel",
+      "made": false,
+      "advised": "wages_panel"
+    },
+    {
+      "name": "wages panel",
+      "made": false,
+      "advised": "wages_panel"
+    },
+    {
+      "name": "wages panel ",
+      "made": false,
+      "advised": "wages_panel_"
+    },
+    {
+      "name": " wages",
+      "made": false,
+      "advised": null
+    },
+    {
+      "name": "Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "made": false,
+      "advised": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "_wages",
+      "made": false,
+      "advised": null
+    },
+    {
+      "name": "étude",
+      "made": false,
+      "advised": null
+    },
+    {
+      "name": "Étude",
+      "made": false,
+      "advised": null
+    },
+    {
+      "name": "wages.panel",
+      "made": false,
+      "advised": null
+    },
+    {
+      "name": "wages/panel",
+      "made": false,
+      "advised": null
+    },
+    {
+      "name": "..",
+      "made": false,
+      "advised": null
+    },
+    {
+      "name": "wages!",
+      "made": false,
+      "advised": null
+    },
+    {
+      "name": "数据",
+      "made": false,
+      "advised": null
+    }
+  ]
+}

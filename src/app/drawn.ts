@@ -38,6 +38,11 @@ export interface Drawn {
   editor: { family: string; laidOut: boolean } | null;
   /** How the file shown stands, as its bar says: saved, saving or not saved; `null` where it says nothing of that. */
   saved: string | null;
+  /**
+   * The form of a new project, where the start window shows it: the name in its field, the
+   * place under it, and why a project was not made. `null` where the form is not open.
+   */
+  making: { name: string; place: string | null; refused: string | null } | null;
   notes: string[];
   status: string[];
   /** The families of letters the page loaded from its own files. */
@@ -69,6 +74,7 @@ export async function drawn(): Promise<Drawn> {
   const scroller = document.querySelector(".cm-scroller");
   const body = getComputedStyle(document.body);
   const script = document.querySelector<HTMLScriptElement>("script[type='module']");
+  const field = document.querySelector<HTMLInputElement>("form input#project-name");
   return {
     address: window.location.origin,
     script: script === null ? null : (script.src.split("/").at(-1) ?? null),
@@ -107,6 +113,14 @@ export async function drawn(): Promise<Drawn> {
             laidOut: getComputedStyle(scroller).display === "flex",
           },
     saved: all("[data-saved]").map(words)[0] ?? null,
+    making:
+      field === null
+        ? null
+        : {
+            name: field.value,
+            place: all("form [data-place]").map(words)[0] ?? null,
+            refused: all("form [role='alert']").map(words)[0] ?? null,
+          },
     notes: all("[role='status'] p").map(words),
     status: all("footer span")
       .map(words)
