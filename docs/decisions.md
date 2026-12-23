@@ -366,3 +366,18 @@ at the version Zemp Lite pins: `prettier` 3.10.1 (MIT), `eslint` 10.15.0 (MIT), 
   `espree` 11.2.0 (BSD-2-Clause), the lint's own reader of JavaScript, already in the lock file at
   Lite's version and now named so that the lint can be told to read one file as the JavaScript of
   2009.
+
+## 23 December 2026: step 4 split into three
+
+**Choice.** Step 4 of release 0.1, projects as folders on disk, is three steps in the checklist: **4a**,
+a project's folder on disk (the six file actions held inside the folder, the window showing a project's
+files, the bridge of the browser tests); **4b**, files saved and changes outside noticed; **4c**, **New
+project** and **Open a zip**. Each has its own tests and its own "done when", and each leaves the app
+whole: after 4a a project's files are shown to be read, after 4b they are edited and saved, after 4c a
+project is made from the app.
+
+**Reason.** The rule of the checklist: a step is small enough to finish and commit in one session, and one
+that turns out too large is split, not pushed through. As written, step 4 held three pieces of work that
+do not depend on one another's finish, each with tests in all three kinds. Split, each is checked by the
+whole routine and by GitHub before the next begins. Nothing of the step is dropped or moved to another
+release, and its number is kept, as for the steps split when the release was planned.
