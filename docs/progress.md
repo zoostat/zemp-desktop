@@ -145,3 +145,39 @@ as it was. While it is open a second start joins it, so the app's own window was
 at this part; it was driven by the app's check of itself.
 
 **Next.** Step 4b, `[engine]` (model 1 · high): files edited and saved.
+
+## 23 December 2026: step 4b, files edited and saved
+
+**Done.** A script, the project file and a plain note are now edited in the window, in Zemp Lite's
+editor, by Lite's own rule of which files are edited. What is typed is given to the app's core, which
+keeps the latest text of each file and writes it 0.3 seconds after the last key, and within two seconds
+however the typing goes on, whole or not at all. The bar over the file says `saved`, `saving` or
+`not saved`, with the reason in a line under it; a text that cannot be written is kept and tried again.
+A window closes only when what was typed in it is on the disk, and where a file cannot be written the
+reader is asked first (**Cancel**, or **Close without saving**). Quit is now the app's own menu item and
+closes each window in that way. A file keeps the line endings it had.
+
+A fault was met in the library that keeps the windows, not in this app's own code: a window made in the
+moment another is destroyed can be taken for the one that went, and a project is then left open with
+nothing to show it. The app's check of itself met it about one start in three. It is worked round: the
+start window is made before the last project's window is destroyed, and 50 starts in a row passed
+afterwards. The row for the risk register is ready to be copied (`docs/releases/0.1-built.md`, part 1.5).
+
+Step 4c was more than one session finishes and is two steps now: 4c, **New project**, and 4e, **Open a
+zip**, after 4d. The release has 38 steps.
+
+**Green.** The routine here (94 tests of the tools, 41 unit tests, 126 tests of the core and 5 of the
+bridge, 96 browser tests in WebKit and Chromium, the app's own check in three starts, which now types in
+the real window, closes it and quits as the menu does), and GitHub's check on commit 0c5b82c (`words`,
+and `routine` on a Mac in 7 minutes 5 seconds). Nine faults put in on purpose, seven in the page and two
+in the app, were each caught.
+
+**For the owner to decide.** One thing is the owner's alone: whether the library's fault is reported to
+its authors, which would be a public report; nothing has been sent. Taken as recommended, and each can be
+overruled: the 0.3 seconds and the two; the three words of the bar; the sheet's two buttons; that Quit
+from the menu asks about a file that cannot be written, while the Dock's Quit and a logout write what
+they can and ask nobody. Not seen on the screen, since the copy of the app found open at step 4a is open
+still: the sheet that asks before a window closes, and a window closed by its red button. Both run the
+code the app's check runs, and are to be looked at when the app can next be opened by hand.
+
+**Next.** Step 4c, `[engine]` (model 1 · high): **New project**.

@@ -500,6 +500,21 @@ which text to keep, builds on it and does not hold it up. Between the two steps 
 program while the window stays in front is written over by what is typed next, as in any editor that
 does not look; 4d ends that. Nothing of the step is dropped or moved to another release.
 
+## 23 December 2026: step 4c split in two
+
+**Choice.** The third part of step 4 is two steps in the checklist: **4c**, **New project**, and **4e**,
+**Open a zip**. **4d**, changes outside noticed, keeps its letter and its place, since the records of
+steps 4a and 4b name it; so the zip follows it. Step 4 is five parts in all, and the release 38 steps.
+
+**Reason.** The same rule: a step is small enough to finish and commit in one session. **New project**
+is the core's own making of a project (the engine's rule of a name, the folder made whole beside its
+place and named in one step, never inside another project), a form in the start window, the choice of a
+place, the menu and the app's check of itself. **Open a zip** adds Zemp Lite's reader in the page, the
+zip's bytes brought to it, and a project written file by file into a folder that is whole or not there.
+Each leaves the app whole, and the second builds on the first's way of making a folder. Nothing of the
+step is dropped or moved to another release; the zip is opened before step 7, which needs it under
+Share.
+
 ## 23 December 2026: step 4b, files edited and saved
 
 - **What is typed is held by the app's core, which writes it.** The window gives the core the whole
