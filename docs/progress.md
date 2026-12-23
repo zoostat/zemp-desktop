@@ -55,3 +55,23 @@ A file `docs/releases/0.1.html`, a preview of the checklist written by an editor
 where it is; Git now ignores such previews.
 
 **Next.** Step 2, `[engine]` (model 1 · high): one code, two builds.
+
+## 23 December 2026: step 2, one code, two builds
+
+**Done.** Desktop has a build of its own. It reads Zemp Lite's code from `lite/` as it stands, under one
+name, and shares one copy of every library with it; the lock file was made from Lite's own, so all 222
+packages are the same files as Lite's. The first page is Desktop's own root drawing Lite's editor on a
+Zeff script, in Lite's theme and fonts, light and dark. Two checks hold the arrangement: `check:base`
+(now also the lock file and the strictness of the type checks) and the new `check:bundle` (one copy of
+each library, at Lite's versions, under permissive licences, and no import of Lite's led to a module of
+Desktop's). One thing the plan had was found impossible and corrected: Lite's own edition check cannot
+be run on the base here, because Lite reads its dictionaries from its own installed packages; it stays
+green in Lite's repository, and what is Desktop's to check is in `check:bundle`.
+
+**Green.** The routine here (33 tests of the tools, 3 unit tests, 16 browser tests in WebKit and
+Chromium), and GitHub's check on commit b2f541e (`words`, and `routine` on a Mac in 2 minutes 22
+seconds).
+
+**For the owner to decide.** Nothing.
+
+**Next.** Step 3, `[engine]` (model 1 · high): the window on the Mac.
