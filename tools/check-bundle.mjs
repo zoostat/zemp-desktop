@@ -2,7 +2,10 @@
 // build takes Zemp Lite's modules as they stand and adds its own, and the two share one copy of
 // every library. The build writes the modules it holds, each with the modules it imports
 // (`vite.config.ts`); this check reads them and fails where:
-//   1. a module comes from outside this repository's sources (`src/`, `lite/src/`) and packages;
+//   1. a module comes from outside this repository's sources and packages. The sources are
+//      Desktop's `src/`, and of Zemp Lite its `src/` and its example projects (`examples/`),
+//      which Lite's modules read as text. Nothing else of Lite's belongs in this build: not
+//      the glue of its engine in a browser (`worker/`), nor its tests or tools;
 //   2. a package is linked from two places, which is two copies of it, or from a place that is
 //      not this repository's own `node_modules`;
 //   3. a package that Zemp Lite's lock file holds is linked at another version than Lite's;
@@ -18,18 +21,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-
-/** The licences a linked package may be under (the standing rule on dependencies). */
-export const PERMISSIVE = [
-  "MIT",
-  "Apache-2.0",
-  "BSD-2-Clause",
-  "BSD-3-Clause",
-  "ISC",
-  "Zlib",
-  "Unicode-3.0",
-  "Unicode-DFS-2016",
-];
+import { permissive } from "./licences.mjs";
 
 /** The libraries the two sources share, without which the check would have nothing to say. */
 export const SHARED = ["svelte", "@codemirror/state", "@codemirror/view"];
@@ -37,7 +29,8 @@ export const SHARED = ["svelte", "@codemirror/state", "@codemirror/view"];
 /**
  * Where a module of the build comes from: Desktop's own source (`own`), Lite's (`lite`), a
  * package (`package`, with its `name` and the folder it is linked from, `dir`), the build
- * itself (`made`), or somewhere else (`outside`).
+ * itself (`made`), or somewhere else (`outside`). Lite's source, for this build, is its `src`
+ * and its example projects, which lie beside its `src` and which its modules read as text.
  */
 export function placed(id) {
   // A module the build makes begins with a null character; the page is the build's own input.
@@ -51,17 +44,8 @@ export function placed(id) {
   }
   if (path.isAbsolute(file) || file.startsWith("..")) return { kind: "outside" };
   if (file.startsWith("src/")) return { kind: "own" };
-  if (file.startsWith("lite/src/")) return { kind: "lite" };
+  if (file.startsWith("lite/src/") || file.startsWith("lite/examples/")) return { kind: "lite" };
   return { kind: "outside" };
-}
-
-/** Whether a licence, as a `package.json` writes it, is permissive. */
-export function permissive(licence) {
-  if (typeof licence !== "string" || licence.trim() === "") return false;
-  const one = (text) => PERMISSIVE.includes(text.trim());
-  const bare = licence.replace(/[()]/g, " ");
-  // Either of several: one of them is enough. All of several: each must be.
-  return bare.split(/\s+OR\s+/).some((choice) => choice.split(/\s+AND\s+/).every(one));
 }
 
 /**

@@ -14,6 +14,34 @@ project open, the app shows the **start window**:
   unpacked as a new folder);
 - the projects opened last.
 
+The start window holds what is built and nothing else: **Open folder** and the projects opened last
+from step 3, **New project** and **Open a zip** from step 4, the examples from step 27.
+
+### How the windows behave
+
+Built at step 3.
+
+- **The start window comes and goes with the projects.** Opening a project closes it. Closing the last
+  project's window brings it back, so that the app is never a menu bar and nothing else. Closing it
+  with no project open quits the app. **Start window** (in File and in Window) shows it beside the
+  open projects, and its foot then counts them: "1 project open".
+- **The projects opened last** are listed with the latest first, twelve at most: the name the
+  project's `zeff.toml` gives, the folder as read from the reader's own folder (`~/Documents/Zeff/…`),
+  the engine it asks for, and when it was opened ("today, 17:41"). A listed folder that has gone, or
+  is no longer a project, stays in grey with the reason under its name; pressing it says the rest and
+  offers **Remove from the list**.
+- **No project is opened twice.** Asked for again, its window comes forward and says "Already open in
+  this window".
+- **A project open elsewhere is refused,** in a sheet on the window that asked, naming the program
+  that holds it in the command line's words. A lock that a synced folder brought from another computer
+  is cleared only at the reader's word (**Clear the lock**). A lock left on this computer by a program
+  that has ended is cleared, and the window says so.
+- **A folder with no `zeff.toml` is not a project,** and is said so plainly. Nothing is written in it.
+- **Where a window goes.** The first project's window lies in the middle of what the menu bar and the
+  Dock leave free, 1200 by 800 points where the screen has the room. Another goes a step down and to
+  the right of the window it is opened from, never exactly over one, so that each title stays in view;
+  it is cut to the free area before it would run off the screen.
+
 ## The top of the window
 
 Four places, in this order: **Data**, **Output**, **Code**, **Paper**. A place's name shows a count in
@@ -91,6 +119,20 @@ window, and Data files), **Edit** (Undo, Redo, Cut, Copy, Paste, Select all), **
 | Menu | Group | Items |
 | --- | --- | --- |
 | File | Data files | Open a data file `op`, Open a shipped dataset `ds`, Type in a small table `ty`, Save a frame `sv` |
+
+A menu gains an item at the step that builds what the item does. From step 3 the bar holds:
+
+| Menu | Items | Keys |
+| --- | --- | --- |
+| Zemp Desktop | About Zemp Desktop, Hide Zemp Desktop, Hide Others, Show All, Quit Zemp Desktop | the Mac's own |
+| File | Open folder, Start window, Close window | Command-O, Shift-Command-1, Command-W |
+| Edit | Undo, Redo, Cut, Copy, Paste, Select all | the Mac's own |
+| Window | Minimise, Zoom, Start window, and under them the open windows, the one in front ticked | the Mac's own |
+
+**Start window** is the adopted drawing's own item, in both menus: it is how the start window is
+reached while a project is open. The Mac adds items of its own to Edit and to Window (Writing Tools,
+dictation, emoji, its arrangements of windows); they are left as the Mac has them. Help joins the bar
+with Help itself (step 11).
 
 ## The four places
 

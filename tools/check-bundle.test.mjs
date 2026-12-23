@@ -1,7 +1,7 @@
 // The check of the build (`check-bundle.mjs`), held to what it passes and what it refuses.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { counted, faults, permissive, placed } from "./check-bundle.mjs";
+import { counted, faults, placed } from "./check-bundle.mjs";
 
 /** A build as it should be: Desktop's root, Lite's editor, and one copy of each library. */
 const graph = {
@@ -67,6 +67,17 @@ test("a build with one copy of each library, at Lite's versions, passes", () => 
 test("where a module comes from is read from its path, whatever follows a question mark", () => {
   assert.deepEqual(placed("src/app/App.svelte?svelte&type=style&lang.css"), { kind: "own" });
   assert.deepEqual(placed("lite/src/editor/Editor.svelte"), { kind: "lite" });
+  // An example project of Lite's, which a module of Lite's reads as text, is Lite's source
+  // too. The glue of Lite's engine in a browser is not: this build has no place for it. And a
+  // package linked from Lite's folder is a package linked from the wrong place.
+  assert.deepEqual(placed("lite/examples/scratch/scripts/main.zeff?raw"), { kind: "lite" });
+  assert.deepEqual(placed("lite/worker/js/host.mjs"), { kind: "outside" });
+  assert.deepEqual(placed("lite/tools/keeper.js"), { kind: "outside" });
+  assert.deepEqual(placed("lite/node_modules/style-mod/src/style-mod.js"), {
+    kind: "package",
+    name: "style-mod",
+    dir: "lite/node_modules/style-mod",
+  });
   assert.deepEqual(placed("\0virtual:zemp-coming-from"), { kind: "made" });
   assert.deepEqual(placed("node_modules/@codemirror/view/dist/index.js"), {
     kind: "package",
@@ -166,15 +177,6 @@ test("a library under a licence that is not permissive is refused", () => {
     assert.equal(said.length, 1, String(licence));
     assert.match(said[0], /^style-mod is under .* which is not permissive$/);
   }
-});
-
-test("a licence that offers a permissive one passes; one that asks for another as well does not", () => {
-  assert.equal(permissive("MIT"), true);
-  assert.equal(permissive("(MIT OR GPL-3.0-only)"), true);
-  assert.equal(permissive("MIT AND Apache-2.0"), true);
-  assert.equal(permissive("(MIT AND GPL-3.0-only)"), false);
-  assert.equal(permissive("GPL-2.0-or-later OR LGPL-3.0"), false);
-  assert.equal(permissive({ type: "MIT" }), false);
 });
 
 test("a build without Svelte or CodeMirror is refused, since the check would say nothing", () => {

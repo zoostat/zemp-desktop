@@ -1,0 +1,12 @@
+# An empty crate that stands in for `option-ext` of crates.io (see ../../Cargo.toml). It holds
+# nothing of that crate: no line of it was copied, and on a Mac nothing of it is called.
+[package]
+name = "option-ext"
+version = "0.2.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "An empty stand-in, of this repository alone, for a crate a Mac build does not use."
+
+[lib]
+path = "src/lib.rs"

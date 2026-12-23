@@ -110,6 +110,37 @@ jobs:
       - name: Browser tests, in WebKit and Chromium
         run: npm run test:browser
 
+      # The app's core is Rust, built by the compiler rust-toolchain.toml pins: the engine's own,
+      # which rustup installs when it is first asked for.
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+
+      - name: Keep the core's build between runs
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: core-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src-tauri/Cargo.lock', 'rust-toolchain.toml') }}
+
+      - name: The Rust of the core, formatted and linted with warnings denied
+        run: npm run check:rust
+
+      - name: The tests of the core
+        run: npm run test:rust
+
+      - name: Core check (permissive licences; nothing that speaks to a network; the page asks only the listed commands)
+        run: npm run check:core
+
+      # The app as it is opened: the window's program with the page inside it. The installer is
+      # made at a later step.
+      - name: Build the app
+        run: npm run build:app
+
+      - name: The app's check of itself (it starts, opens a project, holds its lock and gives it up)
+        run: npm run check:app
+
       # Where a browser test failed, what the page held at that moment is kept (Playwright
       # writes it under test-results/), so that the failure can be read and not guessed at.
       - name: Keep what the page held where a browser test failed
@@ -120,5 +151,17 @@ jobs:
           path: |
             test-results/**/error-context.md
             test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Where the app's check of itself failed, the reports the app wrote are kept, with the
+      # folders it was given.
+      - name: Keep what the app reported where its check of itself failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-check-reports
+          path: node_modules/.cache/zemp-desktop/check-app/
+          include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14

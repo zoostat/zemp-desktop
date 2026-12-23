@@ -1,0 +1,157 @@
+//! What the page may ask of the core, and all of it (`commands.in`).
+
+use std::path::PathBuf;
+
+use serde::Serialize;
+use tauri::{AppHandle, Manager, State, WebviewWindow};
+use zemp_desktop_core::desk::{self, START};
+use zemp_desktop_core::{project, words};
+
+use crate::opening::{self, Opening};
+use crate::state::Shared;
+
+/// What a window is, as its page is told when it asks.
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum ThisWindow {
+    /// The start window.
+    Start {
+        /// What its foot says of the projects open, each in a window of its own.
+        open: String,
+        /// Whether the app is checking itself, and wants to be told what was drawn.
+        checking: bool,
+    },
+    /// The window of a project.
+    Project {
+        /// Where the project lies.
+        folder: String,
+        /// The same, as the window shows it: from the reader's own folder.
+        shown: String,
+        /// What the project is called.
+        name: String,
+        /// The text of its `zeff.toml` as it stands, or nothing if it can no longer be read.
+        manifest: Option<String>,
+        /// What this window is to say, each said once.
+        notes: Vec<String>,
+        /// Whether the app is checking itself, and wants to be told what was drawn.
+        checking: bool,
+    },
+}
+
+/// A project opened before, as the start window lists it.
+#[derive(Debug, Serialize)]
+pub struct RecentRow {
+    /// Where the project lies.
+    folder: String,
+    /// The same, as the window shows it.
+    shown: String,
+    /// The text of its `zeff.toml`, or nothing if the folder is no project now.
+    manifest: Option<String>,
+    /// Why the folder is no project now, in a few words, where it is not.
+    missing: Option<&'static str>,
+    /// When it was last opened, in milliseconds since the start of 1970.
+    opened: u64,
+}
+
+/// What this window is, and what it is to say. A window asks when it is made, and again when
+/// it is brought forward or told that there is something new.
+#[tauri::command]
+pub async fn this_window(
+    app: AppHandle,
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+) -> Result<ThisWindow, String> {
+    let label = window.label().to_string();
+    let checking = shared.checking();
+    if label == START {
+        let open = shared.with(|held| held.desk.labels().len());
+        return Ok(ThisWindow::Start {
+            open: words::open_said(open),
+            checking,
+        });
+    }
+    let open = shared.with(|held| {
+        let root = held.desk.root_of(&label)?.to_path_buf();
+        let name = held.desk.name_of(&label)?.to_string();
+        Some((root, name))
+    });
+    let Some((root, name)) = open else {
+        return Err(format!("the window {label} holds no project"));
+    };
+    let home = app.path().home_dir().ok();
+    Ok(ThisWindow::Project {
+        folder: root.display().to_string(),
+        shown: project::shown(&root, home.as_deref()),
+        name,
+        manifest: project::read(&root).ok().map(|project| project.manifest),
+        notes: shared.notes(&label),
+        checking,
+    })
+}
+
+/// The projects opened last, the latest first.
+#[tauri::command]
+pub async fn recent_projects(
+    app: AppHandle,
+    shared: State<'_, Shared>,
+) -> Result<Vec<RecentRow>, String> {
+    let home = app.path().home_dir().ok();
+    let list = shared.with(|held| {
+        held.recents
+            .as_ref()
+            .map(|recents| recents.list().to_vec())
+            .unwrap_or_default()
+    });
+    Ok(list
+        .into_iter()
+        .map(|recent| {
+            let folder = PathBuf::from(&recent.folder);
+            let (manifest, missing) = match project::read(&folder) {
+                Ok(project) => (Some(project.manifest), None),
+                Err(why) => (None, Some(words::row_state(&why))),
+            };
+            RecentRow {
+                shown: project::shown(&folder, home.as_deref()),
+                manifest,
+                missing,
+                folder: recent.folder,
+                opened: recent.opened,
+            }
+        })
+        .collect())
+}
+
+/// Open folder: the system's own choice of a folder, then the project in a window of its own.
+#[tauri::command]
+pub async fn open_folder(app: AppHandle, window: WebviewWindow) -> Result<Opening, String> {
+    Ok(opening::choose_and_open(&app, Some(window)).await)
+}
+
+/// Open a project the start window lists.
+#[tauri::command]
+pub async fn open_project(
+    app: AppHandle,
+    window: WebviewWindow,
+    folder: String,
+) -> Result<Opening, String> {
+    Ok(opening::open(&app, &PathBuf::from(folder), Some(window), true).await)
+}
+
+/// In a check: what this window drew, for the report. Outside a check the app keeps nothing of
+/// what a page says of itself.
+#[tauri::command]
+pub async fn check_drawn(
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    drawn: serde_json::Value,
+) -> Result<(), String> {
+    if !shared.checking() {
+        return Err("the app is not checking itself".to_string());
+    }
+    let label = window.label().to_string();
+    if !(label == START || desk::is_project(&label)) {
+        return Err(format!("the window {label} is not one of the app's"));
+    }
+    shared.with(|held| held.drawn.insert(label, drawn));
+    Ok(())
+}

@@ -1,5 +1,6 @@
 import js from "@eslint/js";
 import svelte from "eslint-plugin-svelte";
+import * as espree from "espree";
 import globals from "globals";
 import ts from "typescript-eslint";
 import svelteConfig from "./svelte.config.js";
@@ -16,6 +17,7 @@ export default ts.config(
       "docs/",
       "test-results/",
       "playwright-report/",
+      "src-tauri/gen/",
     ],
   },
   js.configs.recommended,
@@ -36,6 +38,15 @@ export default ts.config(
     // A test names the element it has just counted.
     files: ["**/*.test.ts", "tests/**/*.ts"],
     rules: { "@typescript-eslint/no-non-null-assertion": "off" },
+  },
+  {
+    // The script that speaks for a page that cannot start (`public/too-old.js`) must be read
+    // by the oldest web view there is. So it is held to the JavaScript of 2009: anything newer
+    // in it does not parse here, and fails the lint. In that JavaScript a fault that is caught
+    // must be named, whether or not the name is used.
+    files: ["public/**/*.js"],
+    languageOptions: { parser: espree, ecmaVersion: 5, sourceType: "script" },
+    rules: { "@typescript-eslint/no-unused-vars": ["error", { caughtErrors: "none" }] },
   },
   {
     files: ["**/*.svelte", "**/*.svelte.ts"],

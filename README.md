@@ -20,6 +20,9 @@ after it are for the Mac; Windows and Linux follow in a later version.
 | `docs/progress.md` | Where the work stands |
 | `docs/spec/` | The specification, copied from the Zeff repository. The plan of this app is decision #443 of `zeff_open_decisions.md`, until section 15 of `zemp_specification.md` gains its rows |
 | `lite/` | Zemp Lite, the base, at the exact commit named in `base.json`. It is never edited here |
+| `src/` | The app's page: the start window and a project's window, drawn with Zemp Lite's own parts |
+| `src-tauri/` | The app's core, in Rust: the windows, each project's lock, the Mac's menu bar, and the answers to the page |
+| `tests/` | The tests of the page in two browsers |
 | `tools/` | The checks of this repository |
 
 ## Working on it
@@ -30,8 +33,9 @@ Zemp Lite comes in as a Git submodule, so the repository is fetched with it:
 git clone --recurse-submodules https://github.com/zoostat/zemp-desktop.git
 ```
 
-The tools are pinned: Node at the version in `.nvmrc`, and every package at an exact version in
-`package.json`, the same versions Zemp Lite uses. Then:
+The tools are pinned: Node at the version in `.nvmrc`, every package at an exact version in
+`package.json` (the same versions Zemp Lite uses), and Rust at the version in `rust-toolchain.toml`, which
+`rustup` fetches by itself. A Mac with Apple's command line tools is needed. Then:
 
 ```
 npm ci
@@ -41,9 +45,17 @@ npm run routine
 
 `npm run routine` is what is run before every commit and what GitHub runs on a Mac: the format, the lint,
 the types, the base at its commit and untouched, no name ending in an ellipsis, the unit tests, the build
-with its check that Zemp Lite's code is used as it stands, and the tests in two browsers, which
-`npm run browsers` fetches once into the project's own folder. The routine grows with the steps of the
-release.
+with its check that Zemp Lite's code is used as it stands, the tests in two browsers (which
+`npm run browsers` fetches once into the project's own folder), the format, lint and tests of the Rust,
+the check of what the app links and what its page may ask of it, and at the end the app itself, built and
+started three times to check itself. Its windows show for a second or two then, and it never touches your
+own list of projects. The routine grows with the steps of the release.
+
+```
+npm run app
+```
+
+builds the app and opens it. It is `src-tauri/target/release/bundle/macos/Zemp Desktop.app`.
 
 ## Licence
 

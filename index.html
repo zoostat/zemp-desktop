@@ -7,6 +7,11 @@
   </head>
   <body>
     <div id="app"></div>
+    <!-- Where the Mac's web view is too old for the page, or a part of the app is missing,
+         nothing of the app can say so, since the app is what did not start: this small
+         script of the page's own does (`public/too-old.js`). It is first, and is written so
+         that the oldest web view reads it. -->
+    <script src="/too-old.js"></script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

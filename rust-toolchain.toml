@@ -1,0 +1,8 @@
+# The compiler of the app's core, and from step 5a of the engine program: the one the Zeff
+# repository pins for the engine this app carries, so that the engine is built here by the
+# compiler that built its release. The two targets are the two kinds of Mac.
+[toolchain]
+channel = "1.99.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"]

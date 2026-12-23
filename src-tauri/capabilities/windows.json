@@ -1,0 +1,12 @@
+{
+  "identifier": "windows",
+  "description": "What the app's own page may ask of the core: the app's own commands, and nothing of Tauri's.",
+  "windows": ["start", "project-*"],
+  "permissions": [
+    "allow-this-window",
+    "allow-recent-projects",
+    "allow-open-folder",
+    "allow-open-project",
+    "allow-check-drawn"
+  ]
+}

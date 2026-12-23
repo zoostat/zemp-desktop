@@ -1,0 +1,278 @@
+//! The Mac's own menu bar, as a list (the release's question 4; `docs/design/window.md`).
+//!
+//! The menus of the four places stay inside the window. The Mac's menu bar carries what every
+//! Mac app has there, and the list below is all of it: the app builds the real menus from this
+//! list and from nothing else, so that what is tested here is what is shown. A menu gains an
+//! item at the step that builds what the item does, and a menu with nothing in it is not in
+//! the list (rule 5 of the release).
+
+/// What an entry of a menu is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// An item of the app's own, known by `id`, with its keys if it has any.
+    Own {
+        id: &'static str,
+        keys: Option<&'static str>,
+    },
+    /// An item the system itself carries out.
+    System(System),
+    /// A thin line between groups.
+    Line,
+}
+
+/// The items the system carries out, each of which every Mac app has under the same keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum System {
+    About,
+    Hide,
+    HideOthers,
+    ShowAll,
+    Quit,
+    Undo,
+    Redo,
+    Cut,
+    Copy,
+    Paste,
+    SelectAll,
+    Minimise,
+    Zoom,
+    CloseWindow,
+}
+
+/// One entry of a menu: its words and what it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Entry {
+    pub text: &'static str,
+    pub kind: Kind,
+}
+
+/// One menu of the bar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Menu {
+    pub title: &'static str,
+    pub entries: Vec<Entry>,
+    /// Whether this is the menu in which the system lists the open windows, the one in front
+    /// ticked.
+    pub lists_windows: bool,
+}
+
+/// File, Open folder: the system's own choice of a folder, then the project in its window.
+pub const OPEN_FOLDER: &str = "open-folder";
+
+/// File and Window, Start window: the start window shown, or brought forward. It is in both
+/// menus, as drawn, and carries its keys in the first.
+pub const START_WINDOW: &str = "start-window";
+
+const fn own(text: &'static str, id: &'static str, keys: Option<&'static str>) -> Entry {
+    Entry {
+        text,
+        kind: Kind::Own { id, keys },
+    }
+}
+
+const fn system(text: &'static str, item: System) -> Entry {
+    Entry {
+        text,
+        kind: Kind::System(item),
+    }
+}
+
+const LINE: Entry = Entry {
+    text: "",
+    kind: Kind::Line,
+};
+
+/// The menu bar, from left to right.
+pub fn bar() -> Vec<Menu> {
+    vec![
+        Menu {
+            title: "Zemp Desktop",
+            entries: vec![
+                system("About Zemp Desktop", System::About),
+                LINE,
+                system("Hide Zemp Desktop", System::Hide),
+                system("Hide Others", System::HideOthers),
+                system("Show All", System::ShowAll),
+                LINE,
+                system("Quit Zemp Desktop", System::Quit),
+            ],
+            lists_windows: false,
+        },
+        Menu {
+            title: "File",
+            entries: vec![
+                own("Open folder", OPEN_FOLDER, Some("CmdOrCtrl+O")),
+                own("Start window", START_WINDOW, Some("CmdOrCtrl+Shift+1")),
+                LINE,
+                system("Close window", System::CloseWindow),
+            ],
+            lists_windows: false,
+        },
+        Menu {
+            title: "Edit",
+            entries: vec![
+                system("Undo", System::Undo),
+                system("Redo", System::Redo),
+                LINE,
+                system("Cut", System::Cut),
+                system("Copy", System::Copy),
+                system("Paste", System::Paste),
+                system("Select all", System::SelectAll),
+            ],
+            lists_windows: false,
+        },
+        Menu {
+            title: "Window",
+            entries: vec![
+                system("Minimise", System::Minimise),
+                system("Zoom", System::Zoom),
+                LINE,
+                own("Start window", START_WINDOW, None),
+            ],
+            lists_windows: true,
+        },
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn texts(menu: &Menu) -> Vec<&'static str> {
+        menu.entries
+            .iter()
+            .filter(|entry| entry.kind != Kind::Line)
+            .map(|entry| entry.text)
+            .collect()
+    }
+
+    #[test]
+    fn the_bar_carries_the_menus_every_mac_app_has_and_no_empty_one() {
+        let bar = bar();
+        let titles: Vec<_> = bar.iter().map(|menu| menu.title).collect();
+        assert_eq!(titles, vec!["Zemp Desktop", "File", "Edit", "Window"]);
+        for menu in &bar {
+            assert!(!texts(menu).is_empty(), "{} is empty", menu.title);
+        }
+        // Help joins the bar when Help is built (step 11): until then it would hold nothing.
+        assert!(!titles.contains(&"Help"));
+    }
+
+    #[test]
+    fn cut_copy_and_paste_are_the_systems_own_so_that_they_work_in_the_page() {
+        let bar = bar();
+        let edit = bar.iter().find(|menu| menu.title == "Edit").unwrap();
+        assert_eq!(
+            texts(edit),
+            vec!["Undo", "Redo", "Cut", "Copy", "Paste", "Select all"]
+        );
+        for wanted in [
+            System::Undo,
+            System::Redo,
+            System::Cut,
+            System::Copy,
+            System::Paste,
+            System::SelectAll,
+        ] {
+            assert!(
+                edit.entries
+                    .iter()
+                    .any(|entry| entry.kind == Kind::System(wanted)),
+                "{wanted:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn file_holds_what_is_built_and_no_two_items_share_their_keys() {
+        let bar = bar();
+        let file = bar.iter().find(|menu| menu.title == "File").unwrap();
+        assert_eq!(
+            texts(file),
+            vec!["Open folder", "Start window", "Close window"]
+        );
+        assert!(file
+            .entries
+            .contains(&own("Open folder", OPEN_FOLDER, Some("CmdOrCtrl+O"))));
+        assert!(file.entries.contains(&own(
+            "Start window",
+            START_WINDOW,
+            Some("CmdOrCtrl+Shift+1")
+        )));
+        let mut keys = vec![];
+        for menu in &bar {
+            // An item of the app's own is in a menu once; it may be in two menus, as drawn.
+            let mut ids = vec![];
+            for entry in &menu.entries {
+                if let Kind::Own { id, keys: pressed } = entry.kind {
+                    ids.push(id);
+                    keys.extend(pressed);
+                }
+            }
+            let mut once = ids.clone();
+            once.sort_unstable();
+            once.dedup();
+            assert_eq!(once.len(), ids.len(), "{}: {ids:?}", menu.title);
+        }
+        let mut pressed = keys.clone();
+        pressed.sort_unstable();
+        pressed.dedup();
+        assert_eq!(pressed.len(), keys.len(), "two items share keys: {keys:?}");
+    }
+
+    #[test]
+    fn the_app_is_named_where_a_mac_names_it_and_the_windows_are_listed_under_window() {
+        let bar = bar();
+        let app = &bar[0];
+        assert_eq!(
+            texts(app),
+            vec![
+                "About Zemp Desktop",
+                "Hide Zemp Desktop",
+                "Hide Others",
+                "Show All",
+                "Quit Zemp Desktop"
+            ]
+        );
+        let listing: Vec<_> = bar
+            .iter()
+            .filter(|menu| menu.lists_windows)
+            .map(|menu| menu.title)
+            .collect();
+        assert_eq!(listing, vec!["Window"]);
+        assert_eq!(texts(&bar[3]), vec!["Minimise", "Zoom", "Start window"]);
+        assert!(bar[3]
+            .entries
+            .contains(&own("Start window", START_WINDOW, None)));
+    }
+
+    /// The owner's rule, and Zemp Lite's: no menu item ends in an ellipsis. And the words are
+    /// British, a line is only a line, and no menu begins or ends with one.
+    #[test]
+    fn no_item_ends_in_an_ellipsis_and_the_lines_only_divide() {
+        for menu in bar() {
+            for entry in &menu.entries {
+                if entry.kind == Kind::Line {
+                    assert_eq!(entry.text, "");
+                    continue;
+                }
+                assert!(!entry.text.is_empty());
+                assert!(
+                    !entry.text.ends_with("...") && !entry.text.ends_with('…'),
+                    "{}",
+                    entry.text
+                );
+                assert!(!entry.text.contains("Minimize"), "{}", entry.text);
+            }
+            assert_ne!(menu.entries.first().unwrap().kind, Kind::Line);
+            assert_ne!(menu.entries.last().unwrap().kind, Kind::Line);
+            for pair in menu.entries.windows(2) {
+                assert!(
+                    !(pair[0].kind == Kind::Line && pair[1].kind == Kind::Line),
+                    "two lines together in {}",
+                    menu.title
+                );
+            }
+        }
+    }
+}

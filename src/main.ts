@@ -11,16 +11,24 @@ import { startEditing } from "$lite/theme/editing.svelte";
 import { startTextSize } from "$lite/theme/textsize.svelte";
 import { startTheme } from "$lite/theme/theme.svelte";
 import App from "./app/App.svelte";
+import { watchRefusals } from "./app/drawn";
 
+const root = document.documentElement;
 const target = document.getElementById("app");
 if (target === null) {
   throw new Error("the page has no element with the id `app`");
 }
 
-startTheme();
-startCodeSize();
-startClosing();
-startEditing();
-startTextSize();
-
-export default mount(App, { target });
+// Where the web view lacks what the page needs, `public/too-old.js` has already said so in
+// the page, and the app is not drawn over its words.
+if (!root.hasAttribute("data-too-old")) {
+  watchRefusals();
+  startTheme();
+  startCodeSize();
+  startClosing();
+  startEditing();
+  startTextSize();
+  mount(App, { target });
+  // The app has started: from here on a fault is the app's to tell, not `too-old.js`'s.
+  root.setAttribute("data-started", "");
+}

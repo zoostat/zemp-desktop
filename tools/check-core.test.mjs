@@ -1,0 +1,458 @@
+// The check of the app's core (`check-core.mjs`): what is linked and under what licence, what
+// the page may ask of the core, what it may load, and whether the versions agree. Each thing
+// the core could get wrong is told as what it is.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  answeredIn,
+  askedIn,
+  commandFaults,
+  crateFaults,
+  crates,
+  definedIn,
+  grantOf,
+  languageFaults,
+  listedIn,
+  minor,
+  pageFaults,
+  reachFaults,
+  versionFaults,
+} from "./check-core.mjs";
+
+const ARM = "aarch64-apple-darwin";
+
+test("the crates of a listing are read each once, with version and licence", () => {
+  const listing = [
+    "zemp-desktop v0.1.0-dev (/Users/reader/dev/zemp-desktop/src-tauri)|Apache-2.0",
+    "serde v1.0.230|MIT OR Apache-2.0",
+    "serde_derive v1.0.230 (proc-macro)|MIT OR Apache-2.0",
+    "serde v1.0.230|MIT OR Apache-2.0 (*)",
+    "option-ext v0.2.0 (/Users/reader/dev/zemp-desktop/src-tauri/stand-ins/option-ext)|Apache-2.0",
+    "unicode-ident v1.0.24|(MIT OR Apache-2.0) AND Unicode-3.0",
+    "nameless v0.1.0|",
+    "",
+    "[build-dependencies]",
+  ].join("\n");
+  assert.deepEqual(crates(listing), [
+    { name: "nameless", version: "0.1.0", licence: "" },
+    { name: "option-ext", version: "0.2.0", licence: "Apache-2.0" },
+    { name: "serde", version: "1.0.230", licence: "MIT OR Apache-2.0" },
+    { name: "serde_derive", version: "1.0.230", licence: "MIT OR Apache-2.0" },
+    { name: "unicode-ident", version: "1.0.24", licence: "(MIT OR Apache-2.0) AND Unicode-3.0" },
+    { name: "zemp-desktop", version: "0.1.0-dev", licence: "Apache-2.0" },
+  ]);
+});
+
+const crate = (name, licence, version = "1.0.0") => ({ name, version, licence });
+const linked = [crate("tauri", "Apache-2.0 OR MIT"), crate("serde", "MIT OR Apache-2.0")];
+const tools = [crate("cssparser", "MPL-2.0"), crate("syn", "MIT OR Apache-2.0")];
+
+test("crates linked under permissive licences, with tools of the build beside them, pass", () => {
+  assert.deepEqual(crateFaults(ARM, linked, [...linked, ...tools]), []);
+});
+
+test("a crate linked under a licence that is not permissive is refused", () => {
+  // The Mozilla Public License is accepted for a tool of the build, and never linked.
+  for (const licence of ["MPL-2.0", "GPL-3.0-only", "LGPL-2.1", "CC0-1.0", ""]) {
+    const with_it = [...linked, crate("option-ext", licence, "0.2.0")];
+    assert.deepEqual(crateFaults(ARM, with_it, [...with_it, ...tools]), [
+      `option-ext 0.2.0 is linked into the app for ${ARM} under ${licence || "no licence named"}, which is not permissive`,
+    ]);
+  }
+});
+
+test("a tool of the build under a licence that is neither permissive nor the MPL is refused", () => {
+  const built = [...linked, ...tools, crate("copyleft-macro", "GPL-3.0-only", "0.3.1")];
+  assert.deepEqual(crateFaults(ARM, linked, built), [
+    `copyleft-macro 0.3.1, a tool of the build for ${ARM}, is under GPL-3.0-only, which is neither permissive nor the MPL-2.0`,
+  ]);
+  // An offer of the MPL beside something else is not the MPL alone.
+  const offered = [...linked, crate("odd", "MPL-2.0 AND GPL-3.0-only")];
+  assert.equal(crateFaults(ARM, linked, offered).length, 1);
+});
+
+test("a crate that speaks to a network is refused, whatever its licence", () => {
+  for (const name of ["reqwest", "hyper", "rustls", "tauri-plugin-updater", "tungstenite"]) {
+    const with_it = [...linked, crate(name, "MIT OR Apache-2.0", "0.9.0")];
+    assert.deepEqual(crateFaults(ARM, with_it, with_it), [
+      `${name} 0.9.0 is linked into the app for ${ARM}, and it speaks to a network`,
+    ]);
+  }
+  // As a tool of the build alone it is not in the app.
+  assert.deepEqual(crateFaults(ARM, linked, [...linked, crate("reqwest", "MIT")]), []);
+});
+
+test("a listing in which nothing is linked says nothing, and is refused", () => {
+  assert.deepEqual(crateFaults(ARM, [], []), [
+    `no crate was found linked for ${ARM}: the check says nothing`,
+  ]);
+});
+
+const COMMANDS = ["this_window", "recent_projects", "open_folder"];
+const capability = (over = {}) => ({
+  file: "capabilities/windows.json",
+  capability: {
+    identifier: "windows",
+    windows: ["start", "project-*"],
+    permissions: COMMANDS.map(grantOf),
+    ...over,
+  },
+});
+const commands = (over = {}) => ({
+  listed: COMMANDS,
+  capabilities: [capability()],
+  answered: COMMANDS,
+  defined: COMMANDS,
+  asked: COMMANDS,
+  ...over,
+});
+
+test("a core that answers what is listed, to windows granted exactly that, passes", () => {
+  assert.deepEqual(commandFaults(commands()), []);
+  assert.equal(grantOf("recent_projects"), "allow-recent-projects");
+  // In whatever order each is written.
+  assert.deepEqual(commandFaults(commands({ asked: [...COMMANDS].reverse() })), []);
+});
+
+test("a command that is not listed, or a listed one that is missing, is told where", () => {
+  assert.deepEqual(commandFaults(commands({ asked: [...COMMANDS, "read_file"] })), [
+    "the page asks for read_file, which commands.in does not list",
+  ]);
+  assert.deepEqual(commandFaults(commands({ answered: COMMANDS.slice(1) })), [
+    "the core answers not this_window, which commands.in lists",
+  ]);
+  assert.deepEqual(commandFaults(commands({ defined: [...COMMANDS, "delete_folder"] })), [
+    "the core defines delete_folder, which commands.in does not list",
+  ]);
+  assert.deepEqual(commandFaults(commands({ listed: [...COMMANDS, "this_window"] })), [
+    "commands.in lists a command twice",
+  ]);
+  assert.deepEqual(
+    commandFaults({ listed: [], capabilities: [], answered: [], defined: [], asked: [] }),
+    ["commands.in lists no command: the check says nothing"],
+  );
+});
+
+test("a window granted more than the app's own commands is refused", () => {
+  const granting = (permissions) =>
+    commandFaults(commands({ capabilities: [capability({ permissions })] }));
+  assert.deepEqual(granting([...COMMANDS.map(grantOf), "core:default"]), [
+    'capabilities/windows.json grants "core:default", which is not a command of the app\'s own',
+  ]);
+  assert.deepEqual(granting([...COMMANDS.map(grantOf), "core:event:allow-listen"]), [
+    'capabilities/windows.json grants "core:event:allow-listen", which is not a command of the app\'s own',
+  ]);
+  assert.deepEqual(granting([...COMMANDS.map(grantOf), "fs:allow-read-text-file"]), [
+    'capabilities/windows.json grants "fs:allow-read-text-file", which is not a command of the app\'s own',
+  ]);
+  assert.deepEqual(
+    granting([...COMMANDS.map(grantOf), { identifier: "fs:scope", allow: ["**"] }]),
+    [
+      'capabilities/windows.json grants {"identifier":"fs:scope","allow":["**"]}, which is not a command of the app\'s own',
+    ],
+  );
+  assert.deepEqual(granting([...COMMANDS.map(grantOf), "allow-delete-folder"]), [
+    "a capability grants allow-delete-folder, which is no command of commands.in",
+  ]);
+  assert.deepEqual(granting(COMMANDS.slice(1).map(grantOf)), [
+    "no capability grants allow-this-window",
+  ]);
+});
+
+test("a grant to anything but the app's own windows is refused", () => {
+  const to = (over) => commandFaults(commands({ capabilities: [capability(over)] }));
+  assert.deepEqual(to({ windows: ["start", "project-*", "*"] }), [
+    "capabilities/windows.json grants to the window *, which is not one of the app's",
+  ]);
+  assert.deepEqual(to({ windows: [] }), ["capabilities/windows.json names no window"]);
+  assert.deepEqual(to({ remote: { urls: ["https://example.org"] } }), [
+    "capabilities/windows.json grants to remote: only the app's own windows are granted anything",
+  ]);
+  assert.deepEqual(to({ webviews: ["other"] }), [
+    "capabilities/windows.json grants to webviews: only the app's own windows are granted anything",
+  ]);
+  // A second file is held to the same.
+  const second = {
+    file: "capabilities/more.json",
+    capability: { windows: ["start"], permissions: ["core:default"] },
+  };
+  assert.deepEqual(commandFaults(commands({ capabilities: [capability(), second] })), [
+    'capabilities/more.json grants "core:default", which is not a command of the app\'s own',
+  ]);
+});
+
+const RULE =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src ipc: http://ipc.localhost";
+const config = (security = {}, rest = {}) => ({
+  build: { frontendDist: "../dist", beforeBuildCommand: "npm run build" },
+  app: {
+    windows: [],
+    security: { csp: RULE, dangerousDisableAssetCspModification: ["style-src"], ...security },
+  },
+  ...rest,
+});
+
+test("a page that loads nothing but the app itself passes", () => {
+  assert.deepEqual(reachFaults(config()), []);
+  assert.deepEqual(reachFaults(config({ dangerousDisableAssetCspModification: undefined })), []);
+});
+
+test("a rule that lets the page reach a place outside the app is refused", () => {
+  const ruled = (csp) => reachFaults(config({ csp }));
+  assert.deepEqual(ruled(RULE.replace("ipc: http://ipc.localhost", "ipc: https://example.org")), [
+    "the page's rule lets connect-src reach https://example.org",
+  ]);
+  assert.deepEqual(
+    ruled(RULE.replace("font-src 'self'", "font-src 'self' https://fonts.gstatic.com")),
+    ["the page's rule lets font-src reach https://fonts.gstatic.com"],
+  );
+  assert.deepEqual(ruled(RULE.replace("img-src 'self' data: blob:", "img-src *")), [
+    "the page's rule lets img-src reach *",
+  ]);
+  assert.deepEqual(ruled(RULE.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'")), [
+    "the page's rule lets it run a script that is not the app's own (script-src)",
+    "the page's rule lets script-src reach 'unsafe-eval'",
+  ]);
+  assert.deepEqual(ruled(RULE.replace("default-src 'self'", "default-src 'self' https:")), [
+    "the page's rule does not begin from the app itself alone (default-src 'self')",
+    "the page's rule lets default-src reach https:",
+  ]);
+  assert.deepEqual(ruled(`${RULE}; frame-src https://example.org`), [
+    "the page's rule has a part this check does not know: frame-src",
+  ]);
+  assert.deepEqual(ruled(RULE.replace("script-src 'self'; ", "")), [
+    "the page's rule lets it run a script that is not the app's own (script-src)",
+  ]);
+  assert.deepEqual(ruled(undefined), ["the page has no rule on what it may load"]);
+  assert.deepEqual(ruled(""), ["the page has no rule on what it may load"]);
+  assert.deepEqual(reachFaults({}), ["the page has no rule on what it may load"]);
+});
+
+test("a configuration that opens the app to more than its page is refused", () => {
+  assert.deepEqual(reachFaults(config({ dangerousDisableAssetCspModification: true })), [
+    "the page's rule is kept from Tauri's hand for more than its styles",
+  ]);
+  assert.deepEqual(
+    reachFaults(config({ dangerousDisableAssetCspModification: ["style-src", "script-src"] })),
+    ["the page's rule is kept from Tauri's hand for more than its styles"],
+  );
+  assert.deepEqual(reachFaults(config({ assetProtocol: { enable: true, scope: ["**"] } })), [
+    "the page may read files of the computer by address (assetProtocol)",
+  ]);
+  assert.deepEqual(reachFaults(config({ capabilities: ["windows"] })), [
+    "the capabilities are named in the configuration, not read from capabilities/",
+  ]);
+  const globally = config();
+  globally.app.withGlobalTauri = true;
+  assert.deepEqual(reachFaults(globally), [
+    "the page is handed all of Tauri by name (withGlobalTauri)",
+  ]);
+  const served = config();
+  served.build.devUrl = "http://localhost:5173";
+  assert.deepEqual(reachFaults(served), [
+    "the app is set to be served its page from an address (devUrl)",
+  ]);
+  assert.deepEqual(reachFaults(config({}, { plugins: { updater: { endpoints: [] } } })), [
+    "the app is set to update itself",
+  ]);
+  assert.deepEqual(reachFaults(config({}, { bundle: { createUpdaterArtifacts: true } })), [
+    "the app is set to update itself",
+  ]);
+});
+
+const versions = (over = {}) => ({
+  page: "0.1.0-dev",
+  core: "0.1.0-dev",
+  tauri: "2.13.1",
+  tauriPage: "2.13.0",
+  compiler: "1.99.1",
+  engineCompiler: "1.99.1",
+  ...over,
+});
+
+test("versions that agree, and the engine's compiler, pass", () => {
+  assert.deepEqual(versionFaults(versions()), []);
+  assert.equal(minor("=2.13.1"), "2.13");
+  assert.equal(minor("2.13.0"), "2.13");
+  assert.equal(minor("latest"), null);
+});
+
+test("versions that disagree are told as what they are", () => {
+  assert.deepEqual(versionFaults(versions({ core: "0.1.0" })), [
+    "the app is 0.1.0-dev in package.json and 0.1.0 in the Cargo workspace",
+  ]);
+  assert.deepEqual(versionFaults(versions({ tauriPage: "2.12.4" })), [
+    "Tauri is 2.13.1 in the core and 2.12.4 in the page: the two halves must be of one minor version",
+  ]);
+  assert.deepEqual(versionFaults(versions({ tauri: undefined })), [
+    "Tauri is undefined in the core and 2.13.0 in the page: the two halves must be of one minor version",
+  ]);
+  assert.deepEqual(versionFaults(versions({ compiler: "1.100.0" })), [
+    "the compiler is 1.100.0 here and 1.99.1 for the engine in Zemp Lite",
+  ]);
+  assert.deepEqual(versionFaults(versions({ page: undefined, core: undefined })), [
+    "the app is undefined in package.json and undefined in the Cargo workspace",
+  ]);
+});
+
+test("the commands are read from each place they are written", () => {
+  assert.deepEqual(
+    listedIn(
+      '// The commands, such as "not_this_one" in a comment.\n&[\n    "this_window",\n    "open_folder",\n]\n',
+    ),
+    ["this_window", "open_folder"],
+  );
+  assert.deepEqual(
+    answeredIn(
+      "builder.invoke_handler(tauri::generate_handler![\n  commands::this_window,\n  commands::open_folder,\n])",
+    ),
+    ["this_window", "open_folder"],
+  );
+  assert.deepEqual(answeredIn("no handler here"), []);
+  assert.deepEqual(
+    definedIn(
+      "#[tauri::command]\npub async fn this_window() {}\n\nfn helper() {}\n\n#[tauri::command]\npub fn open_folder() {}\n",
+    ),
+    ["this_window", "open_folder"],
+  );
+  assert.deepEqual(
+    askedIn(
+      'import { invoke } from "@tauri-apps/api/core";\n// The page may invoke("not_this_one") in a comment.\nthisWindow: () => invoke<ThisWindow>("this_window"),\nopen: (folder) => invoke<Opening>("open_project", { folder }),\nplain: () => invoke("check_drawn"),\n nested: () => invoke<Map<string, number[]>>(\n  "recent_projects",\n),',
+    ),
+    { names: ["this_window", "open_project", "check_drawn", "recent_projects"], unreadable: 0 },
+  );
+  // A name that is worked out, or handed on, cannot be read: each such use is counted.
+  assert.deepEqual(
+    askedIn('const ask = invoke;\nconst a = (name) => invoke(name);\ninvoke("this_window");'),
+    {
+      names: ["this_window"],
+      unreadable: 2,
+    },
+  );
+});
+
+const door = (text) => ({ file: "src/core/core.ts", text });
+const DOOR = door(
+  'import { invoke } from "@tauri-apps/api/core";\nexport const core = { thisWindow: () => invoke<ThisWindow>("this_window") };\n',
+);
+
+test("a page that asks the core through its one module passes", () => {
+  assert.deepEqual(
+    pageFaults([
+      DOOR,
+      {
+        file: "src/app/App.svelte",
+        text: '<script lang="ts">import { core } from "../core/core";</script>',
+      },
+      // A comment may speak of Tauri; a source may not reach for it.
+      {
+        file: "src/app/drawn.ts",
+        text: "// What `__TAURI_INTERNALS__` is, the page need not know.\nexport const a = 1;\n",
+      },
+    ]),
+    [],
+  );
+});
+
+test("a source that reaches for Tauri past that module is refused", () => {
+  assert.deepEqual(
+    pageFaults([
+      DOOR,
+      {
+        file: "src/start/Start.svelte",
+        text: '<script>import { listen } from "@tauri-apps/api/event";</script>',
+      },
+    ]),
+    [
+      "src/start/Start.svelte reaches for Tauri itself: the page asks the core through src/core/core.ts alone",
+    ],
+  );
+  assert.deepEqual(
+    pageFaults([
+      DOOR,
+      { file: "src/app/other.ts", text: 'window.__TAURI_INTERNALS__.invoke("read_file");' },
+    ]),
+    [
+      "src/app/other.ts reaches for Tauri itself: the page asks the core through src/core/core.ts alone",
+    ],
+  );
+  assert.deepEqual(pageFaults([{ file: "src/app/other.ts", text: "export {};" }]), [
+    "src/core/core.ts is not there",
+  ]);
+});
+
+test("the one module takes Tauri's way to ask the core, and nothing else of Tauri", () => {
+  assert.deepEqual(
+    pageFaults([
+      door(
+        'import { invoke, convertFileSrc } from "@tauri-apps/api/core";\ninvoke("this_window");',
+      ),
+    ]),
+    [
+      "src/core/core.ts takes { invoke, convertFileSrc } from @tauri-apps/api/core: the page takes `invoke`, its one way to ask the core, and nothing else of Tauri",
+    ],
+  );
+  assert.deepEqual(
+    pageFaults([
+      door(
+        'import { invoke } from "@tauri-apps/api/core";\nimport { getCurrentWindow } from "@tauri-apps/api/window";\ninvoke("this_window");',
+      ),
+    ]),
+    [
+      "src/core/core.ts takes { getCurrentWindow } from @tauri-apps/api/window: the page takes `invoke`, its one way to ask the core, and nothing else of Tauri",
+    ],
+  );
+  assert.deepEqual(pageFaults([door("export const core = {};")]), [
+    "src/core/core.ts does not take `invoke` from Tauri",
+  ]);
+  assert.deepEqual(
+    pageFaults([
+      door('import { invoke } from "@tauri-apps/api/core";\nconst ask = (name) => invoke(name);'),
+    ]),
+    ["src/core/core.ts asks the core 1 time(s) in a way this check cannot read"],
+  );
+  assert.deepEqual(
+    pageFaults([
+      door(
+        'import { invoke } from "@tauri-apps/api/core";\ninvoke("this_window");\nwindow.__TAURI_INTERNALS__.metadata;',
+      ),
+    ]),
+    ["src/core/core.ts reaches under Tauri's own way to ask the core"],
+  );
+});
+
+const plist = (region, languages) =>
+  `<?xml version="1.0" encoding="UTF-8"?>
+<!-- A comment may name <key>CFBundleDevelopmentRegion</key> <string>en-US</string>. -->
+<plist version="1.0">
+<dict>
+${region === null ? "" : `  <key>CFBundleDevelopmentRegion</key>\n  <string>${region}</string>`}
+${
+  languages === null
+    ? ""
+    : `  <key>CFBundleLocalizations</key>\n  <array>\n${languages.map((language) => `    <string>${language}</string>`).join("\n")}\n  </array>`
+}
+</dict>
+</plist>
+`;
+
+test("an app that names its language as British English passes", () => {
+  assert.deepEqual(languageFaults(plist("en-GB", ["en-GB"])), []);
+});
+
+test("an app that names another language, or none, is told so", () => {
+  assert.deepEqual(languageFaults(null), ["src-tauri/Info.plist is not there"]);
+  assert.deepEqual(languageFaults(plist("English", ["en-GB"])), [
+    "the app's own language is named English, not en-GB (CFBundleDevelopmentRegion)",
+  ]);
+  assert.deepEqual(languageFaults(plist(null, ["en-GB"])), [
+    "the app's own language is named nowhere, not en-GB (CFBundleDevelopmentRegion)",
+  ]);
+  assert.deepEqual(languageFaults(plist("en-GB", ["en-GB", "en"])), [
+    'the languages the app is said to be written in are ["en-GB","en"], not ["en-GB"] (CFBundleLocalizations)',
+  ]);
+  assert.deepEqual(languageFaults(plist("en-GB", null)), [
+    'the languages the app is said to be written in are [], not ["en-GB"] (CFBundleLocalizations)',
+  ]);
+  assert.equal(languageFaults("").length, 2);
+});

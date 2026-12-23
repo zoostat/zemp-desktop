@@ -1,0 +1,11 @@
+// The commands the page may ask of the core, and all of them. The build reads this list to
+// make each a permission of the app's own; `capabilities/windows.json` grants exactly these to
+// the app's windows; and `tools/check-core.mjs` holds the three, and the list the core
+// answers, to one another.
+&[
+    "this_window",
+    "recent_projects",
+    "open_folder",
+    "open_project",
+    "check_drawn",
+]

@@ -1,0 +1,574 @@
+// The reading of the app's reports of itself (`check-app.mjs`): a report of an app that did as
+// it should has no fault, and each thing the app could get wrong is told as what it is. The
+// app itself is not started here; `npm run check:app` starts it.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import {
+  MENUS,
+  colour,
+  faults,
+  filesIn,
+  fromHome,
+  lockText,
+  placedFaults,
+  refusalFaults,
+  shown,
+  zeffToml,
+} from "./check-app.mjs";
+
+const facts = {
+  version: "0.1.0-dev",
+  lite: "0.4.1-dev",
+  engine: "0.10.0",
+  script: "index-AbCd1234.js",
+  colours: {
+    window: { light: "#ffffff", dark: "#17181c" },
+    ink: { light: "#0c0d11", dark: "#f1f2f5" },
+  },
+  folder: "/Users/reader/Documents/Zeff/wages-panel",
+  shown: "~/Documents/Zeff/wages-panel",
+  name: "Wages panel",
+  manifest: zeffToml("Wages panel", "0.10.0"),
+  listed: false,
+  noted: [],
+};
+const RUNNING = ["Zemp Desktop 0.1-dev", "Zemp Lite 0.4.1-dev"];
+const CLEARED =
+  "A lock left by zeff repl, process 4121, since 2026-12-15 17:02, which had ended, was cleared";
+
+/** What every window says of itself, in the light theme. */
+const page = {
+  address: "tauri://localhost",
+  script: "index-AbCd1234.js",
+  title: "Zemp Desktop",
+  refused: [],
+  fonts: ["Atkinson Hyperlegible Next", "JetBrains Mono", "Newsreader"],
+  theme: "light",
+  ground: "rgb(255, 255, 255)",
+  ink: "rgb(12, 13, 17)",
+  size: [960, 609],
+};
+
+const startWindow = (listed, open = "No project open") => ({
+  ...page,
+  heading: "Your projects",
+  buttons: listed ? ["Open folder", "Wages panel"] : ["Open folder"],
+  columns: listed ? ["Project", "Folder", "Engine", "Opened"] : [],
+  rows: listed
+    ? [["Wages panel", "~/Documents/Zeff/wages-panel", "Zeff 0.10.0", "today, 9:05"]]
+    : [],
+  code: [],
+  editor: null,
+  notes: [],
+  status: [open, ...RUNNING],
+  words: listed
+    ? "Start Open folder Your projects Wages panel"
+    : "Start Open folder Your projects No project has been opened yet. Open folder opens one.",
+});
+
+const projectWindow = (notes) => ({
+  ...page,
+  heading: "Wages panel",
+  buttons: notes.length > 0 ? ["Close"] : [],
+  columns: [],
+  rows: [],
+  code: ["[project]", 'name = "Wages panel"', 'zeff = "0.10.0"', 'edition = "preview"', ""],
+  editor: { family: "JetBrains Mono, ui-monospace, Menlo, monospace", laidOut: true },
+  notes,
+  status: ["Wages panel", ...RUNNING],
+  words: "Wages panel ~/Documents/Zeff/wages-panel Open in this window.",
+});
+
+/** The report of an app that did as it should, on a first start or a later one. */
+const good = (listed = false, noted = []) => ({
+  app: "Zemp Desktop 0.1.0-dev",
+  webview: "22625.2.8.11.9",
+  failed: null,
+  menus: structuredClone(MENUS),
+  windows_menu: "Window",
+  about: { version: "0.1-dev", licence: "Apache 2.0 licence" },
+  start: startWindow(listed),
+  start_title: "Zemp Desktop",
+  opening: { label: "project-1", outcome: "opened", said: null },
+  project: projectWindow(noted),
+  project_title: "Wages panel",
+  // A 14-inch MacBook: the menu bar above, the Dock below, and the window in the middle.
+  placed: { area: [0, 33, 1512, 880], window: [156, 73, 1200, 800] },
+  folder: "/Users/reader/Documents/Zeff/wages-panel",
+  lock_while_open: lockText({
+    machine: "readers-mac",
+    program: "Zemp Desktop",
+    process: 25692,
+    since: "2026-12-23 15:18",
+  }),
+  holder: "Zemp Desktop, process 25692, since 2026-12-23 15:18",
+  start_closed_on_opening: true,
+  recent: [{ folder: "/Users/reader/Documents/Zeff/wages-panel", opened: 1798019308297 }],
+  windows_while_open: ["project-1"],
+  opening_again: { label: "project-1", outcome: "forward", said: null },
+  project_again: projectWindow([...noted, "Already open in this window"]),
+  start_beside: startWindow(true, "1 project open"),
+  windows_beside: ["project-1", "start"],
+  start_closed_beside: true,
+  open_beside: ["project-1"],
+  lock_after_closing: "",
+  start_again: startWindow(true),
+  windows_after_closing: ["start"],
+});
+
+/** A copy of a report with one thing changed. */
+const but = (change, report = good()) => {
+  const copy = structuredClone(report);
+  change(copy);
+  return copy;
+};
+
+/** The one fault a changed report has. */
+const fault = (change) => {
+  const said = faults(but(change), facts);
+  assert.equal(said.length, 1, JSON.stringify(said));
+  return said[0];
+};
+
+test("a report of an app that did as it should has no fault", () => {
+  assert.deepEqual(faults(good(), facts), []);
+  // A later start: the project is listed from the start, and a lock that was left is told of.
+  assert.deepEqual(faults(good(true, [CLEARED]), { ...facts, listed: true, noted: [CLEARED] }), []);
+  // In the dark theme the colours are Lite's dark ones.
+  const dark = (window) => {
+    Object.assign(window, { theme: "dark", ground: "rgb(23, 24, 28)", ink: "rgb(241, 242, 245)" });
+  };
+  const night = but((report) => {
+    for (const window of ["start", "project", "project_again", "start_beside", "start_again"]) {
+      dark(report[window]);
+    }
+  });
+  assert.deepEqual(faults(night, facts), []);
+});
+
+test("the order in which a report writes the parts of a thing does not matter", () => {
+  const reordered = but((report) => {
+    report.about = { licence: "Apache 2.0 licence", version: "0.1-dev" };
+    report.menus = report.menus.map(({ title, items }) => ({ items, title }));
+    report.opening = { said: null, outcome: "opened", label: "project-1" };
+  });
+  assert.deepEqual(faults(reordered, facts), []);
+  // The order of a list does matter: the menus are read from left to right.
+  const swapped = but((report) => {
+    report.menus.reverse();
+  });
+  assert.equal(faults(swapped, facts).length, 1);
+});
+
+test("an app that wrote no report, or says its check failed, is told so", () => {
+  assert.deepEqual(faults(null, facts), ["the app wrote no report"]);
+  assert.equal(
+    fault((report) => {
+      report.failed = "the window start had not drawn within 30 seconds";
+    }),
+    "the app says its check failed: the window start had not drawn within 30 seconds",
+  );
+});
+
+test("a menu bar that is not the one drawn, or a Window menu the system is not told of, is told so", () => {
+  assert.equal(
+    fault((report) => {
+      report.windows_menu = null;
+    }),
+    'the menu under which the system lists the open windows is null, not "Window"',
+  );
+  assert.ok(
+    fault((report) => {
+      report.menus[1].items.push("Open recent");
+    }).startsWith('the menu bar is [{"title":"Zemp Desktop","items":["About Zemp Desktop",null,'),
+  );
+  assert.ok(
+    fault((report) => {
+      report.menus.push({ title: "Help", items: [] });
+    }).startsWith("the menu bar is "),
+  );
+  assert.ok(
+    fault((report) => {
+      report.menus[2].items[6] = "Select All";
+    }).startsWith("the menu bar is "),
+  );
+  assert.equal(
+    fault((report) => {
+      delete report.menus;
+    }).slice(0, 28),
+    "the menu bar is nothing, not",
+  );
+  // No menu of the bar is empty, and no item of the app's own ends in an ellipsis.
+  for (const menu of MENUS) {
+    assert.ok(menu.items.length > 0, menu.title);
+    for (const item of menu.items) {
+      assert.ok(item === null || !/(\.\.\.|…)$/.test(item), item);
+    }
+  }
+});
+
+test("an About panel that names the version otherwise than the status bar is told so", () => {
+  assert.equal(
+    fault((report) => {
+      report.about.version = "0.1.0-dev";
+    }),
+    'what the About panel says is {"version":"0.1.0-dev","licence":"Apache 2.0 licence"}, not {"version":"0.1-dev","licence":"Apache 2.0 licence"}',
+  );
+});
+
+test("an app built before the page is told so, by the script its windows run", () => {
+  const said = faults(
+    but((report) => {
+      report.start.script = "index-Older000.js";
+    }),
+    facts,
+  );
+  assert.deepEqual(said, [
+    'the start window runs the script "index-Older000.js", and the page as built now has "index-AbCd1234.js": the app was built before the page',
+  ]);
+});
+
+test("a window that is not served by the app itself, or was refused what it loads, is told so", () => {
+  assert.equal(
+    fault((report) => {
+      report.project.address = "http://localhost:5173";
+    }),
+    'the project\'s window is served from "http://localhost:5173", not from the app itself',
+  );
+  assert.equal(
+    fault((report) => {
+      report.project.refused = ["style-src-elem: inline"];
+    }),
+    'the project\'s window was refused by its own rule on what it may load: ["style-src-elem: inline"]',
+  );
+});
+
+test("letters that did not load, and colours that are not Lite's, are told so", () => {
+  assert.equal(
+    fault((report) => {
+      report.start.fonts = ["Atkinson Hyperlegible Next"];
+    }),
+    "the start window did not load the letters JetBrains Mono",
+  );
+  assert.equal(
+    fault((report) => {
+      report.start_again.ink = "rgb(0, 0, 0)";
+    }),
+    'the start window, come back has the ink "rgb(0, 0, 0)", not Lite\'s rgb(12, 13, 17)',
+  );
+  assert.equal(
+    fault((report) => {
+      report.start.theme = null;
+    }),
+    "the start window is in the theme null, which is neither light nor dark",
+  );
+});
+
+test("a start window that lists what it should not, or not what it should, is told so", () => {
+  const unlisted = faults(
+    but((report) => {
+      report.start_again = startWindow(false);
+    }),
+    facts,
+  );
+  assert.deepEqual(unlisted, [
+    'the start window, come back: what can be pressed is ["Open folder"], not ["Open folder","Wages panel"]',
+    'the start window, come back: the list of projects is [], not [["Wages panel","~/Documents/Zeff/wages-panel","Zeff 0.10.0"]]',
+    'the start window, come back: the columns is [], not ["Project","Folder","Engine","Opened"]',
+    "the start window, come back: the project was opened nothing, not today at a time",
+  ]);
+  assert.equal(
+    fault((report) => {
+      report.start.words = "Start Open folder Your projects";
+    }),
+    "the start window does not say that no project has been opened yet",
+  );
+  assert.equal(
+    fault((report) => {
+      report.start_again.rows[0][3] = "yesterday";
+    }),
+    'the start window, come back: the project was opened "yesterday", not today at a time',
+  );
+});
+
+test("a project's window that shows another file, or an editor without its styles, is told so", () => {
+  assert.ok(
+    fault((report) => {
+      report.project.code[2] = 'zeff = "0.9.0"';
+    }).startsWith('the project\'s window: the file shown is ["[project]"'),
+  );
+  assert.equal(
+    fault((report) => {
+      report.project.editor.laidOut = false;
+    }),
+    "the project's window: the editor is not laid out by its own styles",
+  );
+  assert.equal(
+    fault((report) => {
+      report.project.editor.family = "monospace";
+    }),
+    'the project\'s window: the file is set in "monospace", not in the letters of code',
+  );
+  assert.equal(
+    fault((report) => {
+      report.project.words = "Wages panel";
+    }),
+    "the project's window does not show the project's folder, ~/Documents/Zeff/wages-panel",
+  );
+  assert.equal(
+    fault((report) => {
+      report.project_title = "Zemp Desktop";
+    }),
+    'the title of the project\'s window is "Zemp Desktop", not "Wages panel"',
+  );
+});
+
+test("a start window that miscounts the projects open beside it is told so", () => {
+  assert.equal(
+    fault((report) => {
+      report.start_beside.status[0] = "No project open";
+    }),
+    'the start window, shown beside the project: the status is ["No project open","Zemp Desktop 0.1-dev","Zemp Lite 0.4.1-dev"], not ["1 project open","Zemp Desktop 0.1-dev","Zemp Lite 0.4.1-dev"]',
+  );
+  assert.equal(
+    fault((report) => {
+      report.start_again.status[0] = "1 project open";
+    }),
+    'the start window, come back: the status is ["1 project open","Zemp Desktop 0.1-dev","Zemp Lite 0.4.1-dev"], not ["No project open","Zemp Desktop 0.1-dev","Zemp Lite 0.4.1-dev"]',
+  );
+  assert.equal(
+    fault((report) => {
+      report.windows_beside = ["project-1"];
+    }),
+    'the windows with the start window beside the project is ["project-1"], not ["project-1","start"]',
+  );
+  assert.equal(
+    fault((report) => {
+      report.start_closed_beside = false;
+    }),
+    "whether the start window, beside the project, closed when it was asked to is false, not true",
+  );
+  assert.equal(
+    fault((report) => {
+      report.open_beside = [];
+    }),
+    'the projects open once that start window is closed is [], not ["project-1"]',
+  );
+  assert.equal(
+    fault((report) => {
+      delete report.start_beside;
+    }),
+    "the start window, shown beside the project drew nothing",
+  );
+});
+
+test("a project's window that does not lie in the middle of what its screen has free is told so", () => {
+  const laptop = [0, 33, 1512, 880];
+  assert.deepEqual(placedFaults({ area: laptop, window: [156, 73, 1200, 800] }), []);
+  // An edge rounded to a whole point of the screen is no fault.
+  assert.deepEqual(placedFaults({ area: laptop, window: [156, 73, 1200, 801] }), []);
+  // A small screen has a smaller window, and a second screen is measured from where it lies.
+  assert.deepEqual(placedFaults({ area: [0, 25, 1280, 705], window: [40, 25, 1200, 705] }), []);
+  assert.deepEqual(
+    placedFaults({ area: [-1920, -200, 1920, 1055], window: [-1560, -73, 1200, 800] }),
+    [],
+  );
+
+  assert.deepEqual(placedFaults({ area: laptop, window: [0, 33, 1200, 800] }), [
+    "the project's window lies at 0, 33, not in the middle of what its screen has free, at 156, 73",
+  ]);
+  // A window measured in the screen's dots where points were meant is twice too large.
+  assert.deepEqual(placedFaults({ area: laptop, window: [312, 146, 2400, 1600] }), [
+    "the project's window is 2400 by 1600 points, not 1200 by 800, on a screen with 1512 by 880 free",
+    "the project's window lies at 312, 146, not in the middle of what its screen has free, at 156, 73",
+  ]);
+  assert.deepEqual(placedFaults({ area: [0, 25, 1280, 705], window: [40, 25, 1200, 800] }), [
+    "the project's window is 1200 by 800 points, not 1200 by 705, on a screen with 1280 by 705 free",
+  ]);
+
+  assert.deepEqual(placedFaults(null), [
+    "the app does not say where the project's window lies: null",
+  ]);
+  assert.deepEqual(placedFaults({ area: [0, 33, 1512], window: [156, 73, 1200, 800] }), [
+    'the app does not say where the project\'s window lies: {"area":[0,33,1512],"window":[156,73,1200,800]}',
+  ]);
+  assert.deepEqual(placedFaults({ area: laptop, window: [156, 73, null, 800] }), [
+    'the app does not say where the project\'s window lies: {"area":[0,33,1512,880],"window":[156,73,null,800]}',
+  ]);
+  assert.equal(
+    fault((report) => {
+      delete report.placed;
+    }),
+    "the app does not say where the project's window lies: nothing",
+  );
+});
+
+test("a lock that is not the engine's, or is not given up, is told so", () => {
+  assert.ok(
+    fault((report) => {
+      report.lock_while_open = 'machine = "readers-mac"\nprogram = "Zemp Desktop"\n';
+    }).startsWith(
+      "the lock held while the project is open is not written as the engine writes one: ",
+    ),
+  );
+  assert.ok(
+    fault((report) => {
+      report.lock_while_open = report.lock_while_open.replace("Zemp Desktop", "zeff repl");
+    }).startsWith(
+      "the lock held while the project is open is not written as the engine writes one: ",
+    ),
+  );
+  assert.equal(
+    fault((report) => {
+      report.lock_while_open = null;
+    }),
+    "the lock held while the project is open is not written as the engine writes one: null",
+  );
+  assert.ok(
+    fault((report) => {
+      report.lock_after_closing = report.lock_while_open;
+    }).startsWith('the lock once the window is closed is "# This'),
+  );
+  assert.equal(
+    fault((report) => {
+      report.holder = null;
+    }),
+    "the holder of the lock is named null",
+  );
+});
+
+test("a project opened twice, or a window that does not say it was asked for again, is told so", () => {
+  assert.equal(
+    fault((report) => {
+      report.opening_again = { label: "project-2", outcome: "opened", said: null };
+    }),
+    'what came of asking for the project again is {"label":"project-2","outcome":"opened","said":null}, not {"label":"project-1","outcome":"forward","said":null}',
+  );
+  const silent = faults(
+    but((report) => {
+      report.project_again = projectWindow([]);
+    }),
+    facts,
+  );
+  assert.deepEqual(silent, [
+    'the project\'s window, asked for again: what it says is [], not ["Already open in this window"]',
+    'the project\'s window, asked for again: what can be pressed is [], not ["Close"]',
+  ]);
+  assert.equal(
+    fault((report) => {
+      report.windows_while_open = ["project-1", "start"];
+    }),
+    'the windows while the project is open is ["project-1","start"], not ["project-1"]',
+  );
+  assert.equal(
+    fault((report) => {
+      report.start_closed_on_opening = false;
+    }),
+    "whether the start window closed when the project opened is false, not true",
+  );
+  assert.equal(
+    fault((report) => {
+      report.windows_after_closing = [];
+    }),
+    'the windows once the project is closed is [], not ["start"]',
+  );
+  assert.equal(
+    fault((report) => {
+      report.recent = [];
+    }),
+    'the projects opened last is [], not ["/Users/reader/Documents/Zeff/wages-panel"]',
+  );
+});
+
+test("a lock left by a program that had ended must be told of in the window", () => {
+  const said = faults(good(true, []), { ...facts, listed: true, noted: [CLEARED] });
+  assert.deepEqual(said, [
+    `the project's window: what it says is [], not ${JSON.stringify([CLEARED])}`,
+    'the project\'s window: what can be pressed is [], not ["Close"]',
+    `the project's window, asked for again: what it says is ["Already open in this window"], not ${JSON.stringify([CLEARED, "Already open in this window"])}`,
+  ]);
+});
+
+const refusal = () => ({
+  app: "Zemp Desktop 0.1.0-dev",
+  webview: "22625.2.8.11.9",
+  failed:
+    "the project was not opened: This folder is not a Zeff project holiday-photos has no zeff.toml, the file that makes a folder a project. Nothing was written in it.",
+  start: startWindow(true),
+  start_title: "Zemp Desktop",
+  opening: {
+    label: null,
+    outcome: "refused",
+    said: {
+      body: "holiday-photos has no zeff.toml, the file that makes a folder a project. Nothing was written in it.",
+      title: "This folder is not a Zeff project",
+    },
+  },
+});
+const photos = [["beach.txt", "A day at the sea.\n"]];
+
+test("a folder that is no project is refused in plain words, and nothing is written in it", () => {
+  const listed = { ...facts, listed: true };
+  assert.deepEqual(refusalFaults(refusal(), listed, "holiday-photos", photos, photos), []);
+  assert.deepEqual(refusalFaults(null, listed, "holiday-photos", photos, photos), [
+    "the app wrote no report",
+  ]);
+  // The folder was opened after all.
+  const opened = { ...good(true), failed: null };
+  const said = refusalFaults(opened, listed, "holiday-photos", photos, photos);
+  assert.deepEqual(said, [
+    "of a folder that is no project the app says: null",
+    'what came of opening a folder that is no project is {"label":"project-1","outcome":"opened","said":null}',
+    "a window was made for a folder that is no project",
+  ]);
+  // Something was written in the folder.
+  const written = [...photos, [".zeff/open.lock", ""]];
+  assert.deepEqual(refusalFaults(refusal(), listed, "holiday-photos", photos, written), [
+    'the folder that is no project was written in: it held [["beach.txt","A day at the sea.\\n"]] and now holds [["beach.txt","A day at the sea.\\n"],[".zeff/open.lock",""]]',
+  ]);
+  // The refused folder was put in the list of projects.
+  const added = refusal();
+  added.start.rows.push(["holiday-photos", "~/Pictures/holiday-photos", "", "today, 9:06"]);
+  assert.equal(
+    refusalFaults(added, listed, "holiday-photos", photos, photos)[0].slice(0, 44),
+    "the start window: the list of projects is [[",
+  );
+});
+
+test("the small readers: a colour, a version, a folder from home, a lock, the files of a folder", () => {
+  assert.equal(colour("#0c0d11"), "rgb(12, 13, 17)");
+  assert.equal(colour("#ffffff"), "rgb(255, 255, 255)");
+  assert.equal(shown("0.1.0-dev"), "0.1-dev");
+  assert.equal(shown("0.4.1-dev"), "0.4.1-dev");
+  assert.equal(shown("0.1.0"), "0.1");
+  assert.equal(
+    fromHome("/Users/reader/Documents/Zeff/wages", "/Users/reader"),
+    "~/Documents/Zeff/wages",
+  );
+  assert.equal(fromHome("/Users/reader", "/Users/reader"), "~");
+  assert.equal(fromHome("/Users/reader-two/wages", "/Users/reader"), "/Users/reader-two/wages");
+  assert.equal(fromHome("/Volumes/Stick/wages", "/Users/reader"), "/Volumes/Stick/wages");
+  assert.equal(
+    lockText({ machine: "m", program: "zeff repl", process: 7, since: "2026-12-15 17:02" }),
+    '# This project is open. Zeff empties this file when it is closed.\nmachine = "m"\nprogram = "zeff repl"\nprocess = 7\nsince = "2026-12-15 17:02"\n',
+  );
+  assert.equal(
+    zeffToml("Wages panel", "0.10.0"),
+    '[project]\nname = "Wages panel"\nzeff = "0.10.0"\nedition = "preview"\n',
+  );
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zemp-desktop-files-"));
+  try {
+    fs.mkdirSync(path.join(dir, ".zeff"));
+    fs.writeFileSync(path.join(dir, "zeff.toml"), "a\n");
+    fs.writeFileSync(path.join(dir, ".zeff/open.lock"), "");
+    assert.deepEqual(filesIn(dir), [
+      [".zeff/open.lock", ""],
+      ["zeff.toml", "a\n"],
+    ]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

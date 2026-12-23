@@ -1,0 +1,73 @@
+# The app's core: the program that makes the windows, holds each project's lock, and answers
+# the page's commands. The page is Zemp Lite's interface under Desktop's own shell (`../src`);
+# the engine is a program of its own, from step 5a.
+
+[workspace]
+members = [".", "core"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0-dev"
+edition = "2021"
+rust-version = "1.99.1"
+license = "Apache-2.0"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[package]
+name = "zemp-desktop"
+description = "Zemp Desktop: the free desktop app for Zeff, on the Mac."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "zemp_desktop"
+
+[[bin]]
+name = "zemp-desktop"
+path = "src/main.rs"
+
+# Every version is exact (the lock file holds the rest), and each is recorded with its licence
+# in docs/decisions.md. Tauri's options are named one by one: those of Windows and Linux join
+# with those systems.
+[dependencies]
+zemp-desktop-core = { path = "core" }
+tauri = { version = "=2.13.1", default-features = false, features = ["wry", "compression"] }
+tauri-plugin-single-instance = "=2.5.5"
+rfd = { version = "=0.18.0", default-features = false }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.154"
+
+[build-dependencies]
+tauri-build = { version = "=2.8.1", features = [] }
+
+# `dirs-sys`, which Tauri uses to find the user's folders, names the crate `option-ext`, which
+# is under the Mozilla Public License 2.0: not a licence this project links. On a Mac it uses
+# nothing of that crate, so an empty crate of this repository stands in for it
+# (docs/decisions.md, 23 December 2026). A build for another system must meet the question
+# again, since there `dirs-sys` does use it.
+[patch.crates-io]
+option-ext = { path = "stand-ins/option-ext" }
+
+# The profile of the window's program. It holds no arithmetic of a result, so it is not held
+# to the engine's own profile, which the engine program keeps for itself (step 5a): the parts
+# are optimised together lightly, which builds in a fraction of the time, and the names kept
+# for debugging are left out of the program. Overflow of integers is checked all the same.
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = "symbols"
+overflow-checks = true
+debug-assertions = false
+
+[profile.dev]
+overflow-checks = true
+debug = false

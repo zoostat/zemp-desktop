@@ -1,0 +1,24 @@
+# What the app's core decides, with no window in it: the lock of an open project, which window
+# holds which project, the projects opened last, and the words said when a folder cannot be
+# opened. It is plain Rust, so that its tests run without the window, and so that the bridge of
+# the browser tests (from step 4) can use the very same code.
+[package]
+name = "zemp-desktop-core"
+description = "What Zemp Desktop's core decides, apart from its windows."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The time in the machine's own zone, for the lock: the crate the engine uses for the same.
+chrono = { version = "=0.4.46", default-features = false, features = ["clock"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.154"
+
+[dev-dependencies]
+tempfile = "=3.27.0"

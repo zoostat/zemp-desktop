@@ -1,0 +1,84 @@
+//! The system's own dialogs: the choice of a folder, and a message.
+//!
+//! Each is the Mac's own sheet, on the window that asked. A dialog is made on the main thread,
+//! as the system requires, and waited for off it, so that the windows stay alive meanwhile.
+
+use std::future::Future;
+use std::path::PathBuf;
+
+use tauri::{AppHandle, WebviewWindow};
+use zemp_desktop_core::words::{Said, CANCEL};
+
+/// Make a dialog on the main thread and give back what the reader chose, or `None` if the
+/// dialog could not be shown.
+async fn asked<T, F, D>(app: &AppHandle, dialog: D) -> Option<T>
+where
+    T: Send + 'static,
+    F: Future<Output = T> + Send + 'static,
+    D: FnOnce() -> F + Send + 'static,
+{
+    let (tell, told) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let shown = dialog();
+        std::thread::spawn(move || {
+            let _ = tell.send(tauri::async_runtime::block_on(shown));
+        });
+    })
+    .ok()?;
+    tauri::async_runtime::spawn_blocking(move || told.recv().ok())
+        .await
+        .ok()
+        .flatten()
+}
+
+/// Ask the reader for a folder, beginning in `begin_in`. `None` if none was chosen.
+pub async fn choose_folder(
+    app: &AppHandle,
+    on: Option<WebviewWindow>,
+    begin_in: Option<PathBuf>,
+) -> Option<PathBuf> {
+    asked(app, move || {
+        let mut dialog = rfd::AsyncFileDialog::new()
+            .set_title("Open folder")
+            .set_can_create_directories(false);
+        if let Some(folder) = begin_in {
+            dialog = dialog.set_directory(folder);
+        }
+        if let Some(window) = &on {
+            dialog = dialog.set_parent(window);
+        }
+        dialog.pick_folder()
+    })
+    .await
+    .flatten()
+    .map(|chosen| chosen.path().to_path_buf())
+}
+
+/// Say something to the reader. `true` if the message offered to do something and the reader
+/// chose that it be done.
+pub async fn say(app: &AppHandle, on: Option<WebviewWindow>, said: Said) -> bool {
+    let offer = said.offer.map(|offer| offer.button());
+    let chosen = asked(app, move || {
+        let buttons = match offer {
+            Some(button) => {
+                rfd::MessageButtons::OkCancelCustom(button.to_string(), CANCEL.to_string())
+            }
+            None => rfd::MessageButtons::Ok,
+        };
+        let mut dialog = rfd::AsyncMessageDialog::new()
+            .set_level(rfd::MessageLevel::Info)
+            .set_title(said.title)
+            .set_description(said.body)
+            .set_buttons(buttons);
+        if let Some(window) = &on {
+            dialog = dialog.set_parent(window);
+        }
+        dialog.show()
+    })
+    .await;
+    match (offer, chosen) {
+        (Some(_), Some(rfd::MessageDialogResult::Ok | rfd::MessageDialogResult::Yes)) => true,
+        (Some(button), Some(rfd::MessageDialogResult::Custom(pressed))) => pressed == button,
+        _ => false,
+    }
+}

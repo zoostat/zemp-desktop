@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  What the app tells the Mac about itself beyond what the build writes. The app's own words are
+  in British English, so its language is named as that: the items the Mac itself adds to the
+  menus (Minimise All, Centre, and the rest) then come in the same spelling as the app's own.
+-->
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en-GB</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en-GB</string>
+  </array>
+</dict>
+</plist>

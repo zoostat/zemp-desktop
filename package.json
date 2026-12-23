@@ -19,10 +19,17 @@
     "check:base": "node tools/check-base.mjs && node --test tools/check-base.test.mjs",
     "check:names": "node lite/tools/check-names.mjs . && node --test tools/check-names.test.mjs",
     "test:unit": "vitest run",
-    "check:bundle": "node tools/check-bundle.mjs && node --test tools/check-bundle.test.mjs",
+    "check:bundle": "node tools/check-bundle.mjs && node --test tools/check-bundle.test.mjs tools/licences.test.mjs",
     "browsers": "PLAYWRIGHT_BROWSERS_PATH=0 playwright install chromium webkit",
     "test:browser": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test",
-    "routine": "npm run check:format && npm run check:lint && npm run check:types && npm run check:base && npm run check:names && npm run test:unit && npm run build && npm run check:bundle && npm run test:browser"
+    "check:rust": "cd src-tauri && cargo fmt --all --check && cargo clippy --workspace --all-targets --locked --release --features tauri/custom-protocol -- -D warnings",
+    "test:rust": "cd src-tauri && cargo test --workspace --locked --release --features tauri/custom-protocol",
+    "check:core": "node tools/check-core.mjs && node --test tools/check-core.test.mjs",
+    "build:app": "tauri build --no-bundle -- --locked",
+    "check:app": "node tools/check-app.mjs && node --test tools/check-app.test.mjs",
+    "app": "tauri build --bundles app -- --locked && open 'src-tauri/target/release/bundle/macos/Zemp Desktop.app'",
+    "icon": "node tools/app-icon.mjs",
+    "routine": "npm run check:format && npm run check:lint && npm run check:types && npm run check:base && npm run check:names && npm run test:unit && npm run build && npm run check:bundle && npm run test:browser && npm run check:rust && npm run test:rust && npm run check:core && npm run build:app && npm run check:app"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",
@@ -32,15 +39,18 @@
     "@codemirror/search": "6.7.3",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.43.15",
-    "@lezer/highlight": "1.2.5"
+    "@lezer/highlight": "1.2.5",
+    "@tauri-apps/api": "2.13.0"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
     "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "@tauri-apps/cli": "2.13.1",
     "@types/node": "24.19.2",
     "eslint": "10.15.0",
     "eslint-plugin-svelte": "3.24.1",
+    "espree": "11.2.0",
     "globals": "17.14.0",
     "prettier": "3.10.1",
     "prettier-plugin-svelte": "4.1.1",

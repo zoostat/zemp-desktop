@@ -1,0 +1,518 @@
+// The built app checking itself (release 0.1, step 3). A Mac's own web view cannot be driven
+// by a test tool, so the app is started with `--check`: it shows the start window, opens the
+// project it is given through the real window, is asked for it a second time, shows the start
+// window beside it, closes each, and writes what happened and what each window drew to a file
+// (`src-tauri/src/checking.rs`). This tool makes the projects, starts the app, and holds each
+// report to what the project is.
+//
+// It starts the app three times, on folders of its own under `node_modules/.cache`:
+//   1. a first start: nothing has been opened yet; the project opens in a window of its own,
+//      in the middle of what its screen has free, and its lock is held, written as the engine
+//      writes one; asked for again, the window is brought forward and says so; the start
+//      window, shown beside it, counts the project at its foot, and closes without taking the
+//      app with it; the project closed, the lock is given up and the start window comes back
+//      with the project in its list and none open;
+//   2. a later start: the list of projects was kept between the two starts; a lock left in the
+//      project by a program that has ended is cleared, and the window says so;
+//   3. a folder that is no project: the app says so plainly and writes nothing in it.
+//
+// Usage: node tools/check-app.mjs [the app's program]
+//        (`npm run build:app` first; the program is `src-tauri/target/release/zemp-desktop`
+//        by default)
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
+
+/** The first line of a project's lock, as the engine writes it. */
+export const LOCK_NOTE = "# This project is open. Zeff empties this file when it is closed.";
+
+/** The letters the interface is set in, which the page loads from its own files. */
+export const FAMILIES = ["Atkinson Hyperlegible Next", "JetBrains Mono"];
+
+/**
+ * The Mac's own menu bar, as `docs/design/window.md` draws it for this step: each menu and the
+ * words of its items, a line between groups as nothing. A step that adds an item adds it here.
+ */
+export const MENUS = [
+  {
+    title: "Zemp Desktop",
+    items: [
+      "About Zemp Desktop",
+      null,
+      "Hide Zemp Desktop",
+      "Hide Others",
+      "Show All",
+      null,
+      "Quit Zemp Desktop",
+    ],
+  },
+  { title: "File", items: ["Open folder", "Start window", null, "Close window"] },
+  { title: "Edit", items: ["Undo", "Redo", null, "Cut", "Copy", "Paste", "Select all"] },
+  { title: "Window", items: ["Minimise", "Zoom", null, "Start window"] },
+];
+
+/** A version as the status bar writes it: a patch of 0 is left out. */
+export const shown = (version) => version.replace(/^(\d+\.\d+)\.0(?=$|-)/, "$1");
+
+/** A colour written `#rrggbb`, as a web view reports a colour it has worked out. */
+export function colour(hex) {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return `rgb(${value >> 16}, ${(value >> 8) & 255}, ${value & 255})`;
+}
+
+/** A folder as a window shows it: from the reader's own folder. */
+export function fromHome(folder, home) {
+  if (folder === home) return "~";
+  return folder.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder;
+}
+
+/** The text of a `zeff.toml`, as `zeff new` writes one. */
+export const zeffToml = (name, zeff) =>
+  `[project]\nname = ${JSON.stringify(name)}\nzeff = "${zeff}"\nedition = "preview"\n`;
+
+/** The text of a lock, as the engine writes one. */
+export const lockText = ({ machine, program, process, since }) =>
+  `${LOCK_NOTE}\nmachine = "${machine}"\nprogram = "${program}"\nprocess = ${process}\nsince = "${since}"\n`;
+
+// The same in every part, whatever order a report writes the parts of a thing in.
+const same = (a, b) => isDeepStrictEqual(a, b);
+const quoted = (value) => JSON.stringify(value) ?? "nothing";
+
+/** What every window of the app must show, whatever window it is. */
+function windowFaults(which, window, facts) {
+  if (window === null || typeof window !== "object") return [`${which} drew nothing`];
+  const said = [];
+  if (window.address !== "tauri://localhost") {
+    said.push(`${which} is served from ${quoted(window.address)}, not from the app itself`);
+  }
+  if (window.script !== facts.script) {
+    said.push(
+      `${which} runs the script ${quoted(window.script)}, and the page as built now has ${quoted(facts.script)}: the app was built before the page`,
+    );
+  }
+  if (!same(window.refused, [])) {
+    said.push(
+      `${which} was refused by its own rule on what it may load: ${quoted(window.refused)}`,
+    );
+  }
+  for (const family of FAMILIES) {
+    if (!Array.isArray(window.fonts) || !window.fonts.includes(family)) {
+      said.push(`${which} did not load the letters ${family}`);
+    }
+  }
+  const theme = window.theme;
+  if (theme !== "light" && theme !== "dark") {
+    said.push(`${which} is in the theme ${quoted(theme)}, which is neither light nor dark`);
+  } else {
+    for (const [part, token] of [
+      ["ground", "window"],
+      ["ink", "ink"],
+    ]) {
+      const wanted = colour(facts.colours[token][theme]);
+      if (window[part] !== wanted) {
+        said.push(`${which} has the ${part} ${quoted(window[part])}, not Lite's ${wanted}`);
+      }
+    }
+  }
+  return said;
+}
+
+/**
+ * What the start window must show: the list, empty or with the project in it, and at its foot
+ * the count of the projects open in windows of their own (`open`).
+ */
+function startFaults(which, window, facts, listed, open = "No project open") {
+  const said = windowFaults(which, window, facts);
+  if (window === null || typeof window !== "object") return said;
+  const running = [`Zemp Desktop ${shown(facts.version)}`, `Zemp Lite ${shown(facts.lite)}`];
+  const expect = (what, got, wanted) => {
+    if (!same(got, wanted)) said.push(`${which}: ${what} is ${quoted(got)}, not ${quoted(wanted)}`);
+  };
+  expect("the heading", window.heading, "Your projects");
+  expect("the status", window.status, [open, ...running]);
+  expect("what can be pressed", window.buttons, ["Open folder", ...(listed ? [facts.name] : [])]);
+  const rows = Array.isArray(window.rows) ? window.rows : [];
+  expect(
+    "the list of projects",
+    rows.map((cells) => cells.slice(0, 3)),
+    listed ? [[facts.name, facts.shown, `Zeff ${facts.engine}`]] : [],
+  );
+  if (listed) {
+    expect("the columns", window.columns, ["Project", "Folder", "Engine", "Opened"]);
+    const opened = rows[0]?.[3];
+    if (!/^today, \d{1,2}:\d\d$/.test(opened ?? "")) {
+      said.push(`${which}: the project was opened ${quoted(opened)}, not today at a time`);
+    }
+  } else if (!String(window.words).includes("No project has been opened yet.")) {
+    said.push(`${which} does not say that no project has been opened yet`);
+  }
+  return said;
+}
+
+/** What the window of the project must show. */
+function projectFaults(which, window, facts, notes) {
+  const said = windowFaults(which, window, facts);
+  if (window === null || typeof window !== "object") return said;
+  const running = [`Zemp Desktop ${shown(facts.version)}`, `Zemp Lite ${shown(facts.lite)}`];
+  const expect = (what, got, wanted) => {
+    if (!same(got, wanted)) said.push(`${which}: ${what} is ${quoted(got)}, not ${quoted(wanted)}`);
+  };
+  expect("the heading", window.heading, facts.name);
+  expect("the file shown", window.code, facts.manifest.split("\n"));
+  expect("what it says", window.notes, notes);
+  expect("what can be pressed", window.buttons, notes.length > 0 ? ["Close"] : []);
+  expect("the status", window.status, [facts.name, ...running]);
+  if (!String(window.words).includes(facts.shown)) {
+    said.push(`${which} does not show the project's folder, ${facts.shown}`);
+  }
+  // The editor draws with styles it makes as it starts: where the page's rule on what it may
+  // load refused them, the editor is there and is not laid out.
+  const editor = window.editor;
+  if (editor === null || typeof editor !== "object" || editor.laidOut !== true) {
+    said.push(`${which}: the editor is not laid out by its own styles`);
+  } else if (!String(editor.family).includes("JetBrains Mono")) {
+    said.push(`${which}: the file is set in ${quoted(editor.family)}, not in the letters of code`);
+  }
+  return said;
+}
+
+/** What a project's window is asked to be, in points, where its screen has the room. */
+export const PROJECT_WINDOW = [1200, 800];
+
+/**
+ * What is wrong with where the first project's window lies. `placed` gives the free area of
+ * its screen (what the menu bar and the Dock leave) and the window, each as left, top, width
+ * and height in points. The window is to be as large as asked, or as the area allows, and to
+ * lie in the middle of the area.
+ */
+export function placedFaults(placed) {
+  const four = (list) =>
+    Array.isArray(list) && list.length === 4 && list.every((part) => Number.isFinite(part));
+  if (placed === null || typeof placed !== "object" || !four(placed.area) || !four(placed.window)) {
+    return [`the app does not say where the project's window lies: ${quoted(placed)}`];
+  }
+  const [left, top, width, height] = placed.area;
+  const [x, y, wide, high] = placed.window;
+  const wanted = [Math.min(PROJECT_WINDOW[0], width), Math.min(PROJECT_WINDOW[1], height)];
+  const middle = [
+    left + Math.floor((width - wanted[0]) / 2),
+    top + Math.floor((height - wanted[1]) / 2),
+  ];
+  // A window's edges fall on whole points of the screen, which may round a size by one.
+  const near = (a, b) => Math.abs(a - b) <= 2;
+  const said = [];
+  if (!near(wide, wanted[0]) || !near(high, wanted[1])) {
+    said.push(
+      `the project's window is ${wide} by ${high} points, not ${wanted[0]} by ${wanted[1]}, on a screen with ${width} by ${height} free`,
+    );
+  }
+  if (!near(x, middle[0]) || !near(y, middle[1])) {
+    said.push(
+      `the project's window lies at ${x}, ${y}, not in the middle of what its screen has free, at ${middle[0]}, ${middle[1]}`,
+    );
+  }
+  return said;
+}
+
+/**
+ * What is wrong with the report of a start in which the project was opened, each fault a
+ * sentence; none where the app did as it should. `facts` is what the project is and what the
+ * app was built from: `version` and `lite` (the two versions), `script` (the file of the
+ * page's script as built now), `colours` (Lite's `window` and `ink`, light and dark),
+ * `folder` (the project's true path), `shown` (as a window shows it), `name`, `engine` and
+ * `manifest` (its `zeff.toml`), `listed` (whether the project was opened in an earlier start,
+ * so that the first start window lists it), and `noted` (what the project's window is to say
+ * when it opens).
+ */
+export function faults(report, facts) {
+  if (report === null || typeof report !== "object") return ["the app wrote no report"];
+  const said = [];
+  const expect = (what, got, wanted) => {
+    if (!same(got, wanted)) said.push(`${what} is ${quoted(got)}, not ${quoted(wanted)}`);
+  };
+  if (report.failed !== null) said.push(`the app says its check failed: ${report.failed}`);
+  expect("what the app calls itself", report.app, `Zemp Desktop ${facts.version}`);
+  if (typeof report.webview !== "string" || report.webview === "") {
+    said.push("the app does not name the web view it is drawn by");
+  }
+
+  // The Mac's own menu bar, and the panel its first item opens.
+  expect("the menu bar", report.menus, MENUS);
+  expect("the menu under which the system lists the open windows", report.windows_menu, "Window");
+  expect("what the About panel says", report.about, {
+    version: shown(facts.version),
+    licence: "Apache 2.0 licence",
+  });
+
+  expect("the start window's title", report.start_title, "Zemp Desktop");
+  said.push(...startFaults("the start window", report.start, facts, facts.listed));
+
+  expect("what came of opening the project", report.opening, {
+    label: "project-1",
+    outcome: "opened",
+    said: null,
+  });
+  expect("the folder opened", report.folder, facts.folder);
+  expect("the title of the project's window", report.project_title, facts.name);
+  said.push(...projectFaults("the project's window", report.project, facts, facts.noted));
+  said.push(...placedFaults(report.placed));
+  expect(
+    "whether the start window closed when the project opened",
+    report.start_closed_on_opening,
+    true,
+  );
+  expect("the windows while the project is open", report.windows_while_open, ["project-1"]);
+  expect(
+    "the projects opened last",
+    Array.isArray(report.recent) ? report.recent.map((recent) => recent.folder) : report.recent,
+    [facts.folder],
+  );
+
+  // The lock, while the window is open: the engine's own file, in the engine's own words.
+  const lock = String(report.lock_while_open);
+  const written = lockText({
+    machine: /^machine = "([^"\n]+)"$/m.exec(lock)?.[1],
+    program: "Zemp Desktop",
+    process: /^process = (\d+)$/m.exec(lock)?.[1],
+    since: /^since = "(\d{4}-\d\d-\d\d \d\d:\d\d)"$/m.exec(lock)?.[1],
+  });
+  if (lock !== written) {
+    said.push(
+      `the lock held while the project is open is not written as the engine writes one: ${quoted(report.lock_while_open)}`,
+    );
+  }
+  if (!/^Zemp Desktop, process \d+, since \d{4}-\d\d-\d\d \d\d:\d\d$/.test(report.holder ?? "")) {
+    said.push(`the holder of the lock is named ${quoted(report.holder)}`);
+  }
+
+  expect("what came of asking for the project again", report.opening_again, {
+    label: "project-1",
+    outcome: "forward",
+    said: null,
+  });
+  said.push(
+    ...projectFaults("the project's window, asked for again", report.project_again, facts, [
+      ...facts.noted,
+      "Already open in this window",
+    ]),
+  );
+
+  // The start window shown beside the open project (File, Start window): its foot counts the
+  // project, and closing it again takes neither the app nor the project with it.
+  said.push(
+    ...startFaults(
+      "the start window, shown beside the project",
+      report.start_beside,
+      facts,
+      true,
+      "1 project open",
+    ),
+  );
+  expect("the windows with the start window beside the project", report.windows_beside, [
+    "project-1",
+    "start",
+  ]);
+  expect(
+    "whether the start window, beside the project, closed when it was asked to",
+    report.start_closed_beside,
+    true,
+  );
+  expect("the projects open once that start window is closed", report.open_beside, ["project-1"]);
+
+  expect("the lock once the window is closed", report.lock_after_closing, "");
+  expect("the windows once the project is closed", report.windows_after_closing, ["start"]);
+  said.push(...startFaults("the start window, come back", report.start_again, facts, true));
+  return said;
+}
+
+/**
+ * What is wrong with the report of a start on a folder that is no project. `facts` is as for
+ * `faults`: the project of the starts before, which the start window lists or not (`listed`);
+ * `folder` is the name of the folder that is no project; `before` and `after` are its files
+ * before the app was started and after it quit.
+ */
+export function refusalFaults(report, facts, folder, before, after) {
+  if (report === null || typeof report !== "object") return ["the app wrote no report"];
+  const said = [];
+  const title = "This folder is not a Zeff project";
+  const body = `${folder} has no zeff.toml, the file that makes a folder a project. Nothing was written in it.`;
+  if (report.failed !== `the project was not opened: ${title} ${body}`) {
+    said.push(`of a folder that is no project the app says: ${quoted(report.failed)}`);
+  }
+  if (!same(report.opening, { label: null, outcome: "refused", said: { body, title } })) {
+    said.push(`what came of opening a folder that is no project is ${quoted(report.opening)}`);
+  }
+  // The start window is as it was: a folder that was refused is not put in its list.
+  said.push(...startFaults("the start window", report.start, facts, facts.listed));
+  if (report.project !== undefined) said.push("a window was made for a folder that is no project");
+  if (!same(before, after)) {
+    said.push(
+      `the folder that is no project was written in: it held ${quoted(before)} and now holds ${quoted(after)}`,
+    );
+  }
+  return said;
+}
+
+/** Every file under a folder with its text, by its path from the folder, in order. */
+export function filesIn(folder) {
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const at = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(at);
+      else found.push([path.relative(folder, at), fs.readFileSync(at, "utf8")]);
+    }
+  };
+  walk(folder);
+  return found.sort(([a], [b]) => a.localeCompare(b));
+}
+
+/** Start the app on a folder; its report, what it printed, and how it ended. */
+function start(program, folder, work, name) {
+  const report = path.join(work, `${name}.json`);
+  fs.rmSync(report, { force: true });
+  const ran = spawnSync(
+    program,
+    ["--check", folder, "--report", report, "--settings", path.join(work, "settings")],
+    { encoding: "utf8", timeout: 240_000 },
+  );
+  let read = null;
+  try {
+    read = JSON.parse(fs.readFileSync(report, "utf8"));
+  } catch {
+    // No report, or one that is not JSON: the faults say so.
+  }
+  return {
+    report: read,
+    code: ran.status,
+    printed: `${ran.stdout ?? ""}${ran.stderr ?? ""}`.trim(),
+    why: ran.error?.message ?? (ran.signal ? `stopped by ${ran.signal}` : null),
+  };
+}
+
+/** What the app is built from, read from the repository. */
+async function gather(root) {
+  const read = (file) => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
+  const page = fs.readFileSync(path.join(root, "dist/index.html"), "utf8");
+  const { TOKENS } = await import(path.join(root, "lite/src/theme/tokens.ts"));
+  return {
+    version: read("package.json").version,
+    lite: read("lite/package.json").version,
+    engine: read("base.json").zeff.version,
+    script: /assets\/(index-[\w-]+\.js)/.exec(page)?.[1] ?? null,
+    colours: { window: TOKENS.window, ink: TOKENS.ink },
+  };
+}
+
+async function main() {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const program = path.resolve(
+    process.argv[2] ?? path.join(root, "src-tauri/target/release/zemp-desktop"),
+  );
+  if (!fs.existsSync(program)) {
+    console.error(`the app is not built: ${program} is not there (npm run build:app)`);
+    process.exit(1);
+  }
+  const built = await gather(root);
+
+  // The folders of the check, made anew: a project, and a folder that is none. They lie in
+  // this repository's own folder of things made, and so in the reader's own folder.
+  const cache = path.join(root, "node_modules/.cache/zemp-desktop");
+  fs.mkdirSync(cache, { recursive: true });
+  const at = path.join(fs.realpathSync(cache), "check-app");
+  fs.rmSync(at, { recursive: true, force: true });
+  const folder = path.join(at, "wages-panel");
+  const photos = path.join(at, "holiday-photos");
+  fs.mkdirSync(folder, { recursive: true });
+  fs.mkdirSync(photos, { recursive: true });
+  const manifest = zeffToml("Wages panel", built.engine);
+  fs.writeFileSync(path.join(folder, "zeff.toml"), manifest);
+  fs.writeFileSync(path.join(photos, "beach.txt"), "A day at the sea.\n");
+
+  const project = {
+    ...built,
+    folder,
+    shown: fromHome(folder, os.homedir()),
+    name: "Wages panel",
+    manifest,
+  };
+  const said = [];
+  const held = (what, ran, found, code) => {
+    for (const fault of found) said.push(`${what}: ${fault}`);
+    if (ran.why !== null) said.push(`${what}: the app did not run to its end: ${ran.why}`);
+    else if (ran.code !== code) {
+      said.push(`${what}: the app ended with ${ran.code}, not ${code}`);
+    }
+    if (found.length > 0 && ran.printed !== "")
+      said.push(`${what}: the app printed: ${ran.printed}`);
+    if (found.length > 0 && ran.report?.seen !== undefined) {
+      said.push(`${what}: what its windows showed: ${JSON.stringify(ran.report.seen)}`);
+    }
+  };
+  /** The project's folder holds its `zeff.toml` as it was, and its lock, emptied. */
+  const left = (what) => {
+    const wanted = [
+      [".zeff/open.lock", ""],
+      ["zeff.toml", manifest],
+    ];
+    const now = filesIn(folder);
+    if (!same(now, wanted)) {
+      said.push(`${what}: the project's folder holds ${quoted(now)}, not ${quoted(wanted)}`);
+    }
+  };
+
+  // 1. A first start.
+  const first = start(program, folder, at, "first");
+  held("a first start", first, faults(first.report, { ...project, listed: false, noted: [] }), 0);
+  left("after a first start");
+
+  // 2. A later start, on a lock left by a program that has ended.
+  const machine = /^machine = "([^"\n]+)"$/m.exec(String(first.report?.lock_while_open))?.[1];
+  if (machine === undefined) {
+    said.push("a later start: the first start did not say what this computer is called");
+  } else {
+    const ended = spawnSync(process.execPath, ["-e", ""]).pid;
+    const stale = { machine, program: "zeff repl", process: ended, since: "2026-12-15 17:02" };
+    fs.writeFileSync(path.join(folder, ".zeff/open.lock"), lockText(stale));
+    const later = start(program, folder, at, "later");
+    const noted = [
+      `A lock left by zeff repl, process ${ended}, since 2026-12-15 17:02, which had ended, was cleared`,
+    ];
+    held("a later start", later, faults(later.report, { ...project, listed: true, noted }), 0);
+    left("after a later start");
+  }
+
+  // 3. A folder that is no project. The list of projects is as the starts before left it.
+  const before = filesIn(photos);
+  const refused = start(program, photos, at, "refused");
+  held(
+    "a folder that is no project",
+    refused,
+    refusalFaults(
+      refused.report,
+      { ...project, listed: machine !== undefined, noted: [] },
+      "holiday-photos",
+      before,
+      filesIn(photos),
+    ),
+    1,
+  );
+
+  if (said.length > 0) {
+    console.error(`the app's check of itself: ${said.length} fault(s)`);
+    for (const fault of said) console.error(`  ${fault}`);
+    console.error(`  (the reports are in ${at})`);
+    process.exit(1);
+  }
+  fs.rmSync(at, { recursive: true, force: true });
+  console.log(
+    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; brought the window forward, and said so, when asked for the project again; showed the start window beside it, counting the project at its foot; gave the lock up when the window closed, and showed the start window with the project listed and none open; kept that list to its next start; cleared a lock left by a program that had ended, and said so; and refused a folder that is no project, writing nothing in it`,
+  );
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main();
+}

@@ -1,47 +1,50 @@
 <script lang="ts">
-  // The first page (release 0.1, step 2): Desktop's own root drawing Zemp Lite's editor on a
-  // Zeff script, in Lite's theme and fonts. It shows that the two are one code under two
-  // builds. The start window takes its place at step 3.
-  import Editor from "$lite/editor/Editor.svelte";
-  import { FIRST_SCRIPT } from "./first-script";
-  import { named } from "./version";
+  // Desktop's root. One page serves every window of the app; it asks the core which window it
+  // is and draws that one: the start window, or the window of a project.
+  import { onMount } from "svelte";
+  import { core, type ThisWindow } from "../core/core";
+  import ProjectWindow from "../project/ProjectWindow.svelte";
+  import Start from "../start/Start.svelte";
 
-  let text = $state(FIRST_SCRIPT);
+  let here = $state<ThisWindow | null>(null);
+  let failed = $state<string | null>(null);
+
+  onMount(() => {
+    core.thisWindow().then(
+      (told) => (here = told),
+      (why: unknown) => (failed = why instanceof Error ? why.message : String(why)),
+    );
+  });
 </script>
 
-<header class="top">
-  <h1>Zemp Desktop</h1>
-</header>
-<main class="page">
-  <Editor {text} label="The script" onchange={(next) => (text = next)} onrun={() => undefined} />
-</main>
-<footer class="status" aria-label="Status">
-  {#each named() as part (part)}
-    <span>{part}</span>
-  {/each}
-</footer>
+{#if here?.kind === "start"}
+  <Start first={here} />
+{:else if here?.kind === "project"}
+  <ProjectWindow first={here} />
+{:else if failed !== null}
+  <main class="lost" role="alert">
+    <h1>This window could not reach Zemp Desktop</h1>
+    <p>
+      The page of a window asks the app what to show, and the app did not answer: {failed}. Closing
+      the window and opening it again may help.
+    </p>
+  </main>
+{/if}
 
 <style>
-  .top {
-    border-bottom: 1px solid var(--line);
-    padding: 6px 12px;
+  .lost {
+    margin: 3rem auto;
+    max-width: 34rem;
+    padding: 0 1.5rem;
   }
   h1 {
-    font-size: 1em;
+    font-size: calc(22px * var(--ui-scale, 1));
     font-weight: 600;
-    margin: 0;
+    line-height: 1.2;
+    margin: 0 0 10px;
   }
-  .page {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-  }
-  .status {
-    border-top: 1px solid var(--line);
+  p {
     color: var(--ink-2);
-    display: flex;
-    font-size: 0.9em;
-    gap: 16px;
-    padding: 3px 12px;
+    margin: 0;
   }
 </style>
