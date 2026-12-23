@@ -55,18 +55,28 @@ pub async fn choose_folder(
 }
 
 /// Say something to the reader. `true` if the message offered to do something and the reader
-/// chose that it be done.
+/// chose that it be done. The first button is the one the Return key presses: what is
+/// offered, unless it loses something that cannot be brought back, and then **Cancel**.
 pub async fn say(app: &AppHandle, on: Option<WebviewWindow>, said: Said) -> bool {
+    let loses = said.offer.is_some_and(|offer| offer.loses());
     let offer = said.offer.map(|offer| offer.button());
     let chosen = asked(app, move || {
         let buttons = match offer {
+            Some(button) if loses => {
+                rfd::MessageButtons::OkCancelCustom(CANCEL.to_string(), button.to_string())
+            }
             Some(button) => {
                 rfd::MessageButtons::OkCancelCustom(button.to_string(), CANCEL.to_string())
             }
             None => rfd::MessageButtons::Ok,
         };
+        let level = if loses {
+            rfd::MessageLevel::Warning
+        } else {
+            rfd::MessageLevel::Info
+        };
         let mut dialog = rfd::AsyncMessageDialog::new()
-            .set_level(rfd::MessageLevel::Info)
+            .set_level(level)
             .set_title(said.title)
             .set_description(said.body)
             .set_buttons(buttons);

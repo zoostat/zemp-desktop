@@ -7,6 +7,7 @@ use zemp_desktop_core::desk::{self, START};
 use zemp_desktop_core::place::{self, Rect, Size};
 use zemp_desktop_core::reach::{self, Place};
 
+use crate::leaving;
 use crate::state::Shared;
 
 /// The app's name, and the start window's title.
@@ -172,6 +173,28 @@ pub fn in_front(app: &AppHandle) -> Option<WebviewWindow> {
         .find(|window| window.is_focused().unwrap_or(false))
 }
 
+/// A project's window is about to go, everything typed in it written. If it is the last, the
+/// start window comes back, so that the app is never left with a menu bar and nothing else;
+/// unless the app is quitting, when nothing comes back.
+///
+/// The start window is made here and is there when this returns, and only then may the
+/// project's window be asked to go: made first, destroyed after, never the two in one breath.
+/// The library that keeps the windows knows a Mac's window by where it lies in memory, and
+/// does not forget one that has gone. A window made in the moment between another being
+/// destroyed and the library hearing of it can be given that same place, and is then taken
+/// for the one that went: the new window is dropped as it appears, and the app is never told
+/// that the old one has gone, so its project stays open with nothing to show it. The app's
+/// check of itself met this about one start in three (`docs/decisions.md`, step 4b). Called
+/// away from the main thread, this waits for the main thread to make the window.
+pub fn closing(app: &AppHandle, label: &str) {
+    let last = app.state::<Shared>().with(|held| {
+        !held.leaving.quitting() && held.desk.labels().iter().all(|open| open == label)
+    });
+    if last {
+        let _ = show_start(app);
+    }
+}
+
 /// What happens when a window is asked to close, and when it has gone.
 pub fn event(window: &Window, event: &WindowEvent) {
     let label = window.label();
@@ -181,30 +204,31 @@ pub fn event(window: &Window, event: &WindowEvent) {
     let app = window.app_handle();
     let shared = app.state::<Shared>();
     match event {
-        // The reader closes a project's window. If it is the last, the start window comes
-        // back, so that the app is never left with a menu bar and nothing else.
-        WindowEvent::CloseRequested { .. } => {
-            let last = shared.with(|held| {
-                let last = held.desk.labels().iter().all(|open| open == label);
-                held.start_due = last;
-                last
-            });
-            if last {
-                let app = app.clone();
-                tauri::async_runtime::spawn(async move {
-                    let _ = show_start(&app);
-                    app.state::<Shared>().with(|held| held.start_due = false);
-                });
-            }
+        // The reader closes a project's window. It does not close at once: what was typed in
+        // it is written first, and then it closes (`leaving`).
+        WindowEvent::CloseRequested { api, .. } => {
+            api.prevent_close();
+            leaving::begin(app, label);
         }
-        // The window has gone: its project is closed and its lock given up. The start
-        // window, if it is there, counts the projects open at its foot, and is told to ask.
+        // The window has gone. What reached the core after its files were written, a key
+        // pressed as it went, is written first, while its project is still held. Then its
+        // project is closed and its lock given up. The start window, if it is there, counts
+        // the projects open at its foot, and is told to ask. Where the app is quitting and
+        // this was the last project, the app goes.
         WindowEvent::Destroyed => {
-            shared.with(|held| {
+            shared
+                .saver
+                .finish(label, &|file, text| leaving::write(app, file, text));
+            let quit = shared.with(|held| {
                 held.desk.leave(label);
                 held.notes.remove(label);
+                held.leaving.gone(label);
+                held.leaving.quitting() && held.desk.is_empty()
             });
-            if let Some(start) = app.get_webview_window(START) {
+            shared.saver.forget(label);
+            if quit {
+                app.exit(0);
+            } else if let Some(start) = app.get_webview_window(START) {
                 nudge(&start);
             }
         }

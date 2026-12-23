@@ -10,7 +10,7 @@ use tauri::{AppHandle, Wry};
 use zemp_desktop_core::menu::{self, Kind, System};
 use zemp_desktop_core::words;
 
-use crate::{opening, windows};
+use crate::{leaving, opening, windows};
 
 /// The menu bar.
 pub fn bar(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
@@ -58,7 +58,6 @@ fn system(app: &AppHandle, item: System, text: &str) -> tauri::Result<Predefined
         System::Hide => PredefinedMenuItem::hide(app, text),
         System::HideOthers => PredefinedMenuItem::hide_others(app, text),
         System::ShowAll => PredefinedMenuItem::show_all(app, text),
-        System::Quit => PredefinedMenuItem::quit(app, text),
         System::Undo => PredefinedMenuItem::undo(app, text),
         System::Redo => PredefinedMenuItem::redo(app, text),
         System::Cut => PredefinedMenuItem::cut(app, text),
@@ -122,6 +121,7 @@ pub fn chosen(app: &AppHandle, event: MenuEvent) {
                 let _ = windows::show_start(&app);
             });
         }
+        menu::QUIT => leaving::quit(&app),
         _ => {}
     }
 }

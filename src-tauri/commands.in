@@ -14,4 +14,7 @@
     "files_write",
     "files_make",
     "files_remove",
+    "files_keep",
+    "files_kept",
+    "leaving_given",
 ]

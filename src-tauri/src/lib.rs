@@ -8,6 +8,7 @@
 mod checking;
 mod commands;
 mod dialogs;
+mod leaving;
 mod menus;
 mod opening;
 mod state;
@@ -57,6 +58,9 @@ pub fn run() {
             commands::files_write,
             commands::files_make,
             commands::files_remove,
+            commands::files_keep,
+            commands::files_kept,
+            commands::leaving_given,
         ])
         .setup(|app| {
             let shared = app.state::<Shared>();
@@ -67,6 +71,11 @@ pub fn run() {
                 Mode::Check(check) => check.settings.clone(),
             };
             shared.with(|held| held.recents = Some(Recents::read(&settings)));
+            // What is typed in a window is written by a thread of its own, when its time comes.
+            let (saver, writer) = (shared.saver.clone(), app.handle().clone());
+            std::thread::spawn(move || {
+                saver.run(&|file, text| leaving::write(&writer, file, text));
+            });
             windows::show_start(app.handle())?;
             if let Mode::Check(check) = &shared.mode {
                 checking::begin(app.handle().clone(), check.clone());
@@ -77,18 +86,17 @@ pub fn run() {
         .expect("Zemp Desktop could not start");
 
     app.run(|app, event| match event {
-        // The last window has closed. If it was a project's, the start window is on its way
-        // back and the app stays; if it was the start window, there is nothing left to show.
-        RunEvent::ExitRequested {
-            code: None, api, ..
-        } => {
-            if app.state::<Shared>().with(|held| held.start_due) {
-                api.prevent_exit();
-            }
+        // The app is going. What was typed and is not yet on the disk is written now: a quit
+        // from the menu has closed every window first, and this is for an end that asked
+        // nobody (the Dock's Quit, a logout). Then every project is closed and its lock given
+        // up, so that none is left for the next program to find and clear.
+        RunEvent::Exit => {
+            let shared = app.state::<Shared>();
+            let _ = shared
+                .saver
+                .flush(None, &|file, text| leaving::write(app, file, text));
+            shared.with(|held| held.desk.leave_all());
         }
-        // The app is quitting: every project is closed and its lock given up, so that none is
-        // left for the next program to find and clear.
-        RunEvent::Exit => app.state::<Shared>().with(|held| held.desk.leave_all()),
         // The app was asked for from the Dock with no window showing.
         #[cfg(target_os = "macos")]
         RunEvent::Reopen {

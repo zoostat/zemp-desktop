@@ -14,7 +14,7 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import type { Entry } from "../lite/src/project/folder";
-import type { Files, Refusal } from "../src/core/core";
+import type { Files, Keeping, Refusal } from "../src/core/core";
 import kept from "./kept/zeff-new.json" with { type: "json" };
 
 /** The bridge's program, as `npm run build:bridge` leaves it. */
@@ -142,6 +142,22 @@ export function filesOver(bridge: Bridge): Files {
     remove: async (at) => {
       await ask("files_remove", at);
     },
+  };
+}
+
+/**
+ * What the core does with what is typed, asked of the bridge: what the page's own
+ * `core.keeping` is in the app. The bridge keeps and writes by the core's own code.
+ */
+export function keepingOver(bridge: Bridge): Keeping {
+  const ask = async (command: string, at: string, bytes?: Uint8Array): Promise<void> => {
+    const answer = await bridge.ask(command, at, bytes === undefined ? undefined : hexOf(bytes));
+    if ("refused" in answer) throw answer.refused;
+    if ("error" in answer) throw new Error(answer.error);
+  };
+  return {
+    keep: (at, bytes) => ask("files_keep", at, bytes),
+    kept: (at) => ask("files_kept", at),
   };
 }
 
@@ -276,6 +292,15 @@ export class OnDisk {
   link(target: string, inside: string): void {
     fs.mkdirSync(path.dirname(this.at(inside)), { recursive: true });
     fs.symlinkSync(target, this.at(inside));
+  }
+
+  /**
+   * Mark a file or a folder of the project read only, as Get Info in the Finder does, or
+   * give it back to be written.
+   */
+  readOnly(inside: string, marked = true): void {
+    const folder = fs.statSync(this.at(inside)).isDirectory();
+    fs.chmodSync(this.at(inside), marked ? (folder ? 0o555 : 0o444) : folder ? 0o755 : 0o644);
   }
 
   /** Make a folder of the project, as another program would. */

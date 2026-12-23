@@ -1,12 +1,13 @@
 // A stand-in for the app's core, for the tests of the page in a browser (release 0.1, steps 3
-// and 4a). The page asks the core through Tauri's one way in, and a test puts this in its
+// to 4b). The page asks the core through Tauri's one way in, and a test puts this in its
 // place: it answers as it was scripted, notes everything asked, and refuses any command that
 // is not one of the core's, so that a page reaching for anything else fails its test.
 //
 // What the page asks of a project's files is not scripted. It is carried to the bridge of the
 // tests (`../bridge.ts`), behind which the app's core holds a real folder: so what a test
-// sees of a folder is what the app does with one. A file crosses here as Tauri carries it in
-// the app: its bytes as they are, and the path of a file to be written beside them.
+// sees of a folder is what the app does with one, and what is typed is kept and written by
+// the core's own code. A file crosses here as Tauri carries it in the app: its bytes as they
+// are, and the path of a file to be written beside them.
 import type { Page } from "@playwright/test";
 import { TOKENS, type Token } from "../../lite/src/theme/tokens";
 import lite from "../../lite/package.json" with { type: "json" };
@@ -48,8 +49,14 @@ interface Held extends Script {
   asked: Asked[];
   /** How many times `this_window` has been answered. */
   answered: number;
-  /** The commands on files that have been answered, each with its path, in the order answered. */
+  /**
+   * The commands on files that have been answered, each with its path, in the order answered;
+   * and among them `leaving_given`, the page's word that the core holds everything typed.
+   */
   filesAnswered: string[];
+  /** How many texts of each file are on their way to the core now, and the most there were at once. */
+  keeping: Record<string, number>;
+  mostKeeping: number;
 }
 
 declare global {
@@ -72,7 +79,14 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
     );
   }
   await page.addInitScript((given) => {
-    const held: Held = { ...given, asked: [], answered: 0, filesAnswered: [] };
+    const held: Held = {
+      ...given,
+      asked: [],
+      answered: 0,
+      filesAnswered: [],
+      keeping: {},
+      mostKeeping: 0,
+    };
     window.__core = held;
     const hexOf = (bytes: Uint8Array): string =>
       [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -86,13 +100,13 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
     ): Promise<unknown> => {
       let path: string;
       let hex: string | undefined;
-      if (command === "files_write") {
+      if (command === "files_write" || command === "files_keep") {
         // The message is the file's bytes themselves; its path travels beside them, as the
         // hexadecimal digits of its bytes.
-        if (!(args instanceof Uint8Array)) throw "files_write was not given a file's bytes";
+        if (!(args instanceof Uint8Array)) throw `${command} was not given a file's bytes`;
         const sent = options?.headers?.["zemp-path"];
         if (typeof sent !== "string" || !/^([0-9a-f]{2})*$/.test(sent)) {
-          throw "files_write was not given its path as hexadecimal digits";
+          throw `${command} was not given its path as hexadecimal digits`;
         }
         path = new TextDecoder("utf-8", { fatal: true }).decode(bytesOf(sent));
         hex = hexOf(args);
@@ -104,9 +118,15 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       if (window.__bridge === undefined) {
         throw `this test put no folder behind the core, and the page asked ${command}`;
       }
+      if (command === "files_keep") {
+        const now = (held.keeping[path] ?? 0) + 1;
+        held.keeping[path] = now;
+        held.mostKeeping = Math.max(held.mostKeeping, now);
+      }
       const answer = await window.__bridge(command, path, hex);
       const late = held.slow?.[`${command} ${path}`] ?? 0;
       if (late > 0) await new Promise((wait) => setTimeout(wait, late));
+      if (command === "files_keep") held.keeping[path] = (held.keeping[path] ?? 1) - 1;
       held.filesAnswered.push(`${command} ${path}`);
       if ("refused" in answer) throw answer.refused;
       if ("error" in answer) throw answer.error;
@@ -123,6 +143,8 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       "files_write",
       "files_make",
       "files_remove",
+      "files_keep",
+      "files_kept",
     ];
     const invoke = (
       command: string,
@@ -165,6 +187,11 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
           );
         case "check_drawn":
           return Promise.resolve(undefined);
+        case "leaving_given":
+          // The page's word that the core holds everything typed. No window closes here: it
+          // is noted among the commands on files, in its order.
+          held.filesAnswered.push("leaving_given");
+          return Promise.resolve(null);
         default:
           return Promise.reject(`the core has no command ${command}`);
       }
@@ -183,6 +210,10 @@ export const answered = (page: Page): Promise<number> =>
 /** The commands on files the page has been answered, each with its path, in the order answered. */
 export const filesAnswered = (page: Page): Promise<string[]> =>
   page.evaluate(() => window.__core.filesAnswered);
+
+/** The most texts of one file that were on their way to the core at once. */
+export const mostKeeping = (page: Page): Promise<number> =>
+  page.evaluate(() => window.__core.mostKeeping);
 
 /** The commands the page has asked for, in order. */
 export const commands = async (page: Page): Promise<string[]> =>

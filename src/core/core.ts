@@ -1,6 +1,7 @@
 // What the page asks of the app's core, and all of it: the commands of
 // `src-tauri/commands.in`, each with the shape of its answer. The page reaches the core through
-// nothing else, and the core reaches the page only to say "ask again" (`TOLD`).
+// nothing else, and the core reaches the page only to say "ask again" (`TOLD`) and "give what
+// you hold: the window is closing" (`LEAVING`).
 import { invoke } from "@tauri-apps/api/core";
 import type { Entry } from "$lite/project/folder";
 
@@ -110,6 +111,30 @@ function bytesOf(given: unknown): Uint8Array | null {
   throw new Error("the core gave a file in a form the page does not know");
 }
 
+/**
+ * What the core does with what is typed in a file of this window's project
+ * (`src-tauri/core/src/keeping.rs`). The window gives the text as it is typed; the core keeps
+ * the latest and writes it when the typing pauses, and before the window closes.
+ */
+export interface Keeping {
+  /** Keep the bytes a file is now to hold. It answers as soon as the core holds them. */
+  keep(path: string, bytes: Uint8Array): Promise<void>;
+  /**
+   * Answers once what was kept for a file is on the disk. Where it could not be written it
+   * fails with the `Refusal`, and the core keeps the text still.
+   */
+  kept(path: string): Promise<void>;
+}
+
+const keeping: Keeping = {
+  keep: async (path, bytes) => {
+    await invoke<null>("files_keep", bytes, { headers: { [PATH_HEADER]: hex(path) } });
+  },
+  kept: async (path) => {
+    await invoke<null>("files_kept", { path });
+  },
+};
+
 const files: Files = {
   list: (path) => invoke<Entry[]>("files_list", { path }),
   kind: (path) => invoke<Kind | null>("files_kind", { path }),
@@ -131,6 +156,13 @@ const files: Files = {
  */
 export const TOLD = "zemp-desktop:told";
 
+/**
+ * The event by which the core asks a project's window, which is about to close, for whatever
+ * was typed in it that the core does not yet hold (`src-tauri/src/leaving.rs`). The page gives
+ * it, and then says that it has (`leavingGiven`); the window closes when all of it is written.
+ */
+export const LEAVING = "zemp-desktop:leaving";
+
 export const core = {
   /** What this window is, and what it is to say. */
   thisWindow: (): Promise<ThisWindow> => invoke<ThisWindow>("this_window"),
@@ -144,4 +176,10 @@ export const core = {
   checkDrawn: (drawn: unknown): Promise<void> => invoke<undefined>("check_drawn", { drawn }),
   /** The files of the project this window holds. */
   files,
+  /** What is typed in them, kept and written by the core. */
+  keeping,
+  /** The answer to `LEAVING`: the core holds everything typed in this window. */
+  leavingGiven: async (): Promise<void> => {
+    await invoke<null>("leaving_given");
+  },
 };

@@ -13,6 +13,9 @@
     "allow-files-read",
     "allow-files-write",
     "allow-files-make",
-    "allow-files-remove"
+    "allow-files-remove",
+    "allow-files-keep",
+    "allow-files-kept",
+    "allow-leaving-given"
   ]
 }

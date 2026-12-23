@@ -36,6 +36,8 @@ export interface Drawn {
   marks: { text: string; colour: string; slanted: boolean }[];
   /** What the editor is drawn with: its letters, and whether its own styles took hold. */
   editor: { family: string; laidOut: boolean } | null;
+  /** How the file shown stands, as its bar says: saved, saving or not saved; `null` where it says nothing of that. */
+  saved: string | null;
   notes: string[];
   status: string[];
   /** The families of letters the page loaded from its own files. */
@@ -104,6 +106,7 @@ export async function drawn(): Promise<Drawn> {
             family: getComputedStyle(content).fontFamily,
             laidOut: getComputedStyle(scroller).display === "flex",
           },
+    saved: all("[data-saved]").map(words)[0] ?? null,
     notes: all("[role='status'] p").map(words),
     status: all("footer span")
       .map(words)

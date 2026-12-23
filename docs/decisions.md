@@ -499,3 +499,117 @@ bridge, the page and the app's check of itself. Noticing a change made by anothe
 which text to keep, builds on it and does not hold it up. Between the two steps a file changed by another
 program while the window stays in front is written over by what is typed next, as in any editor that
 does not look; 4d ends that. Nothing of the step is dropped or moved to another release.
+
+## 23 December 2026: step 4b, files edited and saved
+
+- **What is typed is held by the app's core, which writes it.** The window gives the core the whole
+  text of a file as it is typed (`files_keep`). The core keeps the latest and writes it
+  (`src-tauri/core/src/keeping.rs`), and the window asks when it is on the disk (`files_kept`).
+  *Reason:* a page goes with its window; the core is there until the app ends, so only the core can
+  promise that a window which closes, or an app that quits, loses nothing. Lite writes at every edit,
+  which is right in a browser's memory; over a real disk it would write the whole file at every key.
+- **A file is written a moment after the last key, and never later than two seconds after a key.**
+  The moment is 300 milliseconds, the limit 2 seconds. *Reason:* 300 milliseconds is shorter than a
+  reader notices between stopping and reading "saved", and long enough that typing in flow is not a
+  write at every key. The limit is for typing that does not pause: a power cut then costs two seconds
+  of typing at most. One write of a file at a time, whole or not at all (step 4a); text that comes
+  while its file is being written is written after. Only the latest text of a file is ever written.
+  *The owner may overrule both figures.*
+- **Which files are edited is Lite's rule:** a script (`.zeff`), the project file and other `.toml`,
+  `.txt`, `.md`, `.yml`, `.yaml` and `.bib`. Any other file that is text is shown to be read, under
+  Lite's own words for that, as at step 4a. The rule is the one written out at step 4a and held to
+  Lite's source by a test.
+- **The bar of the file says `saved`, `saving` or `not saved`.** The first two are Lite's own words,
+  in Lite's colours. The third is Desktop's: in a browser's memory a write cannot be refused.
+  Under `not saved` the window gives the core's sentence for the reason, and then: "What was typed
+  stays in this window, and is tried again when more is typed and when the window is come back to."
+- **What could not be written is kept, and tried again at three moments:** when more is typed in the
+  file, when the window is come back to, and when the window closes. It is not tried on a clock.
+  *Reason:* a file that is marked read only, or lies on a disk that has gone, would be tried for ever;
+  the reader mends it in the Finder and comes back, and that is the moment.
+- **A file is written back in the form it came in.** Line endings of the Windows kind are kept where
+  the whole file had them, and a byte-order mark at its start is kept. *Known limit:* a file whose
+  line endings are mixed is written with the Mac's throughout, since the editor holds lines and not
+  their endings.
+- **A window closes only when what was typed in it is on the disk.** Asked to close, a project's
+  window does not go at once. Its page is asked for whatever it still holds (the event
+  `zemp-desktop:leaving`) and answers when the core has all of it (`leaving_given`). The core then
+  writes everything of that window at once, and the window goes
+  (`src-tauri/core/src/leaving.rs`, `src-tauri/src/leaving.rs`). A page that has not answered within
+  two seconds is not waited for: what the core holds is written and the window goes. *Reason:* a page
+  that has stopped must not make its window impossible to close. Each step is taken once, however
+  often the close button is pressed.
+- **Where a file cannot be written as its window closes, the reader is asked,** on a sheet on that
+  window: "Not saved: scripts/main.zeff", the reason, and "If the window is closed now, what was typed
+  in this file since it was last saved is lost." The buttons are **Cancel**, which Return presses, and
+  **Close without saving**. With several such files the sheet names their number and gives each
+  reason. **Cancel** keeps the window, and ends a quit that was under way. *Reason for the order:* the
+  choice that loses work is never the one a stray Return makes.
+- **Quit is the app's own item,** with the Mac's words and key (Quit Zemp Desktop, Command-Q). It
+  closes each project's window in the way above and ends the app when the last has gone. *Reason:* the
+  Mac's own Quit item ends an app without asking it. *Known limit:* a quit that does not come through
+  the menu (Quit in the Dock's menu, logging out, shutting down) cannot be held back as the app is
+  built. The library that keeps the windows does not pass on the Mac's question whether the app may
+  end, and answering it directly needs code of a kind this app forbids itself (`unsafe`). On such a
+  quit the core writes what it holds at once and asks nobody; what cannot be written then is lost
+  without a word, and so is a key pressed in the same instant, which has not reached the core. What
+  is exposed is small: a key reaches the core within milliseconds, and is on the disk within two
+  seconds whatever happens. To be mended when the library offers the question.
+- **A key pressed as a window goes is written too.** Between the writing of a window's files and the
+  window's going there are some milliseconds, longer where the start window is made in between. What
+  reaches the core in them is written as the window goes, while its project is still held. What was
+  refused, and the reader was asked about, is not tried again behind the reader's back.
+- **Three more commands, fourteen in all:** `files_keep`, `files_kept` and `leaving_given`. A kept
+  text travels as a written one does, its bytes as they are and its path beside them. The third is
+  not named with the `files_` commands because it is not one: `check:core` holds that every command
+  so named is answered by the bridge of the tests, over a real folder.
+- **The page gives the core one text of a file at a time,** and gives the next when the first has
+  been taken; it never holds a key back while it waits to hear that a file is on the disk. The core's
+  answer that a file is on the disk counts only if nothing was sent since the question was asked.
+  *Reason:* answers may come back in another order than the questions went, and "saved" must never be
+  said of a text the disk does not hold. Found while writing it, and held by tests with slow answers.
+- **A reading of the disk never replaces what is being typed.** A file with text not yet on the disk
+  is shown from what was typed, and the disk is not asked. A reading asked for before a key and
+  answered after it is dropped.
+- **Made first, destroyed after: a fault met in the library that keeps the windows, and the rule
+  that follows from it.** The app's check of itself failed about one start in three: the last
+  project's window, asked to close, was never reported gone. Its project stayed open, its lock held,
+  with no window to show it, and the start window never came. *Cause, found by tracing the order of
+  events and reading the library's source* (`tauri-runtime-wry` 2.14.0 with `tao` 0.38.0): on a Mac a
+  window is known by its address in memory, and the library's table of windows is never cleared of one
+  that has gone. If a window is made in the moment between another being destroyed and the library
+  hearing of it, the new window can be given the freed address; the news that the old one has gone is
+  then taken to be about the new one. The new window is dropped as it appears, and the app is never
+  told that the old one went. *What the app does:* where the start window is to come back, it is made
+  first, and only when it is there is the project's window destroyed (`windows::closing`). The flag
+  that the old order needed, to keep the app from quitting in the moment between the two, is gone.
+  After the change 50 starts out of 50 closed the window. *The rule for every later step:* never ask
+  for a window to be made between asking for another to be destroyed and hearing that it has gone.
+  *By the same reading,* the order of steps 3 and 4a (the start window made just after the window was
+  let go) was open to the fault when the last project's window was closed by its red button; the
+  check, which closes a window by a message, did not meet it. That path was not tried. Every close of
+  a project's window now takes the new order. The fault is the library's, and is worth reporting to
+  its authors; that is the owner's to decide.
+- **The app's check of itself types in the real window.** A Mac's own web view cannot be given keys
+  by a test tool, so in a check the app asks the page to type (the event `zemp-desktop:check-type`,
+  which a page hears only in a check). The line goes into Lite's editor as a change of the editor's
+  own, which the window hears as it hears a key. The check holds the file on the disk to the line once
+  the window says `saved`, types a second line and asks the window to close in the same breath, and
+  holds the disk to that line once the window has gone. It then opens the project once more, types a
+  third line and quits in the same breath, the way the menu's Quit does; the app ends itself, and the
+  tool that started it holds the folder to all three lines and an emptied lock. A later start finds
+  the three lines and types three more. Two faults were put into the app on purpose, one at a time:
+  the writing at a window's close taken out, and Quit made to end the app at once as the Mac's own
+  item would. Each lost a line, and the check said so.
+- **The bridge of the tests keeps and writes as the app does,** by the core's own code: it answers
+  eight commands now. A browser test that types reads the file from the real folder afterwards. Seven
+  faults were put into the page on purpose, one at a time, and each was caught by its test.
+- **No crate and no package was added.**
+- **Known limits, recorded.** (1) A quit that does not come through the menu, as above. (2) Mixed line
+  endings, as above. (3) A script that grows past 1.0 MB by typing is saved, and is then too large to
+  be shown when it is next opened, by Lite's own limit; to be looked at with the workspace (step 7).
+  (4) Whether a file can be written is found at the first save, not before a key is typed in it. (5)
+  Until step 4d a file changed by another program while the window stays in front is written over by
+  what is typed next. (6) The dot that the Mac puts in a window's close button while a document has
+  changes not yet saved is not shown: the bar says how the file stands, and it is rarely unsaved for
+  longer than a moment.

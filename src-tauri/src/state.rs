@@ -1,11 +1,14 @@
-//! What the app holds while it runs: the open projects, the projects opened last, and the
-//! notes each window is still to show.
+//! What the app holds while it runs: the open projects, the projects opened last, the notes
+//! each window is still to show, what was typed and is not yet on the disk, and the windows
+//! that are closing.
 
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use zemp_desktop_core::check::Mode;
 use zemp_desktop_core::desk::Desk;
+use zemp_desktop_core::keeping::Saver;
+use zemp_desktop_core::leaving::Leaving;
 use zemp_desktop_core::recent::Recents;
 
 /// What changes while the app runs.
@@ -17,11 +20,10 @@ pub struct Held {
     pub recents: Option<Recents>,
     /// The notes a window is to show when it next asks, by the window's label.
     pub notes: BTreeMap<String, Vec<String>>,
-    /// The last project's window is closing and the start window is on its way back: the app
-    /// is not to quit in the moment between the two.
-    pub start_due: bool,
     /// The choice of a folder is on the screen: a second is not put up behind it.
     pub choosing: bool,
+    /// The windows that are closing, and whether the app is quitting.
+    pub leaving: Leaving,
     /// In a check: each page a window began or finished loading, in order.
     pub loads: Vec<String>,
     /// In a check: what each window said it drew, by the window's label.
@@ -32,6 +34,9 @@ pub struct Held {
 pub struct Shared {
     /// How the app was started: as itself, or to check itself.
     pub mode: Mode,
+    /// What was typed in the windows and is not yet on the disk. It is apart from the rest:
+    /// a file is written while nothing else is held.
+    pub saver: Arc<Saver>,
     held: Mutex<Held>,
 }
 
@@ -39,6 +44,7 @@ impl Shared {
     pub fn new(mode: Mode) -> Shared {
         Shared {
             mode,
+            saver: Arc::new(Saver::default()),
             held: Mutex::new(Held::default()),
         }
     }

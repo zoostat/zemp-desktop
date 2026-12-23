@@ -1,9 +1,11 @@
-// The built app checking itself (release 0.1, steps 3 and 4a). A Mac's own web view cannot be
+// The built app checking itself (release 0.1, steps 3 to 4b). A Mac's own web view cannot be
 // driven by a test tool, so the app is started with `--check`: it shows the start window,
-// opens the project it is given through the real window, is asked for it a second time, shows
-// the start window beside it, closes each, and writes what happened and what each window drew
-// to a file (`src-tauri/src/checking.rs`). This tool makes the projects, starts the app, and
-// holds each report to what the project is.
+// opens the project it is given through the real window, is asked for it a second time, has a
+// line typed in the script shown, shows the start window beside it, has another line typed
+// and closes the window at once, opens the project once more, writes what happened and what
+// each window drew to a file, and has a last line typed as it quits the way its menu quits it
+// (`src-tauri/src/checking.rs`). This tool makes the projects, starts the app, and holds each
+// report, and the project's folder once the app has gone, to what they must be.
 //
 // The project is one as the command line makes one: the folders and the files of `zeff new`,
 // as they are kept (`tests/kept/zeff-new.json`, `tools/zeff-new.mjs`). Its folder is given
@@ -17,13 +19,19 @@
 //      from, coloured as Lite colours code; through the window's own way to the core a folder
 //      is made, a file of every byte written and read back, the folder listed and removed
 //      again, and a path out of the project's folder and a write in the engine's own folder
-//      are each refused; asked for again, the window is brought forward and says so; the start
-//      window, shown beside it, counts the project at its foot, and closes without taking the
-//      app with it; the project closed, the lock is given up and the start window comes back
-//      with the project in its list and none open, and the project's folder holds what
-//      `zeff new` made and nothing else but the lock, emptied;
+//      are each refused; asked for again, the window is brought forward and says so; a line
+//      typed in the script is in the file on the disk once the window says it is saved; the
+//      start window, shown beside it, counts the project at its foot, and closes without
+//      taking the app with it; a second line is typed and the window asked to close in the
+//      same breath, and the line is on the disk when the window has gone; the lock is given
+//      up and the start window comes back with the project in its list and none open; opened
+//      once more, the project's window shows the script with the two lines; a third line is
+//      typed and the app quit in the same breath, as its menu quits it, and once the app has
+//      gone the project's folder holds what `zeff new` made, the three lines typed, and
+//      nothing else but the lock, emptied;
 //   2. a later start: the list of projects was kept between the two starts; a lock left in the
-//      project by a program that has ended is cleared, and the window says so;
+//      project by a program that has ended is cleared, and the window says so; the script is
+//      shown as the first start left it, and three more lines are typed and saved;
 //   3. a folder that is no project: the app says so plainly and writes nothing in it.
 //
 // Usage: node tools/check-app.mjs [the app's program]
@@ -85,6 +93,18 @@ export const OPEN = ["scripts"];
 
 /** The file a project's window shows when it opens: the script a run starts from. */
 export const SHOWN = "scripts/main.zeff";
+
+/**
+ * The line a project's window types in the file it shows when the app, checking itself, asks
+ * it to (`src/project/ProjectWindow.svelte`): the first once the window is open, the second
+ * in the same breath as the window is asked to close. A window counts its own lines: the
+ * window the check ends with, opened anew, types its first in the same breath as the app is
+ * quit.
+ */
+export const typed = (which) => `// typed by the check, ${which}\n`;
+
+/** What a start of the check types in the script in all, in the order it comes to lie there. */
+export const typedInAll = () => typed(1) + typed(2) + typed(1);
 
 /**
  * What must come of the actions on the project's files that the window carries out when the
@@ -243,8 +263,10 @@ function projectFaults(which, window, facts, notes) {
   if (!String(window.words).includes(facts.shown)) {
     said.push(`${which} does not show the project's folder, ${facts.shown}`);
   }
-  if (!String(window.words).includes(facts.readOnly)) {
-    said.push(`${which} does not say that the file is shown to be read`);
+  // The script is edited, and nothing has been typed in it: it is as the disk has it.
+  expect("how the file shown stands", window.saved, "saved");
+  if (String(window.words).includes("Read only")) {
+    said.push(`${which} says that the script is only read`);
   }
   // The script in Lite's colours: each of its lines a comment, in the colour of the theme.
   const theme = window.theme === "dark" ? "dark" : "light";
@@ -307,10 +329,9 @@ export function placedFaults(placed) {
  * page's script as built now), `colours` (Lite's `window` and `ink`, light and dark),
  * and `code-comment`), `folder` (the project's true path), `shown` (as a window shows it),
  * `name` and `engine` (as its `zeff.toml` has them), `files` (what its window lists, which
- * folders are open, and the file chosen), `text` (the text of that file), `readOnly` (what
- * Lite says of a file shown to be read), `listed` (whether the project was opened in an
- * earlier start, so that the first start window lists it), and `noted` (what the project's
- * window is to say when it opens).
+ * folders are open, and the file chosen), `text` (the text of that file as the start finds
+ * it), `listed` (whether the project was opened in an earlier start, so that the first start
+ * window lists it), and `noted` (what the project's window is to say when it opens).
  */
 export function faults(report, facts) {
   if (report === null || typeof report !== "object") return ["the app wrote no report"];
@@ -385,6 +406,23 @@ export function faults(report, facts) {
     ]),
   );
 
+  // A line typed in the script: the window shows it and says the file is saved, and the file
+  // on the disk then holds it. A second, typed as the window was asked to close, is there
+  // once the window has gone.
+  const once = facts.text + typed(1);
+  if (report.typed === null || typeof report.typed !== "object") {
+    said.push("the project's window, typed in, drew nothing");
+  } else {
+    expect("the file shown, a line typed in it", report.typed.code, once.split("\n"));
+    expect("how the file stands, a line typed in it", report.typed.saved, "saved");
+  }
+  expect("the file on the disk, once the window said it was saved", report.typed_on_disk, once);
+  expect(
+    "the file on the disk once the window had closed, a line typed as it was asked to",
+    report.typed_at_close_on_disk,
+    once + typed(2),
+  );
+
   // The start window shown beside the open project (File, Start window): its foot counts the
   // project, and closing it again takes neither the app nor the project with it.
   said.push(
@@ -410,6 +448,28 @@ export function faults(report, facts) {
   expect("the lock once the window is closed", report.lock_after_closing, "");
   expect("the windows once the project is closed", report.windows_after_closing, ["start"]);
   said.push(...startFaults("the start window, come back", report.start_again, facts, true));
+
+  // The project opened once more, to quit with it open: a new window, which shows the script
+  // as the disk now has it, with both lines, and says nothing of a lock.
+  const more = report.opening_to_quit;
+  if (
+    more === null ||
+    typeof more !== "object" ||
+    more.outcome !== "opened" ||
+    more.said !== null ||
+    !/^project-\d+$/.test(more.label ?? "") ||
+    more.label === "project-1"
+  ) {
+    said.push(`what came of opening the project once more is ${quoted(more)}`);
+  }
+  said.push(
+    ...projectFaults(
+      "the project's window, opened once more",
+      report.project_to_quit,
+      { ...facts, text: once + typed(2) },
+      [],
+    ),
+  );
   return said;
 }
 
@@ -483,7 +543,6 @@ async function gather(root) {
   const read = (file) => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
   const page = fs.readFileSync(path.join(root, "dist/index.html"), "utf8");
   const { TOKENS } = await import(path.join(root, "lite/src/theme/tokens.ts"));
-  const { readOnlyWords } = await import(path.join(root, "lite/src/project/text.ts"));
   return {
     version: read("package.json").version,
     lite: read("lite/package.json").version,
@@ -494,7 +553,6 @@ async function gather(root) {
       ink: TOKENS.ink,
       "code-comment": TOKENS["code-comment"],
     },
-    readOnly: readOnlyWords(SHOWN),
   };
 }
 
@@ -563,13 +621,14 @@ async function main() {
     }
   };
   /**
-   * The project's folder holds what `zeff new` made, as it was, and its lock, emptied: no
-   * file was changed by being shown, and the actions of the check left nothing behind.
+   * The project's folder holds what `zeff new` made, with the script as it now must be, and
+   * its lock, emptied: no file was changed by being shown, nothing is left of the way the
+   * script was written, and the actions of the check left nothing behind.
    */
-  const left = (what) => {
+  const left = (what, script) => {
     const wanted = {
       folders: [".zeff", ...kept.folders],
-      files: { ...kept.files, ".zeff/open.lock": "" },
+      files: { ...kept.files, [SHOWN]: script, ".zeff/open.lock": "" },
     };
     const now = holds(folder);
     if (!same(now, wanted)) {
@@ -577,10 +636,12 @@ async function main() {
     }
   };
 
-  // 1. A first start.
+  // 1. A first start. Three lines are typed in the script, the last as the app is quit, and
+  // all three are in it once the app has gone.
   const first = start(program, folder, at, "first");
   held("a first start", first, faults(first.report, { ...project, listed: false, noted: [] }), 0);
-  left("after a first start");
+  const once = project.text + typedInAll();
+  left("after a first start", once);
 
   // 2. A later start, on a lock left by a program that has ended.
   const machine = /^machine = "([^"\n]+)"$/m.exec(String(first.report?.lock_while_open))?.[1];
@@ -594,8 +655,14 @@ async function main() {
     const noted = [
       `A lock left by zeff repl, process ${ended}, since 2026-12-15 17:02, which had ended, was cleared`,
     ];
-    held("a later start", later, faults(later.report, { ...project, listed: true, noted }), 0);
-    left("after a later start");
+    // The script is shown as the first start left it, and three more lines are typed in it.
+    held(
+      "a later start",
+      later,
+      faults(later.report, { ...project, text: once, listed: true, noted }),
+      0,
+    );
+    left("after a later start", once + typedInAll());
   }
 
   // 3. A folder that is no project. The list of projects is as the starts before left it.
@@ -622,7 +689,7 @@ async function main() {
   }
   fs.rmSync(at, { recursive: true, force: true });
   console.log(
-    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; showed the start window beside it, counting the project at its foot; gave the lock up when the window closed, leaving in the project's folder what \`zeff new\` made and nothing else, and showed the start window with the project listed and none open; kept that list to its next start; cleared a lock left by a program that had ended, and said so; and refused a folder that is no project, writing nothing in it`,
+    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with both lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; and refused a folder that is no project, writing nothing in it`,
   );
 }
 

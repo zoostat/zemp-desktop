@@ -21,6 +21,8 @@ import {
   placedFaults,
   refusalFaults,
   shown,
+  typed,
+  typedInAll,
 } from "./check-app.mjs";
 
 // The project of the check: what `zeff new wages-panel` makes, in a folder since renamed.
@@ -34,7 +36,6 @@ const KEPT = {
     "zeff.toml": '[project]\nname = "wages-panel"\nzeff = "0.10.0"\nedition = "preview"\n',
   },
 };
-const READ_ONLY = "Read only: this file is shown to be read, and is not changed here.";
 const LISTED = ["data", "scripts", "scripts/main.zeff", ".gitignore", "zeff.toml"];
 
 const facts = {
@@ -52,7 +53,6 @@ const facts = {
   name: "wages-panel",
   files: { listed: LISTED, open: ["scripts"], chosen: "scripts/main.zeff" },
   text: MAIN,
-  readOnly: READ_ONLY,
   listed: false,
   noted: [],
 };
@@ -115,10 +115,23 @@ const projectWindow = (notes) => ({
   ],
   editor: { family: "JetBrains Mono, ui-monospace, Menlo, monospace", laidOut: true },
   notes,
+  saved: "saved",
   status: ["wages-panel", ...RUNNING],
-  words: `wages-panel ~/Documents/Zeff/wages Open in this window. Files data scripts main.zeff .gitignore zeff.toml scripts/main.zeff ${READ_ONLY}`,
+  words:
+    "wages-panel ~/Documents/Zeff/wages Open in this window. Files data scripts main.zeff .gitignore zeff.toml scripts/main.zeff saved",
   actions: structuredClone(ACTIONS),
 });
+
+/** The project's window with lines typed by the check in the script it shows. */
+const typedWindow = (notes, lines = [1]) => {
+  const window = projectWindow(notes);
+  for (const [at, which] of lines.entries()) {
+    const text = `// typed by the check, ${which}`;
+    window.code.splice(2 + at, 0, text);
+    window.marks.push({ text, colour: COMMENT.light, slanted: true });
+  }
+  return window;
+};
 
 /** The report of an app that did as it should, on a first start or a later one. */
 const good = (listed = false, noted = []) => ({
@@ -148,6 +161,9 @@ const good = (listed = false, noted = []) => ({
   windows_while_open: ["project-1"],
   opening_again: { label: "project-1", outcome: "forward", said: null },
   project_again: projectWindow([...noted, "Already open in this window"]),
+  typed: typedWindow([...noted, "Already open in this window"]),
+  typed_on_disk: `${MAIN}// typed by the check, 1\n`,
+  typed_at_close_on_disk: `${MAIN}// typed by the check, 1\n// typed by the check, 2\n`,
   start_beside: startWindow(true, "1 project open"),
   windows_beside: ["project-1", "start"],
   start_closed_beside: true,
@@ -155,6 +171,8 @@ const good = (listed = false, noted = []) => ({
   lock_after_closing: "",
   start_again: startWindow(true),
   windows_after_closing: ["start"],
+  opening_to_quit: { label: "project-2", outcome: "opened", said: null },
+  project_to_quit: typedWindow([], [1, 2]),
 });
 
 /** A copy of a report with one thing changed. */
@@ -181,7 +199,15 @@ test("a report of an app that did as it should has no fault", () => {
     for (const mark of window.marks ?? []) mark.colour = COMMENT.dark;
   };
   const night = but((report) => {
-    for (const window of ["start", "project", "project_again", "start_beside", "start_again"]) {
+    for (const window of [
+      "start",
+      "project",
+      "project_again",
+      "typed",
+      "start_beside",
+      "start_again",
+      "project_to_quit",
+    ]) {
       dark(report[window]);
     }
   });
@@ -433,11 +459,18 @@ test("a project's window that shows another file, or an editor without its style
       'the project\'s window: the file shown is ["// scripts/main.zeff — the script `zeff run` starts from.","// Put your data in data/."',
     ),
   );
+  // The script is edited: its bar says how it stands, and not that it is only read.
   assert.equal(
     fault((report) => {
-      report.project.words = report.project.words.replace(READ_ONLY, "");
+      report.project.saved = null;
     }),
-    "the project's window does not say that the file is shown to be read",
+    'the project\'s window: how the file shown stands is null, not "saved"',
+  );
+  assert.equal(
+    fault((report) => {
+      report.project.words += " Read only: this file is shown to be read, and is not changed here.";
+    }),
+    "the project's window says that the script is only read",
   );
   assert.equal(
     fault((report) => {
@@ -453,7 +486,7 @@ test("a project's window that shows another file, or an editor without its style
   );
   assert.equal(
     fault((report) => {
-      report.project.words = `wages-panel ${READ_ONLY}`;
+      report.project.words = "wages-panel saved";
     }),
     "the project's window does not show the project's folder, ~/Documents/Zeff/wages",
   );
@@ -462,6 +495,109 @@ test("a project's window that shows another file, or an editor without its style
       report.project_title = "Zemp Desktop";
     }),
     'the title of the project\'s window is "Zemp Desktop", not "wages-panel"',
+  );
+});
+
+test("what was typed in the window and is not in the file on the disk is told so", () => {
+  assert.equal(typed(1), "// typed by the check, 1\n");
+  // The window never said that the file was saved, or does not show the line.
+  assert.equal(
+    fault((report) => {
+      report.typed.saved = "saving";
+    }),
+    'how the file stands, a line typed in it is "saving", not "saved"',
+  );
+  assert.equal(
+    fault((report) => {
+      report.typed.saved = "not saved";
+    }),
+    'how the file stands, a line typed in it is "not saved", not "saved"',
+  );
+  assert.ok(
+    fault((report) => {
+      report.typed.code.splice(2, 1);
+    }).startsWith("the file shown, a line typed in it is "),
+  );
+  assert.equal(
+    fault((report) => {
+      report.typed = null;
+    }),
+    "the project's window, typed in, drew nothing",
+  );
+  // The window said saved, and the disk does not hold the line.
+  assert.ok(
+    fault((report) => {
+      report.typed_on_disk = MAIN;
+    }).startsWith("the file on the disk, once the window said it was saved is "),
+  );
+  // The line typed as the window was asked to close was lost with the window.
+  assert.equal(
+    fault((report) => {
+      report.typed_at_close_on_disk = `${MAIN}// typed by the check, 1\n`;
+    }),
+    `the file on the disk once the window had closed, a line typed as it was asked to is ${JSON.stringify(`${MAIN}// typed by the check, 1\n`)}, not ${JSON.stringify(`${MAIN}// typed by the check, 1\n// typed by the check, 2\n`)}`,
+  );
+  assert.ok(
+    fault((report) => {
+      delete report.typed_at_close_on_disk;
+    }).startsWith(
+      "the file on the disk once the window had closed, a line typed as it was asked to is nothing, not ",
+    ),
+  );
+  // A later start finds the script as the first left it, with its three lines, and types
+  // three more.
+  assert.equal(typedInAll(), `${typed(1)}${typed(2)}${typed(1)}`);
+  const once = `${MAIN}${typedInAll()}`;
+  const before = [1, 2, 1].map((which) => `// typed by the check, ${which}`);
+  const later = but((report) => {
+    for (const window of ["project", "project_again", "typed", "project_to_quit"]) {
+      report[window].code.splice(2, 0, ...before);
+      report[window].marks.splice(
+        2,
+        0,
+        ...before.map((text) => ({ text, colour: COMMENT.light, slanted: true })),
+      );
+    }
+    report.typed_on_disk = once + typed(1);
+    report.typed_at_close_on_disk = once + typed(1) + typed(2);
+  });
+  assert.deepEqual(faults(later, { ...facts, text: once }), []);
+});
+
+test("a project that does not open once more, for the app to quit with it open, is told so", () => {
+  assert.equal(
+    fault((report) => {
+      report.opening_to_quit = { label: null, outcome: "refused", said: null };
+    }),
+    'what came of opening the project once more is {"label":null,"outcome":"refused","said":null}',
+  );
+  // The window that closed is not the one that opens: a project is given a new window.
+  assert.equal(
+    fault((report) => {
+      report.opening_to_quit.label = "project-1";
+    }),
+    'what came of opening the project once more is {"label":"project-1","outcome":"opened","said":null}',
+  );
+  assert.equal(
+    fault((report) => {
+      delete report.opening_to_quit;
+    }),
+    "what came of opening the project once more is nothing",
+  );
+  // Opened once more, the window shows the script as the disk has it, with both lines typed.
+  assert.ok(
+    fault((report) => {
+      report.project_to_quit.code.splice(3, 1);
+    }).startsWith("the project's window, opened once more: the file shown is "),
+  );
+  assert.equal(
+    faults(
+      but((report) => {
+        report.project_to_quit = null;
+      }),
+      facts,
+    )[0],
+    "the project's window, opened once more drew nothing",
   );
 });
 

@@ -1,6 +1,6 @@
 // The window of a project (release 0.1, steps 3 and 4a): its name, where it lies, its files,
-// and the one chosen in Zemp Lite's editor, to be read. The page is the built one, in WebKit
-// and in Chromium. In front of it stands the stand-in for the app's core (`core.ts`); behind
+// and the one chosen in Zemp Lite's editor. What is typed there, and how it is saved, is in
+// `editing.spec.ts`. The page is the built one, in WebKit and in Chromium. In front of it stands the stand-in for the app's core (`core.ts`); behind
 // that, the bridge of the tests holds a real project in a temporary folder with the core's
 // own code, so that what is seen of a folder here is what the app does with one.
 import fs from "node:fs";
@@ -72,13 +72,15 @@ for (const theme of ["light", "dark"] as const) {
         "true",
       );
 
-      // The script a run starts from, in Lite's editor, to be read.
+      // The script a run starts from, in Lite's editor, to be edited. Nothing has been typed:
+      // what the window shows is what the disk holds.
       const file = page.getByRole("region", { name: "The file" });
       await expect(file.getByRole("heading", { level: 2 })).toHaveText("scripts/main.zeff");
-      await expect(file).toContainText(READ_ONLY);
+      await expect(file.locator("[data-saved]")).toHaveText("saved");
+      await expect(file).not.toContainText("Read only");
       const editor = page.getByRole("textbox", { name: "scripts/main.zeff" });
       await expect(editor).toBeVisible();
-      await expect(editor).toHaveAttribute("aria-readonly", "true");
+      await expect(editor).toHaveAttribute("contenteditable", "true");
       await expect(page.locator(".cm-line")).toHaveText(TRAINING.split("\n"));
 
       // Nothing is said until there is something to say.
@@ -166,19 +168,23 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 test.describe("the window of a project", () => {
-  test("shows a file and does not change it", async ({ page, project }) => {
-    const disk = await project({ "scripts/main.zeff": TRAINING });
+  test("shows a file that is only read, and does not change it", async ({ page, project }) => {
+    const disk = await project({ "scripts/main.zeff": TRAINING, "staff.csv": "age,wage\n31,12\n" });
     await open(page, disk);
-    const editor = page.getByRole("textbox", { name: "scripts/main.zeff" });
+    await page.getByRole("navigation", { name: "Files" }).getByText("staff.csv").click();
+    const file = page.getByRole("region", { name: "The file" });
+    await expect(file).toContainText(READ_ONLY);
+    await expect(file.locator("[data-saved]")).toHaveCount(0);
+    const editor = page.getByRole("textbox", { name: "staff.csv" });
+    await expect(editor).toHaveAttribute("aria-readonly", "true");
     await editor.click();
     await page.keyboard.type("typed over");
     await page.keyboard.press("Backspace");
-    await expect(page.locator(".cm-line").first()).toHaveText(
-      "// Taking up training: who took up a course offered by lot",
-    );
+    await expect(page.locator(".cm-line").first()).toHaveText("age,wage");
     await expect(page.locator(".cm-content")).not.toContainText("typed over");
-    expect(disk.text("scripts/main.zeff")).toBe(TRAINING);
-    expect(await ofFiles(page)).toEqual(["files_list", "files_list", "files_read"]);
+    expect(disk.text("staff.csv")).toBe("age,wage\n31,12\n");
+    // Nothing was given to the core to be kept.
+    expect(await ofFiles(page)).toEqual(["files_list", "files_list", "files_read", "files_read"]);
   });
 
   test("shows the project file where the project has no script to start from", async ({

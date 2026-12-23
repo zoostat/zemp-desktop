@@ -6,10 +6,13 @@ import {
   languageOf,
   notText,
   notThere,
+  PLAIN,
   readable,
   readingOf,
   sameReading,
+  taken,
   tooLarge,
+  written,
 } from "./reading";
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
@@ -36,12 +39,53 @@ describe("what a window shows of a file", () => {
     expect(readingOf("scripts/main.zeff", bytes("let a = 1\n"))).toEqual({
       kind: "text",
       text: "let a = 1\n",
+      form: PLAIN,
     });
-    expect(readingOf("notes.txt", new Uint8Array())).toEqual({ kind: "text", text: "" });
+    expect(readingOf("notes.txt", new Uint8Array())).toEqual({
+      kind: "text",
+      text: "",
+      form: PLAIN,
+    });
     expect(readingOf("data/été.csv", bytes("ville,été\nNîmes,1\n"))).toEqual({
       kind: "text",
       text: "ville,été\nNîmes,1\n",
+      form: PLAIN,
     });
+  });
+
+  it("keeps how a file's lines end and its mark, and writes the file back the same", () => {
+    // A file from a Windows computer: the editor holds its lines without the carriage
+    // returns, and they are put back when it is written.
+    const windows = bytes("let a = 1\r\nlet b = 2\r\n");
+    expect(taken(windows)).toEqual({
+      text: "let a = 1\nlet b = 2\n",
+      form: { ending: "\r\n", mark: false },
+    });
+    expect(written("let a = 1\nlet b = 2\n", { ending: "\r\n", mark: false })).toEqual(windows);
+    // A line typed in it ends as the others do.
+    expect(written("let a = 1\nlet c = 3\nlet b = 2\n", taken(windows).form)).toEqual(
+      bytes("let a = 1\r\nlet c = 3\r\nlet b = 2\r\n"),
+    );
+
+    // A byte-order mark before the first letter is not part of the text, and is kept.
+    const marked = Uint8Array.from([0xef, 0xbb, 0xbf, ...bytes("name,age\n")]);
+    expect(taken(marked)).toEqual({ text: "name,age\n", form: { ending: "\n", mark: true } });
+    expect(written("name,age\n", taken(marked).form)).toEqual(marked);
+
+    // A file like any made on a Mac is written as it is typed.
+    for (const plain of ["", "one line", "one\ntwo\n", "été\n"]) {
+      expect(taken(bytes(plain))).toEqual({ text: plain, form: PLAIN });
+      expect(written(plain, PLAIN)).toEqual(bytes(plain));
+    }
+
+    // A file that mixes the two endings, or ends a line with a carriage return alone, is
+    // held as the editor holds any text, and is written with line feeds.
+    expect(taken(bytes("one\r\ntwo\nthree\n"))).toEqual({
+      text: "one\ntwo\nthree\n",
+      form: PLAIN,
+    });
+    expect(taken(bytes("one\rtwo\r\n"))).toEqual({ text: "one\ntwo\n", form: PLAIN });
+    expect(taken(bytes("one\rtwo"))).toEqual({ text: "one\ntwo", form: PLAIN });
   });
 
   it("says so, in a sentence, of a file that is not text, too large, or gone", () => {
@@ -88,5 +132,15 @@ describe("what a window shows of a file", () => {
     ).toBe(false);
     expect(sameReading(null, null)).toBe(true);
     expect(sameReading(null, text)).toBe(false);
+    // The same letters in another form are not the same file: it would be written otherwise.
+    expect(
+      sameReading(readingOf("a.txt", bytes("one\n")), readingOf("a.txt", bytes("one\r\n"))),
+    ).toBe(false);
+    expect(
+      sameReading(
+        readingOf("a.txt", bytes("one\n")),
+        readingOf("a.txt", Uint8Array.from([0xef, 0xbb, 0xbf, ...bytes("one\n")])),
+      ),
+    ).toBe(false);
   });
 });

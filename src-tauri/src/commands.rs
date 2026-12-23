@@ -5,11 +5,14 @@ use std::path::PathBuf;
 use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
+use zemp_desktop_core::desk::NotHeld;
 use zemp_desktop_core::desk::{self, START};
 use zemp_desktop_core::folder::{Entry, Folder, Kind};
+use zemp_desktop_core::keeping::File;
 use zemp_desktop_core::words::Refusal;
 use zemp_desktop_core::{files, project, words};
 
+use crate::leaving;
 use crate::opening::{self, Opening};
 use crate::state::Shared;
 
@@ -217,14 +220,9 @@ pub async fn files_read(
     })
 }
 
-/// Write a file of this window's project, whole. The message is the file's bytes themselves;
-/// its path travels beside them (`files::PATH_HEADER`).
-#[tauri::command]
-pub async fn files_write(
-    window: WebviewWindow,
-    shared: State<'_, Shared>,
-    request: Request<'_>,
-) -> Result<(), Refusal> {
+/// A file as a window sends one to be written: the message is the file's bytes themselves,
+/// and its path travels beside them (`files::PATH_HEADER`).
+fn sent(request: &Request<'_>) -> Result<(String, Vec<u8>), Refusal> {
     let path = request
         .headers()
         .get(files::PATH_HEADER)
@@ -237,8 +235,61 @@ pub async fn files_write(
         InvokeBody::Json(_) => None,
     }
     .ok_or_else(|| words::ill_asked("its bytes"))?;
+    Ok((path, bytes))
+}
+
+/// Write a file of this window's project, whole.
+#[tauri::command]
+pub async fn files_write(
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    request: Request<'_>,
+) -> Result<(), Refusal> {
+    let (path, bytes) = sent(&request)?;
     let folder = folder_of(&window, &shared)?;
     away(move || files::write(&folder, &path, &bytes)).await
+}
+
+/// Keep what was typed in a file of this window's project: the text the file is now to hold.
+/// It is written a moment after the typing pauses, and before the window closes
+/// (`zemp_desktop_core::keeping`). The text is kept whatever has become of the folder, so that
+/// what cannot be written is said, and asked about when the window closes; only a window that
+/// holds no project is refused.
+#[tauri::command]
+pub async fn files_keep(
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    request: Request<'_>,
+) -> Result<(), Refusal> {
+    let (path, bytes) = sent(&request)?;
+    let label = window.label();
+    if !shared.with(|held| held.desk.root_of(label).is_some()) {
+        return Err(Refusal::from(NotHeld::NoProject));
+    }
+    shared.saver.keep(File::of(label, &path), bytes);
+    Ok(())
+}
+
+/// Wait until what was kept for a file of this window's project is on the disk. Where it
+/// could not be written, the reason is given, and the text is kept still.
+#[tauri::command]
+pub async fn files_kept(
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    path: String,
+) -> Result<(), Refusal> {
+    let saver = shared.saver.clone();
+    let file = File::of(window.label(), &path);
+    away(move || saver.kept(&file)).await
+}
+
+/// This window's page has given the core everything typed in it. A window that was asked to
+/// close asks its page for that first (`leaving::LEAVING`), and closes on this answer; from
+/// a window that was not asked to close, it does nothing.
+#[tauri::command]
+pub async fn leaving_given(app: AppHandle, window: WebviewWindow) -> Result<(), Refusal> {
+    leaving::given(&app, window.label(), None);
+    Ok(())
 }
 
 /// Make a folder of this window's project, and the folders above it.

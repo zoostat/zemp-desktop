@@ -27,6 +27,8 @@ pub enum Offer {
     ClearTheLock,
     /// Take a folder that is no longer a project out of the list of projects opened last.
     RemoveFromTheList,
+    /// Close a window although what was typed in it could not all be written.
+    CloseWithoutSaving,
 }
 
 impl Offer {
@@ -35,7 +37,14 @@ impl Offer {
         match self {
             Offer::ClearTheLock => CLEAR_THE_LOCK,
             Offer::RemoveFromTheList => REMOVE_FROM_THE_LIST,
+            Offer::CloseWithoutSaving => CLOSE_WITHOUT_SAVING,
         }
+    }
+
+    /// Whether what is offered loses something that cannot be brought back. Such a button is
+    /// not the one the Return key presses: **Cancel** is.
+    pub fn loses(self) -> bool {
+        matches!(self, Offer::CloseWithoutSaving)
     }
 }
 
@@ -48,6 +57,9 @@ pub const CLEAR_THE_LOCK: &str = "Clear the lock";
 
 /// The name of the button that takes a folder out of the list of projects opened last.
 pub const REMOVE_FROM_THE_LIST: &str = "Remove from the list";
+
+/// The name of the button that closes a window whose files could not all be written.
+pub const CLOSE_WITHOUT_SAVING: &str = "Close without saving";
 
 /// The name of the button that leaves things as they are.
 pub const CANCEL: &str = "Cancel";
@@ -209,6 +221,34 @@ pub fn no_window(name: &str, why: &str) -> Said {
         title: "The window could not be opened".to_string(),
         body: format!("{name} was not opened: {why}."),
         offer: None,
+    }
+}
+
+/// What is said when a window is closing and what was typed in it could not all be written:
+/// each file with the reason it was not written, and what closing now would lose. `refused`
+/// is each such file's path with the sentence said of it in the window, where a name stands
+/// between backticks; a sheet of the Mac's shows no such marks, so they are left out.
+pub fn not_saved(refused: &[(String, String)]) -> Said {
+    let title = match refused {
+        [(path, _)] => format!("Not saved: {path}"),
+        files => format!("Not saved: {} files", files.len()),
+    };
+    let mut body: Vec<String> = refused
+        .iter()
+        .map(|(_, said)| said.replace('`', ""))
+        .collect();
+    body.push(
+        if refused.len() == 1 {
+            "If the window is closed now, what was typed in this file since it was last saved is lost."
+        } else {
+            "If the window is closed now, what was typed in these files since they were last saved is lost."
+        }
+        .to_string(),
+    );
+    Said {
+        title,
+        body: body.join("\n\n"),
+        offer: Some(Offer::CloseWithoutSaving),
     }
 }
 
@@ -643,6 +683,41 @@ mod tests {
     }
 
     /// No message of the app ends in an ellipsis, and none leaves a button unnamed.
+    #[test]
+    fn a_window_closing_with_a_file_not_saved_says_why_and_what_would_be_lost() {
+        let read_only = Refusal::from(&folder::Refused::ReadOnly {
+            path: "scripts/main.zeff".to_string(),
+        });
+        let said = not_saved(&[("scripts/main.zeff".to_string(), read_only.said.clone())]);
+        assert_eq!(said.title, "Not saved: scripts/main.zeff");
+        assert_eq!(
+            said.body,
+            "scripts/main.zeff is marked read only on this computer, so it was not changed. Get Info in the Finder shows who may write it.\n\nIf the window is closed now, what was typed in this file since it was last saved is lost."
+        );
+        // What is offered loses what was typed, so it is not what the Return key does.
+        assert_eq!(said.offer, Some(Offer::CloseWithoutSaving));
+        assert_eq!(Offer::CloseWithoutSaving.button(), "Close without saving");
+        assert!(Offer::CloseWithoutSaving.loses());
+        assert!(!Offer::ClearTheLock.loses());
+        assert!(!Offer::RemoveFromTheList.loses());
+
+        let gone = Refusal::from(&folder::Refused::Gone);
+        let said = not_saved(&[
+            ("notes.md".to_string(), gone.said.clone()),
+            ("scripts/main.zeff".to_string(), read_only.said),
+        ]);
+        assert_eq!(said.title, "Not saved: 2 files");
+        let parts: Vec<_> = said.body.split("\n\n").collect();
+        assert_eq!(parts.len(), 3);
+        assert_eq!(parts[0], FOLDER_MOVED);
+        assert!(parts[1].starts_with("scripts/main.zeff is marked read only"));
+        assert_eq!(
+            parts[2],
+            "If the window is closed now, what was typed in these files since they were last saved is lost."
+        );
+        assert!(!said.body.contains('`'));
+    }
+
     #[test]
     fn nothing_said_trails_off() {
         let all = [

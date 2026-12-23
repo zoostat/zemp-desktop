@@ -27,7 +27,6 @@ pub enum System {
     Hide,
     HideOthers,
     ShowAll,
-    Quit,
     Undo,
     Redo,
     Cut,
@@ -63,6 +62,11 @@ pub const OPEN_FOLDER: &str = "open-folder";
 /// menus, as drawn, and carries its keys in the first.
 pub const START_WINDOW: &str = "start-window";
 
+/// Zemp Desktop, Quit: every project's window is closed as the reader closes one, so that
+/// what was typed is written first, and then the app goes. It is the app's own item, under
+/// the keys every Mac app quits by: the system's own would end the app without a word to it.
+pub const QUIT: &str = "quit";
+
 const fn own(text: &'static str, id: &'static str, keys: Option<&'static str>) -> Entry {
     Entry {
         text,
@@ -94,7 +98,7 @@ pub fn bar() -> Vec<Menu> {
                 system("Hide Others", System::HideOthers),
                 system("Show All", System::ShowAll),
                 LINE,
-                system("Quit Zemp Desktop", System::Quit),
+                own("Quit Zemp Desktop", QUIT, Some("CmdOrCtrl+Q")),
             ],
             lists_windows: false,
         },
@@ -234,6 +238,10 @@ mod tests {
                 "Quit Zemp Desktop"
             ]
         );
+        // Quit is the app's own, so that what was typed is written before the app goes.
+        assert!(app
+            .entries
+            .contains(&own("Quit Zemp Desktop", QUIT, Some("CmdOrCtrl+Q"))));
         let listing: Vec<_> = bar
             .iter()
             .filter(|menu| menu.lists_windows)

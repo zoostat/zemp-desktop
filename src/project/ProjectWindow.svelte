@@ -1,8 +1,10 @@
 <script lang="ts">
-  // The window of a project (release 0.1, steps 3 and 4a): its name, where it lies, its files,
-  // and the one chosen, in Zemp Lite's editor, to be read. The files are those of the
-  // project's folder on this computer, asked of the app's core, which holds every action
-  // inside that folder. A file is edited from step 4b; the places of a project (the data, the
+  // The window of a project (release 0.1, steps 3 to 4b): its name, where it lies, its files,
+  // and the one chosen, in Zemp Lite's editor. The files are those of the project's folder on
+  // this computer, asked of the app's core, which holds every action inside that folder. A
+  // script, the project file and a plain note are edited, by Lite's own rule of which files
+  // are; what is typed is given to the core as it is typed, and the core saves it. Every
+  // other file that is text is shown to be read. The places of a project (the data, the
   // results, the paper, the help) join with the steps that build them. Until then the window
   // shows what there is and leads nowhere else.
   import { onMount } from "svelte";
@@ -10,12 +12,14 @@
   import type { Entry } from "$lite/project/folder";
   import { readOnlyWords } from "$lite/project/text";
   import { fileActions, type FileActions } from "../app/check-files";
+  import { CHECK_TYPE, typeAtEnd } from "../app/check-typing";
   import { drawn } from "../app/drawn";
   import StatusBar from "../app/StatusBar.svelte";
-  import { core, TOLD, type ProjectWindow } from "../core/core";
+  import { core, LEAVING, TOLD, type ProjectWindow } from "../core/core";
   import { DiskFolder } from "./disk";
   import { entryAt, FIRST, foldersAbove, liesIn, rowsOf, without } from "./listing";
   import {
+    editable,
     languageOf,
     notThere,
     readable,
@@ -24,6 +28,7 @@
     tooLarge,
     type Reading,
   } from "./reading";
+  import { Saving, STAYS, type Saved } from "./saving";
 
   let { first }: { first: ProjectWindow } = $props();
 
@@ -44,6 +49,16 @@
   /** The file shown, and what is shown of it. */
   let chosen = $state<string | null>(null);
   let reading = $state<Reading | null>(null);
+  /**
+   * What was typed, on its way to the disk. `turn` moves whenever a file's standing may have
+   * changed, so that the bar of the file shown says how it stands now.
+   */
+  let turn = $state(0);
+  const saving = new Saving(core.keeping, () => (turn += 1));
+  const standing = $derived.by((): Saved | null => {
+    void turn;
+    return chosen === null ? null : saving.state(chosen);
+  });
   /**
    * In a check of the app by itself: what came of the six actions on the project's files,
    * once they are done. Until then the window says nothing of what it shows, so that the app
@@ -104,6 +119,15 @@
     // Another file's text is not left under this one's name while this one is read.
     if (path !== chosen) reading = null;
     chosen = path;
+    // What was typed in the file and is not yet on the disk is what the file is to hold: it
+    // is shown as it was typed, and the disk is not asked.
+    const unsaved = saving.unsaved(path);
+    if (unsaved !== null) {
+      const typed: Reading = { kind: "text", ...unsaved };
+      if (!sameReading(reading, typed)) reading = typed;
+      return;
+    }
+    const before = saving.typed;
     const size = entryAt(held, path)?.size ?? 0;
     let next: Reading;
     if (!readable(size)) {
@@ -115,8 +139,19 @@
         next = { kind: "said", said: said(why), refused: true };
       }
     }
-    // What is on the screen stays where it is the same: the editor is not drawn again.
-    if (mine === asked && !sameReading(reading, next)) reading = next;
+    // An answer that was asked for before something was typed is older than what the window
+    // shows, and is not shown over it. And what is on the screen stays where it is the same:
+    // the editor is not drawn again.
+    if (mine === asked && before === saving.typed && !sameReading(reading, next)) reading = next;
+  }
+
+  /** Something was typed in the file shown: it is given to the core, which saves it. */
+  function typed(text: string): void {
+    if (chosen === null || reading?.kind !== "text" || !editable(chosen)) return;
+    // The editor says again what it was given: nothing was typed.
+    if (text === reading.text) return;
+    reading = { ...reading, text };
+    saving.edit(chosen, text, reading.form);
   }
 
   /** The window as it opens: the project's own folder, and the file it shows first. */
@@ -149,12 +184,16 @@
       else unlisted = without(unlisted, path);
     }
     if (chosen === null) return;
-    if (foldersAbove(chosen).every((one) => held[one] !== undefined)) {
-      if (entryAt(held, chosen) === null) {
-        asked += 1;
-        reading = { kind: "said", said: notThere(chosen), refused: false };
-        return;
-      }
+    // A file with text on its way to the disk is shown as it was typed, whatever the disk
+    // holds of it now.
+    if (
+      saving.unsaved(chosen) === null &&
+      foldersAbove(chosen).every((one) => held[one] !== undefined) &&
+      entryAt(held, chosen) === null
+    ) {
+      asked += 1;
+      reading = { kind: "said", said: notThere(chosen), refused: false };
+      return;
     }
     await show(chosen);
   }
@@ -172,16 +211,40 @@
     for (const note of now.notes) {
       if (!notes.includes(note)) notes.push(note);
     }
+    // What could not be written is tried again: the reason may have been mended meanwhile.
+    saving.retry();
     await again();
     // A check of the app by itself is told what the window shows each time it has asked.
     if (now.checking && actions !== null) await report();
   }
 
+  /** In a check of the app by itself: how many times the check has typed. */
+  let lines = 0;
+
   onMount(() => {
     // The window asks again when it is come back to, and when the core says there is news.
     const afresh = (): void => void ask().catch(() => undefined);
+    // The window is about to close: the core is given whatever was typed that it does not
+    // yet hold, and is then told that it has everything. It writes it, and closes the window.
+    const leaving = (): void =>
+      void saving
+        .given()
+        .then(() => core.leavingGiven())
+        .catch(() => undefined);
+    // In a check of the app by itself: a line is typed in the file shown, as keys would type
+    // it, and the app is told what the window shows once the line is saved or refused.
+    const checkTypes = (): void => {
+      lines += 1;
+      typeAtEnd(`// typed by the check, ${lines}\n`);
+      void saving
+        .idle()
+        .then(report)
+        .catch(() => undefined);
+    };
     window.addEventListener("focus", afresh);
     window.addEventListener(TOLD, afresh);
+    window.addEventListener(LEAVING, leaving);
+    if (first.checking) window.addEventListener(CHECK_TYPE, checkTypes);
     void begin().then(async () => {
       if (!first.checking) return;
       actions = await fileActions(core.files);
@@ -190,6 +253,8 @@
     return () => {
       window.removeEventListener("focus", afresh);
       window.removeEventListener(TOLD, afresh);
+      window.removeEventListener(LEAVING, leaving);
+      window.removeEventListener(CHECK_TYPE, checkTypes);
     };
   });
 </script>
@@ -258,8 +323,19 @@
         {#if chosen !== null}
           <header class="bar">
             <h2 class="mono">{chosen}</h2>
-            {#if reading?.kind === "text"}<p class="read">{readOnlyWords(chosen)}</p>{/if}
+            {#if reading?.kind !== "text"}
+              <!-- Nothing of the file is shown to be read or edited. -->
+            {:else if !editable(chosen)}
+              <p class="read">{readOnlyWords(chosen)}</p>
+            {:else if standing !== null}
+              <p class="read state" data-saved={standing.state}>
+                {standing.state === "refused" ? "not saved" : standing.state}
+              </p>
+            {/if}
           </header>
+          {#if reading?.kind === "text" && standing?.state === "refused"}
+            <p class="unsaved" role="alert">{standing.said} {STAYS}</p>
+          {/if}
           {#if reading === null}
             <!-- The file is being read: its name stands, and nothing under it yet. -->
           {:else if reading.kind === "text"}
@@ -268,8 +344,8 @@
                 text={reading.text}
                 label={chosen}
                 language={languageOf(chosen)}
-                readOnly
-                onchange={() => undefined}
+                readOnly={!editable(chosen)}
+                onchange={typed}
                 onrun={() => undefined}
               />
             {/key}
@@ -371,6 +447,21 @@
     color: var(--ink-2);
     font-size: calc(12.5px * var(--ui-scale, 1));
     margin: 0;
+  }
+  /* How the file stands, in Zemp Lite's words and its colours: saved in the colour of what
+     went well, and what was not saved in the colour of a warning. */
+  .state[data-saved="saved"] {
+    color: var(--ok);
+  }
+  .state[data-saved="refused"] {
+    color: var(--warning);
+    font-weight: 600;
+  }
+  .unsaved {
+    background: var(--warning-soft);
+    border-bottom: 1px solid var(--line);
+    margin: 0;
+    padding: 8px 20px;
   }
   ul {
     list-style: none;

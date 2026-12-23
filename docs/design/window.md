@@ -42,17 +42,18 @@ Built at step 3.
   the right of the window it is opened from, never exactly over one, so that each title stays in view;
   it is cut to the free area before it would run off the screen.
 
-### A project's files, to be read
+### A project's files
 
-Built at step 4a. It stands until the shell of step 7 puts the four places in the window.
+Built at step 4a, to be read; edited and saved from step 4b. It stands until the shell of step 7 puts
+the four places in the window.
 
 - **The files are at the left,** folders first and then files, each by name. A folder is opened and
   closed by pressing it, and is read from the disk when it is opened. The engine's own folder
   (`.zeff`), the app's (`.zemp`), Git's (`.git`) and the Finder's `.DS_Store` are left out.
-- **The file that is chosen is shown at the right,** in Zemp Lite's editor, under a bar that names it
-  and says, in Lite's own words, that it is read only at this part. A script is in Zeff's colours, the
-  project file and a YAML file in theirs, and any other text is plain. The window opens on
-  `scripts/main.zeff`, or on `zeff.toml` where the project has no such script.
+- **The file that is chosen is shown at the right,** in Zemp Lite's editor, under a bar that names
+  it. A script is in Zeff's colours, the project file and a YAML file in theirs, and any other text is
+  plain. The window opens on `scripts/main.zeff`, or on `zeff.toml` where the project has no such
+  script.
 - **Where a file cannot be shown, a sentence stands in its place:** it is not text; it is larger than
   the 1.0 MB that is shown here; it is a link that leads out of the project's folder, which is not
   followed; another program has taken it away.
@@ -60,6 +61,43 @@ Built at step 4a. It stands until the shell of step 7 puts the four places in th
 - **Coming back to the window asks the disk again:** for the list, for the folders that are open, and
   for the file that is shown. If the project's folder itself is no longer where it was, the window
   says so.
+
+### A file edited and saved
+
+Built at step 4b.
+
+- **Scripts, the project file and plain notes are edited** where they are shown: by Lite's own rule,
+  a file whose name ends in `.zeff`, `.toml`, `.txt`, `.md`, `.yml`, `.yaml` or `.bib`. Any other file
+  that is text is shown to be read, and its bar says so in Lite's own words.
+- **There is no Save.** What is typed is written a moment after the typing pauses, and within two
+  seconds however the typing goes on. The bar of the file says how it stands, beside its name:
+
+  | The bar says | It means |
+  | --- | --- |
+  | `saved` | The file on the disk is what the window shows |
+  | `saving` | What was typed is on its way to the disk |
+  | `not saved` | The file could not be written; the reason stands under the bar |
+
+- **A file that cannot be written loses nothing.** Under the bar the window gives the reason, and
+  then: "What was typed stays in this window, and is tried again when more is typed and when the
+  window is come back to." The text stays as typed, also while another file is shown.
+- **A window closes when what was typed in it is on the disk,** which is at once. Where a file could
+  not be written, a sheet on the window asks first:
+
+  > **Not saved: scripts/main.zeff**
+  >
+  > scripts/main.zeff is marked read only on this computer, so it was not changed. Get Info in the
+  > Finder shows who may write it.
+  >
+  > If the window is closed now, what was typed in this file since it was last saved is lost.
+  >
+  > **Cancel** · **Close without saving**
+
+  Return presses **Cancel**, and the window stays.
+- **Quit closes each project's window in that way,** and the app ends when the last has gone. A
+  window that stays ends the quitting.
+- **A file keeps the form it came in:** line endings as a Windows computer writes them, and a
+  byte-order mark at its start, are written back as they were.
 
 ## The top of the window
 
@@ -149,7 +187,8 @@ A menu gains an item at the step that builds what the item does. From step 3 the
 | Window | Minimise, Zoom, Start window, and under them the open windows, the one in front ticked | the Mac's own |
 
 **Start window** is the adopted drawing's own item, in both menus: it is how the start window is
-reached while a project is open. The Mac adds items of its own to Edit and to Window (Writing Tools,
+reached while a project is open. From step 4b **Quit Zemp Desktop** is the app's own item under the
+Mac's words and key, so that what was typed is written before the app ends. The Mac adds items of its own to Edit and to Window (Writing Tools,
 dictation, emoji, its arrangements of windows); they are left as the Mac has them. Help joins the bar
 with Help itself (step 11).
 

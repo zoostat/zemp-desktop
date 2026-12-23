@@ -1,6 +1,8 @@
 //! The app checking itself (`--check`): it shows the start window, opens the project it was
-//! given through the real window, shows the start window beside it, closes each again, writes
-//! what happened to a file and quits.
+//! given through the real window, has a line typed in the script the window shows and reads
+//! it back from the disk, shows the start window beside it, has another line typed and closes
+//! the window at once, opens the project once more, writes what happened to a file, has a
+//! last line typed and quits as its menu quits it.
 //!
 //! Nothing here stands in for the app: the windows are the app's windows, the page is the
 //! app's page, the lock is the project's lock. The check only waits, reads and writes down.
@@ -20,6 +22,15 @@ use crate::state::Shared;
 
 /// How long a window is given to draw, and a project to close.
 const PATIENCE: Duration = Duration::from_secs(30);
+
+/// The name of the event by which a project's window is asked, in a check, to type a line in
+/// the file it shows (`src/app/check-typing.ts`).
+const CHECK_TYPE: &str = "zemp-desktop:check-type";
+
+/// The line a window types in a check, the first or the second.
+fn typed_line(which: u32) -> String {
+    format!("// typed by the check, {which}")
+}
 
 /// Begin the check, on a thread of its own: the windows live on the main one.
 pub fn begin(app: AppHandle, check: Check) {
@@ -51,11 +62,29 @@ pub fn begin(app: AppHandle, check: Check) {
         if let Some(why) = &failed {
             eprintln!("Zemp Desktop: the check failed: {why}");
         }
-        app.exit(if failed.is_none() && written.is_ok() {
-            0
-        } else {
-            1
-        });
+        if failed.is_some() || written.is_err() {
+            app.exit(1);
+            return;
+        }
+        // The check went well. A project is open again, and a line is typed in it as the app
+        // is quit, the way its menu quits it (Zemp Desktop, Quit): the app ends itself once
+        // the line is written and the lock given up. Nothing is left to write that down, so
+        // whoever started the check reads the disk afterwards. An app that does not go is
+        // ended, and said to have failed.
+        let typed = app
+            .state::<Shared>()
+            .with(|held| held.desk.labels())
+            .iter()
+            .try_for_each(|label| type_in(&app, label));
+        if let Err(why) = typed {
+            eprintln!("Zemp Desktop: the check failed: {why}");
+            app.exit(1);
+            return;
+        }
+        crate::leaving::quit(&app);
+        std::thread::sleep(PATIENCE);
+        eprintln!("Zemp Desktop: the check failed: the app did not quit when it was asked to");
+        app.exit(1);
     });
 }
 
@@ -112,6 +141,24 @@ fn run(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String>
             .is_some_and(|notes| notes.iter().any(|note| note == words::ALREADY_OPEN))
     })?;
 
+    // A line is typed in the script the window shows, as keys would type it. Once the window
+    // says the file is saved, the line is in the file on the disk.
+    let shown = root.join(
+        report["project_again"]["files"]["chosen"]
+            .as_str()
+            .ok_or("the project's window shows no file")?,
+    );
+    shared.with(|held| held.drawn.remove(&label));
+    type_in(app, &label)?;
+    let line = typed_line(1);
+    report["typed"] = drawn_where(app, &label, "said that what was typed is saved", |seen| {
+        seen["saved"] == "saved"
+            && seen["code"]
+                .as_array()
+                .is_some_and(|lines| lines.iter().any(|one| *one == line.as_str()))
+    })?;
+    report["typed_on_disk"] = json!(std::fs::read_to_string(&shown).ok());
+
     // The start window asked for while the project is open (File, Start window): it comes
     // beside the project's window, and its foot says that a project is open. Closed again,
     // it takes nothing with it: the app and the project stay.
@@ -126,23 +173,37 @@ fn run(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String>
     report["start_closed_beside"] = json!(until(|| app.get_webview_window(START).is_none()));
     report["open_beside"] = json!(shared.with(|held| held.desk.labels()));
 
-    // The window closed, as the reader closes it: the lock is given up, and the start window
-    // comes back, since no other project is open. Its foot says so once the project has
-    // gone, which may be a moment after the window is drawn.
+    // The window closed, as the reader closes it, with a line typed just before: the window
+    // is asked to close before its page has so much as heard of the line. What was typed is
+    // written all the same, and then the window goes; the lock is given up, and the start
+    // window comes back, since no other project is open. Its foot says so once the project
+    // has gone, which may be a moment after the window is drawn.
     shared.with(|held| held.drawn.remove(START));
     let window = app
         .get_webview_window(&label)
         .ok_or("the project's window has gone")?;
+    type_in(app, &label)?;
     window.close().map_err(|why| why.to_string())?;
     if !until(|| shared.with(|held| held.desk.is_empty())) {
         return Err("the project was not closed with its window".to_string());
     }
+    report["typed_at_close_on_disk"] = json!(std::fs::read_to_string(&shown).ok());
     report["lock_after_closing"] = json!(lock_text(&root));
     let none_open = words::open_said(0);
     report["start_again"] = drawn_where(app, START, "said that no project is open", |seen| {
         seen["status"][0] == none_open.as_str()
     })?;
     report["windows_after_closing"] = json!(labels(app));
+
+    // The project opened once more, in a new window, which is drawn with the script as the
+    // disk now has it. The check ends by quitting with this window open (`begin`).
+    let once_more = tauri::async_runtime::block_on(opening::open(app, &check.folder, None, true));
+    report["opening_to_quit"] = json!(once_more);
+    let label = match (once_more.outcome, &once_more.label) {
+        ("opened", Some(label)) => label.clone(),
+        _ => return Err("the project was not opened once more".to_string()),
+    };
+    report["project_to_quit"] = drawn(app, &label)?;
     Ok(())
 }
 
@@ -153,6 +214,14 @@ fn placed(app: &AppHandle, label: &str) -> Option<Value> {
     let (area, frame) = crate::windows::lies(&window)?;
     let listed = |rect: zemp_desktop_core::place::Rect| [rect.x, rect.y, rect.width, rect.height];
     Some(json!({ "area": listed(area), "window": listed(frame) }))
+}
+
+/// Ask a project's window to type a line in the file it shows.
+fn type_in(app: &AppHandle, label: &str) -> Result<(), String> {
+    app.get_webview_window(label)
+        .ok_or("the project's window has gone")?
+        .eval(format!("window.dispatchEvent(new Event('{CHECK_TYPE}'))"))
+        .map_err(|why| why.to_string())
 }
 
 /// What a window said it drew, waited for.
