@@ -1,0 +1,27 @@
+# The bridge of the browser tests: a small program that opens one project as a window of the
+# app does and answers the page's commands on its files, by the core's own code. A page tested
+# in a browser has no app behind it; with this behind the tests, what they see of a folder is
+# what the app does with one. The tests alone start it: it is never part of the app.
+[package]
+name = "zemp-desktop-bridge"
+description = "The bridge of Zemp Desktop's browser tests: a project's folder, held by the core's own code."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "bridge"
+path = "src/main.rs"
+
+[dependencies]
+zemp-desktop-core = { path = "../core" }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.154"
+
+[dev-dependencies]
+tempfile = "=3.27.0"

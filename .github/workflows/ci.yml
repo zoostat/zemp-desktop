@@ -94,21 +94,8 @@ jobs:
       - name: Names check (no control, menu item or command ends in an ellipsis)
         run: npm run check:names
 
-      - name: Unit tests
-        run: npm run test:unit
-
-      - name: Build
-        run: npm run build
-
-      - name: Build check (one copy of each shared library; Lite's imports stay in Lite)
-        run: npm run check:bundle
-
-      # The two browsers go into the project's own node_modules, as on a developer's machine.
-      - name: Install the test browsers (WebKit and Chromium)
-        run: npm run browsers
-
-      - name: Browser tests, in WebKit and Chromium
-        run: npm run test:browser
+      - name: Kept check (what `zeff new` makes, as kept, is of the engine carried)
+        run: npm run check:kept
 
       # The app's core is Rust, built by the compiler rust-toolchain.toml pins: the engine's own,
       # which rustup installs when it is first asked for.
@@ -124,13 +111,34 @@ jobs:
             src-tauri/target
           key: core-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src-tauri/Cargo.lock', 'rust-toolchain.toml') }}
 
+      # The tests of the page work a real folder through the app's core: a small program of
+      # the tests' own holds the folder with the core's code, in the app's place.
+      - name: Build the bridge of the tests
+        run: npm run build:bridge
+
+      - name: Unit tests, Zemp Lite's operations on a real folder among them
+        run: npm run test:unit
+
+      - name: Build
+        run: npm run build
+
+      - name: Build check (one copy of each shared library; Lite's imports stay in Lite)
+        run: npm run check:bundle
+
+      # The two browsers go into the project's own node_modules, as on a developer's machine.
+      - name: Install the test browsers (WebKit and Chromium)
+        run: npm run browsers
+
+      - name: Browser tests, in WebKit and Chromium, on real folders through the bridge
+        run: npm run test:browser
+
       - name: The Rust of the core, formatted and linted with warnings denied
         run: npm run check:rust
 
       - name: The tests of the core
         run: npm run test:rust
 
-      - name: Core check (permissive licences; nothing that speaks to a network; the page asks only the listed commands)
+      - name: Core check (permissive licences; nothing that speaks to a network; the page asks only the listed commands; the bridge answers as the app does)
         run: npm run check:core
 
       # The app as it is opened: the window's program with the page inside it. The installer is
@@ -138,7 +146,7 @@ jobs:
       - name: Build the app
         run: npm run build:app
 
-      - name: The app's check of itself (it starts, opens a project, holds its lock and gives it up)
+      - name: The app's check of itself (it starts, opens a project as `zeff new` makes one, shows its files and its script, and gives its lock up)
         run: npm run check:app
 
       # Where a browser test failed, what the page held at that moment is kept (Playwright

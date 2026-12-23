@@ -3,9 +3,12 @@
 use std::path::PathBuf;
 
 use serde::Serialize;
+use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use zemp_desktop_core::desk::{self, START};
-use zemp_desktop_core::{project, words};
+use zemp_desktop_core::folder::{Entry, Folder, Kind};
+use zemp_desktop_core::words::Refusal;
+use zemp_desktop_core::{files, project, words};
 
 use crate::opening::{self, Opening};
 use crate::state::Shared;
@@ -154,4 +157,108 @@ pub async fn check_drawn(
     }
     shared.with(|held| held.drawn.insert(label, drawn));
     Ok(())
+}
+
+/// The folder of the project the asking window holds. A command on files names no folder: a
+/// window acts on its own project and on no other, and only while the app holds that
+/// project's lock.
+fn folder_of(window: &WebviewWindow, shared: &Shared) -> Result<Folder, Refusal> {
+    shared.with(|held| files::folder_of(&held.desk, window.label()))
+}
+
+/// Do the work of a command on files away from the thread that answers the windows: a disk
+/// may be slow, and a file is put on the disk before its writing is said to be done.
+async fn away<T, W>(work: W) -> Result<T, Refusal>
+where
+    T: Send + 'static,
+    W: FnOnce() -> Result<T, Refusal> + Send + 'static,
+{
+    match tauri::async_runtime::spawn_blocking(work).await {
+        Ok(done) => done,
+        Err(why) => Err(words::not_finished(&why.to_string())),
+    }
+}
+
+/// What the folder at `path` of this window's project holds.
+#[tauri::command]
+pub async fn files_list(
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    path: String,
+) -> Result<Vec<Entry>, Refusal> {
+    let folder = folder_of(&window, &shared)?;
+    away(move || files::list(&folder, &path)).await
+}
+
+/// What is at `path` of this window's project: a file, a folder, or nothing.
+#[tauri::command]
+pub async fn files_kind(
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    path: String,
+) -> Result<Option<Kind>, Refusal> {
+    let folder = folder_of(&window, &shared)?;
+    away(move || files::kind(&folder, &path)).await
+}
+
+/// The bytes of the file at `path` of this window's project, as they are and not as text; or
+/// nothing, where there is no file.
+#[tauri::command]
+pub async fn files_read(
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    path: String,
+) -> Result<Response, Refusal> {
+    let folder = folder_of(&window, &shared)?;
+    let bytes = away(move || files::read(&folder, &path)).await?;
+    Ok(match bytes {
+        Some(bytes) => Response::new(bytes),
+        None => Response::new("null".to_string()),
+    })
+}
+
+/// Write a file of this window's project, whole. The message is the file's bytes themselves;
+/// its path travels beside them (`files::PATH_HEADER`).
+#[tauri::command]
+pub async fn files_write(
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    request: Request<'_>,
+) -> Result<(), Refusal> {
+    let path = request
+        .headers()
+        .get(files::PATH_HEADER)
+        .and_then(|sent| sent.to_str().ok())
+        .and_then(files::path_of_hex)
+        .ok_or_else(|| words::ill_asked("its path"))?;
+    let bytes = match request.body() {
+        InvokeBody::Raw(bytes) => Some(bytes.clone()),
+        InvokeBody::Json(serde_json::Value::Array(numbers)) => files::bytes_of_numbers(numbers),
+        InvokeBody::Json(_) => None,
+    }
+    .ok_or_else(|| words::ill_asked("its bytes"))?;
+    let folder = folder_of(&window, &shared)?;
+    away(move || files::write(&folder, &path, &bytes)).await
+}
+
+/// Make a folder of this window's project, and the folders above it.
+#[tauri::command]
+pub async fn files_make(
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    path: String,
+) -> Result<(), Refusal> {
+    let folder = folder_of(&window, &shared)?;
+    away(move || files::make(&folder, &path)).await
+}
+
+/// Remove a file of this window's project, or a folder with all it holds.
+#[tauri::command]
+pub async fn files_remove(
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    path: String,
+) -> Result<(), Refusal> {
+    let folder = folder_of(&window, &shared)?;
+    away(move || files::remove(&folder, &path)).await
 }

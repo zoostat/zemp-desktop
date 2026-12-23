@@ -6,14 +6,19 @@ import { test } from "node:test";
 import {
   answeredIn,
   askedIn,
+  bridgeFaults,
   commandFaults,
   crateFaults,
   crates,
   definedIn,
+  fileCommands,
   grantOf,
+  headerIn,
+  headerReadIn,
   languageFaults,
   listedIn,
   minor,
+  namesIn,
   pageFaults,
   reachFaults,
   versionFaults,
@@ -80,6 +85,15 @@ test("a crate that speaks to a network is refused, whatever its licence", () => 
   }
   // As a tool of the build alone it is not in the app.
   assert.deepEqual(crateFaults(ARM, linked, [...linked, crate("reqwest", "MIT")]), []);
+});
+
+test("a tool of the tests linked into the app is refused", () => {
+  const bridge = crate("zemp-desktop-bridge", "Apache-2.0", "0.1.0-dev");
+  // Built beside the app, as a tool of the tests, it is as it should be.
+  assert.deepEqual(crateFaults(ARM, linked, [...linked, ...tools, bridge]), []);
+  assert.deepEqual(crateFaults(ARM, [...linked, bridge], [...linked, ...tools, bridge]), [
+    `zemp-desktop-bridge 0.1.0-dev is linked into the app for ${ARM}, and it is a tool of the tests`,
+  ]);
 });
 
 test("a listing in which nothing is linked says nothing, and is refused", () => {
@@ -329,6 +343,83 @@ test("the commands are read from each place they are written", () => {
       unreadable: 2,
     },
   );
+});
+
+const LISTED = ["this_window", "files_list", "files_read", "files_write"];
+const FILES = ["files_list", "files_read", "files_write"];
+const bridged = (over = {}) => ({
+  listed: LISTED,
+  bridge: FILES,
+  standIn: FILES,
+  headers: { core: "zemp-path", page: "zemp-path", standIn: "zemp-path" },
+  ...over,
+});
+
+test("a bridge and a stand-in that carry the commands on files, as the app does, pass", () => {
+  assert.deepEqual(fileCommands(LISTED), FILES);
+  assert.deepEqual(bridgeFaults(bridged()), []);
+  assert.deepEqual(bridgeFaults(bridged({ bridge: [...FILES].reverse() })), []);
+});
+
+test("a bridge or a stand-in that carries more or fewer commands is told so", () => {
+  assert.deepEqual(bridgeFaults(bridged({ bridge: FILES.slice(1) })), [
+    "the bridge of the tests answers not files_list, which the core answers",
+  ]);
+  assert.deepEqual(bridgeFaults(bridged({ bridge: [...FILES, "open_folder"] })), [
+    "the bridge of the tests answers open_folder, which is no command on files of commands.in",
+  ]);
+  assert.deepEqual(bridgeFaults(bridged({ standIn: [...FILES, "files_move"] })), [
+    "the stand-in of the browser tests carries to the bridge files_move, which is no command on files of commands.in",
+  ]);
+  assert.deepEqual(bridgeFaults(bridged({ standIn: FILES.slice(0, 2) })), [
+    "the stand-in of the browser tests carries to the bridge not files_write, which the core answers",
+  ]);
+  assert.deepEqual(bridgeFaults(bridged({ bridge: null })), [
+    "the commands the bridge of the tests answers could not be read",
+  ]);
+  assert.deepEqual(bridgeFaults(bridged({ listed: ["this_window"], bridge: [], standIn: [] })), [
+    "commands.in lists no command on files",
+  ]);
+});
+
+test("a file's path that travels under another name in the page or the stand-in is told so", () => {
+  const headers = (over) => ({
+    core: "zemp-path",
+    page: "zemp-path",
+    standIn: "zemp-path",
+    ...over,
+  });
+  assert.deepEqual(bridgeFaults(bridged({ headers: headers({ page: "x-path" }) })), [
+    "the path of a file to be written travels under zemp-path in the core and x-path in the page",
+  ]);
+  assert.deepEqual(bridgeFaults(bridged({ headers: headers({ standIn: null }) })), [
+    "the path of a file to be written travels under zemp-path in the core and nothing in the stand-in of the browser tests",
+  ]);
+  assert.deepEqual(bridgeFaults(bridged({ headers: headers({ core: null }) })), [
+    "the core does not name the header a file's path travels under",
+  ]);
+});
+
+test("the bridge's commands and the header are read from where they are written", () => {
+  assert.deepEqual(
+    namesIn(
+      '/// The commands.\nconst COMMANDS: [&str; 2] = [\n    "files_list",\n    "files_read",\n];\nconst OTHER: [&str; 1] = ["not_this"];\n',
+      "COMMANDS",
+    ),
+    ["files_list", "files_read"],
+  );
+  assert.deepEqual(
+    namesIn('    const FILES = [\n      "files_list",\n      "files_kind",\n    ];\n', "FILES"),
+    ["files_list", "files_kind"],
+  );
+  assert.equal(namesIn("no list here", "FILES"), null);
+  assert.equal(headerIn('pub const PATH_HEADER: &str = "zemp-path";'), "zemp-path");
+  assert.equal(headerIn('export const PATH_HEADER = "zemp-path";'), "zemp-path");
+  assert.equal(headerIn("no header here"), null);
+  // A use of the name is not its definition.
+  assert.equal(headerIn('.get(files::PATH_HEADER)\nlet other = "x";'), null);
+  assert.equal(headerReadIn('const sent = options?.headers?.["zemp-path"];'), "zemp-path");
+  assert.equal(headerReadIn("no header read"), null);
 });
 
 const door = (text) => ({ file: "src/core/core.ts", text });

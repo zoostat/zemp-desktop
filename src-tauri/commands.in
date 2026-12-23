@@ -8,4 +8,10 @@
     "open_folder",
     "open_project",
     "check_drawn",
+    "files_list",
+    "files_kind",
+    "files_read",
+    "files_write",
+    "files_make",
+    "files_remove",
 ]

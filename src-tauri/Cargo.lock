@@ -4236,6 +4236,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "zemp-desktop-bridge"
+version = "0.1.0-dev"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "zemp-desktop-core",
+]
+
+[[package]]
 name = "zemp-desktop-core"
 version = "0.1.0-dev"
 dependencies = [

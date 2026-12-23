@@ -7,6 +7,12 @@
     "allow-recent-projects",
     "allow-open-folder",
     "allow-open-project",
-    "allow-check-drawn"
+    "allow-check-drawn",
+    "allow-files-list",
+    "allow-files-kind",
+    "allow-files-read",
+    "allow-files-write",
+    "allow-files-make",
+    "allow-files-remove"
   ]
 }

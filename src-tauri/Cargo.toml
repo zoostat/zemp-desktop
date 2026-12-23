@@ -1,9 +1,11 @@
 # The app's core: the program that makes the windows, holds each project's lock, and answers
 # the page's commands. The page is Zemp Lite's interface under Desktop's own shell (`../src`);
-# the engine is a program of its own, from step 5a.
+# the engine is a program of its own, from step 5a. `core` is what the app decides, apart from
+# its windows; `bridge` is a program of the tests, which stands behind the page's tests in a
+# browser with that same code, and is never part of the app.
 
 [workspace]
-members = [".", "core"]
+members = [".", "core", "bridge"]
 resolver = "2"
 
 [workspace.package]

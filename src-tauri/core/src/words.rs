@@ -1,10 +1,12 @@
-//! What the app says when a folder is not opened, and the notes a window shows.
+//! What the app says when a folder is not opened or a file not read or written, and the
+//! notes a window shows.
 //!
 //! Each is said once, here, in plain words: what happened, and what the reader can do. Where
 //! the engine's command line says the same thing (a project held open elsewhere, its code
 //! Z0722), these are its words, set as sentences for a window.
 
-use crate::desk::Refused;
+use crate::desk::{NotHeld, Refused};
+use crate::folder::{self, Deed};
 use crate::lock::{self, Held, Holder};
 use crate::project::{self, NotAProject};
 
@@ -208,6 +210,160 @@ pub fn no_window(name: &str, why: &str) -> Said {
         body: format!("{name} was not opened: {why}."),
         offer: None,
     }
+}
+
+/// What is said in a window whose project's folder is no longer the one that was opened.
+pub const FOLDER_MOVED: &str = "The project's folder is no longer where it was when the project was opened: it may have been moved, renamed or deleted. Close this window, and open the project from where it lies now.";
+
+/// What is said to a window that asks for a project's files and holds no project.
+pub const NO_PROJECT_HERE: &str = "This window holds no project.";
+
+/// A refusal as a page is told it: its kind, by a short name, and the sentence for the reader.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Refusal {
+    pub code: &'static str,
+    pub said: String,
+}
+
+impl From<&folder::Refused> for Refusal {
+    fn from(refused: &folder::Refused) -> Refusal {
+        Refusal {
+            code: refused.code(),
+            said: file_refused(refused),
+        }
+    }
+}
+
+impl From<NotHeld> for Refusal {
+    fn from(not_held: NotHeld) -> Refusal {
+        match not_held {
+            NotHeld::NoProject => Refusal {
+                code: "no-project",
+                said: NO_PROJECT_HERE.to_string(),
+            },
+            NotHeld::Moved => Refusal::from(&folder::Refused::Gone),
+        }
+    }
+}
+
+/// What is said when a command on a project's files reaches the core without what it needs:
+/// a fault of the app, not of the reader, which a reader should never meet.
+pub fn ill_asked(missing: &str) -> Refusal {
+    Refusal {
+        code: "ill-asked",
+        said: format!(
+            "Zemp Desktop asked for a file to be written without {missing}, so nothing was written. This is a fault of the app, not of the project."
+        ),
+    }
+}
+
+/// What is said when the app could not finish an action on a project's files for a reason
+/// of its own.
+pub fn not_finished(why: &str) -> Refusal {
+    Refusal {
+        code: "system",
+        said: format!("Zemp Desktop could not finish this: {why}."),
+    }
+}
+
+/// What is said when an action on a file or a folder of a project is not carried out.
+pub fn file_refused(refused: &folder::Refused) -> String {
+    use folder::Refused as R;
+    match refused {
+        R::BadPath(path) if path.contains('\\') => format!(
+            "`{path}` has a backslash in a name. A project's files and folders are named without one, so that a project reads alike on every computer. Rename it in the Finder."
+        ),
+        R::BadPath(path) => format!("`{path}` is not a path inside the project's folder."),
+        R::Gone => FOLDER_MOVED.to_string(),
+        R::LinkOut { path, to } => format!(
+            "`{path}` is a link that leads out of the project's folder, to {}. A project reads and writes only its own folder, so the link is not followed. Copy what is needed into the project.",
+            to.display()
+        ),
+        R::LinkToNothing { path } => format!(
+            "`{path}` is a link that leads to nothing: what it pointed at has been moved or deleted."
+        ),
+        R::LinkBack { path } => format!(
+            "`{path}` is a link back to a folder it lies in, so it is not followed: following it would go round for ever."
+        ),
+        R::LinkAfterLink { path } => format!(
+            "`{path}` is a link to a folder, reached through another link. One such link is followed along a path, so that links cannot lead round for ever. The folder opens by its own path in the project."
+        ),
+        R::FileInTheWay { path } => {
+            format!("`{path}` is a file, so nothing can be put inside it.")
+        }
+        R::FolderInTheWay { path } => {
+            format!("`{path}` is a folder, so no file can be written in its place.")
+        }
+        R::ReadOnly { path } => format!(
+            "`{path}` is marked read only on this computer, so it was not changed. Get Info in the Finder shows who may write it."
+        ),
+        R::NotOrdinary { path } => {
+            format!("`{path}` is not an ordinary file, so it is not read or written here.")
+        }
+        R::TooLarge { path, size } => {
+            let limit = size_said(folder::LARGEST_READ);
+            // A file a little over the limit rounds to the limit itself.
+            let is = match size_said(*size) {
+                is if is == limit => format!("just over {limit}"),
+                is => is,
+            };
+            format!("`{path}` is {is}, more than a window is given of one file ({limit}).")
+        }
+        R::EnginesOwn { path } => format!(
+            "`{path}` lies in `.zeff`, the engine's own folder, which holds the project's lock, its records of runs and its caches. Nothing there is changed from a window."
+        ),
+        R::AppsOwn { path } => format!(
+            "`{path}` has a name that Zemp Desktop gives a file while it is being saved, and removes afterwards. Choose another name."
+        ),
+        R::Io { deed, path, why } => {
+            let done = match deed {
+                Deed::List => "listed",
+                Deed::Read => "read",
+                Deed::Write => "written",
+                Deed::Make => "made",
+                Deed::Remove => "removed",
+            };
+            format!("`{path}` could not be {done}: {why}.")
+        }
+    }
+}
+
+/// A size in bytes as the interface writes sizes, which is Zemp Lite's way (`size` of
+/// `lite/src/app/format.ts`): "28 B", "5.6 kB", "56 kB", "1.2 MB", in units of 1,000, and to
+/// one decimal under ten of a unit. It is Lite's own arithmetic, step for step, so that the
+/// core and the page write one size in one way; the table `tests/kept/sizes.json` holds the
+/// two to one another.
+pub fn size_said(bytes: u64) -> String {
+    const UNITS: [&str; 3] = ["kB", "MB", "GB"];
+    if bytes < 1000 {
+        return format!("{bytes} B");
+    }
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    loop {
+        value /= 1000.0;
+        if value < 999.5 || unit == UNITS.len() - 1 {
+            break;
+        }
+        unit += 1;
+    }
+    if value < 9.95 {
+        format!("{} {}", one_decimal(value), UNITS[unit])
+    } else {
+        format!("{} {}", value.round() as u64, UNITS[unit])
+    }
+}
+
+/// A number to one decimal as a page's script writes one: the tenth nearest to the number as
+/// it is held, and the larger where two are as near.
+fn one_decimal(value: f64) -> String {
+    // Two tenths are as near only at a quarter and at three quarters, which a number holds
+    // exactly; doubling and doubling again loses nothing.
+    if (value * 4.0).fract() == 0.0 && (value * 2.0).fract() != 0.0 {
+        let tenths = (value * 10.0).ceil() as u64;
+        return format!("{}.{}", tenths / 10, tenths % 10);
+    }
+    format!("{value:.1}")
 }
 
 /// What the Mac's About panel says under the app's name.
@@ -507,6 +663,171 @@ mod tests {
         assert_eq!(CLEAR_THE_LOCK, "Clear the lock");
         assert_eq!(REMOVE_FROM_THE_LIST, "Remove from the list");
         assert_eq!(CANCEL, "Cancel");
+    }
+
+    #[test]
+    fn an_action_on_a_file_that_is_refused_says_what_lies_there_and_what_to_do() {
+        use folder::Refused as R;
+        let path = || "data/raw".to_string();
+        let said = |refused: R| file_refused(&refused);
+        assert_eq!(
+            said(R::BadPath("../elsewhere".to_string())),
+            "`../elsewhere` is not a path inside the project's folder."
+        );
+        assert_eq!(
+            said(R::BadPath("data\\wages.csv".to_string())),
+            "`data\\wages.csv` has a backslash in a name. A project's files and folders are named without one, so that a project reads alike on every computer. Rename it in the Finder."
+        );
+        assert_eq!(
+            said(R::AppsOwn {
+                path: "scripts/.main.zeff.zemp-saving".to_string()
+            }),
+            "`scripts/.main.zeff.zemp-saving` has a name that Zemp Desktop gives a file while it is being saved, and removes afterwards. Choose another name."
+        );
+        assert_eq!(
+            said(R::LinkOut {
+                path: path(),
+                to: PathBuf::from("/Volumes/Lab/raw")
+            }),
+            "`data/raw` is a link that leads out of the project's folder, to /Volumes/Lab/raw. A project reads and writes only its own folder, so the link is not followed. Copy what is needed into the project."
+        );
+        assert_eq!(
+            said(R::LinkToNothing { path: path() }),
+            "`data/raw` is a link that leads to nothing: what it pointed at has been moved or deleted."
+        );
+        assert_eq!(
+            said(R::LinkBack { path: path() }),
+            "`data/raw` is a link back to a folder it lies in, so it is not followed: following it would go round for ever."
+        );
+        assert_eq!(
+            said(R::LinkAfterLink { path: path() }),
+            "`data/raw` is a link to a folder, reached through another link. One such link is followed along a path, so that links cannot lead round for ever. The folder opens by its own path in the project."
+        );
+        assert_eq!(
+            said(R::FileInTheWay { path: path() }),
+            "`data/raw` is a file, so nothing can be put inside it."
+        );
+        assert_eq!(
+            said(R::FolderInTheWay { path: path() }),
+            "`data/raw` is a folder, so no file can be written in its place."
+        );
+        assert_eq!(
+            said(R::ReadOnly { path: path() }),
+            "`data/raw` is marked read only on this computer, so it was not changed. Get Info in the Finder shows who may write it."
+        );
+        assert_eq!(
+            said(R::NotOrdinary { path: path() }),
+            "`data/raw` is not an ordinary file, so it is not read or written here."
+        );
+        assert_eq!(
+            said(R::TooLarge {
+                path: path(),
+                size: 2_140_000_000
+            }),
+            "`data/raw` is 2.1 GB, more than a window is given of one file (250 MB)."
+        );
+        // A file a byte over the limit is not said to be as large as the limit.
+        assert_eq!(
+            said(R::TooLarge {
+                path: "data/raw".into(),
+                size: folder::LARGEST_READ + 1
+            }),
+            "`data/raw` is just over 250 MB, more than a window is given of one file (250 MB)."
+        );
+        assert_eq!(
+            said(R::EnginesOwn {
+                path: ".zeff/open.lock".to_string()
+            }),
+            "`.zeff/open.lock` lies in `.zeff`, the engine's own folder, which holds the project's lock, its records of runs and its caches. Nothing there is changed from a window."
+        );
+        for (deed, done) in [
+            (Deed::List, "listed"),
+            (Deed::Read, "read"),
+            (Deed::Write, "written"),
+            (Deed::Make, "made"),
+            (Deed::Remove, "removed"),
+        ] {
+            assert_eq!(
+                said(R::Io {
+                    deed,
+                    path: path(),
+                    why: "Permission denied (os error 13)".to_string()
+                }),
+                format!("`data/raw` could not be {done}: Permission denied (os error 13).")
+            );
+        }
+        assert_eq!(said(R::Gone), FOLDER_MOVED);
+        // Each is a whole sentence, and none trails off.
+        for text in [FOLDER_MOVED, NO_PROJECT_HERE] {
+            assert!(text.ends_with('.') && !text.ends_with("..."), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_refusal_is_told_to_the_page_with_its_kind_and_its_sentence() {
+        let refused = folder::Refused::ReadOnly {
+            path: "data/raw.csv".to_string(),
+        };
+        let told = Refusal::from(&refused);
+        assert_eq!(told.code, "read-only");
+        assert_eq!(told.said, file_refused(&refused));
+        assert_eq!(
+            serde_json::to_string(&Refusal::from(NotHeld::NoProject)).unwrap(),
+            r#"{"code":"no-project","said":"This window holds no project."}"#
+        );
+        let moved = Refusal::from(NotHeld::Moved);
+        assert_eq!((moved.code, moved.said.as_str()), ("gone", FOLDER_MOVED));
+        assert_eq!(
+            ill_asked("its path"),
+            Refusal {
+                code: "ill-asked",
+                said: "Zemp Desktop asked for a file to be written without its path, so nothing was written. This is a fault of the app, not of the project.".to_string()
+            }
+        );
+        assert_eq!(
+            not_finished("the work was stopped"),
+            Refusal {
+                code: "system",
+                said: "Zemp Desktop could not finish this: the work was stopped.".to_string()
+            }
+        );
+    }
+
+    #[test]
+    fn a_size_is_written_as_zemp_lite_writes_it() {
+        // The table was made by Lite's own `size`, and a test of the page holds Lite to it
+        // (`src/core/sizes.test.ts`): so the core writes every size here as Lite does.
+        let table: Vec<(u64, String)> =
+            serde_json::from_str(include_str!("../../../tests/kept/sizes.json")).unwrap();
+        assert!(table.len() >= 40);
+        for (bytes, said) in &table {
+            assert_eq!(&size_said(*bytes), said, "{bytes} bytes");
+        }
+        // Among them: each unit, a number that rounds up into the next unit, and the tenths
+        // that lie half-way, which Lite writes as the number is held.
+        let said = |bytes: u64| size_said(bytes);
+        assert_eq!(said(999), "999 B");
+        assert_eq!(said(1_000), "1.0 kB");
+        assert_eq!(said(1_150), "1.1 kB");
+        assert_eq!(said(1_250), "1.3 kB");
+        assert_eq!(said(999_500), "1.0 MB");
+        assert_eq!(said(2_140_000_000), "2.1 GB");
+        assert_eq!(said(folder::LARGEST_READ), "250 MB");
+        // Past what the table reaches, the largest unit stays.
+        assert_eq!(said(u64::MAX), "18446744074 GB");
+    }
+
+    #[test]
+    fn a_number_is_written_to_one_decimal_as_a_page_writes_it() {
+        // Where two tenths are as near, the larger; elsewhere the nearer to the number as held.
+        assert_eq!(one_decimal(1.25), "1.3");
+        assert_eq!(one_decimal(1.75), "1.8");
+        assert_eq!(one_decimal(2.25), "2.3");
+        assert_eq!(one_decimal(1.5), "1.5");
+        assert_eq!(one_decimal(1.0), "1.0");
+        assert_eq!(one_decimal(1.15), "1.1");
+        assert_eq!(one_decimal(1.35), "1.4");
+        assert_eq!(one_decimal(9.94), "9.9");
     }
 
     #[test]

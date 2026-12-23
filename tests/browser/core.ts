@@ -1,14 +1,18 @@
-// A stand-in for the app's core, for the tests of the page in a browser (release 0.1, step 3).
-// The page asks the core through Tauri's one way in, and a test puts this in its place: it
-// answers as it was scripted, notes everything asked, and refuses any command that is not one
-// of the core's five, so that a page reaching for anything else fails its test. From step 4 a
-// small program holds a real folder behind it; at this step what the core does with a folder
-// is tested in the core itself (`src-tauri/core`) and in the built app (`npm run check:app`).
+// A stand-in for the app's core, for the tests of the page in a browser (release 0.1, steps 3
+// and 4a). The page asks the core through Tauri's one way in, and a test puts this in its
+// place: it answers as it was scripted, notes everything asked, and refuses any command that
+// is not one of the core's, so that a page reaching for anything else fails its test.
+//
+// What the page asks of a project's files is not scripted. It is carried to the bridge of the
+// tests (`../bridge.ts`), behind which the app's core holds a real folder: so what a test
+// sees of a folder is what the app does with one. A file crosses here as Tauri carries it in
+// the app: its bytes as they are, and the path of a file to be written beside them.
 import type { Page } from "@playwright/test";
 import { TOKENS, type Token } from "../../lite/src/theme/tokens";
 import lite from "../../lite/package.json" with { type: "json" };
 import manifest from "../../package.json" with { type: "json" };
 import type { Opening, Recent, StartWindow, ThisWindow } from "../../src/core/core";
+import type { Answer, Bridge } from "../bridge";
 
 /** The start window as the core describes it when no project is open. */
 export const START: StartWindow = { kind: "start", open: "No project open", checking: false };
@@ -28,6 +32,11 @@ export interface Script {
   openings?: Record<string, Opening>;
   /** Commands that fail, as the core fails one: with words. */
   fails?: string[];
+  /**
+   * How late the answer to a command on a file is, in milliseconds, by the command and the
+   * path, as `files_read notes.txt`; at once, where nothing is given.
+   */
+  slow?: Record<string, number>;
 }
 
 export interface Asked {
@@ -39,20 +48,88 @@ interface Held extends Script {
   asked: Asked[];
   /** How many times `this_window` has been answered. */
   answered: number;
+  /** The commands on files that have been answered, each with its path, in the order answered. */
+  filesAnswered: string[];
 }
 
 declare global {
   interface Window {
     __core: Held;
+    /** The bridge of the tests, where a test has put a real folder behind the stand-in. */
+    __bridge?: (command: string, path: string, hex?: string) => Promise<Answer>;
   }
 }
 
-/** Put the stand-in in the core's place, before the page starts. */
-export async function standIn(page: Page, script: Script): Promise<void> {
+/**
+ * Put the stand-in in the core's place, before the page starts. `behind` is the bridge that
+ * holds the project's folder, for a window of a project; without it the stand-in has no
+ * folder, and a page that asks for a file fails its test.
+ */
+export async function standIn(page: Page, script: Script, behind?: Bridge): Promise<void> {
+  if (behind !== undefined) {
+    await page.exposeFunction("__bridge", (command: string, path: string, hex?: string) =>
+      behind.ask(command, path, hex),
+    );
+  }
   await page.addInitScript((given) => {
-    const held: Held = { ...given, asked: [], answered: 0 };
+    const held: Held = { ...given, asked: [], answered: 0, filesAnswered: [] };
     window.__core = held;
-    const invoke = (command: string, args: Record<string, unknown> = {}): Promise<unknown> => {
+    const hexOf = (bytes: Uint8Array): string =>
+      [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    const bytesOf = (hex: string): Uint8Array =>
+      Uint8Array.from(hex.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
+    /** A command on the project's files, carried to the bridge and back as Tauri carries it. */
+    const files = async (
+      command: string,
+      args: unknown,
+      options?: { headers?: Record<string, string> },
+    ): Promise<unknown> => {
+      let path: string;
+      let hex: string | undefined;
+      if (command === "files_write") {
+        // The message is the file's bytes themselves; its path travels beside them, as the
+        // hexadecimal digits of its bytes.
+        if (!(args instanceof Uint8Array)) throw "files_write was not given a file's bytes";
+        const sent = options?.headers?.["zemp-path"];
+        if (typeof sent !== "string" || !/^([0-9a-f]{2})*$/.test(sent)) {
+          throw "files_write was not given its path as hexadecimal digits";
+        }
+        path = new TextDecoder("utf-8", { fatal: true }).decode(bytesOf(sent));
+        hex = hexOf(args);
+      } else {
+        path = String((args as Record<string, unknown>)["path"]);
+      }
+      held.asked.push({ command, args: { path } });
+      if (held.fails?.includes(command)) throw `the core could not answer ${command}`;
+      if (window.__bridge === undefined) {
+        throw `this test put no folder behind the core, and the page asked ${command}`;
+      }
+      const answer = await window.__bridge(command, path, hex);
+      const late = held.slow?.[`${command} ${path}`] ?? 0;
+      if (late > 0) await new Promise((wait) => setTimeout(wait, late));
+      held.filesAnswered.push(`${command} ${path}`);
+      if ("refused" in answer) throw answer.refused;
+      if ("error" in answer) throw answer.error;
+      // A file is given as its bytes, as they are.
+      if (command === "files_read") {
+        return answer.ok === null ? null : bytesOf(answer.ok as string).buffer;
+      }
+      return answer.ok;
+    };
+    const FILES = [
+      "files_list",
+      "files_kind",
+      "files_read",
+      "files_write",
+      "files_make",
+      "files_remove",
+    ];
+    const invoke = (
+      command: string,
+      args: Record<string, unknown> = {},
+      options?: { headers?: Record<string, string> },
+    ): Promise<unknown> => {
+      if (FILES.includes(command)) return files(command, args, options);
       held.asked.push({ command, args });
       if (held.fails?.includes(command)) {
         return Promise.reject(`the core could not answer ${command}`);
@@ -102,6 +179,10 @@ export const asked = (page: Page): Promise<Asked[]> => page.evaluate(() => windo
 /** How many times the page has been answered what its window is. */
 export const answered = (page: Page): Promise<number> =>
   page.evaluate(() => window.__core.answered);
+
+/** The commands on files the page has been answered, each with its path, in the order answered. */
+export const filesAnswered = (page: Page): Promise<string[]> =>
+  page.evaluate(() => window.__core.filesAnswered);
 
 /** The commands the page has asked for, in order. */
 export const commands = async (page: Page): Promise<string[]> =>

@@ -42,6 +42,25 @@ Built at step 3.
   the right of the window it is opened from, never exactly over one, so that each title stays in view;
   it is cut to the free area before it would run off the screen.
 
+### A project's files, to be read
+
+Built at step 4a. It stands until the shell of step 7 puts the four places in the window.
+
+- **The files are at the left,** folders first and then files, each by name. A folder is opened and
+  closed by pressing it, and is read from the disk when it is opened. The engine's own folder
+  (`.zeff`), the app's (`.zemp`), Git's (`.git`) and the Finder's `.DS_Store` are left out.
+- **The file that is chosen is shown at the right,** in Zemp Lite's editor, under a bar that names it
+  and says, in Lite's own words, that it is read only at this part. A script is in Zeff's colours, the
+  project file and a YAML file in theirs, and any other text is plain. The window opens on
+  `scripts/main.zeff`, or on `zeff.toml` where the project has no such script.
+- **Where a file cannot be shown, a sentence stands in its place:** it is not text; it is larger than
+  the 1.0 MB that is shown here; it is a link that leads out of the project's folder, which is not
+  followed; another program has taken it away.
+- **The heading of the list and the bar of the file stay** while what is under them is moved.
+- **Coming back to the window asks the disk again:** for the list, for the folders that are open, and
+  for the file that is shown. If the project's folder itself is no longer where it was, the window
+  says so.
+
 ## The top of the window
 
 Four places, in this order: **Data**, **Output**, **Code**, **Paper**. A place's name shows a count in

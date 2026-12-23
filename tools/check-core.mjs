@@ -18,7 +18,12 @@
 //      two halves of Tauri (the crate, and the library of the page);
 //   7. the compiler is not the engine's: the one Zemp Lite's host pins;
 //   8. the app does not name its language as British English, in which its own words are
-//      written: the items the Mac itself adds to the menus then come in another spelling.
+//      written: the items the Mac itself adds to the menus then come in another spelling;
+//   9. the bridge of the tests, or the stand-in before it, carries anything but the commands
+//      on a project's files that the core answers, or carries a file otherwise than the app
+//      does: the tests of the page in a browser are worth what they say only where the two
+//      stand exactly where the app's core stands (from step 4a). The bridge is a tool of the
+//      tests, and is in no app.
 //
 // Usage: node tools/check-core.mjs [root]      (the root is this repository by default)
 import { spawnSync } from "node:child_process";
@@ -67,6 +72,9 @@ export const NETWORK = [
   "webpki-roots",
 ];
 
+/** The packages of the workspace that are tools of the tests, and are linked into no app. */
+export const TESTS_ONLY = ["zemp-desktop-bridge"];
+
 /** The windows of the app, as a capability names them. */
 export const WINDOWS = ["start", "project-*"];
 
@@ -102,6 +110,11 @@ export function crateFaults(target, linked, built) {
     }
     if (NETWORK.includes(crate.name)) {
       said.push(`${key(crate)} is linked into the app for ${target}, and it speaks to a network`);
+    }
+    if (TESTS_ONLY.includes(crate.name)) {
+      said.push(
+        `${key(crate)} is linked into the app for ${target}, and it is a tool of the tests`,
+      );
     }
   }
   for (const crate of built) {
@@ -175,6 +188,65 @@ export function commandFaults({ listed, capabilities, answered, defined, asked }
   for (const grant of sorted(granted)) {
     if (!grants.includes(grant)) {
       said.push(`a capability grants ${grant}, which is no command of commands.in`);
+    }
+  }
+  return said;
+}
+
+/** The commands on a project's files: those of the list that begin `files_`. */
+export const fileCommands = (listed) => listed.filter((name) => name.startsWith("files_"));
+
+/** The names a list of a source holds, where it is written `const LIST … = ["a", "b"]`. */
+export function namesIn(text, list) {
+  const held = new RegExp(`\\bconst ${list}\\b[^=]*=\\s*\\[([^\\]]*)\\]`).exec(text)?.[1];
+  return held === undefined ? null : [...held.matchAll(/"(\w+)"/g)].map((found) => found[1]);
+}
+
+/** The name under which the path of a file to be written travels, as a source names it. */
+export const headerIn = (text) =>
+  /\bconst PATH_HEADER\b[^=;\n]*=\s*"([^"]+)"/.exec(text)?.[1] ?? null;
+
+/** The name under which the stand-in of the browser tests looks for that path. */
+export const headerReadIn = (text) => /\bheaders\?\.\["([^"]+)"\]/.exec(text)?.[1] ?? null;
+
+/**
+ * What is wrong with the bridge of the tests and the stand-in before it. `listed` is the
+ * commands of `commands.in`; `bridge` is the commands the bridge answers, and `standIn` the
+ * commands the stand-in of the browser tests carries to it (`null` where the list could not
+ * be read); `headers` is the name under which the path of a file to be written travels, as
+ * the core, the page and the stand-in each have it.
+ */
+export function bridgeFaults({ listed, bridge, standIn, headers }) {
+  const said = [];
+  const wanted = fileCommands(listed).sort();
+  if (wanted.length === 0) said.push("commands.in lists no command on files");
+  const differs = (who, names) => {
+    if (names === null) {
+      said.push(`the commands ${who} could not be read`);
+      return;
+    }
+    const got = [...new Set(names)].sort();
+    const missing = wanted.filter((name) => !got.includes(name));
+    const extra = got.filter((name) => !wanted.includes(name));
+    if (missing.length > 0) said.push(`${who} not ${missing.join(", ")}, which the core answers`);
+    if (extra.length > 0) {
+      said.push(`${who} ${extra.join(", ")}, which is no command on files of commands.in`);
+    }
+  };
+  differs("the bridge of the tests answers", bridge);
+  differs("the stand-in of the browser tests carries to the bridge", standIn);
+  if (headers.core === null) {
+    said.push("the core does not name the header a file's path travels under");
+  } else {
+    for (const [who, name] of [
+      ["the page", headers.page],
+      ["the stand-in of the browser tests", headers.standIn],
+    ]) {
+      if (name !== headers.core) {
+        said.push(
+          `the path of a file to be written travels under ${headers.core} in the core and ${name ?? "nothing"} in ${who}`,
+        );
+      }
     }
   }
   return said;
@@ -392,7 +464,11 @@ function sourcesIn(root, folder) {
   return found.sort((a, b) => a.file.localeCompare(b.file));
 }
 
-function tree(root, target, edges) {
+/**
+ * The crates of the workspace for one kind of Mac. `whole` takes every package of the
+ * workspace; without it the tools of the tests are left out, which are in no app.
+ */
+function tree(root, target, edges, whole) {
   const ran = spawnSync(
     "cargo",
     [
@@ -400,6 +476,7 @@ function tree(root, target, edges) {
       "--manifest-path",
       path.join(root, "src-tauri/Cargo.toml"),
       "--workspace",
+      ...(whole ? [] : TESTS_ONLY.flatMap((name) => ["--exclude", name])),
       "--locked",
       "--target",
       target,
@@ -429,9 +506,10 @@ function main() {
   const counts = [];
   for (const target of TARGETS) {
     // What is linked: the crates the app depends on to run, the macros and the tools of the
-    // build left out. What is built: all of them, with the tests' own.
-    const linked = tree(root, target, "normal,no-proc-macro");
-    const built = tree(root, target, "normal,build,dev");
+    // build left out, and the tools of the tests. What is built: all of them, with the
+    // tests' own.
+    const linked = tree(root, target, "normal,no-proc-macro", false);
+    const built = tree(root, target, "normal,build,dev", true);
     said.push(...crateFaults(target, linked, built));
     counts.push({
       linked: linked.length,
@@ -460,6 +538,19 @@ function main() {
     }),
   );
   said.push(...pageFaults(sourcesIn(root, "src")));
+  const standIn = text("tests/browser/core.ts");
+  said.push(
+    ...bridgeFaults({
+      listed,
+      bridge: namesIn(text("src-tauri/bridge/src/main.rs"), "COMMANDS"),
+      standIn: namesIn(standIn, "FILES"),
+      headers: {
+        core: headerIn(text("src-tauri/core/src/files.rs")),
+        page: headerIn(text("src/core/core.ts")),
+        standIn: headerReadIn(standIn),
+      },
+    }),
+  );
   said.push(...reachFaults(json("src-tauri/tauri.conf.json")));
 
   const plist = path.join(root, "src-tauri/Info.plist");
@@ -489,7 +580,7 @@ function main() {
       ? `${arm.linked} crates linked on each kind of Mac`
       : `${arm.linked} crates linked on a Mac with Apple's chip and ${intel.linked} on one with Intel's`;
   console.log(
-    `the check of the core: ${linked}, each under a permissive licence, and none that speaks to a network; ${arm.tools} more are tools of the build, ${arm.toolOnly} of them under the ${TOOL_ONLY} and not linked; the page may ask the core for ${listed.length} commands (${listed.join(", ")}) and nothing else; it loads nothing but the app itself; the versions agree, the compiler is the engine's, and the app's language is named as British English`,
+    `the check of the core: ${linked}, each under a permissive licence, and none that speaks to a network; ${arm.tools} more are tools of the build, ${arm.toolOnly} of them under the ${TOOL_ONLY} and not linked; the page may ask the core for ${listed.length} commands (${listed.join(", ")}) and nothing else; the bridge of the tests answers the ${fileCommands(listed).length} of them that act on a project's files, as the app does, and is in no app; the page loads nothing but the app itself; the versions agree, the compiler is the engine's, and the app's language is named as British English`,
   );
 }
 

@@ -2,13 +2,15 @@
 //!
 //! The app's core makes the windows, keeps each open project's lock and answers the page. What
 //! it decides in doing so is here, as plain Rust with no window in it: whether a folder is a
-//! project, who holds it, which window has it, which projects were opened last, what is said
-//! when a folder is refused, what the Mac's menu bar holds, where a window goes on the screen,
-//! and what a window may load. The
-//! app (`../src`) does what this says and adds nothing to it.
+//! project, who holds it, which window has it, what a window may do with its project's files,
+//! which projects were opened last, what is said when something is refused, what the Mac's
+//! menu bar holds, where a window goes on the screen, and what a window may load. The app
+//! (`../src`) does what this says and adds nothing to it.
 
 pub mod check;
 pub mod desk;
+pub mod files;
+pub mod folder;
 pub mod lock;
 pub mod menu;
 pub mod place;

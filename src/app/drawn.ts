@@ -25,8 +25,15 @@ export interface Drawn {
   buttons: string[];
   columns: string[];
   rows: string[][];
+  /**
+   * The files a project's window lists, each by its path, as far as its folders are open; the
+   * folders that are open; and the file shown. `null` where the window lists none.
+   */
+  files: { listed: string[]; open: string[]; chosen: string | null } | null;
   /** The lines the editor shows. */
   code: string[];
+  /** The first words the editor colours: each with its colour, and whether it slants. */
+  marks: { text: string; colour: string; slanted: boolean }[];
   /** What the editor is drawn with: its letters, and whether its own styles took hold. */
   editor: { family: string; laidOut: boolean } | null;
   notes: string[];
@@ -42,6 +49,10 @@ export interface Drawn {
 
 const words = (element: Element): string => (element.textContent ?? "").replace(/\s+/g, " ").trim();
 const all = (selector: string): Element[] => [...document.querySelectorAll(selector)];
+const path = (row: Element): string => row.getAttribute("data-path") ?? "";
+
+/** How many of the editor's coloured words are told: enough to know a script is coloured. */
+const MARKS = 60;
 
 /**
  * What this window shows now, once it has drawn and its letters have loaded. A window that
@@ -62,10 +73,30 @@ export async function drawn(): Promise<Drawn> {
     title: document.title,
     words: document.body.innerText.replace(/\s+/g, " ").trim(),
     heading: all("h1").map(words)[0] ?? null,
-    buttons: all("button").map(words),
+    // The rows of a project's files are told apart, under `files`.
+    buttons: all("button:not([data-path])").map(words),
     columns: all("thead th").map(words),
     rows: all("tbody tr").map((row) => [...row.children].map(words)),
+    files:
+      document.querySelector("nav[aria-label='Files']") === null
+        ? null
+        : {
+            listed: all("nav[aria-label='Files'] [data-path]").map(path),
+            open: all("nav[aria-label='Files'] [aria-expanded='true']").map(path),
+            chosen: all("nav[aria-label='Files'] [aria-current='true']").map(path)[0] ?? null,
+          },
     code: all(".cm-line").map((line) => line.textContent ?? ""),
+    marks: all(".cm-line span")
+      .filter((mark) => mark.childElementCount === 0 && (mark.textContent ?? "") !== "")
+      .slice(0, MARKS)
+      .map((mark) => {
+        const style = getComputedStyle(mark);
+        return {
+          text: mark.textContent ?? "",
+          colour: style.color,
+          slanted: style.fontStyle === "italic",
+        };
+      }),
     editor:
       content === null || scroller === null
         ? null

@@ -30,8 +30,8 @@ pub fn made_at(label: &str) -> Option<u32> {
 struct Open {
     root: PathBuf,
     name: String,
-    /// Held for as long as the entry lives; never read, only kept.
-    _lock: Lock,
+    /// Held for as long as the entry lives.
+    lock: Lock,
 }
 
 /// The projects open in this app, by the labels of their windows.
@@ -55,6 +55,15 @@ pub enum Arrival {
         /// cleared: the window says so.
         cleared: Option<Holder>,
     },
+}
+
+/// Why a window is given no folder to act on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotHeld {
+    /// The window holds no project: it is the start window, or its project has been closed.
+    NoProject,
+    /// The folder at the project's path is no longer the one that was opened.
+    Moved,
 }
 
 /// Why a folder was not opened.
@@ -95,7 +104,7 @@ impl Desk {
             Open {
                 root: project.root.clone(),
                 name: name.clone(),
-                _lock: lock,
+                lock,
             },
         );
         Ok(Arrival::New {
@@ -128,6 +137,18 @@ impl Desk {
     /// Where the project of the window under `label` lies.
     pub fn root_of(&self, label: &str) -> Option<&Path> {
         self.open.get(label).map(|open| open.root.as_path())
+    }
+
+    /// The folder of the project of the window under `label`, for an action on its files. It
+    /// is given only while the folder at the project's path is the one whose lock this app
+    /// holds: a window acts on no folder that it does not hold.
+    pub fn held_root(&self, label: &str) -> Result<&Path, NotHeld> {
+        let open = self.open.get(label).ok_or(NotHeld::NoProject)?;
+        if open.lock.is_of(&open.root) {
+            Ok(&open.root)
+        } else {
+            Err(NotHeld::Moved)
+        }
     }
 
     /// What the project of the window under `label` is called.
@@ -246,6 +267,30 @@ mod tests {
             panic!("a project that was closed opens again");
         };
         assert_eq!(label, "project-2");
+    }
+
+    #[test]
+    fn a_window_is_given_its_folder_to_act_on_only_while_it_holds_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let wages = project_in(dir.path(), "wages", "Wages panel");
+        let root = std::fs::canonicalize(&wages).unwrap();
+        let mut desk = Desk::default();
+        desk.arrive(&wages, &app()).expect("opened");
+        assert_eq!(desk.held_root("project-1"), Ok(root.as_path()));
+        assert_eq!(desk.held_root(START), Err(NotHeld::NoProject));
+        assert_eq!(desk.held_root("project-2"), Err(NotHeld::NoProject));
+        // The folder is moved away while its window is open, and another project put where
+        // it was: the window does not act on the newcomer.
+        std::fs::rename(&wages, dir.path().join("wages-old")).unwrap();
+        assert_eq!(desk.held_root("project-1"), Err(NotHeld::Moved));
+        project_in(dir.path(), "wages", "Another project");
+        assert_eq!(desk.held_root("project-1"), Err(NotHeld::Moved));
+        // Moved back, it is the folder that was opened again.
+        std::fs::remove_dir_all(&wages).unwrap();
+        std::fs::rename(dir.path().join("wages-old"), &wages).unwrap();
+        assert_eq!(desk.held_root("project-1"), Ok(root.as_path()));
+        desk.leave("project-1");
+        assert_eq!(desk.held_root("project-1"), Err(NotHeld::NoProject));
     }
 
     #[test]

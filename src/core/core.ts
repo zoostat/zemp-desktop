@@ -1,7 +1,8 @@
-// What the page asks of the app's core, and all of it: the five commands of
+// What the page asks of the app's core, and all of it: the commands of
 // `src-tauri/commands.in`, each with the shape of its answer. The page reaches the core through
 // nothing else, and the core reaches the page only to say "ask again" (`TOLD`).
 import { invoke } from "@tauri-apps/api/core";
+import type { Entry } from "$lite/project/folder";
 
 /** The start window, as the core says what this window is. */
 export interface StartWindow {
@@ -51,6 +52,79 @@ export interface Opening {
   said: { title: string; body: string } | null;
 }
 
+/** What the core says when it does not do what a window asked with its project's files. */
+export interface Refusal {
+  /** The kind of refusal, by a short name: `link-out`, `read-only`, `gone` and the rest. */
+  code: string;
+  /** The sentence for the reader: what lies there, and what to do. */
+  said: string;
+}
+
+/** Whether what a command failed with is a refusal of the core's, with its sentence. */
+export function isRefusal(thrown: unknown): thrown is Refusal {
+  if (typeof thrown !== "object" || thrown === null) return false;
+  const given = thrown as Partial<Refusal>;
+  return typeof given.code === "string" && typeof given.said === "string";
+}
+
+type Kind = Entry["kind"];
+
+/**
+ * The six actions on the files of the project this window holds: Zemp Lite's own six
+ * (`lite/src/project/folder.ts`), answered by the core over the project's folder on the disk.
+ * A path is written from the project's folder, with `/` between its parts. The core holds
+ * every action inside that folder, and a window is given no other: a command names no folder.
+ * What the core does not do fails with a `Refusal`.
+ */
+export interface Files {
+  /** What the folder at `path` holds, by name; nothing where there is none. */
+  list(path: string): Promise<Entry[]>;
+  /** What is at `path`: a file, a folder, or nothing. */
+  kind(path: string): Promise<Kind | null>;
+  /** The bytes of a file, or `null` where there is none. */
+  read(path: string): Promise<Uint8Array | null>;
+  /** Write a file whole, making the folders above it. */
+  write(path: string, bytes: Uint8Array): Promise<void>;
+  /** Make a folder, and the folders above it. */
+  make(path: string): Promise<void>;
+  /** Remove a file, or a folder with all it holds. */
+  remove(path: string): Promise<void>;
+}
+
+/**
+ * Where a written file's path travels: beside the file's bytes, which are the message itself
+ * and are not turned into text on the way. A header holds plain letters and digits alone, so
+ * the path goes as the hexadecimal digits of its bytes.
+ */
+export const PATH_HEADER = "zemp-path";
+
+const hex = (text: string): string =>
+  [...new TextEncoder().encode(text)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+
+/** A file's bytes as the core gives them: as they are, or as a list of numbers. */
+function bytesOf(given: unknown): Uint8Array | null {
+  if (given === null || given === undefined) return null;
+  if (given instanceof Uint8Array) return given;
+  if (given instanceof ArrayBuffer) return new Uint8Array(given);
+  if (Array.isArray(given)) return Uint8Array.from(given as number[]);
+  throw new Error("the core gave a file in a form the page does not know");
+}
+
+const files: Files = {
+  list: (path) => invoke<Entry[]>("files_list", { path }),
+  kind: (path) => invoke<Kind | null>("files_kind", { path }),
+  read: async (path) => bytesOf(await invoke<unknown>("files_read", { path })),
+  write: async (path, bytes) => {
+    await invoke<null>("files_write", bytes, { headers: { [PATH_HEADER]: hex(path) } });
+  },
+  make: async (path) => {
+    await invoke<null>("files_make", { path });
+  },
+  remove: async (path) => {
+    await invoke<null>("files_remove", { path });
+  },
+};
+
 /**
  * The event by which the core tells a window's page that there is something new to ask for
  * (`src-tauri/src/windows.rs`). It carries nothing: the page asks what this window is, again.
@@ -68,4 +142,6 @@ export const core = {
   openProject: (folder: string): Promise<Opening> => invoke<Opening>("open_project", { folder }),
   /** In a check of the app by itself: what this window drew. */
   checkDrawn: (drawn: unknown): Promise<void> => invoke<undefined>("check_drawn", { drawn }),
+  /** The files of the project this window holds. */
+  files,
 };

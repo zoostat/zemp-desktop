@@ -7,17 +7,35 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
+  ACTIONS,
   MENUS,
+  OPEN,
+  SHOWN,
   colour,
   faults,
   filesIn,
   fromHome,
+  listedOf,
   lockText,
+  marksOf,
   placedFaults,
   refusalFaults,
   shown,
-  zeffToml,
 } from "./check-app.mjs";
+
+// The project of the check: what `zeff new wages-panel` makes, in a folder since renamed.
+const MAIN =
+  '// scripts/main.zeff — the script `zeff run` starts from.\n// Put your data in data/ and read it with import("data/yourfile.csv").\n';
+const KEPT = {
+  folders: ["data", "scripts"],
+  files: {
+    ".gitignore": "# Rebuilt on every run, so not shared.\n",
+    "scripts/main.zeff": MAIN,
+    "zeff.toml": '[project]\nname = "wages-panel"\nzeff = "0.10.0"\nedition = "preview"\n',
+  },
+};
+const READ_ONLY = "Read only: this file is shown to be read, and is not changed here.";
+const LISTED = ["data", "scripts", "scripts/main.zeff", ".gitignore", "zeff.toml"];
 
 const facts = {
   version: "0.1.0-dev",
@@ -27,11 +45,14 @@ const facts = {
   colours: {
     window: { light: "#ffffff", dark: "#17181c" },
     ink: { light: "#0c0d11", dark: "#f1f2f5" },
+    "code-comment": { light: "#646978", dark: "#9095a3" },
   },
-  folder: "/Users/reader/Documents/Zeff/wages-panel",
-  shown: "~/Documents/Zeff/wages-panel",
-  name: "Wages panel",
-  manifest: zeffToml("Wages panel", "0.10.0"),
+  folder: "/Users/reader/Documents/Zeff/wages",
+  shown: "~/Documents/Zeff/wages",
+  name: "wages-panel",
+  files: { listed: LISTED, open: ["scripts"], chosen: "scripts/main.zeff" },
+  text: MAIN,
+  readOnly: READ_ONLY,
   listed: false,
   noted: [],
 };
@@ -55,31 +76,48 @@ const page = {
 const startWindow = (listed, open = "No project open") => ({
   ...page,
   heading: "Your projects",
-  buttons: listed ? ["Open folder", "Wages panel"] : ["Open folder"],
+  buttons: listed ? ["Open folder", "wages-panel"] : ["Open folder"],
   columns: listed ? ["Project", "Folder", "Engine", "Opened"] : [],
-  rows: listed
-    ? [["Wages panel", "~/Documents/Zeff/wages-panel", "Zeff 0.10.0", "today, 9:05"]]
-    : [],
+  rows: listed ? [["wages-panel", "~/Documents/Zeff/wages", "Zeff 0.10.0", "today, 9:05"]] : [],
   code: [],
   editor: null,
   notes: [],
   status: [open, ...RUNNING],
   words: listed
-    ? "Start Open folder Your projects Wages panel"
+    ? "Start Open folder Your projects wages-panel"
     : "Start Open folder Your projects No project has been opened yet. Open folder opens one.",
 });
 
+const COMMENT = { light: "rgb(100, 105, 120)", dark: "rgb(144, 149, 163)" };
 const projectWindow = (notes) => ({
   ...page,
-  heading: "Wages panel",
+  heading: "wages-panel",
   buttons: notes.length > 0 ? ["Close"] : [],
   columns: [],
   rows: [],
-  code: ["[project]", 'name = "Wages panel"', 'zeff = "0.10.0"', 'edition = "preview"', ""],
+  files: { listed: [...LISTED], open: ["scripts"], chosen: "scripts/main.zeff" },
+  code: [
+    "// scripts/main.zeff — the script `zeff run` starts from.",
+    '// Put your data in data/ and read it with import("data/yourfile.csv").',
+    "",
+  ],
+  marks: [
+    {
+      text: "// scripts/main.zeff — the script `zeff run` starts from.",
+      colour: COMMENT.light,
+      slanted: true,
+    },
+    {
+      text: '// Put your data in data/ and read it with import("data/yourfile.csv").',
+      colour: COMMENT.light,
+      slanted: true,
+    },
+  ],
   editor: { family: "JetBrains Mono, ui-monospace, Menlo, monospace", laidOut: true },
   notes,
-  status: ["Wages panel", ...RUNNING],
-  words: "Wages panel ~/Documents/Zeff/wages-panel Open in this window.",
+  status: ["wages-panel", ...RUNNING],
+  words: `wages-panel ~/Documents/Zeff/wages Open in this window. Files data scripts main.zeff .gitignore zeff.toml scripts/main.zeff ${READ_ONLY}`,
+  actions: structuredClone(ACTIONS),
 });
 
 /** The report of an app that did as it should, on a first start or a later one. */
@@ -94,10 +132,10 @@ const good = (listed = false, noted = []) => ({
   start_title: "Zemp Desktop",
   opening: { label: "project-1", outcome: "opened", said: null },
   project: projectWindow(noted),
-  project_title: "Wages panel",
+  project_title: "wages-panel",
   // A 14-inch MacBook: the menu bar above, the Dock below, and the window in the middle.
   placed: { area: [0, 33, 1512, 880], window: [156, 73, 1200, 800] },
-  folder: "/Users/reader/Documents/Zeff/wages-panel",
+  folder: "/Users/reader/Documents/Zeff/wages",
   lock_while_open: lockText({
     machine: "readers-mac",
     program: "Zemp Desktop",
@@ -106,7 +144,7 @@ const good = (listed = false, noted = []) => ({
   }),
   holder: "Zemp Desktop, process 25692, since 2026-12-23 15:18",
   start_closed_on_opening: true,
-  recent: [{ folder: "/Users/reader/Documents/Zeff/wages-panel", opened: 1798019308297 }],
+  recent: [{ folder: "/Users/reader/Documents/Zeff/wages", opened: 1798019308297 }],
   windows_while_open: ["project-1"],
   opening_again: { label: "project-1", outcome: "forward", said: null },
   project_again: projectWindow([...noted, "Already open in this window"]),
@@ -137,9 +175,10 @@ test("a report of an app that did as it should has no fault", () => {
   assert.deepEqual(faults(good(), facts), []);
   // A later start: the project is listed from the start, and a lock that was left is told of.
   assert.deepEqual(faults(good(true, [CLEARED]), { ...facts, listed: true, noted: [CLEARED] }), []);
-  // In the dark theme the colours are Lite's dark ones.
+  // In the dark theme the colours are Lite's dark ones, the script's among them.
   const dark = (window) => {
     Object.assign(window, { theme: "dark", ground: "rgb(23, 24, 28)", ink: "rgb(241, 242, 245)" });
+    for (const mark of window.marks ?? []) mark.colour = COMMENT.dark;
   };
   const night = but((report) => {
     for (const window of ["start", "project", "project_again", "start_beside", "start_again"]) {
@@ -275,8 +314,8 @@ test("a start window that lists what it should not, or not what it should, is to
     facts,
   );
   assert.deepEqual(unlisted, [
-    'the start window, come back: what can be pressed is ["Open folder"], not ["Open folder","Wages panel"]',
-    'the start window, come back: the list of projects is [], not [["Wages panel","~/Documents/Zeff/wages-panel","Zeff 0.10.0"]]',
+    'the start window, come back: what can be pressed is ["Open folder"], not ["Open folder","wages-panel"]',
+    'the start window, come back: the list of projects is [], not [["wages-panel","~/Documents/Zeff/wages","Zeff 0.10.0"]]',
     'the start window, come back: the columns is [], not ["Project","Folder","Engine","Opened"]',
     "the start window, come back: the project was opened nothing, not today at a time",
   ]);
@@ -294,11 +333,111 @@ test("a start window that lists what it should not, or not what it should, is to
   );
 });
 
+test("a project's window that lists other files than the project's, or another file open, is told so", () => {
+  assert.equal(
+    fault((report) => {
+      report.project.files.listed.unshift(".zeff");
+    }),
+    'the project\'s window: the files listed is {"listed":[".zeff","data","scripts","scripts/main.zeff",".gitignore","zeff.toml"],"open":["scripts"],"chosen":"scripts/main.zeff"}, not {"listed":["data","scripts","scripts/main.zeff",".gitignore","zeff.toml"],"open":["scripts"],"chosen":"scripts/main.zeff"}',
+  );
+  assert.ok(
+    fault((report) => {
+      report.project.files.chosen = "zeff.toml";
+    }).startsWith("the project's window: the files listed is "),
+  );
+  assert.ok(
+    fault((report) => {
+      report.project.files.open = [];
+    }).startsWith("the project's window: the files listed is "),
+  );
+  assert.ok(
+    fault((report) => {
+      report.project_again.files = null;
+    }).startsWith("the project's window, asked for again: the files listed is null, not "),
+  );
+});
+
+test("a script that is not coloured as Lite colours a comment is told so", () => {
+  assert.ok(
+    fault((report) => {
+      report.project.marks[0].colour = "rgb(12, 13, 17)";
+    }).startsWith(
+      'the project\'s window: how the script is coloured is [{"text":"// scripts/main.zeff — the script `zeff run` starts from.","colour":"rgb(12, 13, 17)","slanted":true},',
+    ),
+  );
+  assert.ok(
+    fault((report) => {
+      report.project.marks[1].slanted = false;
+    }).startsWith("the project's window: how the script is coloured is "),
+  );
+  // No colour at all: the styles of the colours did not take hold.
+  assert.ok(
+    fault((report) => {
+      report.project.marks = [];
+    }).startsWith("the project's window: how the script is coloured is [], not "),
+  );
+  // The light theme's colour in a dark window is not Lite's colour for that window.
+  assert.ok(
+    fault((report) => {
+      Object.assign(report.project, {
+        theme: "dark",
+        ground: "rgb(23, 24, 28)",
+        ink: "rgb(241, 242, 245)",
+      });
+    }).startsWith("the project's window: how the script is coloured is "),
+  );
+});
+
+test("an action on the project's files that did not come out as it must is told so", () => {
+  const wrong = (change) =>
+    fault((report) => {
+      change(report.project.actions);
+    });
+  const begins = "the project's window: what came of the actions on the project's files is ";
+  for (const change of [
+    (actions) => (actions.made = null),
+    (actions) => (actions.bytes = "not the same"),
+    (actions) => (actions.empty = null),
+    (actions) => (actions.absent = "something"),
+    (actions) => (actions.listed = [["every byte é.bin", 256]]),
+    (actions) => (actions.listed[1][1] = 255),
+    // A path out of the project's folder that was read, and a write in the engine's folder done.
+    (actions) => (actions.outside = "not refused"),
+    (actions) => (actions.engines = "not refused"),
+    (actions) => (actions.removed = "folder"),
+    (actions) =>
+      (actions.failed = "`.zemp/check` could not be made: Permission denied (os error 13)."),
+  ]) {
+    assert.ok(wrong(change).startsWith(begins), wrong(change));
+  }
+  // A window that says nothing of the actions did not carry them out.
+  assert.ok(
+    fault((report) => {
+      report.project.actions = null;
+    }).startsWith(`${begins}null, not {"made":"folder","bytes":"the same","empty":0,`),
+  );
+  assert.ok(
+    fault((report) => {
+      delete report.project_again.actions;
+    }).startsWith(
+      "the project's window, asked for again: what came of the actions on the project's files is nothing, not ",
+    ),
+  );
+});
+
 test("a project's window that shows another file, or an editor without its styles, is told so", () => {
   assert.ok(
     fault((report) => {
-      report.project.code[2] = 'zeff = "0.9.0"';
-    }).startsWith('the project\'s window: the file shown is ["[project]"'),
+      report.project.code[1] = "// Put your data in data/.";
+    }).startsWith(
+      'the project\'s window: the file shown is ["// scripts/main.zeff — the script `zeff run` starts from.","// Put your data in data/."',
+    ),
+  );
+  assert.equal(
+    fault((report) => {
+      report.project.words = report.project.words.replace(READ_ONLY, "");
+    }),
+    "the project's window does not say that the file is shown to be read",
   );
   assert.equal(
     fault((report) => {
@@ -314,15 +453,15 @@ test("a project's window that shows another file, or an editor without its style
   );
   assert.equal(
     fault((report) => {
-      report.project.words = "Wages panel";
+      report.project.words = `wages-panel ${READ_ONLY}`;
     }),
-    "the project's window does not show the project's folder, ~/Documents/Zeff/wages-panel",
+    "the project's window does not show the project's folder, ~/Documents/Zeff/wages",
   );
   assert.equal(
     fault((report) => {
       report.project_title = "Zemp Desktop";
     }),
-    'the title of the project\'s window is "Zemp Desktop", not "Wages panel"',
+    'the title of the project\'s window is "Zemp Desktop", not "wages-panel"',
   );
 });
 
@@ -479,7 +618,7 @@ test("a project opened twice, or a window that does not say it was asked for aga
     fault((report) => {
       report.recent = [];
     }),
-    'the projects opened last is [], not ["/Users/reader/Documents/Zeff/wages-panel"]',
+    'the projects opened last is [], not ["/Users/reader/Documents/Zeff/wages"]',
   );
 });
 
@@ -538,6 +677,45 @@ test("a folder that is no project is refused in plain words, and nothing is writ
   );
 });
 
+test("the files of a project are listed as its window lists them", () => {
+  assert.deepEqual(OPEN, ["scripts"]);
+  assert.equal(SHOWN, "scripts/main.zeff");
+  assert.deepEqual(listedOf(KEPT, OPEN), LISTED);
+  // With no folder open, only what the project's own folder holds; folders first.
+  assert.deepEqual(listedOf(KEPT, []), ["data", "scripts", ".gitignore", "zeff.toml"]);
+  // Folders in folders, each under the one that holds it and only where that one is open.
+  const deeper = {
+    folders: ["scripts", "scripts/old", "data", "data/raw"],
+    files: {
+      "zeff.toml": "",
+      "scripts/main.zeff": "",
+      "scripts/old/first.zeff": "",
+      "data/raw/a.csv": "",
+      "Notes.md": "",
+    },
+  };
+  assert.deepEqual(listedOf(deeper, ["scripts", "scripts/old", "data/raw"]), [
+    "data",
+    "scripts",
+    "scripts/old",
+    "scripts/old/first.zeff",
+    "scripts/main.zeff",
+    "Notes.md",
+    "zeff.toml",
+  ]);
+});
+
+test("the colours of a script of comments are read from its lines", () => {
+  assert.deepEqual(marksOf(MAIN, COMMENT.light), projectWindow([]).marks);
+  assert.deepEqual(marksOf("// one\n\n// two\n", "c"), [
+    { text: "// one", colour: "c", slanted: true },
+    { text: "// two", colour: "c", slanted: true },
+  ]);
+  // A script that holds code is not one this check has been taught to read.
+  assert.equal(marksOf("// a comment\nlet a = 1\n", "c"), null);
+  assert.equal(marksOf("", "c"), null);
+});
+
 test("the small readers: a colour, a version, a folder from home, a lock, the files of a folder", () => {
   assert.equal(colour("#0c0d11"), "rgb(12, 13, 17)");
   assert.equal(colour("#ffffff"), "rgb(255, 255, 255)");
@@ -554,10 +732,6 @@ test("the small readers: a colour, a version, a folder from home, a lock, the fi
   assert.equal(
     lockText({ machine: "m", program: "zeff repl", process: 7, since: "2026-12-15 17:02" }),
     '# This project is open. Zeff empties this file when it is closed.\nmachine = "m"\nprogram = "zeff repl"\nprocess = 7\nsince = "2026-12-15 17:02"\n',
-  );
-  assert.equal(
-    zeffToml("Wages panel", "0.10.0"),
-    '[project]\nname = "Wages panel"\nzeff = "0.10.0"\nedition = "preview"\n',
   );
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zemp-desktop-files-"));
   try {

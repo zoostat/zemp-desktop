@@ -1,17 +1,27 @@
-// The built app checking itself (release 0.1, step 3). A Mac's own web view cannot be driven
-// by a test tool, so the app is started with `--check`: it shows the start window, opens the
-// project it is given through the real window, is asked for it a second time, shows the start
-// window beside it, closes each, and writes what happened and what each window drew to a file
-// (`src-tauri/src/checking.rs`). This tool makes the projects, starts the app, and holds each
-// report to what the project is.
+// The built app checking itself (release 0.1, steps 3 and 4a). A Mac's own web view cannot be
+// driven by a test tool, so the app is started with `--check`: it shows the start window,
+// opens the project it is given through the real window, is asked for it a second time, shows
+// the start window beside it, closes each, and writes what happened and what each window drew
+// to a file (`src-tauri/src/checking.rs`). This tool makes the projects, starts the app, and
+// holds each report to what the project is.
+//
+// The project is one as the command line makes one: the folders and the files of `zeff new`,
+// as they are kept (`tests/kept/zeff-new.json`, `tools/zeff-new.mjs`). Its folder is given
+// another name than the project's, as a reader who has renamed the folder has it, so that the
+// name a window shows is known to be the one `zeff.toml` gives.
 //
 // It starts the app three times, on folders of its own under `node_modules/.cache`:
 //   1. a first start: nothing has been opened yet; the project opens in a window of its own,
 //      in the middle of what its screen has free, and its lock is held, written as the engine
-//      writes one; asked for again, the window is brought forward and says so; the start
+//      writes one; the window lists the project's files and shows the script a run starts
+//      from, coloured as Lite colours code; through the window's own way to the core a folder
+//      is made, a file of every byte written and read back, the folder listed and removed
+//      again, and a path out of the project's folder and a write in the engine's own folder
+//      are each refused; asked for again, the window is brought forward and says so; the start
 //      window, shown beside it, counts the project at its foot, and closes without taking the
 //      app with it; the project closed, the lock is given up and the start window comes back
-//      with the project in its list and none open;
+//      with the project in its list and none open, and the project's folder holds what
+//      `zeff new` made and nothing else but the lock, emptied;
 //   2. a later start: the list of projects was kept between the two starts; a lock left in the
 //      project by a program that has ended is cleared, and the window says so;
 //   3. a folder that is no project: the app says so plainly and writes nothing in it.
@@ -25,6 +35,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { KEPT, holds, listingFaults } from "./zeff-new.mjs";
 
 /** The first line of a project's lock, as the engine writes it. */
 export const LOCK_NOTE = "# This project is open. Zeff empties this file when it is closed.";
@@ -69,9 +80,72 @@ export function fromHome(folder, home) {
   return folder.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder;
 }
 
-/** The text of a `zeff.toml`, as `zeff new` writes one. */
-export const zeffToml = (name, zeff) =>
-  `[project]\nname = ${JSON.stringify(name)}\nzeff = "${zeff}"\nedition = "preview"\n`;
+/** The folder of the project that a window opens when it opens: the scripts'. */
+export const OPEN = ["scripts"];
+
+/** The file a project's window shows when it opens: the script a run starts from. */
+export const SHOWN = "scripts/main.zeff";
+
+/**
+ * What must come of the actions on the project's files that the window carries out when the
+ * app checks itself (`src/app/check-files.ts`): a folder made; a file of every value a byte
+ * can take, under a name with a space and an accent, read back the same; a file written
+ * empty, read back empty; a file that is not there read as nothing; the folder listed, each
+ * file with its size; a path that leaves the project's folder, and a write in the engine's
+ * own folder, each refused by its name; and nothing left once the folder is removed.
+ */
+export const ACTIONS = {
+  made: "folder",
+  bytes: "the same",
+  empty: 0,
+  absent: "nothing",
+  listed: [
+    ["empty.txt", 0],
+    ["every byte é.bin", 256],
+  ],
+  outside: "bad-path",
+  engines: "engines-own",
+  removed: null,
+  failed: null,
+};
+
+/**
+ * The files of a project as its window lists them: in each folder the folders first and each
+ * by name, then the files, and under a folder that is open what it holds. `kept` is the
+ * folders and the files of the project, each by its path; `open` is the folders that are open.
+ */
+export function listedOf(kept, open) {
+  const directly = (paths, folder) =>
+    paths
+      .filter((at) =>
+        folder === ""
+          ? !at.includes("/")
+          : at.startsWith(`${folder}/`) && !at.slice(folder.length + 1).includes("/"),
+      )
+      .sort((a, b) => a.localeCompare(b));
+  const rows = [];
+  const walk = (folder) => {
+    for (const at of directly(kept.folders, folder)) {
+      rows.push(at);
+      if (open.includes(at)) walk(at);
+    }
+    rows.push(...directly(Object.keys(kept.files), folder));
+  };
+  walk("");
+  return rows;
+}
+
+/**
+ * The words of a script as the editor colours them, where the script is comments alone, as
+ * the one `zeff new` makes is: each line one comment, in Lite's colour for a comment, and
+ * slanted. `null` where the script holds anything else, which this check has not been taught
+ * to read; the tests of the page in a browser hold each other kind of word to its colour.
+ */
+export function marksOf(script, colour) {
+  const lines = script.split("\n").filter((line) => line !== "");
+  if (lines.length === 0 || !lines.every((line) => line.startsWith("//"))) return null;
+  return lines.map((text) => ({ text, colour, slanted: true }));
+}
 
 /** The text of a lock, as the engine writes one. */
 export const lockText = ({ machine, program, process, since }) =>
@@ -161,13 +235,22 @@ function projectFaults(which, window, facts, notes) {
     if (!same(got, wanted)) said.push(`${which}: ${what} is ${quoted(got)}, not ${quoted(wanted)}`);
   };
   expect("the heading", window.heading, facts.name);
-  expect("the file shown", window.code, facts.manifest.split("\n"));
+  expect("the files listed", window.files, facts.files);
+  expect("the file shown", window.code, facts.text.split("\n"));
   expect("what it says", window.notes, notes);
   expect("what can be pressed", window.buttons, notes.length > 0 ? ["Close"] : []);
   expect("the status", window.status, [facts.name, ...running]);
   if (!String(window.words).includes(facts.shown)) {
     said.push(`${which} does not show the project's folder, ${facts.shown}`);
   }
+  if (!String(window.words).includes(facts.readOnly)) {
+    said.push(`${which} does not say that the file is shown to be read`);
+  }
+  // The script in Lite's colours: each of its lines a comment, in the colour of the theme.
+  const theme = window.theme === "dark" ? "dark" : "light";
+  const marks = marksOf(facts.text, colour(facts.colours["code-comment"][theme]));
+  if (marks !== null) expect("how the script is coloured", window.marks, marks);
+  expect("what came of the actions on the project's files", window.actions, ACTIONS);
   // The editor draws with styles it makes as it starts: where the page's rule on what it may
   // load refused them, the editor is there and is not laid out.
   const editor = window.editor;
@@ -222,10 +305,12 @@ export function placedFaults(placed) {
  * sentence; none where the app did as it should. `facts` is what the project is and what the
  * app was built from: `version` and `lite` (the two versions), `script` (the file of the
  * page's script as built now), `colours` (Lite's `window` and `ink`, light and dark),
- * `folder` (the project's true path), `shown` (as a window shows it), `name`, `engine` and
- * `manifest` (its `zeff.toml`), `listed` (whether the project was opened in an earlier start,
- * so that the first start window lists it), and `noted` (what the project's window is to say
- * when it opens).
+ * and `code-comment`), `folder` (the project's true path), `shown` (as a window shows it),
+ * `name` and `engine` (as its `zeff.toml` has them), `files` (what its window lists, which
+ * folders are open, and the file chosen), `text` (the text of that file), `readOnly` (what
+ * Lite says of a file shown to be read), `listed` (whether the project was opened in an
+ * earlier start, so that the first start window lists it), and `noted` (what the project's
+ * window is to say when it opens).
  */
 export function faults(report, facts) {
   if (report === null || typeof report !== "object") return ["the app wrote no report"];
@@ -398,12 +483,18 @@ async function gather(root) {
   const read = (file) => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
   const page = fs.readFileSync(path.join(root, "dist/index.html"), "utf8");
   const { TOKENS } = await import(path.join(root, "lite/src/theme/tokens.ts"));
+  const { readOnlyWords } = await import(path.join(root, "lite/src/project/text.ts"));
   return {
     version: read("package.json").version,
     lite: read("lite/package.json").version,
     engine: read("base.json").zeff.version,
     script: /assets\/(index-[\w-]+\.js)/.exec(page)?.[1] ?? null,
-    colours: { window: TOKENS.window, ink: TOKENS.ink },
+    colours: {
+      window: TOKENS.window,
+      ink: TOKENS.ink,
+      "code-comment": TOKENS["code-comment"],
+    },
+    readOnly: readOnlyWords(SHOWN),
   };
 }
 
@@ -418,26 +509,45 @@ async function main() {
   }
   const built = await gather(root);
 
+  // What `zeff new` makes, as it is kept, by the engine this app carries.
+  const kept = JSON.parse(fs.readFileSync(path.join(root, KEPT), "utf8"));
+  const unkept = listingFaults(
+    kept,
+    JSON.parse(fs.readFileSync(path.join(root, "base.json"), "utf8")).zeff,
+  );
+  if (marksOf(kept.files?.[SHOWN] ?? "", "") === null) {
+    unkept.push(
+      `${SHOWN} as \`zeff new\` makes it is no longer comments alone, and this check has not been taught its colours`,
+    );
+  }
+  if (unkept.length > 0) {
+    console.error(`the app's check of itself: the project cannot be made: ${unkept.join("; ")}`);
+    process.exit(1);
+  }
+
   // The folders of the check, made anew: a project, and a folder that is none. They lie in
   // this repository's own folder of things made, and so in the reader's own folder.
   const cache = path.join(root, "node_modules/.cache/zemp-desktop");
   fs.mkdirSync(cache, { recursive: true });
   const at = path.join(fs.realpathSync(cache), "check-app");
   fs.rmSync(at, { recursive: true, force: true });
-  const folder = path.join(at, "wages-panel");
+  const folder = path.join(at, "wages");
   const photos = path.join(at, "holiday-photos");
   fs.mkdirSync(folder, { recursive: true });
   fs.mkdirSync(photos, { recursive: true });
-  const manifest = zeffToml("Wages panel", built.engine);
-  fs.writeFileSync(path.join(folder, "zeff.toml"), manifest);
+  for (const made of kept.folders) fs.mkdirSync(path.join(folder, made), { recursive: true });
+  for (const [file, text] of Object.entries(kept.files)) {
+    fs.writeFileSync(path.join(folder, file), text);
+  }
   fs.writeFileSync(path.join(photos, "beach.txt"), "A day at the sea.\n");
 
   const project = {
     ...built,
     folder,
     shown: fromHome(folder, os.homedir()),
-    name: "Wages panel",
-    manifest,
+    name: kept.name,
+    files: { listed: listedOf(kept, OPEN), open: OPEN, chosen: SHOWN },
+    text: kept.files[SHOWN],
   };
   const said = [];
   const held = (what, ran, found, code) => {
@@ -452,13 +562,16 @@ async function main() {
       said.push(`${what}: what its windows showed: ${JSON.stringify(ran.report.seen)}`);
     }
   };
-  /** The project's folder holds its `zeff.toml` as it was, and its lock, emptied. */
+  /**
+   * The project's folder holds what `zeff new` made, as it was, and its lock, emptied: no
+   * file was changed by being shown, and the actions of the check left nothing behind.
+   */
   const left = (what) => {
-    const wanted = [
-      [".zeff/open.lock", ""],
-      ["zeff.toml", manifest],
-    ];
-    const now = filesIn(folder);
+    const wanted = {
+      folders: [".zeff", ...kept.folders],
+      files: { ...kept.files, ".zeff/open.lock": "" },
+    };
+    const now = holds(folder);
     if (!same(now, wanted)) {
       said.push(`${what}: the project's folder holds ${quoted(now)}, not ${quoted(wanted)}`);
     }
@@ -509,7 +622,7 @@ async function main() {
   }
   fs.rmSync(at, { recursive: true, force: true });
   console.log(
-    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; brought the window forward, and said so, when asked for the project again; showed the start window beside it, counting the project at its foot; gave the lock up when the window closed, and showed the start window with the project listed and none open; kept that list to its next start; cleared a lock left by a program that had ended, and said so; and refused a folder that is no project, writing nothing in it`,
+    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; showed the start window beside it, counting the project at its foot; gave the lock up when the window closed, leaving in the project's folder what \`zeff new\` made and nothing else, and showed the start window with the project listed and none open; kept that list to its next start; cleared a lock left by a program that had ended, and said so; and refused a folder that is no project, writing nothing in it`,
   );
 }
 

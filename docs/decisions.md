@@ -381,3 +381,106 @@ that turns out too large is split, not pushed through. As written, step 4 held t
 do not depend on one another's finish, each with tests in all three kinds. Split, each is checked by the
 whole routine and by GitHub before the next begins. Nothing of the step is dropped or moved to another
 release, and its number is kept, as for the steps split when the release was planned.
+
+## 23 December 2026: step 4a, a project's folder on disk
+
+- **The six actions on a folder are the core's, and each is held inside the folder.** Zemp Lite works
+  on a project through six actions (list, kind, read, write, make, remove; `lite/src/project/folder.ts`).
+  Desktop answers them over the real folder in the core (`src-tauri/core/src/folder.rs`), and the page
+  passes Lite's calls on (`src/project/disk.ts`). A path is written from the folder with `/` between
+  its parts, with no part empty, `.` or `..`; that is Lite's own rule, and the core checks it again.
+  *Reason:* section 13 gives a window its project's folder and nothing else on the disk. The page asks
+  and the core decides, so that nothing a page could be made to ask reaches another folder.
+- **A link is followed only where it stays inside.** One that leads out of the folder is refused,
+  whatever asks, in a sentence that says where it leads; one that leads to nothing is said so. A link
+  to a folder is followed once along a path and never back to a folder the path has passed through. A
+  link that is not followed is listed as a file of no size, so that the reader sees it and is told why
+  when it is chosen. *Reason:* the engine itself refuses a script's path that leaves the project
+  through a link, and a project that came from someone else may carry a link to the reader's own
+  files. The rule for links to folders keeps a reading of the whole folder from going round for ever.
+- **Nothing of `.zeff/` is changed from the window,** by its name and by what it is: a link or
+  another spelling that reaches it is refused the same. *Reason:* it is the engine's own, and holds the
+  project's lock.
+- **A file is written whole or not at all.** It is written beside its place under a name the app keeps
+  for itself (`.name.zemp-saving`, or a short one for a very long name), put on the disk in full, and
+  only then moved into its place. The file's permissions and the day it was made are kept. A folder
+  made on the way is taken away again if the write fails. One change of a project's files is made at a
+  time. *Reason:* a full disk or a power cut must not leave half a script where a whole one was.
+  *Known limit:* a file's Finder tags and other extended attributes are not carried to the new file.
+- **Whether a file can be written is found by asking the system,** not by reading its permissions.
+  *Reason:* a locked file, a list of permissions of the Mac's own kind and a read-only disk all refuse
+  a write that the plain permissions would allow.
+- **A window is given at most 250 MB of one file,** and shows a file as text up to Lite's own limit of
+  1.0 MB, saying so beyond it. *Reason:* a window shows scripts, tables, figures and papers. Data of
+  any size is the engine's to read, from the disk itself (step 5a).
+- **What is neither a file nor a folder is refused,** and a name with a backslash in it is listed but
+  not opened, by Lite's own rule of what a project's path is.
+- **Every refusal is a sentence made in the core, with a code.** The window shows the sentence, and
+  the tests hold the code (`bad-path`, `gone`, `link-out`, `link-to-nothing`, `link-back`,
+  `link-after-link`, `file-in-the-way`, `folder-in-the-way`, `read-only`, `not-ordinary`, `too-large`,
+  `engines-own`, `apps-own`, `system`, `ill-asked`, `no-project`). Names are set between backticks, as
+  Lite's own sentences about a project's files set them.
+- **Sizes are written as Lite writes them,** in units of 1,000 ("5.6 kB", "1.2 MB"), by the same
+  arithmetic in the core. One table (`tests/kept/sizes.json`), made by Lite's own function, is held
+  against both. *Reason:* a refusal made in the core and a size shown by Lite must not disagree by a
+  rounding.
+- **Lite's `Project` works on the real folder as it stands.** `DiskFolder` hides nothing and changes
+  nothing of Lite's meaning: a unit test runs Lite's own operations (new script, add, move, duplicate,
+  remove and the rest) over a real folder and over Lite's folder in memory, and compares the two one
+  for one.
+- **The window's list of files is its own, and reads a folder when it is opened.** Lite's `tree()`
+  reads the whole project at once, which is right in a browser's memory and slow over a real folder
+  with thousands of files. *Left open for step 7:* whether the workspace's Files pane takes Lite's tree
+  as it is or this list.
+- **The list leaves out** `.zeff`, `.zemp` and `.git` at the top of the project, and `.DS_Store`
+  everywhere. Other names that begin with a dot are shown: `zeff new` makes `.gitignore`, and a reader
+  may want to read it. The file shown first is `scripts/main.zeff`, the script `zeff run` starts from,
+  or `zeff.toml` where there is none.
+- **At this part every file is read only,** under Lite's own words for that. Editing and saving are
+  step 4b.
+- **Lite's two rules are written out and held to Lite's source.** Which files are edited and which are
+  YAML are single lines inside Lite's workspace, not in a module that can be brought in alone. They are
+  written out in `src/project/reading.ts`, and a test reads Lite's source and fails the day Lite changes
+  either. Asked of Lite: the two rules in a small module (`docs/releases/0.1-built.md`, part 2).
+- **A late answer never replaces a newer choice.** When another file is chosen, the text of the one
+  before is taken away at once, and an answer that arrives for an older choice is dropped. Found by
+  reading the code again, and held by a test with a slow answer.
+- **The window asks again when it is come back to,** and when the core says there is news: its list,
+  the folders it has open, and the file it shows. A folder that has gone is closed in the list, and a
+  file that has gone is said so. Noticing a change while the window stays in front is step 4b.
+- **Six more commands, eleven in all:** `files_list`, `files_kind`, `files_read`, `files_write`,
+  `files_make`, `files_remove`. A file's bytes travel as they are, not as numbers in text; the path of
+  a write travels beside them in a header, written in hexadecimal because a header carries plain
+  letters only. `check:core` holds that the page and the core call the header by one name.
+- **The bridge of the browser tests** (`src-tauri/bridge/`, the program `bridge`). A page tested in a
+  browser has no app behind it. The bridge opens one project as a window does, taking its lock, and
+  answers the six commands by the core's own code, so that what a browser test sees of a folder is what
+  the app does with one. It is in no app: `check:core` holds that it is not linked into the app and
+  that it answers exactly the commands the app answers. It brings no new crate: `serde` 1.0.230 and
+  `serde_json` 1.0.154 at the core's versions, and `tempfile` 3.27.0 in its tests, all recorded at
+  step 3.
+- **What `zeff new` makes is kept as the command line made it** (`tests/kept/zeff-new.json`): two
+  folders and three files, from Zeff 0.10.0 at 80a8f9f7, written by `tools/zeff-new.mjs` from the real
+  program. The routine holds the kept listing to the engine named in `base.json` (`check:kept`); given a
+  `zeff` program, the tool makes the listing anew or compares it. *Reason:* the app must open what the
+  command line makes, and a listing typed by hand would drift. It is made anew when the engine moves
+  (step 13a), and step 4c holds **New project** to it.
+- **The app's check of itself does a window's work on files.** Its project is made from the kept
+  listing, in a folder named otherwise than the project, so that the name shown is known to come from
+  `zeff.toml`. The window reports its list, the lines of the script it shows and their colours. Then,
+  through the window's own way to the core, it makes a folder, writes a file of every byte and reads it
+  back the same, writes an empty file, lists them, is refused a path out of the folder and a write in
+  `.zeff/`, and removes what it made. The check then holds that the folder holds what `zeff new` made
+  and the emptied lock, and nothing else. The actions are in the page (`src/app/check-files.ts`) and
+  run only in a check.
+- **The routine and GitHub's check gained two parts,** `check:kept` and `build:bridge`. The bridge is
+  built before the unit tests, which use it, so GitHub's job fetches Rust earlier than it did.
+- **Known limits, recorded.** (1) A program that changes the folder between the moment a path is
+  looked at and the moment it is acted on is not held against; it runs as the reader and can write
+  wherever the reader can, so it gains nothing by it. (2) Removing is plain removing, not the Mac's
+  Trash. Nothing in the window removes a file yet; whether a removed file goes to the Trash is put to
+  the owner when the window gains that control. (3) Lite moves a file by copying it and removing the
+  first, which over a real folder is slow for a large file and loses the day it was made; a move of
+  the core's own is to be added with the first control that moves a file.
+- **One thing found by looking, and mended.** The heading of the list of files went out of view when a
+  long list was moved, while the bar of the file beside it stayed. It stays now, and a test holds it.

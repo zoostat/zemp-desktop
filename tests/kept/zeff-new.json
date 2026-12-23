@@ -1,0 +1,12 @@
+{
+  "made_by": "zeff new wages-panel",
+  "engine": "0.10.0",
+  "commit": "80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98",
+  "name": "wages-panel",
+  "folders": ["data", "scripts"],
+  "files": {
+    ".gitignore": "# Rebuilt on every run, so not shared.\n.zeff/cache/\n.zeff/fetched/\n.zeff/runs/\n.zeff/schemas/\n.zeff/open.lock\n.zeff/session.zeff\n.zemp/views.json\n\n# Data stays out of Git unless you add it on purpose.\ndata/\n",
+    "scripts/main.zeff": "// scripts/main.zeff — the script `zeff run` starts from.\n// Put your data in data/ and read it with import(\"data/yourfile.csv\").\n",
+    "zeff.toml": "[project]\nname = \"wages-panel\"      # the project's name\nzeff = \"0.10.0\"           # the engine this project runs on, exactly\nedition = \"preview\"       # \"2027\" from Zeff 1.0.0\n"
+  }
+}

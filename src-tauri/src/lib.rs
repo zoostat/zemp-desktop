@@ -51,6 +51,12 @@ pub fn run() {
             commands::open_folder,
             commands::open_project,
             commands::check_drawn,
+            commands::files_list,
+            commands::files_kind,
+            commands::files_read,
+            commands::files_write,
+            commands::files_make,
+            commands::files_remove,
         ])
         .setup(|app| {
             let shared = app.state::<Shared>();

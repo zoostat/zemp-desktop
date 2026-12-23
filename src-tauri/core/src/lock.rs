@@ -127,6 +127,20 @@ pub struct Lock {
     pub cleared: Option<Holder>,
 }
 
+impl Lock {
+    /// Whether the lock file of the project at `root` is still the very file this lock holds.
+    /// While it is, the folder at that path is the one that was opened. Once the folder has
+    /// been moved away, or another put where it was, or its lock file removed, it is not: the
+    /// app then acts on nothing at that path, since what lies there is not held.
+    pub fn is_of(&self, root: &Path) -> bool {
+        use std::os::unix::fs::MetadataExt;
+        match (self.file.metadata(), std::fs::metadata(path_of(root))) {
+            (Ok(held), Ok(there)) => held.dev() == there.dev() && held.ino() == there.ino(),
+            _ => false,
+        }
+    }
+}
+
 impl Drop for Lock {
     fn drop(&mut self) {
         let _ = self.file.set_len(0);
@@ -342,6 +356,29 @@ mod tests {
         assert_eq!(clear(dir.path()), Ok(None));
         let again = take(dir.path(), &me).expect("free again");
         assert_eq!(again.cleared, None);
+    }
+
+    #[test]
+    fn a_lock_is_of_its_folder_only_while_the_folder_is_where_it_was() {
+        let dir = tempfile::tempdir().unwrap();
+        let wages = dir.path().join("wages");
+        std::fs::create_dir(&wages).unwrap();
+        let me = Holder::this_process(PROGRAM, "2026-12-23 18:40");
+        let lock = take(&wages, &me).expect("the project is free");
+        assert!(lock.is_of(&wages));
+        assert!(!lock.is_of(dir.path()));
+        // The folder is moved away: nothing is at its path.
+        let moved = dir.path().join("wages-2025");
+        std::fs::rename(&wages, &moved).unwrap();
+        assert!(!lock.is_of(&wages));
+        assert!(lock.is_of(&moved));
+        // Another folder is put where it was, with a lock file of its own.
+        std::fs::create_dir_all(wages.join(".zeff")).unwrap();
+        std::fs::write(wages.join(".zeff").join(LOCK_FILE), me.text()).unwrap();
+        assert!(!lock.is_of(&wages));
+        // The lock file is removed from under the lock.
+        std::fs::remove_file(moved.join(".zeff").join(LOCK_FILE)).unwrap();
+        assert!(!lock.is_of(&moved));
     }
 
     /// The holder is named to a second program, whichever of the two came first.

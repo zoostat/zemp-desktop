@@ -18,6 +18,8 @@
     "check:types": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc --noEmit -p tsconfig.node.json",
     "check:base": "node tools/check-base.mjs && node --test tools/check-base.test.mjs",
     "check:names": "node lite/tools/check-names.mjs . && node --test tools/check-names.test.mjs",
+    "check:kept": "node tools/zeff-new.mjs && node --test tools/zeff-new.test.mjs",
+    "build:bridge": "cd src-tauri && cargo build --locked --release -p zemp-desktop-bridge",
     "test:unit": "vitest run",
     "check:bundle": "node tools/check-bundle.mjs && node --test tools/check-bundle.test.mjs tools/licences.test.mjs",
     "browsers": "PLAYWRIGHT_BROWSERS_PATH=0 playwright install chromium webkit",
@@ -29,7 +31,7 @@
     "check:app": "node tools/check-app.mjs && node --test tools/check-app.test.mjs",
     "app": "tauri build --bundles app -- --locked && open 'src-tauri/target/release/bundle/macos/Zemp Desktop.app'",
     "icon": "node tools/app-icon.mjs",
-    "routine": "npm run check:format && npm run check:lint && npm run check:types && npm run check:base && npm run check:names && npm run test:unit && npm run build && npm run check:bundle && npm run test:browser && npm run check:rust && npm run test:rust && npm run check:core && npm run build:app && npm run check:app"
+    "routine": "npm run check:format && npm run check:lint && npm run check:types && npm run check:base && npm run check:names && npm run check:kept && npm run build:bridge && npm run test:unit && npm run build && npm run check:bundle && npm run test:browser && npm run check:rust && npm run test:rust && npm run check:core && npm run build:app && npm run check:app"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",

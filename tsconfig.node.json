@@ -10,7 +10,14 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": { "$lite/*": ["./lite/src/*"] }
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "tests/**/*.ts", "src/**/*.node.test.ts"]
+  "include": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "tests/**/*.ts",
+    "src/**/*.node.test.ts",
+    "lite/src/globals.d.ts"
+  ]
 }
