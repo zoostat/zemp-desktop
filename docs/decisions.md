@@ -105,4 +105,47 @@ of Zemp Lite fetched from GitHub; nothing in `~/dev/zemp-lite` or `~/dev/zeff` w
   taken back.
 - **Four of the draft's steps are split** (5, 11, 13 and 29), and its numbers kept.
 
-**Dependencies added (with licences).** None yet.
+**Dependencies added (with licences).** None at the opening. Those of step 1 are in the entry below.
+
+## 23 December 2026: step 1, the repository
+
+- **`base.json` and `check:base`.** One file names the base: Zemp Lite's repository, its commit, its
+  version and where that commit stands in Lite's release, and the Zeff commit Lite's engine host pins.
+  `check:base` (in `tools/`) refuses a `lite/` at any other commit, a changed or added file inside it, a
+  Lite whose own version or pinned engine differs from the file, a shared tool at another version than
+  Lite's, and another Node. *Reason:* rule 2 of #443 (Lite never depends on Desktop, and nothing here
+  edits it) needs a check and not a promise; and one code for two builds needs the two to use the same
+  tools. Moving the base is then one visible change: the commit in `base.json` and the submodule
+  together.
+- **Lite's check of names is run, not copied.** `check:names` runs `lite/tools/check-names.mjs` on this
+  repository's root. *Reason:* the rule is one rule (no control, menu item or command ends in an
+  ellipsis), and a copy would drift. Three tests here hold it to this repository's layout.
+- **The tools' tests run under Node's own test runner,** as Lite runs the tests of its tools. Vitest
+  comes at step 2 with the first code of the app.
+- **GitHub's check.** `words` is Lite's job unchanged, fed from the repository variable
+  `FORBIDDEN_WORDS`, which was set on this day to the value of Zemp Lite's (it holds the words of the
+  commit hooks' own list, and is never written into a file of the repository). It reads this
+  repository's names, contents and history; the base is held by Lite's own check. `routine` runs on
+  GitHub's `macos-latest`, a Mac with Apple silicon, with the submodule. *Reason:* the release is for
+  the Mac alone, so a check on Linux would prove little from step 3 on; one runner from the start keeps
+  the routine the same here and there.
+- **The design documents** (`docs/design/`) are four, written afresh from the handbook's plans and cut
+  to what #443 gives 0.1: the plain style, the window in its first form, the boxes, and the 86 methods
+  as data. Not brought: the drawings (the adopted one draws the later window; the one cut to 0.1 is
+  16 MB), the mockup's program, and every plan of a later part.
+- **Where thirteen methods sit in the menus** (for the owner to overrule; question 10 of the
+  checklist). #443 names the menus, and the adopted drawing places 73 of the 86 codes in them. The eight
+  methods after a fit are a group of Model, **After a fit**, greyed until the session has a fit of the
+  kind each needs; the coefficient plot is in Graphics under **Of a fit**; the four file methods are in
+  the Mac's own File menu under **Data files**. *Reason:* the drawing gives a chosen result a menu of
+  its own, which is among the parts left for later; the owner's list of codes of 6 December 2026 had the
+  first group under Model, an earlier drawing had the second, and the adopted drawing has the third.
+- **The word for the datasets that come with Zeff is "shipped",** as the specification has it ("Open a
+  shipped dataset"), not "built-in", which one drawing used.
+- **A preview of a document is not kept.** An editor's preview writes an HTML file beside the document
+  it shows; one stood at `docs/releases/0.1.html`. Such files are ignored by Git (`docs/**/*.html`) and
+  left where they are. *Reason:* they are made from the documents and would only grow stale.
+
+**Dependencies added (with licences).** Four tools of the build, none of them linked into the app, each
+at the version Zemp Lite pins: `prettier` 3.10.1 (MIT), `eslint` 10.15.0 (MIT), `@eslint/js` 10.0.1
+(MIT), `globals` 17.14.0 (MIT). What they bring with them is in `package-lock.json`.

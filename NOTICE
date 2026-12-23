@@ -1,0 +1,7 @@
+Zemp Desktop
+Copyright 2026 Sabyasachi Patra
+
+Zemp Desktop is built on Zemp Lite (https://github.com/zoostat/zemp-lite) and carries the Zeff
+engine (https://github.com/zoostat/zeff), both Copyright 2026 Sabyasachi Patra and licensed under
+the Apache License, Version 2.0. Zemp Lite is brought in at a pinned commit in the folder lite/,
+unchanged, with its own LICENSE and NOTICE; what Zemp Lite includes of others' work is said there.

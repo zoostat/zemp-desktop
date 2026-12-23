@@ -1,0 +1,1110 @@
+{
+  "about": "The 86 methods of Zemp Desktop 0.1, one for each two-letter code, by the families of steps 17 to 25 of docs/releases/0.1.md. What each part means is said in docs/design/boxes.md.",
+  "project": "Taking up training",
+  "prelude": [
+    "let staff = dataset(staff)"
+  ],
+  "families": [
+    {
+      "family": "Files",
+      "methods": [
+        {
+          "code": "op",
+          "title": "Open a CSV or TSV file",
+          "short": "Open a data file",
+          "page": "import",
+          "on": "none",
+          "lines": [
+            "let staff_csv = import(\"data/staff.csv\")"
+          ]
+        },
+        {
+          "code": "ds",
+          "title": "Open a shipped dataset",
+          "page": "dataset",
+          "on": "none",
+          "lines": [
+            "let engagement = dataset(engagement)"
+          ]
+        },
+        {
+          "code": "ty",
+          "title": "Type in a small table",
+          "page": "frame",
+          "on": "none",
+          "lines": [
+            "let scores = frame(name = [\"Ann\", \"Bob\", \"Cy\"], score = [12, 15, 9])"
+          ]
+        },
+        {
+          "code": "sv",
+          "title": "Save a frame",
+          "page": "save",
+          "on": "frame",
+          "lines": [
+            "staff.save(\"output/staff.csv\")"
+          ]
+        },
+        {
+          "code": "ex",
+          "title": "Export a table or a plot",
+          "short": "Export",
+          "page": "export",
+          "on": "plot",
+          "need": [
+            "let p1 = staff.histogram(distance)"
+          ],
+          "lines": [
+            "p1.export(\"output/figure1.svg\")"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "Rows",
+      "methods": [
+        {
+          "code": "wh",
+          "title": "Keep rows where",
+          "short": "Keep rows",
+          "page": "where",
+          "on": "frame",
+          "lines": [
+            "let staff_30 = staff.where(age >= 30)"
+          ]
+        },
+        {
+          "code": "na",
+          "title": "Drop rows with missing values",
+          "short": "Drop missing",
+          "page": "drop_missing",
+          "on": "frame",
+          "lines": [
+            "let staff_full = staff.drop_missing([productivity, tenure])"
+          ]
+        },
+        {
+          "code": "du",
+          "title": "Duplicate rows: remove or list",
+          "short": "Duplicates",
+          "page": "duplicates",
+          "on": "frame",
+          "lines": [
+            "staff.duplicates([employee])"
+          ]
+        },
+        {
+          "code": "so",
+          "title": "Sort",
+          "short": "Sort",
+          "page": "sort",
+          "on": "frame",
+          "lines": [
+            "let staff_sorted = staff.sort([region, age])"
+          ]
+        },
+        {
+          "code": "sa",
+          "title": "Draw a random sample",
+          "short": "Sample",
+          "page": "sample",
+          "on": "frame",
+          "lines": [
+            "let staff_sample = staff.sample(n: 500, seed: 2026)"
+          ]
+        },
+        {
+          "code": "hd",
+          "title": "First or last rows",
+          "short": "First, last",
+          "page": "head",
+          "on": "frame",
+          "lines": [
+            "staff.head()"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "Variables",
+      "methods": [
+        {
+          "code": "kv",
+          "title": "Keep, drop or order variables",
+          "short": "Keep, drop",
+          "page": "select",
+          "on": "frame",
+          "lines": [
+            "let staff_few = staff.select([employee, region, offer, training, productivity])"
+          ]
+        },
+        {
+          "code": "rn",
+          "title": "Rename",
+          "short": "Rename",
+          "page": "rename",
+          "on": "frame",
+          "lines": [
+            "let staff_km = staff.rename(km = distance)"
+          ]
+        },
+        {
+          "code": "rc",
+          "title": "Recode values",
+          "short": "Recode",
+          "page": "recode",
+          "on": "frame",
+          "lines": [
+            "let staff_rc = staff.recode(region, [\"North\" => \"North and East\", \"East\" => \"North and East\"])"
+          ]
+        },
+        {
+          "code": "lb",
+          "title": "Labels and value labels",
+          "short": "Labels",
+          "page": "label",
+          "on": "frame",
+          "lines": [
+            "let staff_lb = staff.label(distance, \"Distance to the training centre, km\")"
+          ]
+        },
+        {
+          "code": "ca",
+          "title": "Category: levels, order, base",
+          "short": "Levels",
+          "page": "base",
+          "on": "frame",
+          "lines": [
+            "let staff_base = staff.add(region = base(region, \"South\"))"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "Compute",
+      "methods": [
+        {
+          "code": "nv",
+          "title": "A new variable",
+          "short": "New variable",
+          "page": "add",
+          "on": "frame",
+          "lines": [
+            "let staff_log = staff.add(log_distance = log(distance))"
+          ]
+        },
+        {
+          "code": "cv",
+          "title": "Change values where",
+          "short": "Change where",
+          "page": "update",
+          "on": "frame",
+          "lines": [
+            "let staff_cap = staff.update(productivity = NA, where: productivity > 75)"
+          ]
+        },
+        {
+          "code": "ct",
+          "title": "Cut into groups",
+          "short": "Bins",
+          "page": "bin",
+          "on": "frame",
+          "lines": [
+            "let staff_groups = staff.add(age_group = bin(age, breaks: [20, 30, 40, 50, 60]))"
+          ]
+        },
+        {
+          "code": "wg",
+          "title": "Within groups",
+          "short": "By group",
+          "page": "add",
+          "on": "frame",
+          "lines": [
+            "let staff_dev = staff.add(dev_site = productivity - mean(productivity), by: site)"
+          ]
+        },
+        {
+          "code": "ld",
+          "title": "Lags and differences",
+          "short": "Lags",
+          "page": "add",
+          "on": "frame",
+          "need": [
+            "let wages = dataset(wages)"
+          ],
+          "lines": [
+            "let wages_lag = wages.add(wage_growth = diff(log(wage)), lag_hours = lag(hours))"
+          ]
+        },
+        {
+          "code": "sc",
+          "title": "Across variables: a scale score",
+          "short": "Score",
+          "page": "row",
+          "on": "frame",
+          "need": [
+            "let engagement = dataset(engagement)"
+          ],
+          "lines": [
+            "let engagement_score = engagement.add(engaged = row([eng1, eng2, eng3, eng4, eng5, eng6], stat: mean, min_valid: 4))"
+          ]
+        },
+        {
+          "code": "dt",
+          "title": "Dates",
+          "short": "Dates",
+          "page": "add",
+          "on": "frame",
+          "need": [
+            "let firms = dataset(firms)"
+          ],
+          "lines": [
+            "let firms_year = firms.add(year_founded = year(founded))"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "Combine and reshape",
+      "methods": [
+        {
+          "code": "mg",
+          "title": "Merge two frames",
+          "short": "Merge",
+          "page": "merge",
+          "on": "frame",
+          "need": [
+            "let wages = dataset(wages)",
+            "let firms = dataset(firms)"
+          ],
+          "lines": [
+            "let wages_firms = wages.merge(firms, on: [firm, industry], relation: many_to_one)"
+          ]
+        },
+        {
+          "code": "ap",
+          "title": "Append rows",
+          "short": "Append",
+          "page": "append of a frame",
+          "on": "frame",
+          "lines": [
+            "let staff_ns = staff.where(region == \"North\").append(staff.where(region == \"South\"))"
+          ]
+        },
+        {
+          "code": "lo",
+          "title": "Longer: columns into rows",
+          "short": "Longer",
+          "page": "to_long",
+          "on": "frame",
+          "need": [
+            "let engagement = dataset(engagement)"
+          ],
+          "lines": [
+            "let engagement_long = engagement.to_long(\"eng\", id: employee, names_to: \"item\", values_to: \"score\", names_type: Int)"
+          ]
+        },
+        {
+          "code": "wi",
+          "title": "Wider: rows into columns",
+          "short": "Wider",
+          "page": "to_wide",
+          "on": "frame",
+          "need": [
+            "let wages = dataset(wages)"
+          ],
+          "lines": [
+            "let wages_wide = wages.to_wide(values_from: wage, id: worker, names_from: year)"
+          ]
+        },
+        {
+          "code": "ag",
+          "title": "Aggregate by groups",
+          "short": "Aggregate",
+          "page": "aggregate",
+          "on": "frame",
+          "lines": [
+            "let by_site = staff.aggregate(productivity = mean(productivity), took = mean(training), employees = n(), by: [site, region])"
+          ]
+        },
+        {
+          "code": "pn",
+          "title": "Declare a panel",
+          "short": "Panel",
+          "page": "panel",
+          "on": "frame",
+          "need": [
+            "let wages = dataset(wages)"
+          ],
+          "lines": [
+            "let wages_panel = wages.panel(unit: worker, time: year)"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "Describe",
+      "methods": [
+        {
+          "code": "su",
+          "title": "Summary statistics",
+          "short": "Summary",
+          "page": "summary of a frame",
+          "on": "frame",
+          "lines": [
+            "staff.summary([age, distance, tenure, productivity])"
+          ]
+        },
+        {
+          "code": "fr",
+          "title": "Frequency table",
+          "short": "Frequencies",
+          "page": "tabulate",
+          "on": "frame",
+          "lines": [
+            "staff.tabulate([offer, training], percent: row)"
+          ]
+        },
+        {
+          "code": "co",
+          "title": "Correlations",
+          "short": "Correlations",
+          "page": "correlation",
+          "on": "frame",
+          "lines": [
+            "staff.correlation([age, distance, tenure, productivity])"
+          ]
+        },
+        {
+          "code": "st",
+          "title": "One statistic",
+          "short": "Statistic",
+          "page": "quantile of a frame",
+          "on": "frame",
+          "lines": [
+            "staff.quantile(productivity, p: [0.1, 0.5, 0.9])"
+          ]
+        },
+        {
+          "code": "de",
+          "title": "Describe the frame",
+          "short": "Describe",
+          "page": "describe",
+          "on": "frame",
+          "lines": [
+            "staff.describe()"
+          ]
+        },
+        {
+          "code": "rl",
+          "title": "Reliability of a scale",
+          "short": "Reliability",
+          "page": "reliability",
+          "on": "frame",
+          "need": [
+            "let engagement = dataset(engagement)"
+          ],
+          "lines": [
+            "engagement.reliability([eng1, eng2, eng3, eng4, eng5, eng6], reverse: [eng4])"
+          ]
+        },
+        {
+          "code": "ta",
+          "title": "Table 1: describe the sample",
+          "short": "Table 1",
+          "page": "summary of a frame",
+          "on": "frame",
+          "lines": [
+            "staff.summary([age, distance, tenure, productivity], by: offer)"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "Tests",
+      "methods": [
+        {
+          "code": "tt",
+          "title": "t test: one sample, two groups, paired",
+          "short": "t test",
+          "page": "t_test",
+          "on": "frame",
+          "lines": [
+            "staff.t_test(productivity, group: training)"
+          ]
+        },
+        {
+          "code": "av",
+          "title": "Analysis of variance",
+          "short": "ANOVA",
+          "page": "anova",
+          "on": "frame",
+          "lines": [
+            "staff.anova(productivity, group: region)"
+          ]
+        },
+        {
+          "code": "wx",
+          "title": "Wilcoxon: one sample, two groups, paired",
+          "short": "Wilcoxon",
+          "page": "wilcoxon_test",
+          "on": "frame",
+          "lines": [
+            "staff.wilcoxon_test(productivity, group: training)"
+          ]
+        },
+        {
+          "code": "kw",
+          "title": "Kruskal–Wallis",
+          "short": "Kruskal–Wallis",
+          "page": "kruskal_test",
+          "on": "frame",
+          "lines": [
+            "staff.kruskal_test(productivity, group: region)"
+          ]
+        },
+        {
+          "code": "pt",
+          "title": "Proportions",
+          "short": "Proportions",
+          "page": "proportion_test",
+          "on": "frame",
+          "lines": [
+            "staff.proportion_test(training, group: offer)"
+          ]
+        },
+        {
+          "code": "ch",
+          "title": "Chi-squared: association or fit",
+          "short": "Chi-squared",
+          "page": "chi2_test",
+          "on": "frame",
+          "lines": [
+            "staff.chi2_test(training, offer)"
+          ]
+        },
+        {
+          "code": "fi",
+          "title": "Fisher exact",
+          "short": "Fisher",
+          "page": "fisher_test",
+          "on": "frame",
+          "lines": [
+            "staff.fisher_test(offer, training)"
+          ]
+        },
+        {
+          "code": "mn",
+          "title": "McNemar, paired",
+          "short": "McNemar",
+          "page": "mcnemar_test",
+          "on": "frame",
+          "need": [
+            "let engagement = dataset(engagement)"
+          ],
+          "lines": [
+            "engagement.mcnemar_test(recommend_before, recommend_after)"
+          ]
+        },
+        {
+          "code": "ev",
+          "title": "Equal variances",
+          "short": "Variances",
+          "page": "variance_test",
+          "on": "frame",
+          "lines": [
+            "staff.variance_test(productivity, group: region)"
+          ]
+        },
+        {
+          "code": "sw",
+          "title": "Shapiro–Wilk normality",
+          "short": "Shapiro–Wilk",
+          "page": "shapiro_test",
+          "on": "frame",
+          "lines": [
+            "staff.shapiro_test(productivity)"
+          ]
+        },
+        {
+          "code": "ks",
+          "title": "Kolmogorov–Smirnov",
+          "short": "K–S test",
+          "page": "ks_test",
+          "on": "frame",
+          "lines": [
+            "staff.ks_test(productivity, dist.normal(mean: 53, sd: 6.5))"
+          ]
+        },
+        {
+          "code": "pa",
+          "title": "Adjust p-values",
+          "short": "Adjust p",
+          "page": "p_adjust",
+          "on": "none",
+          "lines": [
+            "p_adjust([0.012, 0.030, 0.041, 0.20])"
+          ]
+        },
+        {
+          "code": "pr",
+          "title": "Probability calculator",
+          "short": "Calculator",
+          "page": "cdf",
+          "on": "dist",
+          "lines": [
+            "dist.normal().cdf(1.96, upper: true)"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "Models",
+      "methods": [
+        {
+          "code": "lg",
+          "title": "Linear regression",
+          "short": "Regression",
+          "page": "reg",
+          "on": "frame",
+          "lines": [
+            "let m2 = staff.reg(productivity ~ training + age + tenure + region, se: robust)",
+            "m2"
+          ]
+        },
+        {
+          "code": "iv",
+          "title": "Instrumental variables",
+          "short": "IV",
+          "page": "ivreg",
+          "on": "frame",
+          "lines": [
+            "let m3 = staff.ivreg(productivity ~ training + age + tenure + region, instruments: training ~ offer, se: robust)",
+            "m3"
+          ]
+        },
+        {
+          "code": "lp",
+          "title": "Logit or probit",
+          "short": "Logit, probit",
+          "page": "glm",
+          "on": "frame",
+          "lines": [
+            "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)",
+            "m1"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "After a fit",
+      "methods": [
+        {
+          "code": "ft",
+          "title": "The fit as a table",
+          "short": "Table",
+          "page": "summary of a result",
+          "on": "fit",
+          "fit": "any",
+          "need": [
+            "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)"
+          ],
+          "lines": [
+            "m1.summary(exponentiate: true)"
+          ]
+        },
+        {
+          "code": "te",
+          "title": "Test restrictions",
+          "short": "Restrictions",
+          "page": "test",
+          "on": "fit",
+          "fit": "any",
+          "need": [
+            "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)"
+          ],
+          "lines": [
+            "m1.test(age == 0, distance == 0)"
+          ]
+        },
+        {
+          "code": "cf",
+          "title": "Compare two fits",
+          "short": "Compare",
+          "page": "compare",
+          "on": "fit",
+          "fit": "any",
+          "need": [
+            "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)",
+            "let m0 = staff.glm(training ~ age + distance + region, family: binomial)"
+          ],
+          "lines": [
+            "m1.compare(m0)"
+          ]
+        },
+        {
+          "code": "me",
+          "title": "Marginal effects",
+          "short": "Marginal",
+          "page": "margins",
+          "on": "fit",
+          "fit": "any",
+          "need": [
+            "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)"
+          ],
+          "lines": [
+            "m1.margins([offer, age, distance])"
+          ]
+        },
+        {
+          "code": "pd",
+          "title": "Predictions and residuals",
+          "short": "Predictions",
+          "page": "predict",
+          "on": "fit",
+          "fit": "any",
+          "need": [
+            "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)"
+          ],
+          "lines": [
+            "m1.predict(newdata: staff.head())"
+          ]
+        },
+        {
+          "code": "dg",
+          "title": "Diagnostics of a linear fit",
+          "short": "Diagnostics",
+          "page": "residual_plot",
+          "on": "fit",
+          "fit": "linear",
+          "plot": true,
+          "need": [
+            "let m2 = staff.reg(productivity ~ training + age + tenure + region, se: robust)"
+          ],
+          "lines": [
+            "m2.residual_plot()"
+          ],
+          "also": [
+            "m2.vif()"
+          ]
+        },
+        {
+          "code": "ro",
+          "title": "ROC curve and confusion table",
+          "short": "ROC",
+          "page": "curve",
+          "on": "fit",
+          "fit": "binary",
+          "need": [
+            "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)"
+          ],
+          "lines": [
+            "m1.curve(type: roc)"
+          ],
+          "also": [
+            "m1.confusion()",
+            "m1.calibration()"
+          ]
+        },
+        {
+          "code": "wk",
+          "title": "Weak instruments, first stage",
+          "short": "Instruments",
+          "page": "first_stage",
+          "on": "fit",
+          "fit": "iv",
+          "need": [
+            "let m3 = staff.ivreg(productivity ~ training + age + tenure + region, instruments: training ~ offer, se: robust)"
+          ],
+          "lines": [
+            "m3.first_stage()"
+          ],
+          "also": [
+            "m3.ar_test()"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "Causal graphs",
+      "methods": [
+        {
+          "code": "da",
+          "title": "Draw the graph",
+          "short": "Draw",
+          "page": "dag",
+          "on": "none",
+          "special": "dag",
+          "lines": [
+            "let g = dag {",
+            "    ability -> training -> productivity",
+            "    ability -> productivity",
+            "    training -> tenure -> productivity",
+            "    [age, region] -> training",
+            "    offer -> training",
+            "    latent ability",
+            "}"
+          ]
+        },
+        {
+          "code": "aj",
+          "title": "What to adjust for",
+          "short": "Adjust for",
+          "page": "adjustment_sets",
+          "on": "graph",
+          "need": [
+            "let g = dag {",
+            "    ability -> training -> productivity",
+            "    ability -> productivity",
+            "    training -> tenure -> productivity",
+            "    [age, region] -> training",
+            "    offer -> training",
+            "    latent ability",
+            "}"
+          ],
+          "lines": [
+            "g.adjustment_sets(exposure: training, outcome: productivity)"
+          ]
+        },
+        {
+          "code": "im",
+          "title": "What the data can test",
+          "short": "Testable",
+          "page": "implied_independencies",
+          "on": "graph",
+          "need": [
+            "let g = dag {",
+            "    ability -> training -> productivity",
+            "    ability -> productivity",
+            "    training -> tenure -> productivity",
+            "    [age, region] -> training",
+            "    offer -> training",
+            "    latent ability",
+            "}"
+          ],
+          "lines": [
+            "g.implied_independencies(data: staff)"
+          ]
+        },
+        {
+          "code": "ig",
+          "title": "Instruments the graph allows",
+          "short": "Instruments",
+          "page": "instruments",
+          "on": "graph",
+          "need": [
+            "let g = dag {",
+            "    ability -> training -> productivity",
+            "    ability -> productivity",
+            "    training -> tenure -> productivity",
+            "    [age, region] -> training",
+            "    offer -> training",
+            "    latent ability",
+            "}"
+          ],
+          "lines": [
+            "g.instruments(exposure: training, outcome: productivity)"
+          ]
+        },
+        {
+          "code": "cg",
+          "title": "Check a fit against the graph",
+          "short": "Check a fit",
+          "page": "check",
+          "on": "fit",
+          "fit": "linear",
+          "need": [
+            "let g = dag {",
+            "    ability -> training -> productivity",
+            "    ability -> productivity",
+            "    training -> tenure -> productivity",
+            "    [age, region] -> training",
+            "    offer -> training",
+            "    latent ability",
+            "}",
+            "let m2 = staff.reg(productivity ~ training + age + tenure + region, se: robust)"
+          ],
+          "lines": [
+            "m2.check(g, exposure: training)"
+          ]
+        },
+        {
+          "code": "ci",
+          "title": "Check an instrument",
+          "short": "Check an instrument",
+          "page": "exclusion_check",
+          "on": "fit",
+          "fit": "iv",
+          "need": [
+            "let g = dag {",
+            "    ability -> training -> productivity",
+            "    ability -> productivity",
+            "    training -> tenure -> productivity",
+            "    [age, region] -> training",
+            "    offer -> training",
+            "    latent ability",
+            "}",
+            "let m3 = staff.ivreg(productivity ~ training + age + tenure + region, instruments: training ~ offer, se: robust)"
+          ],
+          "lines": [
+            "m3.exclusion_check(g, instrument: offer)"
+          ]
+        },
+        {
+          "code": "df",
+          "title": "Draw the graph as a figure",
+          "short": "As a figure",
+          "page": "plot of a causal graph",
+          "on": "graph",
+          "plot": true,
+          "need": [
+            "let g = dag {",
+            "    ability -> training -> productivity",
+            "    ability -> productivity",
+            "    training -> tenure -> productivity",
+            "    [age, region] -> training",
+            "    offer -> training",
+            "    latent ability",
+            "}"
+          ],
+          "lines": [
+            "g.plot(exposure: training, outcome: productivity, direction: right)"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "Graphics",
+      "methods": [
+        {
+          "code": "hi",
+          "title": "Histogram",
+          "short": "Histogram",
+          "page": "histogram of a frame",
+          "on": "frame",
+          "plot": true,
+          "lines": [
+            "staff.histogram(distance)"
+          ]
+        },
+        {
+          "code": "dn",
+          "title": "Density",
+          "short": "Density",
+          "page": "density of a frame",
+          "on": "frame",
+          "plot": true,
+          "lines": [
+            "staff.density(productivity, color: training)"
+          ]
+        },
+        {
+          "code": "bx",
+          "title": "Box plot",
+          "short": "Box",
+          "page": "boxplot of a frame",
+          "on": "frame",
+          "plot": true,
+          "lines": [
+            "staff.boxplot(productivity, group: region)"
+          ]
+        },
+        {
+          "code": "ba",
+          "title": "Bar chart",
+          "short": "Bars",
+          "page": "bar",
+          "on": "frame",
+          "plot": true,
+          "lines": [
+            "staff.bar(region, color: training)"
+          ]
+        },
+        {
+          "code": "sp",
+          "title": "Scatter plot",
+          "short": "Scatter",
+          "page": "scatter",
+          "on": "frame",
+          "plot": true,
+          "lines": [
+            "staff.scatter(tenure, productivity, fit: linear, color: training)"
+          ]
+        },
+        {
+          "code": "li",
+          "title": "Line plot",
+          "short": "Line",
+          "page": "line",
+          "on": "frame",
+          "plot": true,
+          "need": [
+            "let firms = dataset(firms)"
+          ],
+          "lines": [
+            "firms.line(founded, size)"
+          ]
+        },
+        {
+          "code": "qq",
+          "title": "Q–Q plot",
+          "short": "Q–Q",
+          "page": "qq_plot",
+          "on": "frame",
+          "plot": true,
+          "lines": [
+            "staff.qq_plot(productivity, dist.normal())"
+          ]
+        },
+        {
+          "code": "hm",
+          "title": "Heatmap of correlations",
+          "short": "Heatmap",
+          "page": "heatmap",
+          "on": "frame",
+          "plot": true,
+          "lines": [
+            "staff.heatmap([age, distance, tenure, productivity])"
+          ]
+        },
+        {
+          "code": "ly",
+          "title": "Layered plot",
+          "short": "Layered",
+          "page": "plot of a frame",
+          "on": "frame",
+          "plot": true,
+          "lines": [
+            "staff.plot(x: tenure, y: productivity, color: training).points(alpha: 0.3)"
+          ]
+        },
+        {
+          "code": "cp",
+          "title": "Coefficient plot",
+          "page": "coef_plot",
+          "on": "fit",
+          "fit": "any",
+          "plot": true,
+          "need": [
+            "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)"
+          ],
+          "lines": [
+            "m1.coef_plot(exponentiate: true)"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "Report",
+      "methods": [
+        {
+          "code": "rt",
+          "title": "Regression table",
+          "short": "Regression",
+          "page": "report",
+          "on": "none",
+          "need": [
+            "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)",
+            "let m0 = staff.glm(training ~ age + distance + region, family: binomial)"
+          ],
+          "lines": [
+            "report([m0, m1], title: \"Taking up the training course\")"
+          ]
+        },
+        {
+          "code": "ot",
+          "title": "Own table",
+          "short": "Your own",
+          "page": "table",
+          "on": "none",
+          "lines": [
+            "table(title: \"Three employees\", columns: {employee: [1, 2, 3], site: [4, 9, 12]})"
+          ]
+        },
+        {
+          "code": "cn",
+          "title": "Citation",
+          "short": "Cite",
+          "page": "cite",
+          "on": "fit",
+          "fit": "any",
+          "need": [
+            "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)"
+          ],
+          "lines": [
+            "m1.cite()"
+          ]
+        },
+        {
+          "code": "pp",
+          "title": "New paper",
+          "short": "New",
+          "page": null,
+          "on": "none",
+          "special": "paper",
+          "lines": []
+        }
+      ]
+    },
+    {
+      "family": "Script",
+      "methods": [
+        {
+          "code": "fn",
+          "title": "Make a function",
+          "short": "Function",
+          "page": null,
+          "on": "none",
+          "special": "fn",
+          "lines": [
+            "/// The share of the values above a cutoff.",
+            "fn top_share(x: List<Float>, cutoff: Float) -> Float {",
+            "    len(filter(x, fn(v) v > cutoff)) / len(x)",
+            "}",
+            "top_share([1.0, 5.0, 9.0], 4.0)"
+          ]
+        },
+        {
+          "code": "ck",
+          "title": "Checks and messages",
+          "short": "Messages",
+          "page": "assert",
+          "on": "none",
+          "lines": [
+            "assert(staff.n_rows() == 2400, \"the staff data should have 2,400 rows\")"
+          ]
+        },
+        {
+          "code": "rp",
+          "title": "Repeat over a list",
+          "short": "Repeat",
+          "page": "map",
+          "on": "none",
+          "lines": [
+            "map([1, 2, 3, 4], fn(i) i * 2)"
+          ]
+        },
+        {
+          "code": "sd",
+          "title": "Seed, timer, attempt",
+          "short": "Seed, timer",
+          "page": "seed",
+          "on": "none",
+          "lines": [
+            "seed(2026)"
+          ]
+        },
+        {
+          "code": "ls",
+          "title": "Lists",
+          "short": "Lists",
+          "page": "sorted",
+          "on": "none",
+          "lines": [
+            "sorted([3, 1, 2])"
+          ]
+        }
+      ]
+    }
+  ]
+}

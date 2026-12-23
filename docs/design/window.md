@@ -1,0 +1,147 @@
+# The window in its first form
+
+What decision #443 gives Zemp Desktop 0.1 of the window of decision #423, with the detail of the
+adopted drawing cut to it. The sentences of #443 are the authority; the menus item by item come from
+the drawing's own table of menus and from the list of codes the owner approved on 6 December 2026.
+
+## One project, one window
+
+A project is a folder on disk with a `zeff.toml`. Each open project has a window of its own. With no
+project open, the app shows the **start window**:
+
+- the eight example projects of #433, each opened as a copy in Documents/Zeff;
+- **New project**, **Open folder**, and **Open a zip** (a zip from Zemp Lite, or a replication package,
+  unpacked as a new folder);
+- the projects opened last.
+
+## The top of the window
+
+Four places, in this order: **Data**, **Output**, **Code**, **Paper**. A place's name shows a count in
+brackets when it holds something not yet seen: Code (4) is four lines written by actions elsewhere.
+
+Under the places is one menu bar. It holds the menus of the place in front, then a thin line, then
+**Share**, **View** and **Help**, which are the same in every place. A menu with nothing in it is not
+shown. An item that cannot be used now is greyed and says why in its tooltip. An item that opens a box
+shows its two-letter code at its right, where other programs show a shortcut.
+
+| Place | Its menus |
+| --- | --- |
+| Data | Describe, Transform, Test, Model, Graphics |
+| Output | Results, Report |
+| Code | Script |
+| Paper | Paper |
+
+The search sits at the left of the menu bar (see "The search" below).
+
+## The menus, item by item
+
+Each item is given with its code. The names in full, the engine's page behind each box and the lines a
+box opens with are in `methods.json`.
+
+### Data
+
+| Menu | Group | Items |
+| --- | --- | --- |
+| Describe | First look | Summary `su`, Frequencies `fr`, Describe `de` |
+| | Measures | Correlations `co`, Statistic `st`, Reliability `rl` |
+| | Probability | Calculator `pr` |
+| Transform | Rows | Keep rows `wh`, Drop missing `na`, Duplicates `du`, Sort `so`, Sample `sa`, First, last `hd` |
+| | Variables | Keep, drop `kv`, Rename `rn`, Recode `rc`, Labels `lb`, Levels `ca` |
+| | Compute | New variable `nv`, Change where `cv`, Bins `ct`, By group `wg`, Lags `ld`, Score `sc`, Dates `dt` |
+| | Reshape | Merge `mg`, Append `ap`, Longer `lo`, Wider `wi`, Aggregate `ag`, Panel `pn` |
+| Test | Means | t test `tt`, ANOVA `av` |
+| | Ranks | Wilcoxon `wx`, Kruskal–Wallis `kw` |
+| | Counts | Proportions `pt`, Chi-squared `ch`, Fisher `fi`, McNemar `mn` |
+| | Spread | Variances `ev`, Shapiro–Wilk `sw`, K–S test `ks` |
+| | Many tests | Adjust p `pa` |
+| Model | Linear | Regression `lg`, IV `iv` |
+| | Binary | Logit, probit `lp` |
+| | After a fit | Table `ft`, Restrictions `te`, Compare `cf`, Marginal `me`, Predictions `pd`, Diagnostics `dg`, ROC `ro`, Instruments `wk` |
+| Graphics | Distributions | Histogram `hi`, Density `dn`, Box `bx`, Q–Q `qq`, Bars `ba` |
+| | Relations | Scatter `sp`, Line `li`, Heatmap `hm` |
+| | Your own | Layered `ly` |
+| | Of a fit | Coefficient plot `cp` |
+| | Causal graphs | Draw `da`, Adjust for `aj`, Testable `im`, Instruments `ig`, Check a fit `cg`, Check an instrument `ci`, As a figure `df` |
+
+### Output, Code and Paper
+
+| Menu | Group | Items |
+| --- | --- | --- |
+| Results | The chosen result | Show in Code, Copy, Export `ex`, Change |
+| Report | Tables | Regression `rt`, Table 1 `ta`, Your own `ot` |
+| Script | Run | Run all, Run from cursor, Stop, Check |
+| | Write code | Function `fn`, Repeat `rp`, Lists `ls`, Messages `ck`, Seed, timer `sd` |
+| Paper | Paper | New `pp`, Cite `cn`, and the commands Lite's Paper has, under Lite's own names |
+| | Equations | The gallery of sixteen ready-made equations (step 11b) |
+
+### Share, View and Help
+
+| Menu | Items at 0.1 |
+| --- | --- |
+| Share | Export project (a zip, written by Lite's own writer), Open a zip |
+| View | The side pane of the project's files, the size of the text, light and dark: what Lite already has, settled at step 7 |
+| Help | Using Zemp Desktop; Lite's Help (the language, the functions, the methods); the methods and their codes. Help opens as a tab |
+
+### The Mac's own menu bar
+
+The menus of the places stay inside the window, as drawn. The Mac's menu bar carries what every Mac app
+has there: **Zemp Desktop** (About, Hide, Quit), **File** (New project, Open folder, Open a zip, Close
+window, and Data files), **Edit** (Undo, Redo, Cut, Copy, Paste, Select all), **Window** and **Help**.
+
+| Menu | Group | Items |
+| --- | --- | --- |
+| File | Data files | Open a data file `op`, Open a shipped dataset `ds`, Type in a small table `ty`, Save a frame `sv` |
+
+## The four places
+
+**Data.** Lite's Grid, its first column frozen, and Lite's Variables sheet. At the foot, a tab for each
+frame of the run, and beside the tabs the chosen column's summary in Zeff's own figures: what the engine
+prints for that variable, never worked out by the interface.
+
+**Output.** The session's results in order, set as a report, each under the statement that made it. The
+engine's printed text is shown byte for byte and a plot as the engine draws it. The chosen result is
+marked by a bar at its left and shows its digest. On a result: **Show in Code**, **Copy**, **Export**,
+and **Change**, which opens the result's box on its line. A statement that failed is shown with the
+engine's own message.
+
+**Code.** Lite's editor with the language server. Every action elsewhere writes its statement here.
+**Run all**, **Run from cursor**, **Check**.
+
+**Paper.** Lite's Paper with #437, and the gallery of ready-made equations, which is Desktop's alone.
+
+## The command line
+
+At the foot of Data, Output and Code. A line typed there runs. A line that runs goes into the script; a
+line that fails stays in History only, which at 0.1 is the command line's own list of the lines typed.
+Its placeholder is one word: Command.
+
+## The search
+
+One search, at the left of the menu bar, over menu items, methods, codes, and the names of R, Stata and
+SPSS (`lm`, `regress`, `CROSSTABS`). The R and Stata names come from the engine's own pages. Its
+placeholder is one word: Search.
+
+## The status bar
+
+Parts, not sentences: Ready (or what is running, with its progress and Cancel), the count of results,
+and the engine's version.
+
+## Three choices made here, which the owner may overrule
+
+#443 names the menus but not the place of every item. The drawing gives 73 of the 86 codes a place in
+them; for the other thirteen:
+
+1. **The eight methods after a fit** are a group of the Model menu, **After a fit**, each greyed until
+   the session has a fit of the kind it needs. The drawing gives a chosen result a menu of its own
+   (Fit, Figure, Table), which is one of the parts left for later; the owner's list of codes of 6
+   December 2026 already had them under Model.
+2. **The coefficient plot** is in Graphics, under **Of a fit**, as an earlier drawing had it.
+3. **The four file methods** are in the Mac's own File menu, under **Data files**, as the drawing has
+   them.
+
+## What 0.1 leaves out of the drawing
+
+The other views of each place (Variables is kept, as a sheet of Data), split windows, the ribbon look
+and the toolbar under the menus, right-click menus, the marks on items that fit the chosen variables,
+previews, the suggestions of a next step, results marked out of date after a Change, drag and drop that
+writes statements, the import dialog, and all of Share but the zip.

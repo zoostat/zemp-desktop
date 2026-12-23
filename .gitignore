@@ -2,3 +2,9 @@ node_modules/
 dist/
 target/
 .DS_Store
+test-results/
+playwright-report/
+.zeff/
+
+# A preview of a document, written beside it by an editor, is not kept.
+docs/**/*.html

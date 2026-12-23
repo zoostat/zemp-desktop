@@ -1,0 +1,109 @@
+# The boxes
+
+A box is a small dialog that writes one statement of Zeff. Decision #443 gives Zemp Desktop 0.1 a box
+for each method that has a two-letter code, 86 in all, generated from the engine's own account of a
+function's arguments (#388) and not drawn by hand. The controls follow the table of section 6 of the
+Zemp Specification, read under the owner's rules for boxes of 5 and 6 December 2026, which #443 keeps.
+
+## The owner's rules
+
+1. **Size.** No box is larger than 720 by 440 pixels. A box with a list of variables is always 440
+   tall.
+2. **Tabs and More options.** Tabs split a box into its tasks. The rarer options sit under a closed
+   **More options**.
+3. **A list of variables, not drop-downs.** The variables of the frame are a list inside the box, about
+   180 pixels wide, with a search. Each has a short word for its type (int, num, 0/1, lab, cat, date,
+   text) and, on hover, its label, its levels and its count of missing values. A click puts the name
+   into the outlined slot. A name a slot cannot take is greyed. A filled slot passes the focus to the
+   next empty one. A text field that takes names receives them at the cursor.
+4. **The statement is shown as it is built**, at the foot of the box, and is what runs. The engine
+   checks it as it changes, so a box cannot hand over a call the engine would refuse. What the engine
+   says is shown in a strip above the foot, in the engine's own words.
+5. **Insert, Run, Esc.** **Insert** writes the lines into Code and leaves the cursor on an empty line
+   below. **Run** writes them and runs them. **Esc** puts the script back as it was.
+6. **The name to keep the result under** sits in the foot. A numbered name moves on: a new regression
+   is `m3` when the script already has `m1` and `m2`.
+7. **Missing lines are added.** A line the box needs and the script lacks (a frame, a fit, a graph) is
+   written above the box's own; a name the script already makes is not made again.
+8. **One code, one task.** A t test, a Wilcoxon test, proportions and chi-squared each have one code;
+   the design (one sample, two groups, paired; association or fit) is chosen inside the box.
+
+## The control for each type of argument
+
+The engine gives each argument of a function as data: its name, whether it is an option, its type, its
+default, whether it is shared with other functions, and its text. The type decides the control.
+
+| Type of the argument | Control |
+| --- | --- |
+| `Bool` | A tick |
+| A fixed list of words (`classical \| robust \| hc2 \| hc3`) | A choice, with the default marked |
+| Words beside another type (`auto \| Int`) | A choice with a field for the other type |
+| A list of words from a fixed list | Several ticks |
+| `Var` | One slot filled from the list of variables |
+| `Vars`, a list of `Var` | A slot that takes several variables, in the order clicked |
+| `Formula` | An outcome slot and a slot of terms; the formula's text follows them |
+| `Terms` (`fe:`) | A slot of fixed-effect variables |
+| `instruments:` | Two slots, the instrumented terms and the instruments left out of the equation |
+| `Frame` | A choice among the frames of the session |
+| Definitions (`add`, `update`, `aggregate`, `rename`, `frame`) | A table of new names and expressions, written `name = expr` |
+| `Int`, `Float` | A number field showing the default |
+| Anything else | A text field, checked by the engine like the rest |
+
+An option left at its default is not written. Step 14 builds the controls that the 86 methods meet and
+no others.
+
+## A line read into a box and written back
+
+A box does not keep settings of its own: it reads them from a line of Zeff and writes them back to it.
+
+- A line is read as what stands before the call (`let m2 = `), what the call is made on (`staff`), the
+  function, its arguments, and what stands after.
+- The arguments are read in three kinds: those given by place, definitions (`name = expr`), and options
+  (`name: value`).
+- Setting an option that the line has changes it in place. Setting one it lacks adds it where the order
+  of the function's arguments puts it. Setting it back to its default takes it out.
+- An argument the box has no control for is kept as written and named at the foot of the box.
+- **A call read into a box and written back unchanged leaves the script as it was**, byte for byte.
+  This is tested on every statement of the samples and of the help pages' examples (steps 14 and 15).
+
+## The four ways a box opens
+
+1. **From a menu.** The box opens on the frame, the fit or the graph in front, with the variables chosen
+   in Data already in their slots.
+2. **`?` and a code on an empty line of Code**, as `?lg`. After `?` a short list shows the codes that
+   match what is typed. A code that does not exist gets a note saying so. **Insert** puts the box's
+   lines in place of `?lg`.
+3. **`?` inside a call**, as `staff.kruskal_test(productivity, ?)`. The box of the function's method
+   opens, the one its code opens, filled from what the brackets hold, with what the call is made on
+   fixed. **Insert** rewrites only the call: `let m2 =` before it and everything else in the script
+   stay as they were. A missing closing bracket is added. A `?` inside quotes or a comment is typed as
+   it is.
+4. **Change on a result.** The result's box opens on the line that made it.
+
+A code whose function comes in a later Zeff than the one the app carries is shown greyed, with its
+release.
+
+## What `methods.json` holds
+
+One entry for each code, by family, in the order of steps 17 to 25 of the release.
+
+| Part | Meaning |
+| --- | --- |
+| `code` | The two-letter code |
+| `title` | The method's name in full, as the search and Help show it |
+| `short` | Its name in a menu, where that is shorter |
+| `page` | The engine's help page the box is generated from; none for the three boxes below |
+| `on` | What the call is made on: `frame`, `fit`, `graph`, `plot`, `dist`, or `none` |
+| `fit` | For a method after a fit, the kind of fit it needs: `any`, `linear`, `binary`, `iv` |
+| `plot` | The statement draws a plot |
+| `need` | Lines run first, and written to Code only if the script lacks them |
+| `lines` | The lines the box opens with in the first example project, "Taking up training" |
+| `also` | Companion statements of the same method, offered in the box as ticks |
+| `special` | One of the three boxes that are not one function's call |
+
+Three boxes are not one function's call and are made for their task: a causal graph (`dag { }`, code
+`da`), a function of the user's own (`fn`), and a new paper (`pp`).
+
+The lines of `methods.json` are a design, not a result. Each is run on the carried engine at the step
+that builds its family (steps 17 to 25), and a line the engine refuses is corrected there, with the
+reason in `docs/decisions.md`.
