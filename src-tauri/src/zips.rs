@@ -8,19 +8,37 @@
 use std::path::PathBuf;
 
 use tauri::{AppHandle, Manager, WebviewWindow};
+use zemp_desktop_core::check::{Mode, What};
 use zemp_desktop_core::words::{self, Refusal};
 use zemp_desktop_core::zipped::{self, NotUnpacked, Unpacking};
 
 use crate::opening::{self, Opening};
 use crate::state::Shared;
-use crate::{dialogs, making};
+use crate::{dialogs, making, windows};
+
+/// What the start window is asked to begin when **Open a zip** is chosen from the menu: the
+/// choice of a zip (`src/start/Start.svelte` knows it by the same word).
+pub const OPEN_ZIP: &str = "open-zip";
+
+/// File, Open a zip: the start window is shown, or brought forward, and asked to begin the
+/// choice of a zip, as its own control does.
+pub fn ask(app: &AppHandle) {
+    windows::show_start_to(app, OPEN_ZIP);
+}
 
 /// Open a zip: the system's own choice of a file. The file chosen is given as it crosses to
 /// the window (`zipped::framed`), or nothing where none was chosen. Nothing is chosen while
-/// another choice is on the screen, and nothing in a check, where nobody is there to choose.
+/// another choice is on the screen. In a check nobody is there to choose: a check of **Open
+/// a zip** is given the zip it was started with, and any other check is given none.
 pub async fn choose(app: &AppHandle, window: WebviewWindow) -> Result<Option<Vec<u8>>, Refusal> {
     let shared = app.state::<Shared>();
-    if shared.checking() || shared.with(|held| std::mem::replace(&mut held.choosing, true)) {
+    if let Mode::Check(check) = &shared.mode {
+        return match check.what {
+            What::Zip => given(app, check.given.clone()).await.map(Some),
+            What::Project | What::New => Ok(None),
+        };
+    }
+    if shared.with(|held| std::mem::replace(&mut held.choosing, true)) {
         return Ok(None);
     }
     let chosen = dialogs::choose_file(
@@ -34,16 +52,18 @@ pub async fn choose(app: &AppHandle, window: WebviewWindow) -> Result<Option<Vec
     )
     .await;
     shared.with(|held| held.choosing = false);
-    let Some(zip) = chosen else {
-        return Ok(None);
-    };
+    match chosen {
+        Some(zip) => given(app, zip).await.map(Some),
+        None => Ok(None),
+    }
+}
+
+/// A zip as it crosses to the start window: read whole, and refused in a sentence where it
+/// is gone, is no file or is larger than a zip may be here.
+async fn given(app: &AppHandle, zip: PathBuf) -> Result<Vec<u8>, Refusal> {
     let home = app.path().home_dir().ok();
-    let read = tauri::async_runtime::spawn_blocking(move || {
-        zipped::read(&zip).map(|chosen| zipped::framed(&chosen))
-    })
-    .await
-    .map_err(|why| words::not_finished(&why.to_string()))?;
-    read.map(Some)
+    away(move || zipped::read(&zip).map(|chosen| zipped::framed(&chosen)))
+        .await?
         .map_err(|why| words::zip_not_read(&why, home.as_deref()))
 }
 

@@ -17,13 +17,14 @@
   // unless the reader chooses another. **Open** has the core make the folder, whole, and
   // open it in a window of its own.
   import { onMount, tick } from "svelte";
-  import { CHECK_NAME, CHECK_NEW, typeIn } from "../app/check-making";
+  import { CHECK_NAME, CHECK_NEW, CHECK_ZIP, typeIn } from "../app/check-making";
   import { drawn } from "../app/drawn";
   import StatusBar from "../app/StatusBar.svelte";
   import {
     core,
     isRefusal,
     NEW_PROJECT,
+    OPEN_ZIP,
     TOLD,
     type Place,
     type Recent,
@@ -206,6 +207,8 @@
     }
     await tick();
     (zip === null ? zipper : opener)?.focus();
+    // The choice may have been begun from the menu, with nobody waiting for it here.
+    await tell();
   }
 
   /** Close the form of a zip: nothing was written, and the next zip goes to the usual place. */
@@ -265,7 +268,29 @@
     await begin();
     if (field !== null) typeIn(field, CHECK_NAME);
     await create();
-    await core.checkDrawn(await drawn()).catch(() => undefined);
+    await tell();
+  }
+
+  /**
+   * In a check of the app by itself: Open is pressed in the form of the zip the page has
+   * proved, and the app is told what the window then shows.
+   */
+  async function checkZip(): Promise<void> {
+    if (!first.checking) return;
+    await openZip();
+    await tell();
+  }
+
+  /** What the app was last told, in a check: one telling at a time, so that the last is the latest. */
+  let telling: Promise<void> = Promise.resolve();
+
+  /** A check of the app by itself is told what the window shows now. Outside a check, nothing. */
+  function tell(): Promise<void> {
+    if (!first.checking) return Promise.resolve();
+    telling = telling.then(async () => {
+      await core.checkDrawn(await drawn()).catch(() => undefined);
+    });
+    return telling;
   }
 
   /** A press on a row opens its project, unless it was on the name, which opens it itself. */
@@ -288,13 +313,16 @@
           usual = now.place;
           // New project was chosen from the menu: the form opens, or stays as it stands.
           if (now.begin === NEW_PROJECT) await begin();
+          // Open a zip was: the file is asked for, as the control asks for it. The window
+          // does not wait for the choice before it reads its list.
+          if (now.begin === OPEN_ZIP) void chooseZip();
         }
       } catch {
         // The foot stays as it was; the list, read next, says what could not be asked.
       }
       await read();
       // A check of the app by itself is told what the window shows each time it has asked.
-      if (first.checking) await core.checkDrawn(await drawn()).catch(() => undefined);
+      await tell();
     });
   }
 
@@ -306,14 +334,19 @@
     window.addEventListener("focus", ask);
     window.addEventListener(TOLD, ask);
     const check = (): void => void checkNew();
+    const checkOpen = (): void => void checkZip();
     window.addEventListener(CHECK_NEW, check);
+    window.addEventListener(CHECK_ZIP, checkOpen);
     // The form was asked for as the window was made: the caret goes into the name.
     if (naming) void begin();
+    // A zip was asked for as the window was made: the file is asked for at once.
+    if (first.begin === OPEN_ZIP) void chooseZip();
     ask();
     return () => {
       window.removeEventListener("focus", ask);
       window.removeEventListener(TOLD, ask);
       window.removeEventListener(CHECK_NEW, check);
+      window.removeEventListener(CHECK_ZIP, checkOpen);
     };
   });
 </script>

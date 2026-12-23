@@ -12,13 +12,18 @@ import {
   OPEN,
   SHOWN,
   colour,
+  digestOf,
+  digests,
   faults,
   filesIn,
   fromHome,
+  heldSaid,
   listedOf,
   lockText,
   makingFaults,
   marksOf,
+  noise,
+  NOISE,
   OUTSIDE,
   outsideIn,
   placedFaults,
@@ -28,6 +33,8 @@ import {
   typed,
   typedInAll,
   TYPED_NAME,
+  zipFaults,
+  ZIPPED,
 } from "./check-app.mjs";
 
 // The project of the check: what `zeff new wages-panel` makes, in a folder since renamed.
@@ -83,6 +90,7 @@ const startWindow = (listed, open = "No project open") => ({
   heading: "Your projects",
   buttons: ["New project", "Open folder", "Open a zip", ...(listed ? ["wages-panel"] : [])],
   making: null,
+  unzipping: null,
   columns: listed ? ["Project", "Folder", "Engine", "Opened"] : [],
   rows: listed ? [["wages-panel", "~/Documents/Zeff/wages", "Zeff 0.10.0", "today, 9:05"]] : [],
   code: [],
@@ -279,6 +287,16 @@ test("a menu bar that is not the one drawn, or a Window menu the system is not t
       delete report.menus;
     }).slice(0, 28),
     "the menu bar is nothing, not",
+  );
+  // A zip is opened from the File menu, after a folder.
+  assert.deepEqual(MENUS[1], {
+    title: "File",
+    items: ["New project", "Open folder", "Open a zip", "Start window", null, "Close window"],
+  });
+  assert.ok(
+    fault((report) => {
+      report.menus[1].items.splice(2, 1);
+    }).startsWith("the menu bar is "),
   );
   // No menu of the bar is empty, and no item of the app's own ends in an ellipsis.
   for (const menu of MENUS) {
@@ -1092,6 +1110,19 @@ test("a form that does not open, or says another place, is told so", () => {
     }),
     /^the start window: the form of a new project is \{.*\}, not null$/,
   );
+  // Nor the form of a zip, there or beside the form of a new project: one form at a time.
+  assert.match(
+    makingFault((report) => {
+      report.start.unzipping = { zip: "a.zip", held: "1 file, 9 bytes", place: "~", refused: null };
+    }),
+    /^the start window: the form of a zip is \{.*\}, not null$/,
+  );
+  assert.match(
+    makingFault((report) => {
+      report.form.unzipping = { zip: "a.zip", held: "1 file, 9 bytes", place: "~", refused: null };
+    }),
+    /^the form of a new project: the form of a zip is \{.*\}, not null$/,
+  );
 });
 
 test("a project made elsewhere, under another name, or shown otherwise than the command line's, is told so", () => {
@@ -1179,4 +1210,380 @@ test("a second project of the same name that is not refused in the form's senten
     }),
     /^the form of a new project, asked for a second time: the status is /,
   );
+});
+
+// A zip opened by the app itself (`--check-zip`).
+const ZIP_LISTED = [
+  "data",
+  "notes",
+  "output",
+  "scripts",
+  "scripts/main.zeff",
+  ".gitignore",
+  "zeff.toml",
+];
+const UNZIPPED = {
+  ...facts,
+  folder: "/Users/reader/Documents/Zeff/wages-panel",
+  shown: "~/Documents/Zeff/wages-panel",
+  second: {
+    folder: "/Users/reader/Documents/Zeff/wages-panel 2",
+    shown: "~/Documents/Zeff/wages-panel 2",
+  },
+  place: "~/Documents/Zeff",
+  zip: "wages for sharing.zip",
+  held: "6 files, 3.0 MB",
+  files: { listed: ZIP_LISTED, open: ["scripts"], chosen: "scripts/main.zeff" },
+};
+const ZIP_FORM = {
+  zip: "wages for sharing.zip",
+  held: "6 files, 3.0 MB",
+  place: "~/Documents/Zeff",
+  refused: null,
+};
+
+/** The start window with the form of a zip open in it. */
+const zipWindow = (listed, open) => ({
+  ...startWindow(listed, open),
+  buttons: [
+    "New project",
+    "Open folder",
+    "Choose place",
+    "Open",
+    "Cancel",
+    ...(listed ? ["wages-panel"] : []),
+  ],
+  rows: listed
+    ? [["wages-panel", "~/Documents/Zeff/wages-panel", "Zeff 0.10.0", "today, 9:05"]]
+    : [],
+  unzipping: { ...ZIP_FORM },
+});
+
+/** The window of a folder the app made of the zip, called `called`. */
+const unzippedWindow = (called) => ({
+  ...projectWindow([]),
+  files: { listed: [...ZIP_LISTED], open: ["scripts"], chosen: "scripts/main.zeff" },
+  words: `wages-panel ~/Documents/Zeff/${called} Open in this window. Files data notes output scripts main.zeff .gitignore zeff.toml scripts/main.zeff saved`,
+});
+
+/** The report of an app that opened a zip as it should, twice. */
+const goodZip = () => ({
+  app: "Zemp Desktop 0.1.0-dev",
+  webview: "22625.2.8.11.9",
+  failed: null,
+  start: startWindow(false),
+  form: zipWindow(false, "No project open"),
+  made_label: "project-1",
+  made: unzippedWindow("wages-panel"),
+  made_title: "wages-panel",
+  folder: "/Users/reader/Documents/Zeff/wages-panel",
+  lock_while_open: lockText({
+    machine: "readers-mac",
+    program: "Zemp Desktop",
+    process: 25692,
+    since: "2026-12-23 21:40",
+  }),
+  start_closed_on_making: true,
+  windows_after_making: ["project-1"],
+  recent: [{ folder: "/Users/reader/Documents/Zeff/wages-panel", opened: 1798040000000 }],
+  form_again: zipWindow(true, "1 project open"),
+  second_label: "project-2",
+  second: unzippedWindow("wages-panel 2"),
+  second_title: "wages-panel",
+  second_folder: "/Users/reader/Documents/Zeff/wages-panel 2",
+  start_closed_on_the_second: true,
+  windows_at_the_end: ["project-1", "project-2"],
+  open_at_the_end: ["project-1", "project-2"],
+});
+
+/** The one fault a changed report of a zip has. */
+const zipFault = (change) => {
+  const said = zipFaults(but(change, goodZip()), UNZIPPED);
+  assert.equal(said.length, 1, JSON.stringify(said));
+  return said[0];
+};
+
+test("a report of an app that opened a zip as it should has no fault", () => {
+  assert.deepEqual(zipFaults(goodZip(), UNZIPPED), []);
+  // The folder the check zips is called otherwise than the project in it.
+  assert.notEqual(ZIPPED, facts.name);
+  assert.equal(UNZIPPED.zip, `${ZIPPED}.zip`);
+});
+
+test("an app that wrote no report of a zip, or says it failed, is told so", () => {
+  assert.deepEqual(zipFaults(null, UNZIPPED), ["the app wrote no report"]);
+  assert.equal(
+    zipFault((report) => {
+      report.failed = "the window start had not opened the form of a zip within 30 seconds";
+    }),
+    "the app says its check failed: the window start had not opened the form of a zip within 30 seconds",
+  );
+  assert.equal(
+    zipFault((report) => {
+      report.app = "Zemp Desktop 0.2.0";
+    }),
+    'what the app calls itself is "Zemp Desktop 0.2.0", not "Zemp Desktop 0.1.0-dev"',
+  );
+  assert.match(
+    zipFault((report) => {
+      report.start.buttons.pop();
+    }),
+    /^the start window: what can be pressed is \["New project","Open folder"\], not /,
+  );
+});
+
+test("a form of a zip that does not open, or says otherwise what the zip is and where it goes, is told so", () => {
+  assert.equal(
+    zipFault((report) => {
+      report.form.unzipping = null;
+    }),
+    'the form of a zip: the form of a zip is null, not {"zip":"wages for sharing.zip","held":"6 files, 3.0 MB","place":"~/Documents/Zeff","refused":null}',
+  );
+  for (const [part, other] of [
+    ["zip", "wages-panel.zip"],
+    ["held", "9 files, 3.0 MB"],
+    ["place", "~/Documents"],
+    ["refused", "Nothing was made from the zip."],
+  ]) {
+    assert.match(
+      zipFault((report) => {
+        report.form.unzipping[part] = other;
+      }),
+      /^the form of a zip: the form of a zip is \{.*\}, not \{"zip":"wages for sharing\.zip",/,
+      part,
+    );
+  }
+  assert.match(
+    zipFault((report) => {
+      report.form.buttons = ["New project", "Open folder", "Open a zip"];
+    }),
+    /^the form of a zip: what can be pressed is \["New project","Open folder","Open a zip"\], not \["New project","Open folder","Choose place","Open","Cancel"\]$/,
+  );
+  // One form at a time: the form of a new project is not open beside it.
+  assert.match(
+    zipFault((report) => {
+      report.form.making = { name: "", place: "~/Documents/Zeff", refused: null };
+    }),
+    /^the form of a zip: the form of a new project is \{.*\}, not null$/,
+  );
+  assert.match(
+    zipFault((report) => {
+      report.form.status[0] = "1 project open";
+    }),
+    /^the form of a zip: the status is /,
+  );
+  assert.match(
+    zipFault((report) => {
+      report.form.heading = "Open a zip";
+    }),
+    /^the form of a zip: the heading is "Open a zip", not "Your projects"$/,
+  );
+  // Nothing is listed before the zip is opened: proving it writes nothing and opens nothing.
+  assert.match(
+    zipFault((report) => {
+      report.form.rows = [
+        ["wages-panel", "~/Documents/Zeff/wages-panel", "Zeff 0.10.0", "today, 9:05"],
+      ];
+    }),
+    /^the form of a zip: the list of projects is \[\[.*\]\], not \[\]$/,
+  );
+});
+
+test("a zip's folder made elsewhere, under another name, or shown otherwise than the zip holds, is told so", () => {
+  assert.equal(
+    zipFault((report) => {
+      report.folder = "/Users/reader/Documents/Zeff/wages for sharing";
+      report.recent[0].folder = "/Users/reader/Documents/Zeff/wages-panel";
+    }),
+    'the folder made of the zip is "/Users/reader/Documents/Zeff/wages for sharing", not "/Users/reader/Documents/Zeff/wages-panel"',
+  );
+  assert.equal(
+    zipFault((report) => {
+      report.made_title = "wages for sharing";
+    }),
+    'the title of the window of the zip\'s project is "wages for sharing", not "wages-panel"',
+  );
+  assert.equal(
+    zipFault((report) => {
+      report.made_label = "project-2";
+    }),
+    'the window the zip\'s project opened in is "project-2", not "project-1"',
+  );
+  // What the Finder and the engine had added is not listed, and what the zip holds is.
+  assert.match(
+    zipFault((report) => {
+      report.made.files.listed = [...LISTED];
+    }),
+    /^the window of the zip's project: the files listed is /,
+  );
+  assert.match(
+    zipFault((report) => {
+      report.made.code[0] = "// another script";
+      report.made.marks[0].text = "// scripts/main.zeff — the script `zeff run` starts from.";
+    }),
+    /^the window of the zip's project: the file shown is /,
+  );
+  assert.equal(
+    zipFault((report) => {
+      report.made.words = report.made.words.replace("Zeff/wages-panel", "Zeff/wages for sharing");
+    }),
+    "the window of the zip's project does not show the project's folder, ~/Documents/Zeff/wages-panel",
+  );
+  assert.equal(
+    zipFault((report) => {
+      report.lock_while_open = "";
+    }),
+    'the lock held while the project is open is not written as the engine writes one: ""',
+  );
+  assert.equal(
+    zipFault((report) => {
+      report.start_closed_on_making = false;
+    }),
+    "whether the start window closed when the zip was opened is false, not true",
+  );
+  assert.equal(
+    zipFault((report) => {
+      report.windows_after_making = ["project-1", "start"];
+    }),
+    'the windows once the zip is opened is ["project-1","start"], not ["project-1"]',
+  );
+  assert.equal(
+    zipFault((report) => {
+      report.recent = [];
+    }),
+    'the projects opened last is [], not ["/Users/reader/Documents/Zeff/wages-panel"]',
+  );
+});
+
+test("a zip opened a second time over the first folder, or not in a window of its own, is told so", () => {
+  // The first folder is never changed: the second is another, with a number after its name.
+  assert.equal(
+    zipFault((report) => {
+      report.second_folder = "/Users/reader/Documents/Zeff/wages-panel";
+    }),
+    'the folder made of the zip the second time is "/Users/reader/Documents/Zeff/wages-panel", not "/Users/reader/Documents/Zeff/wages-panel 2"',
+  );
+  assert.equal(
+    zipFault((report) => {
+      report.second.words = report.made.words;
+    }),
+    "the window of the zip's second project does not show the project's folder, ~/Documents/Zeff/wages-panel 2",
+  );
+  assert.equal(
+    zipFault((report) => {
+      report.second_label = "project-1";
+    }),
+    'the window the zip opened in the second time is "project-1", not "project-2"',
+  );
+  // The project is called as its own file calls it, whatever its folder is called.
+  assert.equal(
+    zipFault((report) => {
+      report.second_title = "wages-panel 2";
+    }),
+    'the title of the window of the second is "wages-panel 2", not "wages-panel"',
+  );
+  assert.match(
+    zipFault((report) => {
+      report.second.heading = "wages-panel 2";
+    }),
+    /^the window of the zip's second project: the heading is "wages-panel 2", not "wages-panel"$/,
+  );
+  assert.match(
+    zipFault((report) => {
+      report.second.files.listed = [...LISTED];
+    }),
+    /^the window of the zip's second project: the files listed is /,
+  );
+  // Asked for beside the project: the first folder is in the list, and counted at the foot.
+  assert.match(
+    zipFault((report) => {
+      report.form_again.status[0] = "No project open";
+    }),
+    /^the form of a zip, asked for a second time: the status is /,
+  );
+  assert.deepEqual(
+    zipFaults(
+      but((report) => {
+        report.form_again = zipWindow(false, "1 project open");
+      }, goodZip()),
+      UNZIPPED,
+    ),
+    [
+      'the form of a zip, asked for a second time: what can be pressed is ["New project","Open folder","Choose place","Open","Cancel"], not ["New project","Open folder","Choose place","Open","Cancel","wages-panel"]',
+      'the form of a zip, asked for a second time: the list of projects is [], not [["wages-panel","~/Documents/Zeff/wages-panel","Zeff 0.10.0"]]',
+    ],
+  );
+  assert.match(
+    zipFault((report) => {
+      report.form_again.unzipping.held = "0 files, 0 bytes";
+    }),
+    /^the form of a zip, asked for a second time: the form of a zip is /,
+  );
+  assert.equal(
+    zipFault((report) => {
+      report.start_closed_on_the_second = false;
+    }),
+    "whether the start window closed when the zip was opened again is false, not true",
+  );
+  assert.equal(
+    zipFault((report) => {
+      report.windows_at_the_end = ["project-1", "project-2", "start"];
+    }),
+    'the windows at the end is ["project-1","project-2","start"], not ["project-1","project-2"]',
+  );
+  assert.equal(
+    zipFault((report) => {
+      report.open_at_the_end = ["project-2"];
+    }),
+    'the projects open at the end is ["project-2"], not ["project-1","project-2"]',
+  );
+});
+
+test("what a zip holds is said as its form says it, and a folder is read to the byte", () => {
+  // The count and the size are written by Zemp Lite's own rule, as the page writes them.
+  assert.equal(heldSaid([1]), "1 file, 1 B");
+  assert.equal(heldSaid([200, 135]), "2 files, 335 B");
+  assert.equal(heldSaid([56_000, 499]), "2 files, 56 kB");
+  assert.equal(heldSaid([NOISE, 256, 300, 100, 100, 56]), "6 files, 3.0 MB");
+  assert.equal(heldSaid(Array.from({ length: 1200 }, () => 10)), "1,200 files, 12 kB");
+  assert.equal(heldSaid([]), "0 files, 0 B");
+
+  // The same bytes on every run, and bytes that are not all alike.
+  const some = noise(4096);
+  assert.deepEqual([...noise(8)], [...some.slice(0, 8)]);
+  assert.equal(some.length, 4096);
+  assert.ok(new Set(some).size > 200, "the noise takes most values a byte can take");
+  assert.equal(NOISE, 3_000_000);
+
+  // A digest tells one byte from another, and an empty file from none.
+  assert.equal(
+    digestOf(Buffer.alloc(0)),
+    "0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  );
+  assert.notEqual(digestOf(Buffer.from([0, 1, 2])), digestOf(Buffer.from([0, 1, 3])));
+  assert.notEqual(digestOf(Buffer.from([0])), digestOf(Buffer.from([0, 0])));
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zemp-desktop-digests-"));
+  try {
+    fs.mkdirSync(path.join(dir, "notes"));
+    fs.mkdirSync(path.join(dir, "output"));
+    // A name with its accent written the long way, as a zip from a Mac may write it.
+    fs.writeFileSync(path.join(dir, "notes", "e\u0301te\u0301.md"), "# Notes\n");
+    fs.writeFileSync(path.join(dir, "every.bin"), Buffer.from([0xff, 0xfe, 0x00, 0x80]));
+    assert.deepEqual(digests(dir), {
+      folders: ["notes", "output"],
+      files: {
+        "every.bin": digestOf(Buffer.from([0xff, 0xfe, 0x00, 0x80])),
+        "notes/\u00e9t\u00e9.md": digestOf(Buffer.from("# Notes\n")),
+      },
+    });
+    // Bytes that are no text are told apart, which reading them as text would not do.
+    fs.writeFileSync(path.join(dir, "every.bin"), Buffer.from([0xff, 0xfd, 0x00, 0x80]));
+    assert.notEqual(
+      digests(dir).files["every.bin"],
+      digestOf(Buffer.from([0xff, 0xfe, 0x00, 0x80])),
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

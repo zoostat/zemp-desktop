@@ -48,7 +48,7 @@ the types, the base at its commit and untouched, no name ending in an ellipsis, 
 `zeff new` makes and of the names it takes, the bridge of the tests built, the unit tests, the build with its check that Zemp Lite's
 code is used as it stands, the tests in two browsers (which `npm run browsers` fetches once into the
 project's own folder), the format, lint and tests of the Rust, the check of what the app links and what its
-page may ask of it, and at the end the app itself, built and started four times to check itself. Its
+page may ask of it, and at the end the app itself, built and started five times to check itself. Its
 windows show for a second or two then, and it never touches your own list of projects or your documents. The routine grows
 with the steps of the release.
 

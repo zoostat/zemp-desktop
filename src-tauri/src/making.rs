@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 
 use tauri::{AppHandle, Manager, WebviewWindow};
 use zemp_desktop_core::check::Mode;
-use zemp_desktop_core::desk::START;
 use zemp_desktop_core::making::{self, Place};
 use zemp_desktop_core::words::{self, Refusal};
 
@@ -43,13 +42,7 @@ pub fn usual_place(app: &AppHandle) -> Option<Place> {
 /// File, New project: the start window is shown, or brought forward, and asked to open the
 /// form of a new project. It learns of it when it next asks what it is.
 pub fn begin(app: &AppHandle) {
-    app.state::<Shared>()
-        .with(|held| held.begin = Some(NEW_PROJECT));
-    if windows::show_start(app).is_ok() {
-        if let Some(start) = app.get_webview_window(START) {
-            windows::nudge(&start);
-        }
-    }
+    windows::show_start_to(app, NEW_PROJECT);
 }
 
 /// The reader chooses another place: the system's own choice of a folder, in which one may

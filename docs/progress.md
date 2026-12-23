@@ -84,33 +84,17 @@ its red button.
 
 ## 23 December 2026: step 4c, New project
 
-**Done.** **New project** is in the start window and in the File menu (Command-N). It asks for a name in
-the start window's column, in Zemp Lite's own form, and says where the project will lie: Zeff, in the
-reader's documents, unless the reader chooses another place. The project made is what `zeff new` makes,
-to the character, and opens in a window of its own. Its name is held to the engine's own rule, and the
-field writes capitals small and spaces as underscores as the reader types. A folder is made whole or not
-at all, a folder that is there is never changed, and a project is never made inside another; each
-refusal is a sentence under the form that says what to do. The app's check of itself has a fourth start,
-in which the app makes a project through its real window and the folder is held to the command line's.
-
-The form was looked at in the Mac's web engine, light and dark: empty, with a name, with a refusal under
-it, and with a long place.
-
-**Green.** The routine here (105 tests of the tools, 45 unit tests, 148 tests of the core and 9 of the
-bridge, 134 browser tests in WebKit and Chromium, the app's own check in four starts), and GitHub's
-check on commit 33055cf (`words`, and `routine` on a Mac in 7 minutes 30 seconds). Two faults put in on purpose, a word of what is written and the
-field's writing of capitals, were each caught by the unit tests, the browser tests and the app's check.
-
-**For the owner to decide.** Nothing is waiting. Taken as recommended, and each can be overruled: that a
-name is written the engine's way as it is typed (the other way is to take it as typed and refuse it with
-the advice); that a new project lies in Documents/Zeff, and that a place chosen for one project is not
-kept for the next; Command-N for **New project**. Two to know. The first time the app writes in the
-documents folder the Mac will ask the reader whether it may; that question has not been seen here, since
-no test may write there. And two small findings for the Zeff session are worded in
-`docs/releases/0.1-built.md`, part 1.6. Not seen on the screen: the system's choice of a folder under
-**Choose place**, which no test can press.
-
-**Next.** Step 4d, `[engine]` (model 1 · high): changes outside noticed.
+**New project** is in the start window and in the File menu (Command-N). It asks for a name in the start
+window's column, in Zemp Lite's own form, and says where the project will lie: Zeff, in the reader's
+documents, unless the reader chooses another place. The project made is what `zeff new` makes, to the
+character, and opens in a window of its own. A folder is made whole or not at all, a folder that is
+there is never changed, and a project is never made inside another. Green on commit 33055cf. Taken as
+recommended, and each can be overruled: that a name is written the engine's way as it is typed; that a
+new project lies in Documents/Zeff, and that a place chosen for one project is not kept for the next;
+Command-N. Two to know: the first time the app writes in the documents folder the Mac will ask the
+reader whether it may, which has not been seen here; and two small findings for the Zeff session are
+worded in `docs/releases/0.1-built.md`, part 1.6. Not seen on the screen: the system's choice of a
+folder under **Choose place**.
 
 ## 23 December 2026: step 4d, changes outside noticed
 

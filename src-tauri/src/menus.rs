@@ -10,7 +10,7 @@ use tauri::{AppHandle, Wry};
 use zemp_desktop_core::menu::{self, Kind, System};
 use zemp_desktop_core::words;
 
-use crate::{leaving, making, opening, windows};
+use crate::{leaving, making, opening, windows, zips};
 
 /// The menu bar.
 pub fn bar(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
@@ -106,6 +106,37 @@ pub fn in_place(app: &AppHandle) -> tauri::Result<Value> {
     Ok(json!({ "menus": menus, "windows_menu": windows_menu }))
 }
 
+/// In the app's check of itself: choose an item of the app's own from the bar as it is in
+/// place, by the menu's title and the item's words. The item on the bar is found, and what
+/// a press on it sends is sent: the word that item carries, to the code a press reaches.
+/// Nothing is chosen, and that is said, where the bar holds no such item.
+pub fn choose(app: &AppHandle, menu: &str, item: &str) -> Result<(), String> {
+    let none = || format!("the menu bar holds no item {item} under {menu}");
+    let bar = app.menu().ok_or_else(none)?;
+    for listed in bar.items().map_err(|why| why.to_string())? {
+        let Some(submenu) = listed.as_submenu() else {
+            continue;
+        };
+        if submenu.text().map_err(|why| why.to_string())? != menu {
+            continue;
+        }
+        for entry in submenu.items().map_err(|why| why.to_string())? {
+            if let MenuItemKind::MenuItem(found) = &entry {
+                if found.text().map_err(|why| why.to_string())? == item {
+                    chosen(
+                        app,
+                        MenuEvent {
+                            id: found.id().clone(),
+                        },
+                    );
+                    return Ok(());
+                }
+            }
+        }
+    }
+    Err(none())
+}
+
 /// An item of the app's own was chosen. The work is done off the main thread, which the
 /// windows and the dialogs need free.
 pub fn chosen(app: &AppHandle, event: MenuEvent) {
@@ -119,6 +150,11 @@ pub fn chosen(app: &AppHandle, event: MenuEvent) {
         menu::OPEN_FOLDER => {
             tauri::async_runtime::spawn(async move {
                 opening::choose_and_open(&app, None).await;
+            });
+        }
+        menu::OPEN_ZIP => {
+            tauri::async_runtime::spawn(async move {
+                zips::ask(&app);
             });
         }
         menu::START_WINDOW => {

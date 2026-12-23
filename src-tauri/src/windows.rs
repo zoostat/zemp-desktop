@@ -52,6 +52,17 @@ pub fn show_start(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Show the start window, or bring it forward, and ask it to begin something: the form of a
+/// new project, or the choice of a zip. It learns what when it next asks what it is.
+pub fn show_start_to(app: &AppHandle, begin: &'static str) {
+    app.state::<Shared>().with(|held| held.begin = Some(begin));
+    if show_start(app).is_ok() {
+        if let Some(start) = app.get_webview_window(START) {
+            nudge(&start);
+        }
+    }
+}
+
 /// What a project's window is asked to be: its size where the screen has the room, and the
 /// least it may be.
 const PROJECT: Size = Size {

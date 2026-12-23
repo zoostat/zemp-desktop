@@ -61,6 +61,10 @@ pub const NEW_PROJECT: &str = "new-project";
 /// File, Open folder: the system's own choice of a folder, then the project in its window.
 pub const OPEN_FOLDER: &str = "open-folder";
 
+/// File, Open a zip: the start window, and in it the system's own choice of a zip, which is
+/// then opened as a new folder.
+pub const OPEN_ZIP: &str = "open-zip";
+
 /// File and Window, Start window: the start window shown, or brought forward. It is in both
 /// menus, as drawn, and carries its keys in the first.
 pub const START_WINDOW: &str = "start-window";
@@ -110,6 +114,7 @@ pub fn bar() -> Vec<Menu> {
             entries: vec![
                 own("New project", NEW_PROJECT, Some("CmdOrCtrl+N")),
                 own("Open folder", OPEN_FOLDER, Some("CmdOrCtrl+O")),
+                own("Open a zip", OPEN_ZIP, Some("CmdOrCtrl+Shift+O")),
                 own("Start window", START_WINDOW, Some("CmdOrCtrl+Shift+1")),
                 LINE,
                 system("Close window", System::CloseWindow),
@@ -197,7 +202,13 @@ mod tests {
         let file = bar.iter().find(|menu| menu.title == "File").unwrap();
         assert_eq!(
             texts(file),
-            vec!["New project", "Open folder", "Start window", "Close window"]
+            vec![
+                "New project",
+                "Open folder",
+                "Open a zip",
+                "Start window",
+                "Close window"
+            ]
         );
         assert!(file
             .entries
@@ -205,6 +216,10 @@ mod tests {
         assert!(file
             .entries
             .contains(&own("Open folder", OPEN_FOLDER, Some("CmdOrCtrl+O"))));
+        // A zip is opened under the keys of Open folder with Shift, as a second way to open.
+        assert!(file
+            .entries
+            .contains(&own("Open a zip", OPEN_ZIP, Some("CmdOrCtrl+Shift+O"))));
         assert!(file.entries.contains(&own(
             "Start window",
             START_WINDOW,

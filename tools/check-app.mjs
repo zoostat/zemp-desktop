@@ -1,4 +1,4 @@
-// The built app checking itself (release 0.1, steps 3 to 4d). A Mac's own web view cannot be
+// The built app checking itself (release 0.1, steps 3 to 4f). A Mac's own web view cannot be
 // driven by a test tool, so the app is started with `--check`: it shows the start window,
 // opens the project it is given through the real window, is asked for it a second time, has a
 // line typed in the script shown, writes a line in that script as another program would and
@@ -13,7 +13,7 @@
 // another name than the project's, as a reader who has renamed the folder has it, so that the
 // name a window shows is known to be the one `zeff.toml` gives.
 //
-// It starts the app four times, on folders of its own under `node_modules/.cache`:
+// It starts the app five times, on folders of its own under `node_modules/.cache`:
 //   1. a first start: nothing has been opened yet; the project opens in a window of its own,
 //      in the middle of what its screen has free, and its lock is held, written as the engine
 //      writes one; the window lists the project's files and shows the script a run starts
@@ -45,17 +45,33 @@
 //      for a second time under the same name, the form says that the folder is there
 //      already; a line is typed in the script and the app quit, and once it has gone the
 //      folder holds what `zeff new` makes, to the character, the line typed, the lock,
-//      emptied, and nothing else, and the place holds that folder and nothing else.
+//      emptied, and nothing else, and the place holds that folder and nothing else;
+//   5. a zip opened by the app itself (`--check-zip`): a project's folder, with a file of
+//      every byte, a large file that does not deflate, a name with an accent, a folder that
+//      holds nothing, the Finder's own file, a note of the Finder's on a file and the
+//      engine's own folder in it, is zipped by the Mac's own tool, as the Finder's Compress
+//      zips one; **Open a zip**, asked for as the menu asks for it, has the start window
+//      ask for the file, which the app gives it in the place of a reader's choice; the
+//      window's reader proves the zip, and the form says what it holds and where its folder
+//      will lie; **Open** is pressed, and the folder is made, called what the project is
+//      called, and opened in a window of its own; asked for a second time, the same zip is
+//      opened beside it in a folder with a number after its name; a line is typed in each
+//      and the app quit, and once it has gone each folder holds the project of the zip, to
+//      the byte, without what the Finder added and without the engine's folder as it was
+//      zipped, the line typed, the lock, emptied, and nothing else; the place holds the two
+//      folders and nothing else, and the zip is as it was.
 //
 // Usage: node tools/check-app.mjs [the app's program]
 //        (`npm run build:app` first; the program is `src-tauri/target/release/zemp-desktop`
 //        by default)
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { count, size } from "../lite/src/app/format.ts";
 import { KEPT, holds, listingFaults } from "./zeff-new.mjs";
 
 /** The first line of a project's lock, as the engine writes it. */
@@ -81,7 +97,10 @@ export const MENUS = [
       "Quit Zemp Desktop",
     ],
   },
-  { title: "File", items: ["New project", "Open folder", "Start window", null, "Close window"] },
+  {
+    title: "File",
+    items: ["New project", "Open folder", "Open a zip", "Start window", null, "Close window"],
+  },
   { title: "Edit", items: ["Undo", "Redo", null, "Cut", "Copy", "Paste", "Select all"] },
   { title: "Window", items: ["Minimise", "Zoom", null, "Start window"] },
 ];
@@ -261,6 +280,7 @@ function startFaults(which, window, facts, listed, open = "No project open") {
     ...(listed ? [facts.name] : []),
   ]);
   expect("the form of a new project", window.making, null);
+  expect("the form of a zip", window.unzipping, null);
   const rows = Array.isArray(window.rows) ? window.rows : [];
   expect(
     "the list of projects",
@@ -303,6 +323,40 @@ function formFaults(which, window, facts, making, listed, open) {
     ...(listed ? [facts.name] : []),
   ]);
   expect("the form of a new project", window.making, making);
+  expect("the form of a zip", window.unzipping, null);
+  return said;
+}
+
+/**
+ * What the start window must show with the form of a zip open in it: the form in the
+ * control's place, with `unzipping` in it (what the zip is called, what it holds, the place
+ * under it, and why its folder was not made), the project made of it before in its list or
+ * not (`listed`), and at its foot the count of the projects open (`open`).
+ */
+function zipFormFaults(which, window, facts, unzipping, listed, open) {
+  const said = windowFaults(which, window, facts);
+  if (window === null || typeof window !== "object") return said;
+  const running = [`Zemp Desktop ${shown(facts.version)}`, `Zemp Lite ${shown(facts.lite)}`];
+  const expect = (what, got, wanted) => {
+    if (!same(got, wanted)) said.push(`${which}: ${what} is ${quoted(got)}, not ${quoted(wanted)}`);
+  };
+  expect("the heading", window.heading, "Your projects");
+  expect("the status", window.status, [open, ...running]);
+  expect("what can be pressed", window.buttons, [
+    "New project",
+    "Open folder",
+    "Choose place",
+    "Open",
+    "Cancel",
+    ...(listed ? [facts.name] : []),
+  ]);
+  expect("the form of a new project", window.making, null);
+  expect("the form of a zip", window.unzipping, unzipping);
+  expect(
+    "the list of projects",
+    (Array.isArray(window.rows) ? window.rows : []).map((cells) => cells.slice(0, 3)),
+    listed ? [[facts.name, facts.shown, `Zeff ${facts.engine}`]] : [],
+  );
   return said;
 }
 
@@ -563,6 +617,12 @@ function lockFaults(held) {
       ];
 }
 
+/** What the folder is called that the check zips: otherwise than the project in it. */
+export const ZIPPED = "wages for sharing";
+
+/** How large the file is that no zip makes smaller, which the check carries through a zip. */
+export const NOISE = 3_000_000;
+
 /** The name the check types in the form of a new project (`src/app/check-making.ts`). */
 export const TYPED_NAME = "Wages-Panel";
 
@@ -639,6 +699,133 @@ export function makingFaults(report, facts) {
 }
 
 /**
+ * What the form of a zip says the zip holds: its files counted, and their size together, each
+ * written by Zemp Lite's own rule, as the page writes them (`src/start/zip.ts`).
+ */
+export const heldSaid = (sizes) =>
+  `${count(sizes.length)} ${sizes.length === 1 ? "file" : "files"}, ${size(sizes.reduce((sum, one) => sum + one, 0))}`;
+
+/** What a file holds, in a few words that only the same bytes give: its size and their digest. */
+export const digestOf = (bytes) =>
+  `${bytes.length} bytes, sha256 ${createHash("sha256").update(bytes).digest("hex")}`;
+
+/**
+ * What a folder holds, to the byte: its folders, and every file with the digest of its bytes,
+ * each by its path. A name is written in one way, whichever way the disk or a zip wrote its
+ * accents.
+ */
+export function digests(folder) {
+  const folders = [];
+  const files = {};
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const at = path.join(dir, entry.name);
+      const from = path.relative(folder, at).split(path.sep).join("/").normalize("NFC");
+      if (entry.isDirectory()) {
+        folders.push(from);
+        walk(at);
+      } else {
+        files[from] = digestOf(fs.readFileSync(at));
+      }
+    }
+  };
+  walk(folder);
+  return { folders: folders.sort(), files };
+}
+
+/**
+ * Bytes that no zip makes smaller, the same on every run: `size` of them, from a generator
+ * of numbers that is written out here (xorshift, 32 bits).
+ */
+export function noise(size) {
+  const bytes = new Uint8Array(size);
+  let state = 0x2545f491;
+  for (let at = 0; at < size; at += 1) {
+    state ^= state << 13;
+    state >>>= 0;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    state >>>= 0;
+    bytes[at] = state & 0xff;
+  }
+  return bytes;
+}
+
+/**
+ * What is wrong with the report of a start in which the app opened a zip (`--check-zip`).
+ * `facts` is as for `faults`, of the project in the zip: `folder` is where its folder must
+ * lie and `second` where the folder of the second opening must, each also as a window shows
+ * it; `place` is the place they are made in, as a window shows it; `zip` is what the zip is
+ * called and `held` what the form says it holds.
+ */
+export function zipFaults(report, facts) {
+  if (report === null || typeof report !== "object") return ["the app wrote no report"];
+  const said = [];
+  const expect = (what, got, wanted) => {
+    if (!same(got, wanted)) said.push(`${what} is ${quoted(got)}, not ${quoted(wanted)}`);
+  };
+  if (report.failed !== null) said.push(`the app says its check failed: ${report.failed}`);
+  expect("what the app calls itself", report.app, `Zemp Desktop ${facts.version}`);
+  said.push(...startFaults("the start window", report.start, facts, false));
+
+  // Open a zip, asked for as the menu asks for it: the zip proved, and the form.
+  const form = { zip: facts.zip, held: facts.held, place: facts.place, refused: null };
+  said.push(
+    ...zipFormFaults("the form of a zip", report.form, facts, form, false, "No project open"),
+  );
+
+  // The folder made, in a window of its own: called what the project is called.
+  expect("the window the zip's project opened in", report.made_label, "project-1");
+  expect("the folder made of the zip", report.folder, facts.folder);
+  expect("the title of the window of the zip's project", report.made_title, facts.name);
+  said.push(...projectFaults("the window of the zip's project", report.made, facts, []));
+  said.push(...lockFaults(report.lock_while_open));
+  expect(
+    "whether the start window closed when the zip was opened",
+    report.start_closed_on_making,
+    true,
+  );
+  expect("the windows once the zip is opened", report.windows_after_making, ["project-1"]);
+  expect(
+    "the projects opened last",
+    Array.isArray(report.recent) ? report.recent.map((recent) => recent.folder) : report.recent,
+    [facts.folder],
+  );
+
+  // Asked for a second time, beside the project: the form again, and a second folder, with
+  // a number after its name, in a window of its own.
+  said.push(
+    ...zipFormFaults(
+      "the form of a zip, asked for a second time",
+      report.form_again,
+      facts,
+      form,
+      true,
+      "1 project open",
+    ),
+  );
+  expect("the window the zip opened in the second time", report.second_label, "project-2");
+  expect("the folder made of the zip the second time", report.second_folder, facts.second.folder);
+  expect("the title of the window of the second", report.second_title, facts.name);
+  said.push(
+    ...projectFaults(
+      "the window of the zip's second project",
+      report.second,
+      { ...facts, shown: facts.second.shown },
+      [],
+    ),
+  );
+  expect(
+    "whether the start window closed when the zip was opened again",
+    report.start_closed_on_the_second,
+    true,
+  );
+  expect("the windows at the end", report.windows_at_the_end, ["project-1", "project-2"]);
+  expect("the projects open at the end", report.open_at_the_end, ["project-1", "project-2"]);
+  return said;
+}
+
+/**
  * What is wrong with the report of a start on a folder that is no project. `facts` is as for
  * `faults`: the project of the starts before, which the start window lists or not (`listed`);
  * `folder` is the name of the folder that is no project; `before` and `after` are its files
@@ -683,8 +870,9 @@ export function filesIn(folder) {
 /**
  * Start the app on a folder; its report, what it printed, and how it ended. `how` is the
  * check asked for: of a project that is there (`--check`), with the settings the starts
- * share, or of a project the app makes itself (`--check-new`), with settings of its own, in
- * which nothing has been opened yet.
+ * share; or of a project the app makes itself (`--check-new`) or of a zip it opens
+ * (`--check-zip`, where `folder` is the zip), with settings of its own, in which nothing has
+ * been opened yet.
  */
 function start(program, folder, work, name, how = "--check") {
   const report = path.join(work, `${name}.json`);
@@ -910,6 +1098,107 @@ async function main() {
     }
   }
 
+  // 5. A zip opened by the app itself. A project's folder as a reader has one, called
+  // otherwise than its project, is zipped by the Mac's own tool; the app opens the zip twice
+  // through its real window, and each folder made is held to what the zip holds, to the byte.
+  const lent = path.join(at, "to-zip", ZIPPED);
+  const inZip = {
+    ...Object.fromEntries(
+      Object.entries(kept.files).map(([file, text]) => [file, Buffer.from(text, "utf8")]),
+    ),
+    "data/every byte.bin": Buffer.from(Uint8Array.from({ length: 256 }, (_, byte) => byte)),
+    "data/noise.bin": Buffer.from(noise(NOISE)),
+    "notes/été.md": Buffer.from("# Notes of the summer\n", "utf8"),
+  };
+  const foldersInZip = [...new Set([...kept.folders, "data", "notes", "output"])].sort();
+  for (const made of foldersInZip) fs.mkdirSync(path.join(lent, made), { recursive: true });
+  for (const [file, bytes] of Object.entries(inZip)) fs.writeFileSync(path.join(lent, file), bytes);
+  // What a folder on a Mac gathers, and a zip of it carries: the Finder's own file, a note
+  // of the Finder's on a file, and the engine's own folder. None of it is the project.
+  fs.writeFileSync(path.join(lent, ".DS_Store"), "the Finder's own");
+  fs.mkdirSync(path.join(lent, ".zeff/cache"), { recursive: true });
+  fs.writeFileSync(path.join(lent, ".zeff/open.lock"), "");
+  fs.writeFileSync(path.join(lent, ".zeff/cache/kept.bin"), "the engine's own");
+  const zip = path.join(at, `${ZIPPED}.zip`);
+  const noted = spawnSync("xattr", [
+    "-w",
+    "com.apple.metadata:kMDItemComment",
+    "kept",
+    path.join(lent, "zeff.toml"),
+  ]);
+  const zipping = spawnSync("ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", lent, zip]);
+  const names = spawnSync("unzip", ["-Z1", zip], { encoding: "utf8" }).stdout ?? "";
+  if (noted.status !== 0 || zipping.status !== 0 || !fs.existsSync(zip)) {
+    said.push(
+      `a zip opened by the app: the Mac's own tool did not zip the folder: ${`${noted.stderr ?? ""}${zipping.stderr ?? ""}`.trim() || "nothing was said"}`,
+    );
+  } else if (!names.includes(`${ZIPPED}/.DS_Store`) || !names.includes("__MACOSX/")) {
+    said.push(
+      `a zip opened by the app: the zip does not hold what the Finder adds to one, so the check proves less than it says: ${quoted(names.split("\n"))}`,
+    );
+  } else {
+    const before = digestOf(fs.readFileSync(zip));
+    const projects = path.join(at, "settings-zip", "projects");
+    const [firstAt, secondAt] = [
+      path.join(projects, kept.name),
+      path.join(projects, `${kept.name} 2`),
+    ];
+    const files = Object.fromEntries(Object.keys(inZip).map((file) => [file, null]));
+    const unzipping = start(program, zip, at, "zip", "--check-zip");
+    held(
+      "a zip opened by the app",
+      unzipping,
+      zipFaults(unzipping.report, {
+        ...project,
+        folder: firstAt,
+        shown: fromHome(firstAt, os.homedir()),
+        second: { folder: secondAt, shown: fromHome(secondAt, os.homedir()) },
+        place: fromHome(projects, os.homedir()),
+        zip: `${ZIPPED}.zip`,
+        held: heldSaid(Object.values(inZip).map((bytes) => bytes.length)),
+        files: {
+          listed: listedOf({ folders: foldersInZip, files }, OPEN),
+          open: OPEN,
+          chosen: SHOWN,
+        },
+      }),
+      0,
+    );
+    const lies = fs.existsSync(projects) ? fs.readdirSync(projects).sort() : null;
+    if (!same(lies, [kept.name, `${kept.name} 2`])) {
+      said.push(
+        `a zip opened by the app: the place its folders were made in holds ${quoted(lies)}, not ${kept.name} and ${kept.name} 2 alone`,
+      );
+    } else {
+      // The project of the zip, to the byte, with the line the check typed in its script;
+      // the app's own lock, emptied; and nothing of what the Finder or the engine had added.
+      const wanted = {
+        folders: [".zeff", ...foldersInZip].sort(),
+        files: Object.fromEntries(
+          Object.entries({
+            ...inZip,
+            [SHOWN]: Buffer.from(kept.files[SHOWN] + typed(1), "utf8"),
+            ".zeff/open.lock": Buffer.alloc(0),
+          }).map(([file, bytes]) => [file, digestOf(bytes)]),
+        ),
+      };
+      for (const [which, made] of [
+        ["its folder", firstAt],
+        ["its second folder", secondAt],
+      ]) {
+        const now = digests(made);
+        if (!same(now, wanted)) {
+          said.push(
+            `a zip opened by the app: ${which} holds ${quoted(now)}, not ${quoted(wanted)}`,
+          );
+        }
+      }
+    }
+    if (digestOf(fs.readFileSync(zip)) !== before) {
+      said.push("a zip opened by the app: the zip is not as it was");
+    }
+  }
+
   if (said.length > 0) {
     console.error(`the app's check of itself: ${said.length} fault(s)`);
     for (const fault of said) console.error(`  ${fault}`);
@@ -918,7 +1207,7 @@ async function main() {
   }
   fs.rmSync(at, { recursive: true, force: true });
   console.log(
-    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; wrote a line in the script on the disk as another program would, which the window showed within seconds of its own accord, leaving the file as it was written; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with those lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed and the other program's, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; refused a folder that is no project, writing nothing in it; and, started anew, opened the form of a new project as its menu asks for it, typed ${TYPED_NAME} in it, which the field wrote as ${kept.name}, and made the project in a place that was not there, to the character what \`zeff new\` makes, opened it in a window of its own, refused a second of the same name in a sentence, typed a line in its script and quit, leaving the folder with that line, the lock emptied and nothing else`,
+    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; wrote a line in the script on the disk as another program would, which the window showed within seconds of its own accord, leaving the file as it was written; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with those lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed and the other program's, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; refused a folder that is no project, writing nothing in it; and, started anew, opened the form of a new project as its menu asks for it, typed ${TYPED_NAME} in it, which the field wrote as ${kept.name}, and made the project in a place that was not there, to the character what \`zeff new\` makes, opened it in a window of its own, refused a second of the same name in a sentence, typed a line in its script and quit, leaving the folder with that line, the lock emptied and nothing else; and, started once more, was asked for Open a zip as its menu asks for it, was given a zip of a project's folder made by the Mac's own tool, proved it in the window with Lite's reader, said what it holds and where its folder would lie, made the folder under the project's name and opened it in a window of its own, opened the same zip again in a folder with a number after its name, typed a line in each and quit, leaving in each folder the project of the zip to the byte, a file of ${size(NOISE)} that no zip makes smaller among them, without what the Finder and the engine had added, the lock emptied and nothing else, and the zip as it was`,
   );
 }
 

@@ -43,6 +43,12 @@ export interface Drawn {
    * place under it, and why a project was not made. `null` where the form is not open.
    */
   making: { name: string; place: string | null; refused: string | null } | null;
+  /**
+   * The form of a zip, where the start window shows it: what the zip is called, what it
+   * holds, where its folder will lie, and why the folder was not made. `null` where the form
+   * is not open.
+   */
+  unzipping: { zip: string; held: string; place: string | null; refused: string | null } | null;
   notes: string[];
   status: string[];
   /** The families of letters the page loaded from its own files. */
@@ -57,6 +63,9 @@ export interface Drawn {
 const words = (element: Element): string => (element.textContent ?? "").replace(/\s+/g, " ").trim();
 const all = (selector: string): Element[] => [...document.querySelectorAll(selector)];
 const path = (row: Element): string => row.getAttribute("data-path") ?? "";
+
+/** The form of a zip in the start window, as the page names it. */
+const ZIP_FORM = "form[aria-label='Open a zip']";
 
 /** How many of the editor's coloured words are told: enough to know a script is coloured. */
 const MARKS = 60;
@@ -120,6 +129,15 @@ export async function drawn(): Promise<Drawn> {
             name: field.value,
             place: all("form [data-place]").map(words)[0] ?? null,
             refused: all("form [role='alert']").map(words)[0] ?? null,
+          },
+    unzipping:
+      document.querySelector(ZIP_FORM) === null
+        ? null
+        : {
+            zip: all(`${ZIP_FORM} [data-zip]`).map(words)[0] ?? "",
+            held: all(`${ZIP_FORM} [data-held]`).map(words)[0] ?? "",
+            place: all(`${ZIP_FORM} [data-place]`).map(words)[0] ?? null,
+            refused: all(`${ZIP_FORM} [role='alert']`).map(words)[0] ?? null,
           },
     notes: all("[role='status'] p").map(words),
     status: all("footer span")

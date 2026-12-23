@@ -427,6 +427,8 @@ test.describe("the form of a new project", () => {
     expect((await drawn()).at(-1)).toMatchObject({
       buttons: ["Choose place", "Create", "Cancel", "Open folder", "Open a zip"],
       status: ["No project open", ...RUNNING],
+      // The form that is open is the one of a new project, and the app is not told of another.
+      unzipping: null,
     });
   });
 

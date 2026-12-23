@@ -5,11 +5,18 @@
 //! another line typed and closes the window at once, opens the project once more, writes
 //! what happened to a file, has a last line typed and quits as its menu quits it.
 //!
-//! Started with `--check-new`, it makes a project instead: it shows the start window, asks
-//! for **New project** as its menu asks for it, has the name typed in the form and **Create**
+//! Started with `--check-new`, it makes a project instead: it shows the start window, chooses
+//! **New project** from its menu bar, has the name typed in the form and **Create**
 //! pressed, waits for the project to be made and opened in a window of its own, asks for
 //! another under the same name, which the form refuses, writes what happened to a file, has
 //! a line typed in the project made and quits as its menu quits it.
+//!
+//! Started with `--check-zip`, it opens a zip instead: it shows the start window, chooses
+//! **Open a zip** from its menu bar, gives the window the zip it was started with in
+//! the place of the reader's choice, waits for the window's reader to prove it and show the
+//! form, has **Open** pressed, waits for the folder to be made and opened in a window of its
+//! own, does the same once more, so that the second folder is given a number, writes what
+//! happened to a file, has a line typed in each project and quits as its menu quits it.
 //!
 //! Nothing here stands in for the app: the windows are the app's windows, the page is the
 //! app's page, the lock is the project's lock. The check only waits, reads and writes down.
@@ -19,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
-use zemp_desktop_core::check::Check;
+use zemp_desktop_core::check::{Check, What};
 use zemp_desktop_core::desk::START;
 use zemp_desktop_core::lock;
 use zemp_desktop_core::words;
@@ -38,6 +45,10 @@ const CHECK_TYPE: &str = "zemp-desktop:check-type";
 /// the form of a new project and press Create (`src/app/check-making.ts`).
 const CHECK_NEW: &str = "zemp-desktop:check-new";
 
+/// The name of the event by which the start window is asked, in a check, to press Open in
+/// the form of a zip (`src/app/check-making.ts`).
+const CHECK_ZIP: &str = "zemp-desktop:check-zip";
+
 /// The line the check writes in the script the window shows, on the disk itself, as another
 /// program would (`tools/check-app.mjs` holds the script to it).
 const OUTSIDE: &str = "// written by another program";
@@ -54,11 +65,12 @@ pub fn begin(app: AppHandle, check: Check) {
             "app": format!("{} {}", crate::windows::APP, app.package_info().version),
             "webview": tauri::webview_version().unwrap_or_default(),
         });
-        let failed = if check.making {
-            run_new(&app, &mut report).err()
-        } else {
-            run(&app, &check, &mut report).err()
-        };
+        let failed = match check.what {
+            What::Project => run(&app, &check, &mut report),
+            What::New => run_new(&app, &mut report),
+            What::Zip => run_zip(&app, &mut report),
+        }
+        .err();
         report["failed"] = json!(failed);
         if failed.is_some() {
             // What went wrong is easier to mend when the report says what was on the screen.
@@ -121,7 +133,7 @@ fn run(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String>
     report["start_title"] = json!(title_of(app, START));
 
     // The project, opened as the reader opens one from the start window's list.
-    let opening = tauri::async_runtime::block_on(opening::open(app, &check.folder, None, true));
+    let opening = tauri::async_runtime::block_on(opening::open(app, &check.given, None, true));
     report["opening"] = json!(opening);
     let label = match (opening.outcome, &opening.label) {
         ("opened", Some(label)) => label.clone(),
@@ -152,7 +164,7 @@ fn run(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String>
 
     // Asked for a second time, the project is not opened twice: its window is brought forward
     // and told so, and says it. What the window says is read from the window, once it has.
-    let again = tauri::async_runtime::block_on(opening::open(app, &check.folder, None, true));
+    let again = tauri::async_runtime::block_on(opening::open(app, &check.given, None, true));
     report["opening_again"] = json!(again);
     report["project_again"] = drawn_where(app, &label, "said that it was already open", |seen| {
         seen["notes"]
@@ -237,7 +249,7 @@ fn run(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String>
 
     // The project opened once more, in a new window, which is drawn with the script as the
     // disk now has it. The check ends by quitting with this window open (`begin`).
-    let once_more = tauri::async_runtime::block_on(opening::open(app, &check.folder, None, true));
+    let once_more = tauri::async_runtime::block_on(opening::open(app, &check.given, None, true));
     report["opening_to_quit"] = json!(once_more);
     let label = match (once_more.outcome, &once_more.label) {
         ("opened", Some(label)) => label.clone(),
@@ -253,17 +265,92 @@ fn run_new(app: &AppHandle, report: &mut Value) -> Result<(), String> {
     let shared = app.state::<Shared>();
     report["start"] = drawn(app, START)?;
 
-    // New project, asked for as the menu asks for it: the form opens in the start window,
-    // and says where the project will lie.
+    // New project, chosen from the menu bar: the form opens in the start window, and says
+    // where the project will lie.
     shared.with(|held| held.drawn.remove(START));
-    crate::making::begin(app);
+    crate::menus::choose(app, "File", "New project")?;
     report["form"] = drawn_where(app, START, "opened the form of a new project", |seen| {
         seen["making"].is_object()
     })?;
 
     // The name is typed in the form and Create pressed, by the page itself. The project is
     // made, and opened in a window of its own, and the start window goes.
-    make(app)?;
+    press(app, CHECK_NEW)?;
+    the_one_made(app, report)?;
+
+    // Asked for once more under the same name, with the project open: the start window comes
+    // beside it with the form open, and the form says that the folder is there already.
+    // Nothing is made, and the project made is as it was.
+    shared.with(|held| held.drawn.remove(START));
+    crate::menus::choose(app, "File", "New project")?;
+    report["form_again"] = drawn_where(
+        app,
+        START,
+        "opened the form of a new project a second time",
+        |seen| seen["making"].is_object(),
+    )?;
+    press(app, CHECK_NEW)?;
+    report["refused"] = drawn_where(app, START, "said why no project was made", |seen| {
+        seen["making"]["refused"].is_string()
+    })?;
+    report["windows_at_the_end"] = json!(labels(app));
+    report["open_at_the_end"] = json!(shared.with(|held| held.desk.labels()));
+    Ok(())
+}
+
+fn run_zip(app: &AppHandle, report: &mut Value) -> Result<(), String> {
+    let shared = app.state::<Shared>();
+    report["start"] = drawn(app, START)?;
+
+    // Open a zip, chosen from the menu bar: the start window asks for the file and is given
+    // the zip of this check, its reader proves it, and the form says what the zip holds and
+    // where its folder will lie.
+    shared.with(|held| held.drawn.remove(START));
+    crate::menus::choose(app, "File", "Open a zip")?;
+    report["form"] = drawn_where(app, START, "opened the form of a zip", |seen| {
+        seen["unzipping"].is_object()
+    })?;
+
+    // Open is pressed, by the page itself. The folder is made, whole, and opened in a window
+    // of its own, and the start window goes.
+    press(app, CHECK_ZIP)?;
+    let first = the_one_made(app, report)?;
+
+    // Asked for once more, beside the project: the same zip is proved again, and its folder
+    // is given a number, since one of its name is there. The first is as it was.
+    shared.with(|held| held.drawn.remove(START));
+    crate::menus::choose(app, "File", "Open a zip")?;
+    report["form_again"] = drawn_where(app, START, "opened the form of a zip again", |seen| {
+        seen["unzipping"].is_object()
+    })?;
+    press(app, CHECK_ZIP)?;
+    let other = || shared.with(|held| held.desk.labels().into_iter().find(|label| *label != first));
+    if !until(|| other().is_some()) {
+        return Err(format!(
+            "the zip was not opened a second time: the start window shows {}",
+            look(app, START)
+        ));
+    }
+    let second = other().ok_or("the second project of the zip is no longer open")?;
+    report["second_label"] = json!(second);
+    report["second"] = drawn(app, &second)?;
+    report["second_title"] = json!(title_of(app, &second));
+    report["second_folder"] = json!(shared.with(|held| {
+        held.desk
+            .root_of(&second)
+            .map(|root| root.display().to_string())
+    }));
+    report["start_closed_on_the_second"] = json!(until(|| app.get_webview_window(START).is_none()));
+    report["windows_at_the_end"] = json!(labels(app));
+    report["open_at_the_end"] = json!(shared.with(|held| held.desk.labels()));
+    Ok(())
+}
+
+/// The first project the app made in a check, of a new project or of a zip: waited for, and
+/// written down as its window shows it, with its folder, its lock and the list of projects
+/// opened last. Its window's label.
+fn the_one_made(app: &AppHandle, report: &mut Value) -> Result<String, String> {
+    let shared = app.state::<Shared>();
     if !until(|| !shared.with(|held| held.desk.is_empty())) {
         return Err(format!(
             "no project was made and opened: the start window shows {}",
@@ -289,32 +376,16 @@ fn run_new(app: &AppHandle, report: &mut Value) -> Result<(), String> {
             .map(|recents| recents.list().to_vec())
             .unwrap_or_default()
     }));
-
-    // Asked for once more under the same name, with the project open: the start window comes
-    // beside it with the form open, and the form says that the folder is there already.
-    // Nothing is made, and the project made is as it was.
-    shared.with(|held| held.drawn.remove(START));
-    crate::making::begin(app);
-    report["form_again"] = drawn_where(
-        app,
-        START,
-        "opened the form of a new project a second time",
-        |seen| seen["making"].is_object(),
-    )?;
-    make(app)?;
-    report["refused"] = drawn_where(app, START, "said why no project was made", |seen| {
-        seen["making"]["refused"].is_string()
-    })?;
-    report["windows_at_the_end"] = json!(labels(app));
-    report["open_at_the_end"] = json!(shared.with(|held| held.desk.labels()));
-    Ok(())
+    Ok(label)
 }
 
-/// Ask the start window to type a name in the form of a new project and press Create.
-fn make(app: &AppHandle) -> Result<(), String> {
+/// Ask the start window to do what a reader would with the form it shows: type a name in
+/// the form of a new project and press Create (`CHECK_NEW`), or press Open in the form of a
+/// zip (`CHECK_ZIP`).
+fn press(app: &AppHandle, asked: &str) -> Result<(), String> {
     app.get_webview_window(START)
         .ok_or("the start window has gone")?
-        .eval(format!("window.dispatchEvent(new Event('{CHECK_NEW}'))"))
+        .eval(format!("window.dispatchEvent(new Event('{asked}'))"))
         .map_err(|why| why.to_string())
 }
 

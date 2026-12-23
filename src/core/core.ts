@@ -17,6 +17,9 @@ export interface Place {
 /** What the start window is asked to begin when New project is chosen from the menu. */
 export const NEW_PROJECT = "new-project";
 
+/** What it is asked to begin when Open a zip is chosen from the menu: the choice of a zip. */
+export const OPEN_ZIP = "open-zip";
+
 /** The start window, as the core says what this window is. */
 export interface StartWindow {
   kind: "start";
@@ -27,7 +30,7 @@ export interface StartWindow {
    * system names no folder of documents.
    */
   place: Place | null;
-  /** What the window is to begin, said once: `NEW_PROJECT`, asked for from the menu. */
+  /** What the window is to begin, said once: `NEW_PROJECT` or `OPEN_ZIP`, asked for from the menu. */
   begin: string | null;
   /** Whether the app is checking itself, and wants to be told what was drawn. */
   checking: boolean;

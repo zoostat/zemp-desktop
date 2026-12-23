@@ -39,6 +39,9 @@ Built at step 4c.
 
 Built at step 4e; the item of the File menu at step 4f.
 
+- **File, Open a zip** (Shift-Command-O) shows the start window and asks for the file there, as
+  the control does.
+
 - **Open a zip** asks for the file in the Mac's own dialog: a zip exported from Zemp Lite, or a
   project's folder zipped on the computer. The zip is read by Zemp Lite's own reader, which proves
   it before anything is written: every file is held to what the zip says of it, and a zip that is
@@ -271,7 +274,7 @@ A menu gains an item at the step that builds what the item does. From step 3 the
 | Menu | Items | Keys |
 | --- | --- | --- |
 | Zemp Desktop | About Zemp Desktop, Hide Zemp Desktop, Hide Others, Show All, Quit Zemp Desktop | the Mac's own |
-| File | New project (from step 4c), Open folder, Start window, Close window | Command-N, Command-O, Shift-Command-1, Command-W |
+| File | New project (from step 4c), Open folder, Open a zip (from step 4f), Start window, Close window | Command-N, Command-O, Shift-Command-O, Shift-Command-1, Command-W |
 | Edit | Undo, Redo, Cut, Copy, Paste, Select all | the Mac's own |
 | Window | Minimise, Zoom, Start window, and under them the open windows, the one in front ticked | the Mac's own |
 

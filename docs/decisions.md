@@ -898,3 +898,43 @@ Known limits, recorded and not mended here:
   as built first runs them at step 4f, where its check opens a zip through the real window.
 - One file of 250 MB in one message has not yet crossed the real window. It is tried at step 4f.
 - The Mac's own dialog for the file was not seen on the screen.
+
+## 23 December 2026: step 4f, Open a zip in the menu and in the app's check
+
+Each choice is one the owner may overrule.
+
+- **File, Open a zip stands after Open folder, under Shift-Command-O.** *Reason:* the adopted
+  drawing lists the three in that order, and the key is Open folder's with Shift, as a Mac names a
+  second way to open. No key of Zemp Lite's editor is the same.
+- **The menu's item shows the start window and has it ask for the file,** as **New project** shows
+  it with the form open. *Reason:* the zip is proved in the start window and its form is shown
+  there, so there is one way through, whichever control began it. The window does not wait for the
+  choice before it reads its list again.
+- **A check has a kind:** of a project (`--check`), of **New project** (`--check-new`) or of
+  **Open a zip** (`--check-zip`), where before it was a yes or no. One is run at a time.
+- **In a check of a zip, the app gives the start window the zip it was started with,** where a
+  reader would choose one in the Mac's own dialog. Nothing else stands in: the page proves the
+  zip, shows the form, and makes the folder through the app's own commands. The folders are made
+  beside the check's settings, never in the reader's documents.
+- **The check chooses from the menu bar itself.** It finds the item by its menu and its words on
+  the bar as it is in place, and sends what a press on that item sends. **New project** is chosen
+  in the same way now. *Reason:* before, the check called the code behind the item, and an item
+  that led nowhere would have passed.
+- **The zip of the check is made by the Mac's own tool** (`ditto`, as the Finder's Compress), from a
+  folder called otherwise than its project, with a file of every byte, a file of 3 MB that no zip
+  makes smaller, a name with an accent, a folder that holds nothing, the Finder's own file, a note
+  of the Finder's on a file and the engine's own folder. It is opened twice, so that the second
+  folder is given a number, and each folder is held to the zip by the digest of every file.
+- **The tool words a zip's size by Zemp Lite's own rule, read from Lite's source,** not by a copy
+  of the rule.
+
+One file of the largest size, tried by hand through the real window on this Mac (a zip of 240 MB
+that holds one file of 240 MB that no zip makes smaller, made by the Mac's own tool):
+
+- It was opened twice in 8.3 seconds in all, and the file in each folder is the zip's to the byte.
+  A file crosses to the core in one message at that size, and the zip to the page in one.
+- **It takes much memory while it lasts:** about 3.6 GB in the start window's own process and
+  about 1.3 GB in the app's, given back when the start window goes. The page holds the zip, what
+  it unpacks to, and the copies made as each crosses. *Known limit.* A project from Zemp Lite is
+  far smaller, and the cost falls with the size. Two remedies stand ready if it proves a burden:
+  the owner may lower the most a zip may hold, and a large file may be carried in pieces.

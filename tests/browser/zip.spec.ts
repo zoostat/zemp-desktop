@@ -565,4 +565,171 @@ test.describe("a zip, opened as a new folder by the app's core", () => {
     expect((await zipAsked(page)).filter((one) => one.startsWith("zip_begin"))).toHaveLength(1);
     expect(fs.readdirSync(home.at("Documents/Zeff"))).toEqual(["wages"]);
   });
+
+  test("is asked for when File, Open a zip is chosen: in a window made for it, and in one that is there", async ({
+    page,
+    home,
+  }) => {
+    const zip = await downloaded(home, exported());
+    // The window is made because Open a zip was chosen: the file is asked for at once.
+    await standIn(
+      page,
+      { window: { ...START, place: home.place, begin: "open-zip" }, recents: [], zipChosen: zip },
+      home.bridge,
+    );
+    await page.goto("/");
+    await expect(form(page).locator("[data-zip]")).toHaveText("wages.zip");
+    await expect(open(page)).toBeFocused();
+    // It is said once: the window asking again does not ask for the file anew.
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect
+      .poll(async () => (await commands(page)).filter((one) => one === "this_window").length)
+      .toBe(3);
+    expect(await zipAsked(page)).toEqual(["choose_zip"]);
+    await page.keyboard.press("Escape");
+    await expect(form(page)).toHaveCount(0);
+
+    // The window is there, and the menu is used: the core says there is news, and the file
+    // is asked for as the control asks for it.
+    await rescript(page, { window: { ...START, place: home.place, begin: "open-zip" } });
+    await page.evaluate(() => window.dispatchEvent(new Event("zemp-desktop:told")));
+    await expect(form(page).locator("[data-zip]")).toHaveText("wages.zip");
+    expect(await zipAsked(page)).toEqual(["choose_zip", "choose_zip"]);
+    await page.keyboard.press("Escape");
+
+    // Chosen while the form of a new project is open: a zip that is proved takes its place.
+    await page.getByRole("button", { name: "New project" }).click();
+    await expect(page.getByRole("form", { name: "New project" })).toBeVisible();
+    await rescript(page, { window: { ...START, place: home.place, begin: "open-zip" } });
+    await page.evaluate(() => window.dispatchEvent(new Event("zemp-desktop:told")));
+    await expect(form(page)).toBeVisible();
+    await expect(page.getByRole("form", { name: "New project" })).toHaveCount(0);
+    // Nothing was written by any of it.
+    expect(await commands(page)).not.toContain("zip_begin");
+    expect(home.all("Documents")).toEqual([]);
+  });
+
+  test("the window reads its list while the file is being chosen from the menu", async ({
+    page,
+    home,
+  }) => {
+    const zip = await downloaded(home, exported());
+    await standIn(
+      page,
+      {
+        window: { ...START, place: home.place },
+        recents: [],
+        zipChosen: zip,
+        slow: { choose_zip: 600 },
+      },
+      home.bridge,
+    );
+    await page.goto("/");
+    await expect(control(page)).toBeVisible();
+    const before = (await commands(page)).filter((one) => one === "recent_projects").length;
+    await rescript(page, { window: { ...START, place: home.place, begin: "open-zip" } });
+    await page.evaluate(() => window.dispatchEvent(new Event("zemp-desktop:told")));
+    // The choice is on the screen, and the window has read its list again all the same.
+    await expect(control(page)).toBeDisabled();
+    await expect
+      .poll(async () => (await commands(page)).filter((one) => one === "recent_projects").length)
+      .toBe(before + 1);
+    await expect(control(page)).toBeDisabled();
+    await expect(form(page)).toBeVisible();
+  });
+
+  test("tells the app what the form shows, and opens the zip when the app asks, while the app checks itself", async ({
+    page,
+    home,
+  }) => {
+    const zip = await downloaded(home, exported());
+    await standIn(
+      page,
+      {
+        window: { ...START, place: home.place, checking: true, begin: "open-zip" },
+        recents: [],
+        zipChosen: zip,
+        // The choice takes a moment, as a reader's does: the window has asked what it is,
+        // and told the app what it shows, before the zip is there.
+        slow: { choose_zip: 300 },
+      },
+      home.bridge,
+    );
+    await page.goto("/");
+    const drawn = async (): Promise<Record<string, unknown>[]> =>
+      (await asked(page))
+        .filter((one) => one.command === "check_drawn")
+        .map((one) => one.args["drawn"] as Record<string, unknown>);
+    // The zip was asked for as the window was made, and nobody pressed anything: the app is
+    // told what the window shows before the choice, and of the form once the zip is proved.
+    await expect.poll(async () => (await drawn()).length).toBeGreaterThan(0);
+    expect((await drawn())[0]).toMatchObject({ unzipping: null });
+    await expect
+      .poll(async () => (await drawn()).at(-1)?.["unzipping"])
+      .toEqual({
+        zip: "wages.zip",
+        held: "4 files, 335 B",
+        place: "~/Documents/Zeff",
+        refused: null,
+      });
+    expect((await drawn()).at(-1)).toMatchObject({
+      buttons: ["New project", "Open folder", "Choose place", "Open", "Cancel"],
+      making: null,
+    });
+    expect(home.all("Documents")).toEqual([]);
+    // The app asks: Open is pressed, and the folder is made.
+    await page.evaluate(() => window.dispatchEvent(new Event("zemp-desktop:check-zip")));
+    await expect(form(page)).toHaveCount(0);
+    expect(await made(page)).toEqual([home.at("Documents/Zeff/wages")]);
+    expect(home.all("Documents")).toEqual(HELD.map((at) => `Zeff/wages/${at}`));
+    await expect.poll(async () => (await drawn()).at(-1)?.["unzipping"]).toBeNull();
+  });
+
+  test("a zip that is refused is told to the app as it is said, while the app checks itself", async ({
+    page,
+    home,
+  }) => {
+    const zip = await downloaded(home, {
+      files: [{ path: "notes.md", bytes: text("# Notes\n") }],
+      folders: [],
+    });
+    await standIn(
+      page,
+      {
+        window: { ...START, place: home.place, checking: true, begin: "open-zip" },
+        recents: [],
+        zipChosen: zip,
+      },
+      home.bridge,
+    );
+    await page.goto("/");
+    await expect(problem(page)).toContainText("That zip holds no project");
+    const last = async (): Promise<Record<string, unknown> | undefined> =>
+      (await asked(page))
+        .filter((one) => one.command === "check_drawn")
+        .map((one) => one.args["drawn"] as Record<string, unknown>)
+        .at(-1);
+    await expect
+      .poll(async () => String((await last())?.["words"]))
+      .toContain("That zip holds no project");
+    expect((await last())?.["unzipping"]).toBeNull();
+  });
+
+  test("opens nothing at the app's asking when the app is not checking itself", async ({
+    page,
+    home,
+  }) => {
+    await start(page, home, await downloaded(home, exported()));
+    await control(page).click();
+    await expect(form(page)).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event("zemp-desktop:check-zip")));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect
+      .poll(async () => (await commands(page)).filter((one) => one === "this_window").length)
+      .toBe(3);
+    await expect(form(page)).toBeVisible();
+    expect(await commands(page)).not.toContain("zip_begin");
+    expect(await commands(page)).not.toContain("check_drawn");
+    expect(home.all("Documents")).toEqual([]);
+  });
 });

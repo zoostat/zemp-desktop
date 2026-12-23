@@ -4,10 +4,11 @@
 //! with `--check`, it shows the start window, opens the project it is given through the real
 //! window, writes what each window drew to a file, and quits; started with `--check-new`, it
 //! makes a project in the place it is given, through the start window's own form, and opens
-//! it. The checks of the release and GitHub's read that file. A check keeps its settings in a
-//! folder of its own, so that it never touches the reader's list of projects; it makes its
-//! projects in a place of its own, never in the reader's documents; and it is not handed to a
-//! copy of the app that is already running.
+//! it; started with `--check-zip`, it opens the zip it is given as a new folder, through the
+//! start window's own reader and form. The checks of the release and GitHub's read that file.
+//! A check keeps its settings in a folder of its own, so that it never touches the reader's
+//! list of projects; it makes its projects in a place of its own, never in the reader's
+//! documents; and it is not handed to a copy of the app that is already running.
 
 use std::path::PathBuf;
 
@@ -20,14 +21,26 @@ pub enum Mode {
     Check(Check),
 }
 
+/// What a check does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum What {
+    /// It opens the project it is given (`--check`).
+    Project,
+    /// It makes a project in the place it is given, through the form of **New project**
+    /// (`--check-new`).
+    New,
+    /// It opens the zip it is given as a new folder, through **Open a zip** (`--check-zip`).
+    Zip,
+}
+
 /// What a check is given.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Check {
-    /// The project to open; or, in a check of **New project**, the place a project is made in.
-    pub folder: PathBuf,
-    /// Whether this is a check of **New project**: a project is made in the folder, through
-    /// the start window, and the folder is not opened as one.
-    pub making: bool,
+    /// What the check does.
+    pub what: What,
+    /// What it does it with: the project's folder; in a check of **New project**, the place a
+    /// project is made in; in a check of **Open a zip**, the zip.
+    pub given: PathBuf,
     /// The file the report is written to.
     pub report: PathBuf,
     /// The folder the check keeps its settings in.
@@ -36,7 +49,7 @@ pub struct Check {
 
 /// How to start a check, said when it is started wrongly.
 pub const USAGE: &str =
-    "usage: zemp-desktop --check <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-new <a place for a project> --report <file> [--settings <folder>]";
+    "usage: zemp-desktop --check <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-new <a place for a project> --report <file> [--settings <folder>]\n       zemp-desktop --check-zip <a zip> --report <file> [--settings <folder>]";
 
 /// The mode the arguments ask for, the program's own name left out. Arguments the app does not
 /// know are passed over, since a system may add its own when it starts an app; a check that is
@@ -46,19 +59,23 @@ where
     I: IntoIterator<Item = String>,
 {
     let mut arguments = arguments.into_iter();
-    let mut folder = None;
+    let mut given = None;
     let mut report = None;
     let mut settings = None;
-    let (mut checking, mut making) = (false, false);
+    let mut asked: Vec<What> = vec![];
     while let Some(argument) = arguments.next() {
         let slot = match argument.as_str() {
             "--check" => {
-                checking = true;
-                &mut folder
+                asked.push(What::Project);
+                &mut given
             }
             "--check-new" => {
-                making = true;
-                &mut folder
+                asked.push(What::New);
+                &mut given
+            }
+            "--check-zip" => {
+                asked.push(What::Zip);
+                &mut given
             }
             "--report" => &mut report,
             "--settings" => &mut settings,
@@ -69,36 +86,36 @@ where
             _ => return Err(format!("{argument} needs a path after it\n{USAGE}")),
         }
     }
-    if checking && making {
-        return Err(format!(
-            "--check and --check-new are two checks, and one is run at a time\n{USAGE}"
-        ));
-    }
-    if !(checking || making) {
-        return Ok(Mode::App);
-    }
-    let folder = folder.ok_or_else(|| USAGE.to_string())?;
-    let report = report.ok_or_else(|| format!("--check needs --report\n{USAGE}"))?;
+    let what = match asked[..] {
+        [] => return Ok(Mode::App),
+        [what] => what,
+        _ => {
+            return Err(format!(
+                "--check, --check-new and --check-zip are three checks, and one is run at a time\n{USAGE}"
+            ))
+        }
+    };
+    let given = given.ok_or_else(|| USAGE.to_string())?;
+    let report = report.ok_or_else(|| format!("a check needs --report\n{USAGE}"))?;
     let settings = settings.unwrap_or_else(|| {
         std::env::temp_dir().join(format!("zemp-desktop-check-{}", std::process::id()))
     });
     Ok(Mode::Check(Check {
-        folder,
-        making,
+        what,
+        given,
         report,
         settings,
     }))
 }
 
 impl Check {
-    /// Where the app makes a new project while it checks itself: the place it was given, in
-    /// a check of **New project**, and otherwise a folder beside the check's settings. Never
-    /// the reader's documents.
+    /// Where the app makes a project while it checks itself: the place it was given, in a
+    /// check of **New project**, and otherwise a folder beside the check's settings, which is
+    /// where the folder of a zip is made. Never the reader's documents.
     pub fn place(&self) -> PathBuf {
-        if self.making {
-            self.folder.clone()
-        } else {
-            self.settings.join("projects")
+        match self.what {
+            What::New => self.given.clone(),
+            What::Project | What::Zip => self.settings.join("projects"),
         }
     }
 }
@@ -134,8 +151,8 @@ mod tests {
                 "/tmp/p/settings"
             ]),
             Ok(Mode::Check(Check {
-                folder: PathBuf::from("/tmp/p/wages"),
-                making: false,
+                what: What::Project,
+                given: PathBuf::from("/tmp/p/wages"),
                 report: PathBuf::from("/tmp/p/report.json"),
                 settings: PathBuf::from("/tmp/p/settings"),
             }))
@@ -143,8 +160,8 @@ mod tests {
         // In any order.
         assert!(matches!(
             asked(&["--report", "r.json", "--check", "wages"]),
-            Ok(Mode::Check(Check { folder, report, .. }))
-                if folder == Path::new("wages") && report == Path::new("r.json")
+            Ok(Mode::Check(Check { given, report, .. }))
+                if given == Path::new("wages") && report == Path::new("r.json")
         ));
     }
 
@@ -163,8 +180,8 @@ mod tests {
         assert_eq!(
             check,
             Check {
-                folder: PathBuf::from("/tmp/p/made"),
-                making: true,
+                what: What::New,
+                given: PathBuf::from("/tmp/p/made"),
                 report: PathBuf::from("/tmp/p/report.json"),
                 settings: PathBuf::from("/tmp/p/settings"),
             }
@@ -174,6 +191,54 @@ mod tests {
         // The two checks are not run as one.
         let both = asked(&["--check", "wages", "--check-new", "made", "--report", "r"]);
         assert!(both.expect_err("two checks").contains(USAGE));
+    }
+
+    #[test]
+    fn a_check_of_open_a_zip_is_given_the_zip_and_makes_its_folder_beside_its_settings() {
+        let Ok(Mode::Check(check)) = asked(&[
+            "--check-zip",
+            "/tmp/p/wages.zip",
+            "--report",
+            "/tmp/p/report.json",
+            "--settings",
+            "/tmp/p/settings",
+        ]) else {
+            panic!("a check");
+        };
+        assert_eq!(
+            check,
+            Check {
+                what: What::Zip,
+                given: PathBuf::from("/tmp/p/wages.zip"),
+                report: PathBuf::from("/tmp/p/report.json"),
+                settings: PathBuf::from("/tmp/p/settings"),
+            }
+        );
+        // Never beside the zip, which may lie anywhere, and never in the reader's documents.
+        assert_eq!(check.place(), Path::new("/tmp/p/settings/projects"));
+        // One check at a time, whichever two are asked for, and the same check twice is two.
+        for two in [
+            vec!["--check-zip", "w.zip", "--check", "wages", "--report", "r"],
+            vec![
+                "--check-new",
+                "made",
+                "--check-zip",
+                "w.zip",
+                "--report",
+                "r",
+            ],
+            vec![
+                "--check-zip",
+                "w.zip",
+                "--check-zip",
+                "v.zip",
+                "--report",
+                "r",
+            ],
+        ] {
+            let said = asked(&two).expect_err("two checks");
+            assert!(said.contains(USAGE), "{two:?}: {said}");
+        }
     }
 
     #[test]
@@ -215,6 +280,9 @@ mod tests {
             vec!["--check", "wages", "--report", "r.json", "--settings"],
             vec!["--check-new"],
             vec!["--check-new", "made"],
+            vec!["--check-zip"],
+            vec!["--check-zip", "--report", "r.json"],
+            vec!["--check-zip", "wages.zip"],
         ] {
             let said = asked(&wrong).expect_err("not a check that can run");
             assert!(said.contains(USAGE), "{wrong:?}: {said}");
