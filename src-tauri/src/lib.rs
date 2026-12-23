@@ -63,6 +63,7 @@ pub fn run() {
             commands::files_remove,
             commands::files_keep,
             commands::files_kept,
+            commands::files_forget,
             commands::leaving_given,
         ])
         .setup(|app| {
@@ -77,7 +78,7 @@ pub fn run() {
             // What is typed in a window is written by a thread of its own, when its time comes.
             let (saver, writer) = (shared.saver.clone(), app.handle().clone());
             std::thread::spawn(move || {
-                saver.run(&|file, text| leaving::write(&writer, file, text));
+                saver.run(&|file, over, text| leaving::write(&writer, file, over, text));
             });
             windows::show_start(app.handle())?;
             if let Mode::Check(check) = &shared.mode {
@@ -95,9 +96,9 @@ pub fn run() {
         // up, so that none is left for the next program to find and clear.
         RunEvent::Exit => {
             let shared = app.state::<Shared>();
-            let _ = shared
-                .saver
-                .flush(None, &|file, text| leaving::write(app, file, text));
+            let _ = shared.saver.flush(None, &|file, over, text| {
+                leaving::write(app, file, over, text)
+            });
             shared.with(|held| held.desk.leave_all());
         }
         // The app was asked for from the Dock with no window showing.

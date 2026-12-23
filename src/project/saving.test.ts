@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Keeping, Refusal } from "../core/core";
+import { CHANGED_OUTSIDE, REMOVED_OUTSIDE, type Disk } from "../core/kept";
 import { PLAIN } from "./reading";
 import { Saving } from "./saving";
 
@@ -9,6 +10,8 @@ interface Put {
   /** The text given, for a text to be kept. */
   text: string;
   bytes: Uint8Array;
+  /** What a text to be kept was said to be typed over; `undefined` where nothing was said. */
+  over: Disk | undefined;
   done: () => void;
   fail: (why: unknown) => void;
 }
@@ -17,19 +20,24 @@ interface Put {
 class Core implements Keeping {
   readonly keeps: Put[] = [];
   readonly asks: Put[] = [];
+  readonly forgets: Put[] = [];
 
-  #put(into: Put[], path: string, bytes: Uint8Array): Promise<void> {
+  #put(into: Put[], path: string, bytes: Uint8Array, over?: Disk): Promise<void> {
     return new Promise((done, fail) => {
-      into.push({ path, text: new TextDecoder().decode(bytes), bytes, done, fail });
+      into.push({ path, text: new TextDecoder().decode(bytes), bytes, over, done, fail });
     });
   }
 
-  keep(path: string, bytes: Uint8Array): Promise<void> {
-    return this.#put(this.keeps, path, bytes);
+  keep(path: string, bytes: Uint8Array, over?: Disk): Promise<void> {
+    return this.#put(this.keeps, path, bytes, over);
   }
 
   kept(path: string): Promise<void> {
     return this.#put(this.asks, path, new Uint8Array());
+  }
+
+  forget(path: string): Promise<void> {
+    return this.#put(this.forgets, path, new Uint8Array());
   }
 }
 
@@ -42,6 +50,18 @@ const READ_ONLY: Refusal = {
 };
 
 const SCRIPT = "scripts/main.zeff";
+
+/** What the core says where another program changed a file, and where it took one away. */
+const CHANGED: Refusal = {
+  code: CHANGED_OUTSIDE,
+  said: "`scripts/main.zeff` has been changed by another program since this window last read or saved it. What was typed here was not written over that change.",
+};
+const REMOVED: Refusal = {
+  code: REMOVED_OUTSIDE,
+  said: "`scripts/main.zeff` has been removed, moved or renamed by another program since this window last read or saved it. What was typed here was not written in its place.",
+};
+
+const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 function made(): { core: Core; saving: Saving; told: () => number } {
   const core = new Core();
@@ -264,5 +284,395 @@ describe("what is typed, on its way to the disk", () => {
       text: "one\ntwo\n",
       form: { ending: "\r\n", mark: true },
     });
+  });
+});
+
+describe("what a text was typed over", () => {
+  it("is said with the first text after a reading, and with no other", async () => {
+    const { core, saving } = made();
+    const read = bytes("as read\n");
+    saving.read(SCRIPT, read);
+    saving.edit(SCRIPT, "as read\nmore\n", PLAIN);
+    saving.edit(SCRIPT, "as read\nmore\nand more\n", PLAIN);
+    expect(core.keeps).toHaveLength(1);
+    expect(core.keeps[0]?.over).toBe(read);
+    core.keeps[0]?.done();
+    await heard();
+    // The core has been told: the next text says nothing of it.
+    expect(core.keeps[1]?.text).toBe("as read\nmore\nand more\n");
+    expect(core.keeps[1]?.over).toBeUndefined();
+    core.keeps[1]?.done();
+    await heard();
+    core.asks[0]?.done();
+    await heard();
+    expect(saving.state(SCRIPT)).toEqual({ state: "saved" });
+
+    // The window looks at the file again and finds what the core wrote: the core knows that
+    // already, and is not told.
+    saving.read(SCRIPT, bytes("as read\nmore\nand more\n"));
+    saving.edit(SCRIPT, "as read\n", PLAIN);
+    expect(core.keeps[2]?.over).toBeUndefined();
+    core.keeps[2]?.done();
+    await heard();
+    core.asks[1]?.done();
+    await heard();
+
+    // Another program changes the file, and the window shows it anew: what is typed next is
+    // typed over that, and says so.
+    const theirs = bytes("theirs\n");
+    saving.read(SCRIPT, theirs);
+    saving.edit(SCRIPT, "theirs\nmine\n", PLAIN);
+    expect(core.keeps[3]?.over).toBe(theirs);
+  });
+
+  it("is said to be nothing where no file was there", () => {
+    const { core, saving } = made();
+    saving.read("notes.md", null);
+    saving.edit("notes.md", "# Notes\n", PLAIN);
+    expect(core.keeps[0]?.over).toBeNull();
+  });
+
+  it("is said again where the core did not take the text", async () => {
+    const { core, saving } = made();
+    const read = bytes("as read\n");
+    saving.read(SCRIPT, read);
+    saving.edit(SCRIPT, "mine\n", PLAIN);
+    core.keeps[0]?.fail(new Error("the core could not be reached"));
+    await heard();
+    saving.retry();
+    expect(core.keeps[1]?.over).toBe(read);
+    core.keeps[1]?.done();
+    await heard();
+    // Told now, and not a third time.
+    saving.edit(SCRIPT, "mine too\n", PLAIN);
+    expect(core.keeps[2]?.over).toBeUndefined();
+  });
+
+  it("is said anew of a file the window showed, left and shows again", async () => {
+    const { core, saving } = made();
+    saving.read(SCRIPT, bytes("as read\n"));
+    saving.edit(SCRIPT, "mine\n", PLAIN);
+    core.keeps[0]?.done();
+    await heard();
+    core.asks[0]?.done();
+    await heard();
+    // Another file is shown: what the window knew of the script is let go.
+    saving.read("notes.md", bytes("# Notes\n"));
+    // The script is shown again, as the core wrote it: the window says what it read, since
+    // it knows of the file only what it has just read.
+    const again = bytes("mine\n");
+    saving.read(SCRIPT, again);
+    saving.edit(SCRIPT, "mine\nmore\n", PLAIN);
+    expect(core.keeps[1]?.over).toBe(again);
+  });
+
+  it("is kept of a file with text that waits, whatever else the window shows", async () => {
+    const { core, saving } = made();
+    const read = bytes("as read\n");
+    saving.read(SCRIPT, read);
+    saving.edit(SCRIPT, "mine\n", PLAIN);
+    core.keeps[0]?.fail(new Error("the core could not be reached"));
+    await heard();
+    // Another file is shown while the script's text waits.
+    saving.read("notes.md", bytes("# Notes\n"));
+    // Nor is the script read over while its text waits: what it was typed over stands.
+    saving.read(SCRIPT, bytes("theirs\n"));
+    saving.retry();
+    expect(core.keeps[1]?.over).toBe(read);
+  });
+});
+
+/** A script typed in, whose text the core holds and found changed by another program. */
+async function asked(refusal: Refusal = CHANGED): Promise<ReturnType<typeof made>> {
+  const all = made();
+  all.saving.read(SCRIPT, bytes("as read\n"));
+  all.saving.edit(SCRIPT, "mine\n", PLAIN);
+  all.core.keeps[0]?.done();
+  await heard();
+  all.core.asks[0]?.fail(refusal);
+  await heard();
+  return all;
+}
+
+describe("a file that another program changed while text typed in it waited", () => {
+  it("is asked about, and the question stands while the file is tried again", async () => {
+    const { core, saving } = await asked();
+    expect(saving.state(SCRIPT)).toEqual({ state: "asked", said: CHANGED.said, gone: false });
+    // What was typed is held, and nothing is on its way: the file waits for its reader.
+    expect(saving.unsaved(SCRIPT)?.text).toBe("mine\n");
+    expect(saving.refused()).toEqual([SCRIPT]);
+    await saving.idle();
+
+    // More is typed: it is given to the core, which tries again. The question does not
+    // come and go meanwhile.
+    saving.edit(SCRIPT, "mine too\n", PLAIN);
+    expect(saving.state(SCRIPT)).toEqual({ state: "asked", said: CHANGED.said, gone: false });
+    expect(core.keeps[1]?.text).toBe("mine too\n");
+    expect(core.keeps[1]?.over).toBeUndefined();
+    core.keeps[1]?.done();
+    await heard();
+    expect(saving.state(SCRIPT).state).toBe("asked");
+    core.asks[1]?.fail(CHANGED);
+    await heard();
+    expect(saving.state(SCRIPT).state).toBe("asked");
+
+    // The window is come back to: the file is tried again, and has been taken away now.
+    saving.retry();
+    expect(saving.state(SCRIPT).state).toBe("asked");
+    expect(core.keeps[2]?.text).toBe("mine too\n");
+    core.keeps[2]?.done();
+    await heard();
+    core.asks[2]?.fail(REMOVED);
+    await heard();
+    expect(saving.state(SCRIPT)).toEqual({ state: "asked", said: REMOVED.said, gone: true });
+
+    // The other program puts the file back as the window knew it: tried again, it is
+    // written, and there is nothing left to ask.
+    saving.retry();
+    core.keeps[3]?.done();
+    await heard();
+    core.asks[3]?.done();
+    await heard();
+    expect(saving.state(SCRIPT)).toEqual({ state: "saved" });
+    expect(saving.refused()).toEqual([]);
+  });
+
+  it("is said not to be written for another reason, where there comes to be one", async () => {
+    const { core, saving } = await asked();
+    saving.retry();
+    core.keeps[1]?.done();
+    await heard();
+    core.asks[1]?.fail(READ_ONLY);
+    await heard();
+    expect(saving.state(SCRIPT)).toEqual({ state: "refused", said: READ_ONLY.said });
+
+    // And where the core does not take the text at all.
+    const other = await asked();
+    other.saving.edit(SCRIPT, "mine too\n", PLAIN);
+    other.core.keeps[1]?.fail(new Error("the core could not be reached"));
+    await heard();
+    expect(other.saving.state(SCRIPT)).toEqual({
+      state: "refused",
+      said: "the core could not be reached",
+    });
+  });
+
+  it("keeps what was typed, written over the file as the window then reads it", async () => {
+    const { core, saving } = await asked();
+    const theirs = bytes("theirs\n");
+    let answer: (now: Disk) => void = () => undefined;
+    const kept = saving.keepTyped(SCRIPT, () => new Promise<Disk>((done) => (answer = done)));
+    // Until the file is read, the question stands, and nothing is given.
+    expect(saving.state(SCRIPT).state).toBe("asked");
+    expect(core.keeps).toHaveLength(1);
+    answer(theirs);
+    await kept;
+    expect(saving.state(SCRIPT)).toEqual({ state: "saving" });
+    // The same text, said to be typed over what the file holds now.
+    expect(core.keeps[1]?.text).toBe("mine\n");
+    expect(core.keeps[1]?.over).toBe(theirs);
+    core.keeps[1]?.done();
+    await heard();
+    core.asks[1]?.done();
+    await heard();
+    expect(saving.state(SCRIPT)).toEqual({ state: "saved" });
+    // The file holds what was typed now, as the core knows.
+    saving.read(SCRIPT, bytes("mine\n"));
+    saving.edit(SCRIPT, "mine\nmore\n", PLAIN);
+    expect(core.keeps[2]?.over).toBeUndefined();
+  });
+
+  it("asks once more where the file changed again before it was written", async () => {
+    const { core, saving } = await asked();
+    await saving.keepTyped(SCRIPT, () => Promise.resolve(bytes("theirs\n")));
+    core.keeps[1]?.done();
+    await heard();
+    core.asks[1]?.fail(CHANGED);
+    await heard();
+    expect(saving.state(SCRIPT)).toEqual({ state: "asked", said: CHANGED.said, gone: false });
+  });
+
+  it("writes a file again that was taken away, where its reader keeps what was typed", async () => {
+    const { core, saving } = await asked(REMOVED);
+    expect(saving.state(SCRIPT)).toEqual({ state: "asked", said: REMOVED.said, gone: true });
+    await saving.keepTyped(SCRIPT, () => Promise.resolve(null));
+    expect(core.keeps[1]?.text).toBe("mine\n");
+    expect(core.keeps[1]?.over).toBeNull();
+  });
+
+  it("says why, where the file cannot be read to be written over, and asks again later", async () => {
+    const { core, saving } = await asked();
+    await saving.keepTyped(SCRIPT, () =>
+      Promise.reject(new Error("`scripts/main.zeff` is a link.")),
+    );
+    expect(saving.state(SCRIPT)).toEqual({
+      state: "refused",
+      said: "`scripts/main.zeff` is a link.",
+    });
+    // Nothing was given, and so nothing is written over what could not be read.
+    expect(core.keeps).toHaveLength(1);
+    expect(saving.unsaved(SCRIPT)?.text).toBe("mine\n");
+    // Tried again, the core finds the file changed still, and the reader is asked again.
+    saving.retry();
+    expect(core.keeps[1]?.over).toBeUndefined();
+    core.keeps[1]?.done();
+    await heard();
+    core.asks[1]?.fail(CHANGED);
+    await heard();
+    expect(saving.state(SCRIPT).state).toBe("asked");
+  });
+
+  it("keeps the latest text, where more was typed while the first was on its way", async () => {
+    const { core, saving } = await asked();
+    saving.edit(SCRIPT, "mine too\n", PLAIN);
+    const theirs = bytes("theirs\n");
+    await saving.keepTyped(SCRIPT, () => Promise.resolve(theirs));
+    // One text of a file at a time: the one on its way arrives first.
+    expect(core.keeps).toHaveLength(2);
+    expect(core.keeps[1]?.over).toBeUndefined();
+    core.keeps[1]?.done();
+    await heard();
+    // Then the text is given again, with what it is to be written over.
+    expect(core.keeps[2]?.text).toBe("mine too\n");
+    expect(core.keeps[2]?.over).toBe(theirs);
+    core.keeps[2]?.done();
+    await heard();
+    core.asks[1]?.done();
+    await heard();
+    expect(saving.state(SCRIPT)).toEqual({ state: "saved" });
+  });
+
+  it("does not take an answer about the file as it stood before its reader chose", async () => {
+    const { core, saving } = await asked();
+    // The window is come back to, and the core is being asked what came of the new try
+    // when the reader chooses.
+    saving.retry();
+    core.keeps[1]?.done();
+    await heard();
+    expect(core.asks).toHaveLength(2);
+    const theirs = bytes("theirs\n");
+    await saving.keepTyped(SCRIPT, () => Promise.resolve(theirs));
+    expect(core.keeps[2]?.over).toBe(theirs);
+    // The answer to the older question comes now: the file was changed, as the reader
+    // knows. It is not said again of the text that is on its way.
+    core.asks[1]?.fail(CHANGED);
+    await heard();
+    expect(saving.state(SCRIPT)).toEqual({ state: "saving" });
+    core.keeps[2]?.done();
+    await heard();
+    expect(saving.state(SCRIPT)).toEqual({ state: "saving" });
+    core.asks[2]?.done();
+    await heard();
+    expect(saving.state(SCRIPT)).toEqual({ state: "saved" });
+  });
+
+  it("gives up what was typed, where its reader takes the file as the disk has it", async () => {
+    const { core, saving, told } = await asked();
+    const before = told();
+    const gone = saving.letGo(SCRIPT);
+    await heard();
+    expect(core.forgets.map((put) => put.path)).toEqual([SCRIPT]);
+    // A key in that instant goes with the text: nothing more of it is given to the core.
+    saving.edit(SCRIPT, "mine, and a key\n", PLAIN);
+    expect(core.keeps).toHaveLength(1);
+    core.forgets[0]?.done();
+    expect(await gone).toBe(true);
+    expect(saving.state(SCRIPT)).toEqual({ state: "saved" });
+    expect(saving.unsaved(SCRIPT)).toBeNull();
+    expect(saving.refused()).toEqual([]);
+    expect(told()).toBeGreaterThan(before);
+    await saving.idle();
+    await saving.given();
+
+    // The window reads the file anew, and what is typed next says what it read.
+    const theirs = bytes("theirs\n");
+    saving.read(SCRIPT, theirs);
+    saving.edit(SCRIPT, "theirs\nmine\n", PLAIN);
+    expect(core.keeps[1]?.text).toBe("theirs\nmine\n");
+    expect(core.keeps[1]?.over).toBe(theirs);
+  });
+
+  it("tells the core anew what a file holds after its text was given up, even where it is as before", async () => {
+    const { core, saving } = await asked();
+    const gone = saving.letGo(SCRIPT);
+    await heard();
+    core.forgets[0]?.done();
+    await gone;
+    // The other program has put the file back as the window read it at first. The core has
+    // forgotten the file with the text, so it is told all the same.
+    saving.read(SCRIPT, bytes("as read\n"));
+    saving.edit(SCRIPT, "as read\nmine\n", PLAIN);
+    expect([...(core.keeps[1]?.over ?? [])]).toEqual([...bytes("as read\n")]);
+  });
+
+  it("lets a text on its way arrive before it is given up, and hears no more about it", async () => {
+    const { core, saving } = await asked();
+    saving.edit(SCRIPT, "mine too\n", PLAIN);
+    const gone = saving.letGo(SCRIPT);
+    await heard();
+    // The core is not told to forget while a text of the file is on its way to it: it
+    // would forget, and then be given the text.
+    expect(core.forgets).toHaveLength(0);
+    core.keeps[1]?.done();
+    await heard();
+    expect(core.forgets).toHaveLength(1);
+    // The core is not asked about a text that was given up.
+    expect(core.asks).toHaveLength(1);
+    core.forgets[0]?.done();
+    expect(await gone).toBe(true);
+    expect(saving.state(SCRIPT)).toEqual({ state: "saved" });
+  });
+
+  it("takes no late answer about a text that was given up for one about the file", async () => {
+    const all = made();
+    all.saving.read(SCRIPT, bytes("as read\n"));
+    all.saving.edit(SCRIPT, "mine\n", PLAIN);
+    all.core.keeps[0]?.done();
+    await heard();
+    // The core is being asked when the reader gives the text up.
+    const gone = all.saving.letGo(SCRIPT);
+    await heard();
+    all.core.forgets[0]?.done();
+    expect(await gone).toBe(true);
+    // More is typed in the file as it was read anew, and then the old answer comes.
+    all.saving.read(SCRIPT, bytes("theirs\n"));
+    all.saving.edit(SCRIPT, "theirs\nmine\n", PLAIN);
+    all.core.asks[0]?.fail(READ_ONLY);
+    await heard();
+    expect(all.saving.state(SCRIPT)).toEqual({ state: "saving" });
+    all.core.keeps[1]?.done();
+    await heard();
+    all.core.asks[1]?.done();
+    await heard();
+    expect(all.saving.state(SCRIPT)).toEqual({ state: "saved" });
+  });
+
+  it("keeps the text where the core could not be told to forget it, and says why", async () => {
+    const { core, saving } = await asked();
+    const gone = saving.letGo(SCRIPT);
+    await heard();
+    core.forgets[0]?.fail(new Error("the core could not be reached"));
+    expect(await gone).toBe(false);
+    expect(saving.state(SCRIPT)).toEqual({
+      state: "refused",
+      said: "the core could not be reached",
+    });
+    expect(saving.unsaved(SCRIPT)?.text).toBe("mine\n");
+    // It is given to the core again when more is typed, as any text that was refused.
+    saving.edit(SCRIPT, "mine too\n", PLAIN);
+    expect(core.keeps[1]?.text).toBe("mine too\n");
+  });
+
+  it("has nothing to give up or to keep in a file that is saved", async () => {
+    const { core, saving } = made();
+    expect(await saving.letGo(SCRIPT)).toBe(false);
+    let read = false;
+    await saving.keepTyped(SCRIPT, () => {
+      read = true;
+      return Promise.resolve(null);
+    });
+    expect(read).toBe(false);
+    expect(core.forgets).toHaveLength(0);
+    expect(core.keeps).toHaveLength(0);
   });
 });

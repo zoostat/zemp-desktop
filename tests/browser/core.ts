@@ -1,5 +1,5 @@
 // A stand-in for the app's core, for the tests of the page in a browser (release 0.1, steps 3
-// to 4c). The page asks the core through Tauri's one way in, and a test puts this in its
+// to 4d). The page asks the core through Tauri's one way in, and a test puts this in its
 // place: it answers as it was scripted, notes everything asked, and refuses any command that
 // is not one of the core's, so that a page reaching for anything else fails its test.
 //
@@ -12,7 +12,8 @@
 // tests (`../bridge.ts`), behind which the app's core holds a real folder: so what a test
 // sees of a folder is what the app does with one, and what is typed is kept and written by
 // the core's own code. A file crosses here as Tauri carries it in the app: its bytes as they
-// are, and the path of a file to be written beside them.
+// are, and the path of a file to be written beside them. What a text to be kept was typed
+// over crosses as the page sent it, untouched: the bridge reads it by the core's own code.
 import type { Page } from "@playwright/test";
 import { TOKENS, type Token } from "../../lite/src/theme/tokens";
 import lite from "../../lite/package.json" with { type: "json" };
@@ -90,7 +91,13 @@ declare global {
   interface Window {
     __core: Held;
     /** The bridge of the tests, where a test has put a real folder behind the stand-in. */
-    __bridge?: (command: string, path: string, hex?: string, name?: string) => Promise<Answer>;
+    __bridge?: (
+      command: string,
+      path: string,
+      hex?: string,
+      name?: string,
+      over?: string,
+    ) => Promise<Answer>;
   }
 }
 
@@ -104,8 +111,8 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
   if (behind !== undefined) {
     await page.exposeFunction(
       "__bridge",
-      (command: string, path: string, hex?: string, name?: string) =>
-        behind.ask(command, path, hex ?? undefined, name ?? undefined),
+      (command: string, path: string, hex?: string, name?: string, over?: string) =>
+        behind.ask(command, path, hex ?? undefined, name ?? undefined, over ?? undefined),
     );
   }
   await page.addInitScript((given) => {
@@ -131,6 +138,8 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
     ): Promise<unknown> => {
       let path: string;
       let hex: string | undefined;
+      // Beside a text to be kept: what the page says of what it was typed over, as it says it.
+      let over: string | undefined;
       if (command === "files_write" || command === "files_keep") {
         // The message is the file's bytes themselves; its path travels beside them, as the
         // hexadecimal digits of its bytes.
@@ -141,10 +150,11 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
         }
         path = new TextDecoder("utf-8", { fatal: true }).decode(bytesOf(sent));
         hex = hexOf(args);
+        if (command === "files_keep") over = options?.headers?.["zemp-over"];
       } else {
         path = String((args as Record<string, unknown>)["path"]);
       }
-      held.asked.push({ command, args: { path } });
+      held.asked.push({ command, args: over === undefined ? { path } : { path, over } });
       if (held.fails?.includes(command)) throw `the core could not answer ${command}`;
       if (window.__bridge === undefined) {
         throw `this test put no folder behind the core, and the page asked ${command}`;
@@ -154,7 +164,7 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
         held.keeping[path] = now;
         held.mostKeeping = Math.max(held.mostKeeping, now);
       }
-      const answer = await window.__bridge(command, path, hex);
+      const answer = await window.__bridge(command, path, hex, undefined, over);
       const late = held.slow?.[`${command} ${path}`] ?? 0;
       if (late > 0) await new Promise((wait) => setTimeout(wait, late));
       if (command === "files_keep") held.keeping[path] = (held.keeping[path] ?? 1) - 1;
@@ -211,6 +221,7 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       "files_remove",
       "files_keep",
       "files_kept",
+      "files_forget",
     ];
     const invoke = (
       command: string,

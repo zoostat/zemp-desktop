@@ -18,5 +18,6 @@
     "files_remove",
     "files_keep",
     "files_kept",
+    "files_forget",
     "leaving_given",
 ]

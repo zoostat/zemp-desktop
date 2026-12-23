@@ -4,6 +4,7 @@
 // you hold: the window is closing" (`LEAVING`).
 import { invoke } from "@tauri-apps/api/core";
 import type { Entry } from "$lite/project/folder";
+import { OVER_HEADER, sentOf, type Disk } from "./kept";
 
 /** A place for a new project: the folder, and the same as a window shows it. */
 export interface Place {
@@ -132,24 +133,42 @@ function bytesOf(given: unknown): Uint8Array | null {
 /**
  * What the core does with what is typed in a file of this window's project
  * (`src-tauri/core/src/keeping.rs`). The window gives the text as it is typed; the core keeps
- * the latest and writes it when the typing pauses, and before the window closes.
+ * the latest and writes it when the typing pauses, and before the window closes. It writes a
+ * text over what the window last saw of the file and over nothing else: where another program
+ * has changed the file since, it writes nothing, and says so.
  */
 export interface Keeping {
-  /** Keep the bytes a file is now to hold. It answers as soon as the core holds them. */
-  keep(path: string, bytes: Uint8Array): Promise<void>;
+  /**
+   * Keep the bytes a file is now to hold. It answers as soon as the core holds them. `over`
+   * is what the file held when the window read it: its bytes, or `null` where no file was
+   * there. The first text typed over a reading says it; a text that leaves it out was typed
+   * over what the core knows the file to hold.
+   */
+  keep(path: string, bytes: Uint8Array, over?: Disk): Promise<void>;
   /**
    * Answers once what was kept for a file is on the disk. Where it could not be written it
    * fails with the `Refusal`, and the core keeps the text still.
    */
   kept(path: string): Promise<void>;
+  /**
+   * Forget what was kept for a file: its reader took the file as the disk has it, in place
+   * of what was typed. Nothing of that text is written afterwards.
+   */
+  forget(path: string): Promise<void>;
 }
 
 const keeping: Keeping = {
-  keep: async (path, bytes) => {
-    await invoke<null>("files_keep", bytes, { headers: { [PATH_HEADER]: hex(path) } });
+  keep: async (path, bytes, over) => {
+    const sent = sentOf(bytes, over);
+    const headers: Record<string, string> = { [PATH_HEADER]: hex(path) };
+    if (sent.over !== undefined) headers[OVER_HEADER] = sent.over;
+    await invoke<null>("files_keep", sent.body, { headers });
   },
   kept: async (path) => {
     await invoke<null>("files_kept", { path });
+  },
+  forget: async (path) => {
+    await invoke<null>("files_forget", { path });
   },
 };
 

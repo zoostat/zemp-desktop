@@ -18,6 +18,7 @@
     "allow-files-remove",
     "allow-files-keep",
     "allow-files-kept",
+    "allow-files-forget",
     "allow-leaving-given"
   ]
 }

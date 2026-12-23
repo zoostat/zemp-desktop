@@ -19,6 +19,8 @@ import {
   lockText,
   makingFaults,
   marksOf,
+  OUTSIDE,
+  outsideIn,
   placedFaults,
   refusalFaults,
   shown,
@@ -126,11 +128,17 @@ const projectWindow = (notes) => ({
   actions: structuredClone(ACTIONS),
 });
 
-/** The project's window with lines typed by the check in the script it shows. */
+/** The line the check writes in the script as another program would, as the editor shows it. */
+const THEIRS = "// written by another program";
+
+/**
+ * The project's window with lines added to the script it shows: each is the number of a line
+ * typed by the check, or `THEIRS`, the line written as another program.
+ */
 const typedWindow = (notes, lines = [1]) => {
   const window = projectWindow(notes);
   for (const [at, which] of lines.entries()) {
-    const text = `// typed by the check, ${which}`;
+    const text = which === THEIRS ? THEIRS : `// typed by the check, ${which}`;
     window.code.splice(2 + at, 0, text);
     window.marks.push({ text, colour: COMMENT.light, slanted: true });
   }
@@ -167,7 +175,9 @@ const good = (listed = false, noted = []) => ({
   project_again: projectWindow([...noted, "Already open in this window"]),
   typed: typedWindow([...noted, "Already open in this window"]),
   typed_on_disk: `${MAIN}// typed by the check, 1\n`,
-  typed_at_close_on_disk: `${MAIN}// typed by the check, 1\n// typed by the check, 2\n`,
+  changed_outside: typedWindow([...noted, "Already open in this window"], [1, THEIRS]),
+  changed_outside_on_disk: `${MAIN}// typed by the check, 1\n${THEIRS}\n`,
+  typed_at_close_on_disk: `${MAIN}// typed by the check, 1\n${THEIRS}\n// typed by the check, 2\n`,
   start_beside: startWindow(true, "1 project open"),
   windows_beside: ["project-1", "start"],
   start_closed_beside: true,
@@ -176,7 +186,7 @@ const good = (listed = false, noted = []) => ({
   start_again: startWindow(true),
   windows_after_closing: ["start"],
   opening_to_quit: { label: "project-2", outcome: "opened", said: null },
-  project_to_quit: typedWindow([], [1, 2]),
+  project_to_quit: typedWindow([], [1, THEIRS, 2]),
 });
 
 /** A copy of a report with one thing changed. */
@@ -537,9 +547,18 @@ test("what was typed in the window and is not in the file on the disk is told so
   // The line typed as the window was asked to close was lost with the window.
   assert.equal(
     fault((report) => {
-      report.typed_at_close_on_disk = `${MAIN}// typed by the check, 1\n`;
+      report.typed_at_close_on_disk = `${MAIN}// typed by the check, 1\n${THEIRS}\n`;
     }),
-    `the file on the disk once the window had closed, a line typed as it was asked to is ${JSON.stringify(`${MAIN}// typed by the check, 1\n`)}, not ${JSON.stringify(`${MAIN}// typed by the check, 1\n// typed by the check, 2\n`)}`,
+    `the file on the disk once the window had closed, a line typed as it was asked to is ${JSON.stringify(`${MAIN}// typed by the check, 1\n${THEIRS}\n`)}, not ${JSON.stringify(`${MAIN}// typed by the check, 1\n${THEIRS}\n// typed by the check, 2\n`)}`,
+  );
+  // The line typed as the window was asked to close was written over what the other program
+  // had written: the file holds the two lines typed and not the other program's.
+  assert.ok(
+    fault((report) => {
+      report.typed_at_close_on_disk = `${MAIN}// typed by the check, 1\n// typed by the check, 2\n`;
+    }).startsWith(
+      "the file on the disk once the window had closed, a line typed as it was asked to is ",
+    ),
   );
   assert.ok(
     fault((report) => {
@@ -548,13 +567,24 @@ test("what was typed in the window and is not in the file on the disk is told so
       "the file on the disk once the window had closed, a line typed as it was asked to is nothing, not ",
     ),
   );
-  // A later start finds the script as the first left it, with its three lines, and types
-  // three more.
-  assert.equal(typedInAll(), `${typed(1)}${typed(2)}${typed(1)}`);
+  // A later start finds the script as the first left it, with its three lines and the other
+  // program's, and the same four come to lie in it once more.
+  assert.equal(typedInAll(), `${typed(1)}${OUTSIDE}${typed(2)}${typed(1)}`);
   const once = `${MAIN}${typedInAll()}`;
-  const before = [1, 2, 1].map((which) => `// typed by the check, ${which}`);
+  const before = [
+    "// typed by the check, 1",
+    THEIRS,
+    "// typed by the check, 2",
+    "// typed by the check, 1",
+  ];
   const later = but((report) => {
-    for (const window of ["project", "project_again", "typed", "project_to_quit"]) {
+    for (const window of [
+      "project",
+      "project_again",
+      "typed",
+      "changed_outside",
+      "project_to_quit",
+    ]) {
       report[window].code.splice(2, 0, ...before);
       report[window].marks.splice(
         2,
@@ -563,9 +593,60 @@ test("what was typed in the window and is not in the file on the disk is told so
       );
     }
     report.typed_on_disk = once + typed(1);
-    report.typed_at_close_on_disk = once + typed(1) + typed(2);
+    report.changed_outside_on_disk = once + typed(1) + OUTSIDE;
+    report.typed_at_close_on_disk = once + typed(1) + OUTSIDE + typed(2);
   });
   assert.deepEqual(faults(later, { ...facts, text: once }), []);
+});
+
+test("a line written by another program that the window does not show of its own accord is told so", () => {
+  assert.equal(OUTSIDE, `${THEIRS}\n`);
+  // The window never showed the line.
+  assert.ok(
+    fault((report) => {
+      report.changed_outside.code.splice(3, 1);
+    }).startsWith("the file shown, a line written in it by another program is "),
+  );
+  assert.equal(
+    fault((report) => {
+      report.changed_outside = null;
+    }),
+    "the project's window, its file changed by another program, drew nothing",
+  );
+  assert.equal(
+    fault((report) => {
+      delete report.changed_outside;
+    }),
+    "the project's window, its file changed by another program, drew nothing",
+  );
+  // Nothing was typed that waited, so nothing is asked: the file is saved as it stands.
+  assert.equal(
+    fault((report) => {
+      report.changed_outside.saved = "not saved";
+    }),
+    'how the file stands, a line written in it by another program is "not saved", not "saved"',
+  );
+  // The app wrote over the other program's line, or did not leave the file as it was written.
+  assert.equal(
+    fault((report) => {
+      report.changed_outside_on_disk = `${MAIN}// typed by the check, 1\n`;
+    }),
+    `the file on the disk, once the window showed what another program wrote is ${JSON.stringify(`${MAIN}// typed by the check, 1\n`)}, not ${JSON.stringify(`${MAIN}// typed by the check, 1\n${THEIRS}\n`)}`,
+  );
+  assert.ok(
+    fault((report) => {
+      delete report.changed_outside_on_disk;
+    }).startsWith(
+      "the file on the disk, once the window showed what another program wrote is nothing, not ",
+    ),
+  );
+  // The line is read from the app's own source, so that the two cannot come apart.
+  assert.equal(
+    outsideIn('const OUTSIDE: &str = "// written by another program";'),
+    "// written by another program",
+  );
+  assert.equal(outsideIn("no such line"), null);
+  assert.equal(outsideIn('let other = "x"; // OUTSIDE'), null);
 });
 
 test("a project that does not open once more, for the app to quit with it open, is told so", () => {
@@ -588,7 +669,8 @@ test("a project that does not open once more, for the app to quit with it open, 
     }),
     "what came of opening the project once more is nothing",
   );
-  // Opened once more, the window shows the script as the disk has it, with both lines typed.
+  // Opened once more, the window shows the script as the disk has it, with the lines typed
+  // and the other program's.
   assert.ok(
     fault((report) => {
       report.project_to_quit.code.splice(3, 1);

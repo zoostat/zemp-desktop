@@ -1,7 +1,8 @@
-// The built app checking itself (release 0.1, steps 3 to 4c). A Mac's own web view cannot be
+// The built app checking itself (release 0.1, steps 3 to 4d). A Mac's own web view cannot be
 // driven by a test tool, so the app is started with `--check`: it shows the start window,
 // opens the project it is given through the real window, is asked for it a second time, has a
-// line typed in the script shown, shows the start window beside it, has another line typed
+// line typed in the script shown, writes a line in that script as another program would and
+// waits for the window to show it, shows the start window beside it, has another line typed
 // and closes the window at once, opens the project once more, writes what happened and what
 // each window drew to a file, and has a last line typed as it quits the way its menu quits it
 // (`src-tauri/src/checking.rs`). This tool makes the projects, starts the app, and holds each
@@ -20,18 +21,21 @@
 //      is made, a file of every byte written and read back, the folder listed and removed
 //      again, and a path out of the project's folder and a write in the engine's own folder
 //      are each refused; asked for again, the window is brought forward and says so; a line
-//      typed in the script is in the file on the disk once the window says it is saved; the
-//      start window, shown beside it, counts the project at its foot, and closes without
-//      taking the app with it; a second line is typed and the window asked to close in the
-//      same breath, and the line is on the disk when the window has gone; the lock is given
-//      up and the start window comes back with the project in its list and none open; opened
-//      once more, the project's window shows the script with the two lines; a third line is
-//      typed and the app quit in the same breath, as its menu quits it, and once the app has
-//      gone the project's folder holds what `zeff new` made, the three lines typed, and
+//      typed in the script is in the file on the disk once the window says it is saved; a
+//      line then written in the script on the disk itself, as another program writes one, is
+//      shown by the window within seconds, of its own accord, and the file stays as that
+//      program left it; the start window, shown beside it, counts the project at its foot,
+//      and closes without taking the app with it; a second line is typed and the window
+//      asked to close in the same breath, and the line is on the disk when the window has
+//      gone, after the other program's; the lock is given up and the start window comes back
+//      with the project in its list and none open; opened once more, the project's window
+//      shows the script with those lines; a third line is typed and the app quit in the same
+//      breath, as its menu quits it, and once the app has gone the project's folder holds
+//      what `zeff new` made, the three lines typed with the other program's among them, and
 //      nothing else but the lock, emptied;
 //   2. a later start: the list of projects was kept between the two starts; a lock left in the
 //      project by a program that has ended is cleared, and the window says so; the script is
-//      shown as the first start left it, and three more lines are typed and saved;
+//      shown as the first start left it, and the same lines are typed and written once more;
 //   3. a folder that is no project: the app says so plainly and writes nothing in it;
 //   4. a project made by the app itself (`--check-new`): **New project**, asked for as the
 //      menu asks for it, opens the form in the start window, which says where the project
@@ -112,8 +116,22 @@ export const SHOWN = "scripts/main.zeff";
  */
 export const typed = (which) => `// typed by the check, ${which}\n`;
 
-/** What a start of the check types in the script in all, in the order it comes to lie there. */
-export const typedInAll = () => typed(1) + typed(2) + typed(1);
+/**
+ * The line the app, checking itself, writes in the script on the disk itself while a window
+ * shows it, as another program would (`OUTSIDE` of `src-tauri/src/checking.rs`): the window is
+ * to show it of its own accord.
+ */
+export const OUTSIDE = "// written by another program\n";
+
+/** The line the app's check writes as another program, as its source names it. */
+export const outsideIn = (source) =>
+  /\bconst OUTSIDE\b[^=;\n]*=\s*"([^"]+)"/.exec(source)?.[1] ?? null;
+
+/**
+ * What a start of the check leaves in the script in all, in the order it comes to lie there:
+ * the lines typed, and after the first of them the line written as another program.
+ */
+export const typedInAll = () => typed(1) + OUTSIDE + typed(2) + typed(1);
 
 /**
  * What must come of the actions on the project's files that the window carries out when the
@@ -446,10 +464,34 @@ export function faults(report, facts) {
     expect("how the file stands, a line typed in it", report.typed.saved, "saved");
   }
   expect("the file on the disk, once the window said it was saved", report.typed_on_disk, once);
+
+  // A line written in the script by another program while the window showed it: the window
+  // shows it of its own accord and says the file is saved, since nothing was typed that
+  // waited; and the file is as that program left it, with nothing written over it.
+  const outside = once + OUTSIDE;
+  if (report.changed_outside === null || typeof report.changed_outside !== "object") {
+    said.push("the project's window, its file changed by another program, drew nothing");
+  } else {
+    expect(
+      "the file shown, a line written in it by another program",
+      report.changed_outside.code,
+      outside.split("\n"),
+    );
+    expect(
+      "how the file stands, a line written in it by another program",
+      report.changed_outside.saved,
+      "saved",
+    );
+  }
+  expect(
+    "the file on the disk, once the window showed what another program wrote",
+    report.changed_outside_on_disk,
+    outside,
+  );
   expect(
     "the file on the disk once the window had closed, a line typed as it was asked to",
     report.typed_at_close_on_disk,
-    once + typed(2),
+    outside + typed(2),
   );
 
   // The start window shown beside the open project (File, Start window): its foot counts the
@@ -479,7 +521,8 @@ export function faults(report, facts) {
   said.push(...startFaults("the start window, come back", report.start_again, facts, true));
 
   // The project opened once more, to quit with it open: a new window, which shows the script
-  // as the disk now has it, with both lines, and says nothing of a lock.
+  // as the disk now has it, with the lines typed and the other program's, and says nothing of
+  // a lock.
   const more = report.opening_to_quit;
   if (
     more === null ||
@@ -495,7 +538,7 @@ export function faults(report, facts) {
     ...projectFaults(
       "the project's window, opened once more",
       report.project_to_quit,
-      { ...facts, text: once + typed(2) },
+      { ...facts, text: outside + typed(2) },
       [],
     ),
   );
@@ -713,6 +756,14 @@ async function main() {
       `the page types ${quoted(typedName)} in the form of a new project, and this check expects ${TYPED_NAME}`,
     );
   }
+  // The line the app writes in the script as another program would, which this check holds
+  // the script to.
+  const written = outsideIn(fs.readFileSync(path.join(root, "src-tauri/src/checking.rs"), "utf8"));
+  if (`${written}\n` !== OUTSIDE) {
+    unkept.push(
+      `the app writes ${quoted(written)} in the script as another program, and this check expects ${quoted(OUTSIDE.trimEnd())}`,
+    );
+  }
   if (TYPED_NAME === kept.name || TYPED_NAME.toLowerCase() !== kept.name) {
     unkept.push(
       `${TYPED_NAME}, typed in the form of a new project, is not ${kept.name} with capitals, the name of the project that is kept`,
@@ -777,7 +828,7 @@ async function main() {
   };
 
   // 1. A first start. Three lines are typed in the script, the last as the app is quit, and
-  // all three are in it once the app has gone.
+  // one is written in it as another program would; all four are in it once the app has gone.
   const first = start(program, folder, at, "first");
   held("a first start", first, faults(first.report, { ...project, listed: false, noted: [] }), 0);
   const once = project.text + typedInAll();
@@ -795,7 +846,8 @@ async function main() {
     const noted = [
       `A lock left by zeff repl, process ${ended}, since 2026-12-15 17:02, which had ended, was cleared`,
     ];
-    // The script is shown as the first start left it, and three more lines are typed in it.
+    // The script is shown as the first start left it, and the same lines come to lie in it
+    // once more.
     held(
       "a later start",
       later,
@@ -864,7 +916,7 @@ async function main() {
   }
   fs.rmSync(at, { recursive: true, force: true });
   console.log(
-    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with both lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; refused a folder that is no project, writing nothing in it; and, started anew, opened the form of a new project as its menu asks for it, typed ${TYPED_NAME} in it, which the field wrote as ${kept.name}, and made the project in a place that was not there, to the character what \`zeff new\` makes, opened it in a window of its own, refused a second of the same name in a sentence, typed a line in its script and quit, leaving the folder with that line, the lock emptied and nothing else`,
+    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; wrote a line in the script on the disk as another program would, which the window showed within seconds of its own accord, leaving the file as it was written; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with those lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed and the other program's, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; refused a folder that is no project, writing nothing in it; and, started anew, opened the form of a new project as its menu asks for it, typed ${TYPED_NAME} in it, which the field wrote as ${kept.name}, and made the project in a place that was not there, to the character what \`zeff new\` makes, opened it in a window of its own, refused a second of the same name in a sentence, typed a line in its script and quit, leaving the folder with that line, the lock emptied and nothing else`,
   );
 }
 

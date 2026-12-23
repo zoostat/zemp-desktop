@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 use zemp_desktop_core::desk::NotHeld;
 use zemp_desktop_core::desk::{self, START};
 use zemp_desktop_core::folder::{Entry, Folder, Kind};
-use zemp_desktop_core::keeping::File;
+use zemp_desktop_core::keeping::{Disk, File};
 use zemp_desktop_core::making::Place;
 use zemp_desktop_core::words::Refusal;
 use zemp_desktop_core::{files, project, words};
@@ -285,24 +285,41 @@ pub async fn files_write(
     away(move || files::write(&folder, &path, &bytes)).await
 }
 
-/// Keep what was typed in a file of this window's project: the text the file is now to hold.
-/// It is written a moment after the typing pauses, and before the window closes
-/// (`zemp_desktop_core::keeping`). The text is kept whatever has become of the folder, so that
-/// what cannot be written is said, and asked about when the window closes; only a window that
-/// holds no project is refused.
+/// A text as a window sends one to be kept: its path, what it was typed over, where the
+/// window says so, and the text itself. What it was typed over travels with the text
+/// (`files::OVER_HEADER`).
+fn sent_to_keep(request: &Request<'_>) -> Result<(String, Option<Disk>, Vec<u8>), Refusal> {
+    let (path, bytes) = sent(request)?;
+    let ill_said = || words::ill_asked("what it was typed over");
+    let over = match request.headers().get(files::OVER_HEADER) {
+        Some(over) => Some(over.to_str().map_err(|_| ill_said())?),
+        None => None,
+    };
+    let (over, text) = files::kept_of(over, bytes).ok_or_else(ill_said)?;
+    Ok((path, over, text))
+}
+
+/// Keep what was typed in a file of this window's project: the text the file is now to hold,
+/// and with the first text of a file, what the file held when the window read it. It is
+/// written a moment after the typing pauses, and before the window closes, over what the
+/// window last saw of the file and over nothing else (`zemp_desktop_core::keeping`). The text
+/// is kept whatever has become of the folder, so that what cannot be written is said, and
+/// asked about when the window closes; only a window that holds no project is refused.
 #[tauri::command]
 pub async fn files_keep(
     window: WebviewWindow,
     shared: State<'_, Shared>,
     request: Request<'_>,
 ) -> Result<(), Refusal> {
-    let (path, bytes) = sent(&request)?;
+    let (path, over, text) = sent_to_keep(&request)?;
     let label = window.label();
     if !shared.with(|held| held.desk.root_of(label).is_some()) {
         return Err(Refusal::from(NotHeld::NoProject));
     }
-    shared.saver.keep(File::of(label, &path), bytes);
-    Ok(())
+    shared
+        .saver
+        .keep(File::of(label, &path), text, over)
+        .map_err(Refusal::from)
 }
 
 /// Wait until what was kept for a file of this window's project is on the disk. Where it
@@ -316,6 +333,18 @@ pub async fn files_kept(
     let saver = shared.saver.clone();
     let file = File::of(window.label(), &path);
     away(move || saver.kept(&file)).await
+}
+
+/// Forget what was kept for a file of this window's project: its reader took the file as the
+/// disk has it, in place of what was typed. Nothing of that text is written afterwards.
+#[tauri::command]
+pub async fn files_forget(
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    path: String,
+) -> Result<(), Refusal> {
+    shared.saver.let_go(&File::of(window.label(), &path));
+    Ok(())
 }
 
 /// This window's page has given the core everything typed in it. A window that was asked to

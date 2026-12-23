@@ -64,6 +64,17 @@ pub struct Entry {
     pub changed: Option<u64>,
 }
 
+/// What a file was found to hold when it was looked at before being written (`Folder::look`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Looked {
+    /// No file is there.
+    Nothing,
+    /// A file is there, of a length that was not asked about: it was not read.
+    Other,
+    /// A file of a length that was asked about, and its bytes.
+    Holds(Vec<u8>),
+}
+
 /// What was being done when an action was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Deed {
@@ -582,44 +593,121 @@ impl Folder {
         }
     }
 
+    /// The parts of a path at which a file may be written, by what the path itself says: a
+    /// path of the folder that names a file, not in the engine's own folder as it is
+    /// written, and not under a name the app keeps for a file while it is being written.
+    fn written_at(path: &str) -> Result<Vec<&str>, Refused> {
+        let parts = parts(path)?;
+        if parts.is_empty() {
+            return Err(Refused::BadPath(path.to_string()));
+        }
+        Self::not_the_engines_as_written(&parts, path)?;
+        Self::not_the_apps_own(&parts, path)?;
+        Ok(parts)
+    }
+
+    /// Whether a file may be written at `path` at all, by what the path itself says
+    /// (`written_at`): what `write` refuses before it touches anything. Whoever looks at a
+    /// file before writing it asks this first, so that a path that is never written is said
+    /// to be so, whatever lies there.
+    pub fn writable(&self, path: &str) -> Result<(), Refused> {
+        Self::written_at(path).map(|_| ())
+    }
+
+    /// What the file at `path` holds, read only where its length is one of `lengths`: the
+    /// look that is taken before a file is written over, to know that it still holds what
+    /// its window last saw of it. A file of any other length holds something else, whatever
+    /// its size, and is not read. A folder there is no file. Refused as a reading is.
+    pub fn look(&self, path: &str, lengths: &[usize]) -> Result<Looked, Refused> {
+        let parts = parts(path)?;
+        let Some((last, above)) = parts.split_last() else {
+            return Ok(Looked::Nothing);
+        };
+        let Some(way) = self.folder(above, Deed::Read)? else {
+            return Ok(Looked::Nothing);
+        };
+        match self.find(&way, last, path, Deed::Read)? {
+            Found::Nothing | Found::Folder(_) => Ok(Looked::Nothing),
+            Found::Unfollowed(why) => Err(why),
+            Found::File { real, about } => {
+                if !about.is_file() {
+                    return Err(Refused::NotOrdinary {
+                        path: path.to_string(),
+                    });
+                }
+                let asked = |length: u64| {
+                    lengths
+                        .iter()
+                        .any(|one| u64::try_from(*one).is_ok_and(|one| one == length))
+                };
+                if !asked(about.len()) {
+                    return Ok(Looked::Other);
+                }
+                match fs::read(&real) {
+                    // The file may have grown or shrunk since its length was read.
+                    Ok(bytes) if lengths.contains(&bytes.len()) => Ok(Looked::Holds(bytes)),
+                    Ok(_) => Ok(Looked::Other),
+                    Err(error) if nothing(&error) => Ok(Looked::Nothing),
+                    Err(error) => Err(io_refused(Deed::Read, path, &error)),
+                }
+            }
+        }
+    }
+
     /// Write the file at `path`, making the folders above it; a file of that path is
     /// replaced. The file is whole or as it was: it is written beside its place, and moved
     /// into it only when all of it is on the disk. A link to a file inside the project is
     /// written through, so that the link stays a link.
     pub fn write(&self, path: &str, bytes: &[u8]) -> Result<(), Refused> {
-        self.write_with(path, |file| file.write_all(bytes))
+        self.write_with(path, |file| file.write_all(bytes), || true)
+            .map(|_| ())
     }
 
-    /// `write`, with what is written left to `fill`, which may fail half-way: the tests' way
-    /// in to a write that is cut short.
+    /// `write`, with the last word left to `still`. It is asked once the new file is whole on
+    /// the disk beside its place, and before the file is moved into it. Where it says no,
+    /// nothing is changed, nothing is left beside the file, and the answer is `false`.
+    /// Whoever writes over what a file is known to hold looks at the file once more there:
+    /// the time in which another program's change would go unseen is then the moment of the
+    /// move, and not the whole of the writing.
+    pub fn write_where(
+        &self,
+        path: &str,
+        bytes: &[u8],
+        still: impl FnOnce() -> bool,
+    ) -> Result<bool, Refused> {
+        self.write_with(path, |file| file.write_all(bytes), still)
+    }
+
+    /// `write_where`, with what is written left to `fill`, which may fail half-way: the
+    /// tests' way in to a write that is cut short.
     fn write_with(
         &self,
         path: &str,
         fill: impl FnOnce(&mut File) -> io::Result<()>,
-    ) -> Result<(), Refused> {
-        let parts = parts(path)?;
+        still: impl FnOnce() -> bool,
+    ) -> Result<bool, Refused> {
+        let parts = Self::written_at(path)?;
         let Some((last, above)) = parts.split_last() else {
             return Err(Refused::BadPath(path.to_string()));
         };
-        Self::not_the_engines_as_written(&parts, path)?;
-        Self::not_the_apps_own(&parts, path)?;
         let (way, made) = self.folder_made(above, Deed::Write)?;
-        let done = self.write_in(&way, last, path, fill);
-        if done.is_err() {
+        let done = self.write_in(&way, last, path, fill, still);
+        if done != Ok(true) {
             unmake(&made);
         }
         done
     }
 
     /// Write the file called `last` in the folder that `way` leads to; `path` is its path as
-    /// it was written.
+    /// it was written. Whether the file was moved into its place: `still` has the last word.
     fn write_in(
         &self,
         way: &Way,
         last: &str,
         path: &str,
         fill: impl FnOnce(&mut File) -> io::Result<()>,
-    ) -> Result<(), Refused> {
+        still: impl FnOnce() -> bool,
+    ) -> Result<bool, Refused> {
         let (target, before) = match self.find(way, last, path, Deed::Write)? {
             Found::Nothing => (way.real.join(last), None),
             Found::Folder(_) => {
@@ -655,7 +743,7 @@ impl Folder {
             return Err(Refused::BadPath(path.to_string()));
         };
         let beside = folder.join(saving_name(name));
-        let written = (|| -> io::Result<()> {
+        let written = (|| -> io::Result<bool> {
             // Whatever lies there from a save cut short is removed, and the file is made
             // anew and never opened: a link left under that name is not written through.
             match fs::remove_file(&beside) {
@@ -675,17 +763,29 @@ impl Folder {
             }
             file.sync_all()?;
             drop(file);
-            fs::rename(&beside, &target)
+            // All of the new file is on the disk, and the old one is as it was.
+            if !still() {
+                return Ok(false);
+            }
+            fs::rename(&beside, &target)?;
+            Ok(true)
         })();
-        if let Err(error) = written {
-            let _ = fs::remove_file(&beside);
-            return Err(io_refused(Deed::Write, path, &error));
+        match written {
+            Ok(true) => {}
+            Ok(false) => {
+                let _ = fs::remove_file(&beside);
+                return Ok(false);
+            }
+            Err(error) => {
+                let _ = fs::remove_file(&beside);
+                return Err(io_refused(Deed::Write, path, &error));
+            }
         }
         // The folder's own record of the file, put on the disk too where the system does so.
         if let Ok(folder) = File::open(folder) {
             let _ = folder.sync_all();
         }
-        Ok(())
+        Ok(true)
     }
 
     /// Make the folder at `path`, and the folders above it. One that is there stays as it is.
@@ -881,6 +981,72 @@ mod tests {
     }
 
     #[test]
+    fn a_file_is_looked_at_before_it_is_written_and_read_only_where_its_length_was_asked_about() {
+        let place = place();
+        let folder = Folder::at(&place.project).unwrap();
+        let script = b"let a = 1\n".to_vec();
+        // Its length is one of those asked about: it is read.
+        assert_eq!(
+            folder.look("scripts/main.zeff", &[3, script.len()]),
+            Ok(Looked::Holds(script.clone()))
+        );
+        // Of another length it holds something else, and is not read.
+        assert_eq!(folder.look("scripts/main.zeff", &[3]), Ok(Looked::Other));
+        assert_eq!(folder.look("scripts/main.zeff", &[]), Ok(Looked::Other));
+        // A file of no bytes is a file, and is told from none.
+        fs::write(place.project.join("empty.txt"), "").unwrap();
+        assert_eq!(
+            folder.look("empty.txt", &[0]),
+            Ok(Looked::Holds(Vec::new()))
+        );
+        // Nothing there, a folder there, or a file on the way to it: no file.
+        for path in [
+            "scripts/other.zeff",
+            "scripts",
+            "",
+            "zeff.toml/inside",
+            "no/such/file",
+        ] {
+            assert_eq!(folder.look(path, &[0, 10]), Ok(Looked::Nothing), "{path}");
+        }
+
+        // A file of any size is looked at without being read: one far larger than a window
+        // is given holds something else, and that is all that is asked.
+        let large = File::create(place.project.join("data/large.parquet")).unwrap();
+        large.set_len(LARGEST_READ + 1).unwrap();
+        assert_eq!(folder.look("data/large.parquet", &[10]), Ok(Looked::Other));
+
+        // What is refused to a reading is refused to a look: a link that leads out is not
+        // followed, and what is no ordinary file is not opened.
+        symlink(
+            place.outside.join("secret.txt"),
+            place.project.join("data/secret.txt"),
+        )
+        .unwrap();
+        assert_eq!(
+            folder.look("data/secret.txt", &[17]),
+            Err(Refused::LinkOut {
+                path: "data/secret.txt".to_string(),
+                to: place.outside.join("secret.txt"),
+            })
+        );
+        assert_eq!(
+            folder.look("../elsewhere/secret.txt", &[17]),
+            Err(Refused::BadPath("../elsewhere/secret.txt".to_string()))
+        );
+        // A link to a file inside the project is followed, as a reading follows it.
+        symlink(
+            place.project.join("scripts/main.zeff"),
+            place.project.join("linked.zeff"),
+        )
+        .unwrap();
+        assert_eq!(
+            folder.look("linked.zeff", &[script.len()]),
+            Ok(Looked::Holds(script))
+        );
+    }
+
+    #[test]
     fn a_file_larger_than_a_window_is_given_is_not_read() {
         let place = place();
         let large = File::create(place.project.join("data/large.parquet")).unwrap();
@@ -1012,10 +1178,16 @@ mod tests {
         let place = place();
         let folder = Folder::at(&place.project).unwrap();
         let before = all(&place.project);
-        let cut = folder.write_with("scripts/main.zeff", |file| {
-            file.write_all(b"let a = 2\nlet b =")?;
-            Err(io::Error::other("the disk is full"))
-        });
+        // A write that is cut short never comes to its last word.
+        let unasked = || -> bool { panic!("a write cut short was asked whether to go on") };
+        let cut = folder.write_with(
+            "scripts/main.zeff",
+            |file| {
+                file.write_all(b"let a = 2\nlet b =")?;
+                Err(io::Error::other("the disk is full"))
+            },
+            unasked,
+        );
         assert_eq!(
             cut,
             Err(Refused::Io {
@@ -1031,26 +1203,96 @@ mod tests {
         // Nothing half-written is left beside it.
         assert_eq!(all(&place.project), before);
         // The same for a file that was not there: none is made.
-        let cut = folder.write_with("scripts/new.zeff", |file| {
-            file.write_all(b"let")?;
-            Err(io::Error::other("the disk is full"))
-        });
+        let cut = folder.write_with(
+            "scripts/new.zeff",
+            |file| {
+                file.write_all(b"let")?;
+                Err(io::Error::other("the disk is full"))
+            },
+            unasked,
+        );
         assert!(cut.is_err());
         assert_eq!(all(&place.project), before);
         // And none of the folders that were made for it is left.
-        let cut = folder.write_with("output/tables/new.tex", |file| {
-            file.write_all(b"\\begin")?;
-            Err(io::Error::other("the disk is full"))
-        });
+        let cut = folder.write_with(
+            "output/tables/new.tex",
+            |file| {
+                file.write_all(b"\\begin")?;
+                Err(io::Error::other("the disk is full"))
+            },
+            unasked,
+        );
         assert!(cut.is_err());
         assert_eq!(all(&place.project), before);
         // A folder that was there stays, with a new one unmade under it.
-        let cut = folder.write_with("data/2026/new.csv", |_| {
-            Err(io::Error::other("the disk is full"))
-        });
+        let cut = folder.write_with(
+            "data/2026/new.csv",
+            |_| Err(io::Error::other("the disk is full")),
+            unasked,
+        );
         assert!(cut.is_err());
         assert_eq!(all(&place.project), before);
         assert!(place.project.join("data").is_dir());
+    }
+
+    #[test]
+    fn a_file_is_moved_into_its_place_only_where_its_writer_still_says_so() {
+        let place = place();
+        let folder = Folder::at(&place.project).unwrap();
+        let before = all(&place.project);
+        let script = place.project.join("scripts/main.zeff");
+        // The writer is asked when all of the new file is on the disk beside the old one,
+        // which is as it was.
+        let mut found = Vec::new();
+        let written = folder.write_where("scripts/main.zeff", b"let a = 2\n", || {
+            assert_eq!(fs::read_to_string(&script).unwrap(), "let a = 1\n");
+            for path in all(&place.project) {
+                if !before.contains(&path) {
+                    found.push(fs::read_to_string(place.project.join(&path)).unwrap());
+                }
+            }
+            false
+        });
+        assert_eq!(written, Ok(false));
+        assert_eq!(found, ["let a = 2\n"]);
+        // It said no: the old file is as it was, and nothing is left beside it.
+        assert_eq!(fs::read_to_string(&script).unwrap(), "let a = 1\n");
+        assert_eq!(all(&place.project), before);
+        // Nor is a file made where none was, nor a folder that was made for it left.
+        assert_eq!(
+            folder.write_where("scripts/new.zeff", b"let", || false),
+            Ok(false)
+        );
+        assert_eq!(
+            folder.write_where("output/tables/new.tex", b"\\begin", || false),
+            Ok(false)
+        );
+        assert_eq!(all(&place.project), before);
+        // What another program writes in that moment is what the file holds afterwards.
+        let written = folder.write_where("scripts/main.zeff", b"let a = 2\n", || {
+            fs::write(&script, "let a = 3\n").unwrap();
+            false
+        });
+        assert_eq!(written, Ok(false));
+        assert_eq!(fs::read_to_string(&script).unwrap(), "let a = 3\n");
+        assert_eq!(all(&place.project), before);
+        // Where the writer says yes, the file is written, as `write` writes it.
+        assert_eq!(
+            folder.write_where("scripts/main.zeff", b"let a = 2\n", || true),
+            Ok(true)
+        );
+        assert_eq!(fs::read_to_string(&script).unwrap(), "let a = 2\n");
+        assert_eq!(
+            folder.write_where("output/tables/new.tex", b"\\begin", || true),
+            Ok(true)
+        );
+        assert_eq!(
+            fs::read_to_string(place.project.join("output/tables/new.tex")).unwrap(),
+            "\\begin"
+        );
+        // A path that is never written is refused before anything is asked.
+        let unasked = || -> bool { panic!("a file that is never written was asked about") };
+        assert!(folder.write_where(".zeff/open.lock", b"", unasked).is_err());
     }
 
     #[test]
@@ -1716,6 +1958,11 @@ mod tests {
             path: "data/live.pipe".to_string(),
         };
         assert_eq!(folder.read("data/live.pipe"), Err(not_ordinary.clone()));
+        // Nor is it looked at before a write: a pipe's length is 0, and it is not opened.
+        assert_eq!(
+            folder.look("data/live.pipe", &[0]),
+            Err(not_ordinary.clone())
+        );
         assert_eq!(folder.write("data/live.pipe", b"x"), Err(not_ordinary));
         folder.remove("data/live.pipe").unwrap();
         assert_eq!(folder.list("data").unwrap(), []);

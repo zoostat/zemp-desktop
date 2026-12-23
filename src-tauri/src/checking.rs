@@ -1,8 +1,9 @@
 //! The app checking itself (`--check`): it shows the start window, opens the project it was
 //! given through the real window, has a line typed in the script the window shows and reads
-//! it back from the disk, shows the start window beside it, has another line typed and closes
-//! the window at once, opens the project once more, writes what happened to a file, has a
-//! last line typed and quits as its menu quits it.
+//! it back from the disk, writes a line in that script as another program would and waits
+//! for the window to show it of its own accord, shows the start window beside it, has
+//! another line typed and closes the window at once, opens the project once more, writes
+//! what happened to a file, has a last line typed and quits as its menu quits it.
 //!
 //! Started with `--check-new`, it makes a project instead: it shows the start window, asks
 //! for **New project** as its menu asks for it, has the name typed in the form and **Create**
@@ -36,6 +37,10 @@ const CHECK_TYPE: &str = "zemp-desktop:check-type";
 /// The name of the event by which the start window is asked, in a check, to type a name in
 /// the form of a new project and press Create (`src/app/check-making.ts`).
 const CHECK_NEW: &str = "zemp-desktop:check-new";
+
+/// The line the check writes in the script the window shows, on the disk itself, as another
+/// program would (`tools/check-app.mjs` holds the script to it).
+const OUTSIDE: &str = "// written by another program";
 
 /// The line a window types in a check, the first or the second.
 fn typed_line(which: u32) -> String {
@@ -172,6 +177,27 @@ fn run(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String>
                 .is_some_and(|lines| lines.iter().any(|one| *one == line.as_str()))
     })?;
     report["typed_on_disk"] = json!(std::fs::read_to_string(&shown).ok());
+
+    // Another program writes in the script while the window shows it: a line is added to the
+    // file on the disk itself, with no word to the app or to the window. The window looks at
+    // its folder every few seconds, and shows the file anew of its own accord: nothing here
+    // asks it to. Nothing was typed meanwhile, so nothing is asked of a reader, and the file
+    // is as the other program left it.
+    let had = std::fs::read_to_string(&shown).map_err(|why| why.to_string())?;
+    shared.with(|held| held.drawn.remove(&label));
+    std::fs::write(&shown, format!("{had}{OUTSIDE}\n")).map_err(|why| why.to_string())?;
+    report["changed_outside"] = drawn_where(
+        app,
+        &label,
+        "shown what another program wrote in its file",
+        |seen| {
+            seen["saved"] == "saved"
+                && seen["code"]
+                    .as_array()
+                    .is_some_and(|lines| lines.iter().any(|one| *one == OUTSIDE))
+        },
+    )?;
+    report["changed_outside_on_disk"] = json!(std::fs::read_to_string(&shown).ok());
 
     // The start window asked for while the project is open (File, Start window): it comes
     // beside the project's window, and its foot says that a project is open. Closed again,

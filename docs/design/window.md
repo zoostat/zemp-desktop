@@ -78,7 +78,8 @@ the four places in the window.
 - **The heading of the list and the bar of the file stay** while what is under them is moved.
 - **Coming back to the window asks the disk again:** for the list, for the folders that are open, and
   for the file that is shown. If the project's folder itself is no longer where it was, the window
-  says so.
+  says so. From step 4d the window also asks every 3 seconds while it can be seen (see "A file
+  changed by another program").
 
 ### A file edited and saved
 
@@ -116,6 +117,46 @@ Built at step 4b.
   window that stays ends the quitting.
 - **A file keeps the form it came in:** line endings as a Windows computer writes them, and a
   byte-order mark at its start, are written back as they were.
+
+### A file changed by another program
+
+Built at step 4d. A project is a folder, and other programs write in it: another editor, Git, a
+script, a service that copies files between computers.
+
+- **The window looks at its folder** when it is come back to, every 3 seconds while it can be seen,
+  and before any file is written. A window that cannot be seen does not look, and looks at once when
+  it is seen again.
+- **A file that has changed is shown anew, without a word,** where nothing typed in it waits to be
+  saved. The reader's place in the text stays. Undo takes the other program's change back, as one
+  step of its own. A file added or taken away appears in the list or leaves it.
+- **What was typed is never written over another program's change.** Where both have happened, the
+  bar says `not saved`, the text stays as typed, and the window asks under the bar:
+
+  > `scripts/main.zeff` has been changed by another program since this window last read or saved
+  > it. What was typed here was not written over that change.
+  >
+  > **Keep what was typed** · **Show the changed file**
+
+  | The answer | What it does |
+  | --- | --- |
+  | **Keep what was typed** | Saves what was typed in this window over the file as the other program left it |
+  | **Show the changed file** | Shows the file as the other program left it. What was typed is not saved, and Undo brings it back |
+
+- **A file that was removed, moved or renamed** is asked about in the same place: "`scripts/main.zeff`
+  has been removed, moved or renamed by another program since this window last read or saved it.
+  What was typed here was not written in its place."
+
+  | The answer | What it does |
+  | --- | --- |
+  | **Keep what was typed** | Saves what was typed in this window as the file again |
+  | **Leave it removed** | Leaves the file removed. What was typed is not saved |
+
+- **Each button says what it does** when the pointer rests on it, in the words of the tables.
+  Return presses neither: the reader is in the text, and goes on typing there.
+- **The question waits for its answer.** Typing more keeps both the text and the question. If the
+  other program changes the file again before **Keep what was typed** has written, the window asks
+  once more. A window closed with the question open asks on the sheet of "A file edited and saved",
+  with the same sentence.
 
 ## The top of the window
 

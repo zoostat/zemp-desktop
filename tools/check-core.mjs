@@ -24,7 +24,12 @@
 //      made, or carries a file otherwise than the app does: the tests of the page in a
 //      browser are worth what they say only where the two stand exactly where the app's core
 //      stands (from step 4a; a project made, from step 4c). The bridge is a tool of the
-//      tests, and is in no app.
+//      tests, and is in no app;
+//  10. what a text was typed over, which the page sends beside the text so that the core
+//      never writes over another program's change, is named differently by the core and the
+//      page, or is not carried by the stand-in; or the core's two words for a file changed or
+//      taken away by another program are not the page's: the page then asks its reader
+//      nothing, where the core has found such a change (from step 4d).
 //
 // Usage: node tools/check-core.mjs [root]      (the root is this repository by default)
 import { spawnSync } from "node:child_process";
@@ -215,6 +220,50 @@ export const headerIn = (text) =>
 
 /** The name under which the stand-in of the browser tests looks for that path. */
 export const headerReadIn = (text) => /\bheaders\?\.\["([^"]+)"\]/.exec(text)?.[1] ?? null;
+
+/** Every name under which the stand-in of the browser tests looks for something sent beside a message. */
+export const headersReadIn = (text) =>
+  [...text.matchAll(/\bheaders\?\.\["([^"]+)"\]/g)].map((found) => found[1]);
+
+/** What a source sets a constant to, where it is written `const NAME … = "value"`. */
+export const constIn = (text, name) =>
+  new RegExp(`\\bconst ${name}\\b[^=;\\n]*=\\s*"([^"]+)"`).exec(text)?.[1] ?? null;
+
+/**
+ * The words by which the core and the page speak of what a text was typed over, each with
+ * what it is: the name it travels under beside the text, the word for no file, and the kinds
+ * of the core's two refusals where another program changed the file or took it away.
+ */
+export const KEPT_WORDS = {
+  OVER_HEADER: "the name under which what a text was typed over travels",
+  OVER_NOTHING: "the word for a text typed where no file was",
+  CHANGED_OUTSIDE: "the kind of refusal of a file changed by another program",
+  REMOVED_OUTSIDE: "the kind of refusal of a file taken away by another program",
+};
+
+/**
+ * What is wrong with how what a text was typed over is spoken of. `core` and `page` are the
+ * words of `KEPT_WORDS` as each sets them (`null` where one is not set); `standInReads` is
+ * every name under which the stand-in of the browser tests looks for something sent beside a
+ * message.
+ */
+export function keptFaults({ core, page, standInReads }) {
+  const said = [];
+  for (const [name, what] of Object.entries(KEPT_WORDS)) {
+    if (core[name] === null || core[name] === undefined) {
+      said.push(`the core does not set ${name}, ${what}`);
+    } else if (page[name] !== core[name]) {
+      said.push(`${what} is ${core[name]} in the core and ${page[name] ?? "not set"} in the page`);
+    }
+  }
+  const header = core.OVER_HEADER;
+  if (header !== null && header !== undefined && !standInReads.includes(header)) {
+    said.push(
+      `the stand-in of the browser tests does not carry what a text was typed over (${header}) to the bridge`,
+    );
+  }
+  return said;
+}
 
 /**
  * What is wrong with the bridge of the tests and the stand-in before it. `listed` is the
@@ -570,6 +619,20 @@ function main() {
       },
     }),
   );
+  const wordsOf = (files) =>
+    Object.fromEntries(
+      Object.keys(KEPT_WORDS).map((name) => [
+        name,
+        files.map((file) => constIn(text(file), name)).find((value) => value !== null) ?? null,
+      ]),
+    );
+  said.push(
+    ...keptFaults({
+      core: wordsOf(["src-tauri/core/src/files.rs", "src-tauri/core/src/words.rs"]),
+      page: wordsOf(["src/core/kept.ts"]),
+      standInReads: headersReadIn(standIn),
+    }),
+  );
   said.push(...reachFaults(json("src-tauri/tauri.conf.json")));
 
   const plist = path.join(root, "src-tauri/Info.plist");
@@ -599,7 +662,7 @@ function main() {
       ? `${arm.linked} crates linked on each kind of Mac`
       : `${arm.linked} crates linked on a Mac with Apple's chip and ${intel.linked} on one with Intel's`;
   console.log(
-    `the check of the core: ${linked}, each under a permissive licence, and none that speaks to a network; ${arm.tools} more are tools of the build, ${arm.toolOnly} of them under the ${TOOL_ONLY} and not linked; the page may ask the core for ${listed.length} commands (${listed.join(", ")}) and nothing else; the bridge of the tests answers the ${fileCommands(listed).length} of them that act on a project's files and the ${MAKING.length} by which a project is made, as the app does, and is in no app; the page loads nothing but the app itself; the versions agree, the compiler is the engine's, and the app's language is named as British English`,
+    `the check of the core: ${linked}, each under a permissive licence, and none that speaks to a network; ${arm.tools} more are tools of the build, ${arm.toolOnly} of them under the ${TOOL_ONLY} and not linked; the page may ask the core for ${listed.length} commands (${listed.join(", ")}) and nothing else; the bridge of the tests answers the ${fileCommands(listed).length} of them that act on a project's files and the ${MAKING.length} by which a project is made, as the app does, and is in no app; what a text was typed over is named alike by the core, the page and the tests; the page loads nothing but the app itself; the versions agree, the compiler is the engine's, and the app's language is named as British English`,
   );
 }
 

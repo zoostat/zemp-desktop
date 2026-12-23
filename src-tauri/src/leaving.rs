@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
-use zemp_desktop_core::keeping::File;
+use zemp_desktop_core::keeping::{Disk, File};
 use zemp_desktop_core::words::{self, Refusal};
 use zemp_desktop_core::{desk, files};
 
@@ -20,13 +20,15 @@ pub const LEAVING: &str = "zemp-desktop:leaving";
 /// stopped is not waited for longer, and what the core holds of it is written.
 const GRACE: Duration = Duration::from_secs(2);
 
-/// Write a text kept for a window, in the folder its window holds now. The app writes every
-/// kept text through here: when its time comes, when its window closes, and when the app quits.
-pub fn write(app: &AppHandle, file: &File, text: &[u8]) -> Result<(), Refusal> {
+/// Write a text kept for a window, in the folder its window holds now, over what the window
+/// last saw of the file, `over`, and over nothing else: where another program has changed the
+/// file since, nothing is written (`files::write_over`). The app writes every kept text
+/// through here: when its time comes, when its window closes, and when the app quits.
+pub fn write(app: &AppHandle, file: &File, over: &Disk, text: &[u8]) -> Result<(), Refusal> {
     let folder = app
         .state::<Shared>()
         .with(|held| files::folder_of(&held.desk, &file.window))?;
-    files::write(&folder, &file.path, text)
+    files::write_over(&folder, &file.path, over, text)
 }
 
 /// A project's window was asked to close. Its page is asked for what it still holds; the
@@ -64,7 +66,9 @@ async fn settle(app: &AppHandle, label: &str) {
     let saver = shared.saver.clone();
     let (writer, window) = (app.clone(), label.to_string());
     let refused = tauri::async_runtime::spawn_blocking(move || {
-        saver.flush(Some(&window), &|file, text| write(&writer, file, text))
+        saver.flush(Some(&window), &|file, over, text| {
+            write(&writer, file, over, text)
+        })
     })
     .await
     .unwrap_or_default();

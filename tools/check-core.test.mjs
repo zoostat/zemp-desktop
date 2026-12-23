@@ -8,6 +8,7 @@ import {
   askedIn,
   bridgeFaults,
   commandFaults,
+  constIn,
   crateFaults,
   crates,
   definedIn,
@@ -15,6 +16,9 @@ import {
   grantOf,
   headerIn,
   headerReadIn,
+  headersReadIn,
+  KEPT_WORDS,
+  keptFaults,
   languageFaults,
   listedIn,
   MAKING,
@@ -453,6 +457,74 @@ test("the bridge's commands and the header are read from where they are written"
   assert.equal(headerIn('.get(files::PATH_HEADER)\nlet other = "x";'), null);
   assert.equal(headerReadIn('const sent = options?.headers?.["zemp-path"];'), "zemp-path");
   assert.equal(headerReadIn("no header read"), null);
+});
+
+const WORDS = {
+  OVER_HEADER: "zemp-over",
+  OVER_NOTHING: "nothing",
+  CHANGED_OUTSIDE: "changed-outside",
+  REMOVED_OUTSIDE: "removed-outside",
+};
+const keptAs = (over = {}) => ({
+  core: { ...WORDS },
+  page: { ...WORDS },
+  standInReads: ["zemp-path", "zemp-over"],
+  ...over,
+});
+
+test("what a text was typed over, named alike by the core, the page and the stand-in, passes", () => {
+  assert.deepEqual(Object.keys(KEPT_WORDS), Object.keys(WORDS));
+  assert.deepEqual(keptFaults(keptAs()), []);
+});
+
+test("a word for what a text was typed over that the page has otherwise is told so", () => {
+  assert.deepEqual(keptFaults(keptAs({ page: { ...WORDS, OVER_HEADER: "x-over" } })), [
+    "the name under which what a text was typed over travels is zemp-over in the core and x-over in the page",
+  ]);
+  assert.deepEqual(keptFaults(keptAs({ page: { ...WORDS, OVER_NOTHING: "none" } })), [
+    "the word for a text typed where no file was is nothing in the core and none in the page",
+  ]);
+  // The page would take the core's finding for any other refusal, and ask its reader nothing.
+  assert.deepEqual(keptFaults(keptAs({ page: { ...WORDS, CHANGED_OUTSIDE: "changed" } })), [
+    "the kind of refusal of a file changed by another program is changed-outside in the core and changed in the page",
+  ]);
+  assert.deepEqual(keptFaults(keptAs({ page: { ...WORDS, REMOVED_OUTSIDE: null } })), [
+    "the kind of refusal of a file taken away by another program is removed-outside in the core and not set in the page",
+  ]);
+  assert.deepEqual(keptFaults(keptAs({ core: { ...WORDS, CHANGED_OUTSIDE: null } })), [
+    "the core does not set CHANGED_OUTSIDE, the kind of refusal of a file changed by another program",
+  ]);
+});
+
+test("a stand-in that does not carry what a text was typed over is told so", () => {
+  assert.deepEqual(keptFaults(keptAs({ standInReads: ["zemp-path"] })), [
+    "the stand-in of the browser tests does not carry what a text was typed over (zemp-over) to the bridge",
+  ]);
+  // Where the core names no header there is nothing to hold the stand-in to, and that is said.
+  assert.deepEqual(
+    keptFaults(keptAs({ core: { ...WORDS, OVER_HEADER: null }, standInReads: [] })),
+    ["the core does not set OVER_HEADER, the name under which what a text was typed over travels"],
+  );
+});
+
+test("a constant and the headers a stand-in reads are read from where they are written", () => {
+  assert.equal(constIn('pub const OVER_HEADER: &str = "zemp-over";', "OVER_HEADER"), "zemp-over");
+  assert.equal(constIn('export const OVER_HEADER = "zemp-over";', "OVER_HEADER"), "zemp-over");
+  assert.equal(
+    constIn('pub const CHANGED_OUTSIDE: &str = "changed-outside";', "CHANGED_OUTSIDE"),
+    "changed-outside",
+  );
+  // One name is not taken for another that begins with it, and a use is no definition.
+  assert.equal(constIn('const OVER_HEADER_OLD = "x";', "OVER_HEADER"), null);
+  assert.equal(constIn('.get(files::OVER_HEADER)\nlet other = "x";', "OVER_HEADER"), null);
+  assert.equal(constIn("nothing here", "OVER_NOTHING"), null);
+  assert.deepEqual(
+    headersReadIn(
+      'const sent = options?.headers?.["zemp-path"];\nover = options?.headers?.["zemp-over"];',
+    ),
+    ["zemp-path", "zemp-over"],
+  );
+  assert.deepEqual(headersReadIn("no header read"), []);
 });
 
 const door = (text) => ({ file: "src/core/core.ts", text });

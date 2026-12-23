@@ -719,3 +719,88 @@ Share.
   run (step 6). (3) A path in a sentence is shown between backticks as it is written, as since
   step 4a. (4) Command-N pressed in the instant the start window is closing is not acted on; it
   is pressed again.
+
+## 23 December 2026: step 4d, changes outside noticed
+
+The specification is silent on a file that another program changes while its window is open, so
+every choice here is this app's. Each is one the owner may overrule.
+
+- **A window looks at its folder at three moments:** when it is come back to, every 3 seconds while
+  it can be seen, and before any file is written. A window that is hidden, minimised or wholly
+  covered does not look, and looks at once when it is seen again. *Reason:* three seconds is short
+  enough that a reader who saves in another program and looks across sees the change arrive, and a
+  look costs little: the list of files, the folders that are open and the one file shown are read
+  again, nothing else. A window nobody can see has nobody to show a change to. *The owner may
+  overrule the figure.*
+- **A file is known to have changed by its bytes,** not by its date or its size. What the window
+  last read or wrote is compared, byte for byte, with what the file holds now. *Reason:* a date
+  changes when nothing else does (a copy, a restore, another computer's clock), and a file can
+  change without its date or its size changing. The bytes cannot mislead. A file shown is at most
+  1 MB, so the comparison is quick.
+- **A file changed outside, with nothing typed that waits, is shown anew without a word.** The
+  editor is given only what differs, so the reader's place in the text stays, and the bar goes on
+  saying `saved`. The other program's change is one step of Undo by itself, never joined to what the
+  reader typed just before or after it. *Reason:* nothing of the reader's is at stake, so there is
+  nothing to ask; a question at every save in another editor would teach the reader to dismiss it.
+- **Nothing typed is ever written over another program's change.** For each file the core keeps what
+  its window last saw on the disk (`src-tauri/core/src/keeping.rs`). Before it writes, it reads the
+  file (`write_over` in `src-tauri/core/src/files.rs`). If the file holds what the window saw, the
+  text is written. If it already holds the very text to be written, nothing is written and the file
+  counts as saved. If it holds anything else, or is no longer there, nothing is written and the
+  reader is asked. The page says what the window saw with each text it gives (`files_keep`, under
+  the name `zemp-over`); a text given for a file the core was never told of is refused as a fault of
+  the app.
+- **The file is looked at twice.** A file is written whole beside its place and then given its name
+  (step 4a). The core looks before it writes, and once more when the new file is whole on the disk,
+  in the moment before it is named (`write_where` in `src-tauri/core/src/folder.rs`). *Reason:*
+  putting a file on the disk takes some hundredths of a second, and a change made by another
+  program in that time would otherwise go unseen. The second look costs one more reading of a small
+  file.
+- **The reader is asked under the bar of the file,** not on a sheet, and the text stays as typed.
+  The bar says `not saved`. For a file that was changed:
+
+  > `scripts/main.zeff` has been changed by another program since this window last read or saved
+  > it. What was typed here was not written over that change.
+  >
+  > **Keep what was typed** · **Show the changed file**
+
+  For a file that was removed, moved or renamed the sentence says so, and ends "What was typed here
+  was not written in its place."; the buttons are **Keep what was typed** and **Leave it removed**.
+  Each button says what it does when the pointer rests on it. *Reason for a bar and not a sheet:*
+  the reader may want to read both texts, or look in the other program, before answering; a sheet
+  would hold the window until answered. Neither button is pressed by Return, since either answer
+  gives up one of two texts.
+- **Each answer does one thing.** **Keep what was typed** reads the file as it is at that moment,
+  and writes what was typed over exactly that; if the file changes again in between, the reader is
+  asked once more. **Show the changed file** shows the other program's text and writes nothing;
+  Undo brings back what was typed, as text typed again, which is then saved over the file.
+  **Leave it removed** writes nothing, and the window shows that the file is gone.
+- **A question that is not answered does not go away.** More typing keeps the text and the question.
+  A window that is closed with the question open asks on the sheet of step 4b, with the same
+  sentence, since closing would lose what was typed.
+- **One more command, seventeen in all:** `files_forget`, by which a window tells the core to give
+  up a text it holds (the answers **Show the changed file** and **Leave it removed**). Each text
+  given to the core has a number of its own, so that a write of a text since given up is never taken
+  for a write of a later text of the same file.
+- **Lite's own writes are not yet held to this rule.** `files_write`, `files_make` and
+  `files_remove`, which step 7 gives to Lite's menus, write as at step 4a. How they meet a text that
+  waits is settled at step 7, where they are first used.
+- **The words that travel are held alike on both sides.** The four that say what a text was typed
+  over and why it was not written (`zemp-over`, `nothing`, `changed-outside`, `removed-outside`)
+  are read from the core's source and from the page's by `check:core`, which fails if they differ.
+- **The app's check of itself changes a file outside.** While the window shows the script, the check
+  writes a line in it on the disk itself, and waits for the window to show the line of its own
+  accord. Nothing asks the window to look. A window that the check drives may be covered by another
+  on the screen, so in a check alone the window looks whether or not it can be seen.
+- **No crate and no package was added.** `isolateHistory`, which makes the other program's change a
+  step of Undo by itself, is part of the editor Lite already carries.
+- **Known limits, recorded.** (1) Between the core's second look and the naming of the new file
+  there is an instant, a small part of a thousandth of a second. A program that writes in that
+  instant is not seen, and its change is written over. No system offers a way to look at a file
+  and replace it in one step, and a lock would be honoured by no other program.
+  (2) Where another program changes a file both above and below the reader's place at once, the
+  place moves to the start of what changed. (3) **Leave it removed** gives up what was typed for
+  good: there is no editor left in which to press Undo. (4) **Keep what was typed** must read the
+  file first, and a file that has grown beyond 250 MB cannot be read; the window then says so and
+  keeps the text. (5) A change made outside to a file that is not shown, and in which nothing typed
+  waits, is seen when the file is next chosen.

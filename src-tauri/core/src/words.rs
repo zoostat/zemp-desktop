@@ -9,6 +9,7 @@ use std::path::Path;
 
 use crate::desk::{NotHeld, Refused};
 use crate::folder::{self, Deed};
+use crate::keeping::NotTold;
 use crate::lock::{self, Held, Holder};
 use crate::making::{NotMade, LONGEST_NAME};
 use crate::project::{self, NotAProject};
@@ -365,6 +366,46 @@ pub fn ill_asked(missing: &str) -> Refusal {
         code: "ill-asked",
         said: format!(
             "Zemp Desktop asked for a file to be written without {missing}, so nothing was written. This is a fault of the app, not of the project."
+        ),
+    }
+}
+
+impl From<NotTold> for Refusal {
+    /// A text was given for a file whose window never said what the file held when it read
+    /// it: a fault of the app.
+    fn from(_: NotTold) -> Refusal {
+        ill_asked("what the file held when it was read")
+    }
+}
+
+/// The kind of refusal of a text that was not written because another program had changed
+/// its file: the reader is asked which of the two is to stay (`changed_outside`).
+pub const CHANGED_OUTSIDE: &str = "changed-outside";
+
+/// The kind of refusal of a text that was not written because another program had taken its
+/// file away (`removed_outside`).
+pub const REMOVED_OUTSIDE: &str = "removed-outside";
+
+/// What is said when what was typed in a file is not written because the file no longer
+/// holds what its window last saw of it: another program has changed it. Nothing is written
+/// over the change; the window asks its reader which of the two is to stay.
+pub fn changed_outside(path: &str) -> Refusal {
+    Refusal {
+        code: CHANGED_OUTSIDE,
+        said: format!(
+            "`{path}` has been changed by another program since this window last read or saved it. What was typed here was not written over that change."
+        ),
+    }
+}
+
+/// What is said when what was typed in a file is not written because the file is no longer
+/// there: another program has removed it, or moved or renamed it, which leaves nothing
+/// under its name. It is not written again unless the reader says so.
+pub fn removed_outside(path: &str) -> Refusal {
+    Refusal {
+        code: REMOVED_OUTSIDE,
+        said: format!(
+            "`{path}` has been removed, moved or renamed by another program since this window last read or saved it. What was typed here was not written in its place."
         ),
     }
 }
@@ -955,6 +996,46 @@ mod tests {
                 code: "system",
                 said: "Zemp Desktop could not finish this: the work was stopped.".to_string()
             }
+        );
+        assert_eq!(
+            Refusal::from(NotTold),
+            Refusal {
+                code: "ill-asked",
+                said: "Zemp Desktop asked for a file to be written without what the file held when it was read, so nothing was written. This is a fault of the app, not of the project.".to_string()
+            }
+        );
+    }
+
+    #[test]
+    fn a_file_changed_or_removed_by_another_program_is_said_so_and_what_was_not_done() {
+        assert_eq!(
+            changed_outside("scripts/main.zeff"),
+            Refusal {
+                code: "changed-outside",
+                said: "`scripts/main.zeff` has been changed by another program since this window last read or saved it. What was typed here was not written over that change.".to_string()
+            }
+        );
+        assert_eq!(
+            removed_outside("scripts/main.zeff"),
+            Refusal {
+                code: "removed-outside",
+                said: "`scripts/main.zeff` has been removed, moved or renamed by another program since this window last read or saved it. What was typed here was not written in its place.".to_string()
+            }
+        );
+        // The page knows the two by their kinds, and by no other word of them.
+        assert_eq!(CHANGED_OUTSIDE, "changed-outside");
+        assert_eq!(REMOVED_OUTSIDE, "removed-outside");
+
+        // A window that closes while its reader has not yet chosen says the same on its
+        // sheet, and what closing would lose.
+        let said = not_saved(&[(
+            "scripts/main.zeff".to_string(),
+            changed_outside("scripts/main.zeff").said,
+        )]);
+        assert_eq!(said.title, "Not saved: scripts/main.zeff");
+        assert_eq!(
+            said.body,
+            "scripts/main.zeff has been changed by another program since this window last read or saved it. What was typed here was not written over that change.\n\nIf the window is closed now, what was typed in this file since it was last saved is lost."
         );
     }
 

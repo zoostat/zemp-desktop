@@ -1,12 +1,14 @@
-//! The bridge of the browser tests (release 0.1, steps 4a to 4c).
+//! The bridge of the browser tests (release 0.1, steps 4a to 4d).
 //!
 //! The page is tested in a browser, where no app stands behind it. This small program stands
 //! behind the tests in the app's place. It opens one project as a window of the app does, by
 //! the core's own code (the desk, which takes the project's lock), and it answers the page's
 //! commands on the project's files by the core's own code too (`zemp_desktop_core::files`).
 //! What the page gives it of what was typed it keeps and writes as the app does, by the same
-//! code again (`zemp_desktop_core::keeping`). So what a test sees of a folder is what the app
-//! does with one. The tests alone start it: it is never part of the app.
+//! code again (`zemp_desktop_core::keeping`): over what the window last saw of a file and
+//! over nothing else, so that a file a test changes on the disk, as another program would, is
+//! not written over. So what a test sees of a folder is what the app does with one. The tests
+//! alone start it: it is never part of the app.
 //!
 //! Or it stands behind the start window, `bridge --start <place> [--home <folder>]`, where no
 //! project is open: it makes a new project as the app does, by the core's own code
@@ -19,7 +21,9 @@
 //! `{"ready": {"label": …, "name": …, "root": …}}`, or why the folder was not opened,
 //! `{"refused": {"title": …, "body": …}}`. Then it reads one question to a line of its input,
 //! as JSON, `{"id": 1, "command": "files_list", "path": "scripts"}`, a file's bytes travelling
-//! as hexadecimal digits under `"hex"`, and answers each on one line: `{"id": 1, "ok": …}`,
+//! as hexadecimal digits under `"hex"`, and, with a text to be kept, what it was typed over
+//! under `"over"`, in the very words the app's page sends beside the text
+//! (`zemp_desktop_core::files::OVER_HEADER`). It answers each on one line: `{"id": 1, "ok": …}`,
 //! or `{"id": 1, "refused": {"code": …, "said": …}}` as the app refuses, or
 //! `{"id": 1, "error": …}` for a question the app's core does not answer at all. One question
 //! is answered late, and others meanwhile: `files_kept`, which waits until what was typed is
@@ -36,7 +40,7 @@ use serde_json::{json, Value};
 use zemp_desktop_core::desk::{Arrival, Desk, NotHeld, START};
 use zemp_desktop_core::files;
 use zemp_desktop_core::folder::Folder;
-use zemp_desktop_core::keeping::{File, Saver};
+use zemp_desktop_core::keeping::{Disk, File, Saver};
 use zemp_desktop_core::lock::{self, Holder};
 use zemp_desktop_core::making::{self, Place, Places};
 use zemp_desktop_core::words::{self, Refusal};
@@ -53,6 +57,9 @@ struct Asked {
     path: String,
     #[serde(default)]
     hex: Option<String>,
+    /// With a text to be kept: what it was typed over, as the page says it beside the text.
+    #[serde(default)]
+    over: Option<String>,
     /// What a new project is to be called.
     #[serde(default)]
     name: Option<String>,
@@ -70,7 +77,7 @@ enum Answer {
 }
 
 /// The commands on a project's files, as `src-tauri/commands.in` lists them.
-const COMMANDS: [&str; 8] = [
+const COMMANDS: [&str; 9] = [
     "files_list",
     "files_kind",
     "files_read",
@@ -79,6 +86,7 @@ const COMMANDS: [&str; 8] = [
     "files_remove",
     "files_keep",
     "files_kept",
+    "files_forget",
 ];
 
 /// The commands of the start window by which a project is made, as `src-tauri/commands.in`
@@ -158,20 +166,24 @@ impl Behind {
         files::folder_of(&self.desk(), label)
     }
 
-    /// Write a text that was kept, in the folder its window holds now, as the app does.
-    fn write(&self, file: &File, text: &[u8]) -> Result<(), Refusal> {
+    /// Write a text that was kept, in the folder its window holds now, as the app does: over
+    /// what the window last saw of the file, and over nothing else.
+    fn write(&self, file: &File, over: &Disk, text: &[u8]) -> Result<(), Refusal> {
         let folder = self.folder_of(&file.window)?;
-        files::write(&folder, &file.path, text)
+        files::write_over(&folder, &file.path, over, text)
     }
 
     /// Write each kept text when its time comes: the work of a thread of its own.
     fn save(&self) {
-        self.saver.run(&|file, text| self.write(file, text));
+        self.saver
+            .run(&|file, over, text| self.write(file, over, text));
     }
 
     /// Write now everything that is kept, as a window that closes has it written.
     fn flush(&self) {
-        let _ = self.saver.flush(None, &|file, text| self.write(file, text));
+        let _ = self
+            .saver
+            .flush(None, &|file, over, text| self.write(file, over, text));
     }
 }
 
@@ -209,10 +221,21 @@ fn answer(behind: &Behind, label: &str, asked: &Asked) -> Answer {
                 Ok(bytes) => bytes,
                 Err(error) => return error,
             };
+            // What the text was typed over travels with it, as in the app.
+            let Some((over, text)) = files::kept_of(asked.over.as_deref(), bytes) else {
+                return Answer::Refused(words::ill_asked("what it was typed over"));
+            };
             if behind.desk().root_of(label).is_none() {
                 return Answer::Refused(Refusal::from(NotHeld::NoProject));
             }
-            behind.saver.keep(File::of(label, path), bytes);
+            behind
+                .saver
+                .keep(File::of(label, path), text, over)
+                .map(|()| Value::Null)
+                .map_err(Refusal::from)
+        }
+        "files_forget" => {
+            behind.saver.let_go(&File::of(label, path));
             Ok(Value::Null)
         }
         KEPT => behind
@@ -525,6 +548,7 @@ mod tests {
                             command: command.to_string(),
                             path: String::new(),
                             hex,
+                            over: None,
                             name: None,
                         }
                     )
@@ -709,11 +733,17 @@ mod tests {
         let ask = |asked: &str| reply(&behind, &label, asked);
         std::thread::scope(|threads| {
             threads.spawn(|| behind.save());
-            // Three keys: each is kept at once.
-            for (id, hex) in [(1, "6c"), (2, "6c65"), (3, "6c6574")] {
+            // Three keys: each is kept at once. The first says what the file held when the
+            // window read it, which travels before the text; the others say nothing of it.
+            let as_read = files::hex_of(b"let a = 1\n");
+            for (id, hex, over) in [
+                (1, format!("{as_read}6c"), r#","over":"10""#),
+                (2, "6c65".to_string(), ""),
+                (3, "6c6574".to_string(), ""),
+            ] {
                 assert_eq!(
                     ask(&format!(
-                        r#"{{"id":{id},"command":"files_keep","path":"scripts/main.zeff","hex":"{hex}"}}"#
+                        r#"{{"id":{id},"command":"files_keep","path":"scripts/main.zeff","hex":"{hex}"{over}}}"#
                     )),
                     json!({ "id": id, "ok": null })
                 );
@@ -735,12 +765,116 @@ mod tests {
 
             // What cannot be written is said in the app's words, and kept.
             assert_eq!(
-                ask(r#"{"id":6,"command":"files_keep","path":".zeff/open.lock","hex":"00"}"#),
+                ask(
+                    r#"{"id":6,"command":"files_keep","path":".zeff/open.lock","hex":"00","over":"nothing"}"#
+                ),
                 json!({ "id": 6, "ok": null })
             );
             let refused = ask(r#"{"id":7,"command":"files_kept","path":".zeff/open.lock"}"#);
             assert_eq!(refused["id"], 7);
             assert_eq!(refused["refused"]["code"], "engines-own");
+            behind.saver.stop();
+        });
+    }
+
+    #[test]
+    fn what_is_typed_is_not_written_over_another_programs_change_as_in_the_app() {
+        let (_dir, root, behind, label) = opened();
+        let ask = |asked: &str| reply(&behind, &label, asked);
+        let script = root.join("scripts/main.zeff");
+        let keep = |id: u64, over: &str, text: &str| {
+            let (hex, over) = match over {
+                "" => (files::hex_of(text.as_bytes()), String::new()),
+                "nothing" => (
+                    files::hex_of(text.as_bytes()),
+                    r#","over":"nothing""#.to_string(),
+                ),
+                held => (
+                    files::hex_of(format!("{held}{text}").as_bytes()),
+                    format!(r#","over":"{}""#, held.len()),
+                ),
+            };
+            ask(&format!(
+                r#"{{"id":{id},"command":"files_keep","path":"scripts/main.zeff","hex":"{hex}"{over}}}"#
+            ))
+        };
+        let kept = |id: u64| {
+            ask(&format!(
+                r#"{{"id":{id},"command":"files_kept","path":"scripts/main.zeff"}}"#
+            ))
+        };
+        std::thread::scope(|threads| {
+            threads.spawn(|| behind.save());
+            // A text of a file the bridge was never told of is not kept: the page is at
+            // fault, and is told so in the app's words.
+            assert_eq!(
+                keep(1, "", "let a = 2\n"),
+                json!({ "id": 1, "refused": Refusal::from(zemp_desktop_core::keeping::NotTold) })
+            );
+            // Nor one whose message does not hold what it says it was typed over.
+            assert_eq!(
+                ask(
+                    r#"{"id":2,"command":"files_keep","path":"scripts/main.zeff","hex":"6c","over":"2"}"#
+                ),
+                json!({ "id": 2, "refused": words::ill_asked("what it was typed over") })
+            );
+
+            // Typed over what the window read, it is written.
+            assert_eq!(
+                keep(3, "let a = 1\n", "let a = 2\n"),
+                json!({ "id": 3, "ok": null })
+            );
+            assert_eq!(kept(4), json!({ "id": 4, "ok": null }));
+            assert_eq!(std::fs::read_to_string(&script).unwrap(), "let a = 2\n");
+
+            // Another program changes the file, and more is typed before the window has seen
+            // it: nothing is written, and the app's own words say why.
+            std::fs::write(&script, "let a = 2\n// from elsewhere\n").unwrap();
+            assert_eq!(keep(5, "", "let a = 23\n"), json!({ "id": 5, "ok": null }));
+            assert_eq!(
+                kept(6),
+                json!({ "id": 6, "refused": words::changed_outside("scripts/main.zeff") })
+            );
+            assert_eq!(
+                std::fs::read_to_string(&script).unwrap(),
+                "let a = 2\n// from elsewhere\n"
+            );
+
+            // The reader takes the file as the disk has it: the text is forgotten, nothing
+            // of it waits, and the window must say what it read with its next text.
+            assert_eq!(
+                ask(r#"{"id":7,"command":"files_forget","path":"scripts/main.zeff"}"#),
+                json!({ "id": 7, "ok": null })
+            );
+            assert_eq!(kept(8), json!({ "id": 8, "ok": null }));
+            assert_eq!(keep(9, "", "more\n")["refused"]["code"], "ill-asked");
+            // Or keeps what was typed: the window says what the file holds now, and the
+            // text is written over it.
+            assert_eq!(
+                keep(10, "let a = 2\n// from elsewhere\n", "let a = 23\n"),
+                json!({ "id": 10, "ok": null })
+            );
+            assert_eq!(kept(11), json!({ "id": 11, "ok": null }));
+            assert_eq!(std::fs::read_to_string(&script).unwrap(), "let a = 23\n");
+
+            // The file is taken away: it is not written again, unless the window says that it
+            // knows no file is there.
+            std::fs::remove_file(&script).unwrap();
+            assert_eq!(
+                keep(12, "", "let a = 234\n"),
+                json!({ "id": 12, "ok": null })
+            );
+            assert_eq!(
+                kept(13),
+                json!({ "id": 13, "refused": words::removed_outside("scripts/main.zeff") })
+            );
+            assert!(!script.exists());
+            assert_eq!(
+                keep(14, "nothing", "let a = 234\n"),
+                json!({ "id": 14, "ok": null })
+            );
+            assert_eq!(kept(15), json!({ "id": 15, "ok": null }));
+            assert_eq!(std::fs::read_to_string(&script).unwrap(), "let a = 234\n");
             behind.saver.stop();
         });
     }
@@ -753,7 +887,7 @@ mod tests {
             reply(
                 &behind,
                 &label,
-                r#"{"id":1,"command":"files_keep","path":"notes.md","hex":"23204e6f7465730a"}"#
+                r#"{"id":1,"command":"files_keep","path":"notes.md","hex":"23204e6f7465730a","over":"nothing"}"#
             ),
             json!({ "id": 1, "ok": null })
         );

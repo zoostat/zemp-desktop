@@ -221,9 +221,9 @@ pub fn event(window: &Window, event: &WindowEvent) {
         // the projects open at its foot, and is told to ask. Where the app is quitting and
         // this was the last project, the app goes.
         WindowEvent::Destroyed => {
-            shared
-                .saver
-                .finish(label, &|file, text| leaving::write(app, file, text));
+            shared.saver.finish(label, &|file, over, text| {
+                leaving::write(app, file, over, text)
+            });
             let quit = shared.with(|held| {
                 held.desk.leave(label);
                 held.notes.remove(label);

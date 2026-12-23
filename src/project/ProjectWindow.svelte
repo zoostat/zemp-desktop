@@ -1,13 +1,16 @@
 <script lang="ts">
-  // The window of a project (release 0.1, steps 3 to 4b): its name, where it lies, its files,
+  // The window of a project (release 0.1, steps 3 to 4d): its name, where it lies, its files,
   // and the one chosen, in Zemp Lite's editor. The files are those of the project's folder on
   // this computer, asked of the app's core, which holds every action inside that folder. A
   // script, the project file and a plain note are edited, by Lite's own rule of which files
   // are; what is typed is given to the core as it is typed, and the core saves it. Every
-  // other file that is text is shown to be read. The places of a project (the data, the
-  // results, the paper, the help) join with the steps that build them. Until then the window
-  // shows what there is and leads nowhere else.
-  import { onMount } from "svelte";
+  // other file that is text is shown to be read. The folder is another program's to change
+  // too: the window looks at it again when it is come back to and every few seconds while it
+  // can be seen, and shows anew what has changed. The core never writes what was typed over
+  // another program's change: where the two meet, the reader is asked which to keep. The
+  // places of a project (the data, the results, the paper, the help) join with the steps
+  // that build them. Until then the window shows what there is and leads nowhere else.
+  import { onMount, tick } from "svelte";
   import Editor from "$lite/editor/Editor.svelte";
   import type { Entry } from "$lite/project/folder";
   import { readOnlyWords } from "$lite/project/text";
@@ -16,6 +19,7 @@
   import { drawn } from "../app/drawn";
   import StatusBar from "../app/StatusBar.svelte";
   import { core, LEAVING, TOLD, type ProjectWindow } from "../core/core";
+  import { showAnew } from "./anew";
   import { DiskFolder } from "./disk";
   import { entryAt, FIRST, foldersAbove, liesIn, rowsOf, without } from "./listing";
   import {
@@ -28,7 +32,21 @@
     tooLarge,
     type Reading,
   } from "./reading";
-  import { Saving, STAYS, type Saved } from "./saving";
+  import {
+    KEEP_TYPED,
+    KEEP_TYPED_AGAIN_DOES,
+    KEEP_TYPED_DOES,
+    LEAVE_REMOVED,
+    LEAVE_REMOVED_DOES,
+    Saving,
+    SHOW_CHANGED,
+    SHOW_CHANGED_DOES,
+    STAYS,
+    type Saved,
+  } from "./saving";
+
+  /** How often a window that can be seen looks again at its project's folder, in milliseconds. */
+  const LOOK_EVERY = 3000;
 
   let { first }: { first: ProjectWindow } = $props();
 
@@ -59,6 +77,10 @@
     void turn;
     return chosen === null ? null : saving.state(chosen);
   });
+  /** The reader's answer to what the window asks of a file is being carried out. */
+  let answering = $state(false);
+  /** The part of the window that shows the file: its editor is found in it. */
+  let fileShown = $state<HTMLElement | null>(null);
   /**
    * In a check of the app by itself: what came of the six actions on the project's files,
    * once they are done. Until then the window says nothing of what it shows, so that the app
@@ -130,19 +152,35 @@
     const before = saving.typed;
     const size = entryAt(held, path)?.size ?? 0;
     let next: Reading;
+    /** What the file holds, where its text was read. */
+    let read: Uint8Array | null = null;
     if (!readable(size)) {
       next = { kind: "said", said: tooLarge(path, size), refused: false };
     } else {
       try {
-        next = readingOf(path, await folder.read(path));
+        const bytes = await folder.read(path);
+        next = readingOf(path, bytes);
+        if (next.kind === "text") read = bytes;
       } catch (why) {
         next = { kind: "said", said: said(why), refused: true };
       }
     }
     // An answer that was asked for before something was typed is older than what the window
-    // shows, and is not shown over it. And what is on the screen stays where it is the same:
-    // the editor is not drawn again.
-    if (mine === asked && before === saving.typed && !sameReading(reading, next)) reading = next;
+    // shows, and is not shown over it.
+    if (mine !== asked || before !== saving.typed) return;
+    // The window knows now what the file holds: what is typed next is typed over that, and
+    // the core is told so with it.
+    if (read !== null) saving.read(path, read);
+    // What is on the screen stays where it is the same: the editor is not drawn again.
+    if (sameReading(reading, next)) return;
+    const shown = reading;
+    reading = next;
+    // An editor that shows the file already is given what differs and no more, at once: its
+    // reader's place stays where it is, and the editor has the text before it is handed the
+    // whole of it, which it then finds it has.
+    if (shown?.kind === "text" && next.kind === "text" && fileShown !== null) {
+      showAnew(fileShown, next.text);
+    }
   }
 
   /** Something was typed in the file shown: it is given to the core, which saves it. */
@@ -198,6 +236,76 @@
     await show(chosen);
   }
 
+  /** A look at the folder is under way: the next waits its turn, and is not piled on it. */
+  let looking = false;
+
+  /**
+   * Look at the project's folder again, as the window does every few seconds while it can be
+   * seen: a file that another program has changed is shown anew, and one that it has added
+   * or taken away is listed or is not. A window that cannot be seen does not look; it looks
+   * when it can be seen again, and when it is come back to.
+   */
+  async function look(): Promise<void> {
+    if (looking) return;
+    if (first.checking) {
+      // A check of the app by itself looks whatever is said of its window: on a computer
+      // with no screen to draw on, a window may be said not to be seen. It waits until the
+      // check's own actions on the project's files are done, and tells the app what the
+      // window shows after each look.
+      if (actions === null) return;
+    } else if (document.visibilityState !== "visible") {
+      return;
+    }
+    looking = true;
+    try {
+      await again();
+      if (first.checking) await report();
+    } catch {
+      // The next look tries again.
+    } finally {
+      looking = false;
+    }
+  }
+
+  /** Put the reader back in the editor, where there is one, once it is drawn. */
+  async function backToTheText(): Promise<void> {
+    await tick();
+    fileShown?.querySelector<HTMLElement>(".cm-content")?.focus();
+  }
+
+  /**
+   * The reader keeps what was typed in the file shown, which another program changed: the
+   * window reads the file as it is now, and what was typed is written over that.
+   */
+  async function keepTyped(): Promise<void> {
+    const path = chosen;
+    if (path === null || answering) return;
+    answering = true;
+    try {
+      await saving.keepTyped(path, () => folder.read(path));
+      await backToTheText();
+    } finally {
+      answering = false;
+    }
+  }
+
+  /**
+   * The reader takes the file shown as the disk has it, in place of what was typed: the text
+   * is given up, and the window shows the file as it is now, or says that it is there no
+   * longer.
+   */
+  async function takeTheirs(): Promise<void> {
+    const path = chosen;
+    if (path === null || answering) return;
+    answering = true;
+    try {
+      if (await saving.letGo(path)) await again();
+      await backToTheText();
+    } finally {
+      answering = false;
+    }
+  }
+
   /** In a check of the app by itself: tell the app what this window shows. */
   async function report(): Promise<void> {
     await core.checkDrawn({ ...(await drawn()), actions });
@@ -241,6 +349,13 @@
         .then(report)
         .catch(() => undefined);
     };
+    // The window looks at its folder again every few seconds while it can be seen, and at
+    // once when it comes to be seen again.
+    const seen = (): void => {
+      if (document.visibilityState === "visible") void look();
+    };
+    const every = window.setInterval(() => void look(), LOOK_EVERY);
+    document.addEventListener("visibilitychange", seen);
     window.addEventListener("focus", afresh);
     window.addEventListener(TOLD, afresh);
     window.addEventListener(LEAVING, leaving);
@@ -251,6 +366,8 @@
       await report();
     });
     return () => {
+      window.clearInterval(every);
+      document.removeEventListener("visibilitychange", seen);
       window.removeEventListener("focus", afresh);
       window.removeEventListener(TOLD, afresh);
       window.removeEventListener(LEAVING, leaving);
@@ -319,7 +436,7 @@
           {/each}
         </ul>
       </nav>
-      <section class="file" aria-label="The file">
+      <section class="file" aria-label="The file" bind:this={fileShown}>
         {#if chosen !== null}
           <header class="bar">
             <h2 class="mono">{chosen}</h2>
@@ -329,12 +446,37 @@
               <p class="read">{readOnlyWords(chosen)}</p>
             {:else if standing !== null}
               <p class="read state" data-saved={standing.state}>
-                {standing.state === "refused" ? "not saved" : standing.state}
+                {standing.state === "saved" || standing.state === "saving"
+                  ? standing.state
+                  : "not saved"}
               </p>
             {/if}
           </header>
           {#if reading?.kind === "text" && standing?.state === "refused"}
             <p class="unsaved" role="alert">{standing.said} {STAYS}</p>
+          {:else if reading?.kind === "text" && standing?.state === "asked"}
+            <!-- Another program changed the file while what was typed here waited. Nothing
+                 was written over its change: the reader says which of the two is kept. -->
+            <div class="unsaved asked">
+              <p role="alert">{standing.said}</p>
+              <div class="answers">
+                <button
+                  type="button"
+                  data-kind="form"
+                  title={standing.gone ? KEEP_TYPED_AGAIN_DOES : KEEP_TYPED_DOES}
+                  disabled={answering}
+                  onclick={() => void keepTyped()}>{KEEP_TYPED}</button
+                >
+                <button
+                  type="button"
+                  data-kind="form"
+                  title={standing.gone ? LEAVE_REMOVED_DOES : SHOW_CHANGED_DOES}
+                  disabled={answering}
+                  onclick={() => void takeTheirs()}
+                  >{standing.gone ? LEAVE_REMOVED : SHOW_CHANGED}</button
+                >
+              </div>
+            </div>
           {/if}
           {#if reading === null}
             <!-- The file is being read: its name stands, and nothing under it yet. -->
@@ -453,7 +595,8 @@
   .state[data-saved="saved"] {
     color: var(--ok);
   }
-  .state[data-saved="refused"] {
+  .state[data-saved="refused"],
+  .state[data-saved="asked"] {
     color: var(--warning);
     font-weight: 600;
   }
@@ -462,6 +605,24 @@
     border-bottom: 1px solid var(--line);
     margin: 0;
     padding: 8px 20px;
+  }
+  /* What the reader is asked, and the two answers beside it; under it where the window is
+     narrow. */
+  .asked {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+  .asked p {
+    flex: 1 1 24em;
+    margin: 0;
+  }
+  .answers {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 8px;
   }
   ul {
     list-style: none;

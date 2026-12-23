@@ -1,4 +1,4 @@
-// The bridge of the tests, from the tests' side (release 0.1, steps 4a to 4c). A page tested
+// The bridge of the tests, from the tests' side (release 0.1, steps 4a to 4d). A page tested
 // in a browser has no app behind it; the bridge stands there in the app's place: a small
 // program (`src-tauri/bridge`) that opens one project as a window of the app does and answers
 // the page's commands on its files, by the core's own code. This module makes a project in a
@@ -17,6 +17,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import type { Entry } from "../lite/src/project/folder";
 import type { Files, Keeping, Place, Refusal } from "../src/core/core";
+import { sentOf } from "../src/core/kept";
 import kept from "./kept/zeff-new.json" with { type: "json" };
 
 /** The bridge's program, as `npm run build:bridge` leaves it. */
@@ -122,14 +123,15 @@ export class Bridge {
   }
 
   /**
-   * Ask the bridge one question; `hex` is a file's bytes, for a file to be written, and
-   * `name` what a new project is to be called.
+   * Ask the bridge one question; `hex` is a file's bytes, for a file to be written, `name`
+   * what a new project is to be called, and `over` what the page says, beside a text to be
+   * kept, of what the text was typed over (`src/core/kept.ts`).
    */
-  ask(command: string, at: string, hex?: string, name?: string): Promise<Answer> {
+  ask(command: string, at: string, hex?: string, name?: string, over?: string): Promise<Answer> {
     const id = ++this.#asked;
     return new Promise((answered) => {
       this.#waiting.set(id, answered);
-      this.#program.stdin.write(`${JSON.stringify({ id, command, path: at, hex, name })}\n`);
+      this.#program.stdin.write(`${JSON.stringify({ id, command, path: at, hex, name, over })}\n`);
     });
   }
 
@@ -172,17 +174,29 @@ export function filesOver(bridge: Bridge): Files {
 
 /**
  * What the core does with what is typed, asked of the bridge: what the page's own
- * `core.keeping` is in the app. The bridge keeps and writes by the core's own code.
+ * `core.keeping` is in the app. The bridge keeps and writes by the core's own code, and a
+ * text crosses to it as the page sends one to the app: what it was typed over before it, and
+ * the word of that beside it (`sentOf`).
  */
 export function keepingOver(bridge: Bridge): Keeping {
-  const ask = async (command: string, at: string, bytes?: Uint8Array): Promise<void> => {
-    const answer = await bridge.ask(command, at, bytes === undefined ? undefined : hexOf(bytes));
+  const ask = async (
+    command: string,
+    at: string,
+    bytes?: Uint8Array,
+    over?: string,
+  ): Promise<void> => {
+    const hex = bytes === undefined ? undefined : hexOf(bytes);
+    const answer = await bridge.ask(command, at, hex, undefined, over);
     if ("refused" in answer) throw answer.refused;
     if ("error" in answer) throw new Error(answer.error);
   };
   return {
-    keep: (at, bytes) => ask("files_keep", at, bytes),
+    keep: (at, bytes, over) => {
+      const sent = sentOf(bytes, over);
+      return ask("files_keep", at, sent.body, sent.over);
+    },
     kept: (at) => ask("files_kept", at),
+    forget: (at) => ask("files_forget", at),
   };
 }
 

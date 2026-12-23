@@ -8,6 +8,13 @@
 //! reason, and is tried again when more is typed and when its window closes. So what was
 //! typed is lost only where the reader, told that it could not be written, chooses so.
 //!
+//! A text is written only over what its window last saw of the file (release 0.1, step 4d).
+//! The window says what the file held when it read it; after that the core knows what it
+//! wrote itself. Each text taken to be written goes with what its file is known to hold
+//! (`Disk`), and whoever writes it looks at the file first: where another program has changed
+//! the file, or taken it away, the text is not written and is kept, and the reader is asked
+//! which of the two is to stay.
+//!
 //! `Keeper` decides and touches nothing: it is told the time, and gives back what is to be
 //! written. `Saver` holds one between the threads of a program and does the waiting. The app
 //! and the bridge of the browser tests both save through here.
@@ -42,6 +49,28 @@ impl File {
     }
 }
 
+/// What a file holds on the disk, as far as its window knows: what the window read of it,
+/// or what the core has written of it for that window since.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Disk {
+    /// No file is there.
+    Nothing,
+    /// A file that holds these bytes.
+    Holds(Arc<[u8]>),
+}
+
+impl Disk {
+    /// A file that holds `bytes`.
+    pub fn holds(bytes: &[u8]) -> Disk {
+        Disk::Holds(Arc::from(bytes))
+    }
+}
+
+/// A text was given for a file, and the core was never told what the file held when its
+/// window read it: nothing is kept, since nothing could be written without that.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotTold;
+
 /// How a file stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum State {
@@ -57,13 +86,16 @@ pub enum State {
 struct Held {
     /// What the file is to hold: the latest its window gave.
     text: Arc<[u8]>,
-    /// Counts what the window gave, so that a write of an older text is told from the latest.
+    /// Which text this is, of all the keeper was ever given: no two have the same number.
+    /// By it a write of an older text is told from a write of the latest, and so is a write
+    /// of a text that was given up before another was given for the same file.
     turn: u64,
     /// When the oldest text not yet taken to be written was given, and when the latest;
     /// nothing, where the text held has been taken.
     waits: Option<(Instant, Instant)>,
-    /// A write of this file is under way.
-    writing: bool,
+    /// The text of this file that is being written now, by its number; none, where no write
+    /// of what is held here is under way.
+    taken: Option<u64>,
     /// Why the text held could not be written, where it could not.
     refused: Option<Refusal>,
 }
@@ -73,12 +105,18 @@ struct Held {
 pub struct Job {
     pub file: File,
     pub text: Arc<[u8]>,
+    /// What the file is known to hold: the text is written over that, and over nothing else.
+    pub over: Disk,
     turn: u64,
 }
 
 /// What the windows have given and the disk does not yet hold, and when each is written.
 pub struct Keeper {
     held: BTreeMap<File, Held>,
+    /// What each file holds on the disk, as far as its window knows.
+    known: BTreeMap<File, Disk>,
+    /// How many texts were given, of every file: each is numbered by it.
+    turns: u64,
     pause: Duration,
     limit: Duration,
 }
@@ -95,6 +133,8 @@ impl Keeper {
     pub fn paced(pause: Duration, limit: Duration) -> Keeper {
         Keeper {
             held: BTreeMap::new(),
+            known: BTreeMap::new(),
+            turns: 0,
             pause,
             limit,
         }
@@ -102,12 +142,32 @@ impl Keeper {
 
     /// Keep the text a file is now to hold, given at `now`. It takes the place of any text
     /// kept for the file before, and of a refusal: text given anew is tried anew.
-    pub fn keep(&mut self, file: File, text: Vec<u8>, now: Instant) {
+    ///
+    /// `over` is what the file held when its window read it, where the window says so: the
+    /// first text of a file says it, and so does the first after the window has read the
+    /// file anew. A text that does not say it was typed over what the core already knows the
+    /// file to hold. Where the core knows nothing of the file, the text is not kept.
+    pub fn keep(
+        &mut self,
+        file: File,
+        text: Vec<u8>,
+        over: Option<Disk>,
+        now: Instant,
+    ) -> Result<(), NotTold> {
+        match over {
+            Some(over) => {
+                self.known.insert(file.clone(), over);
+            }
+            None if !self.known.contains_key(&file) => return Err(NotTold),
+            None => {}
+        }
         let text: Arc<[u8]> = Arc::from(text);
+        self.turns += 1;
+        let turn = self.turns;
         match self.held.get_mut(&file) {
             Some(held) => {
                 held.text = text;
-                held.turn += 1;
+                held.turn = turn;
                 held.refused = None;
                 held.waits = Some((held.waits.map_or(now, |(first, _)| first), now));
             }
@@ -116,20 +176,21 @@ impl Keeper {
                     file,
                     Held {
                         text,
-                        turn: 0,
+                        turn,
                         waits: Some((now, now)),
-                        writing: false,
+                        taken: None,
                         refused: None,
                     },
                 );
             }
         }
+        Ok(())
     }
 
     /// When a file falls due: a pause after its last text was given, and no later than the
     /// limit after the first. A file that is being written falls due when that is done.
     fn due_of(&self, held: &Held) -> Option<Instant> {
-        if held.writing {
+        if held.taken.is_some() {
             return None;
         }
         held.waits
@@ -148,17 +209,21 @@ impl Keeper {
         let files: Vec<File> = self
             .held
             .iter()
-            .filter(|(file, held)| !held.writing && wanted(self, file, held))
+            .filter(|(file, held)| held.taken.is_none() && wanted(self, file, held))
             .map(|(file, _)| file.clone())
             .collect();
         let mut jobs = Vec::with_capacity(files.len());
         for file in files {
+            // A text is kept only for a file the core was told of (`keep`). Were one ever
+            // kept without, it would be written where no file is and over nothing else.
+            let over = self.known.get(&file).cloned().unwrap_or(Disk::Nothing);
             if let Some(held) = self.held.get_mut(&file) {
-                held.writing = true;
+                held.taken = Some(held.turn);
                 held.waits = None;
                 jobs.push(Job {
                     file,
                     text: Arc::clone(&held.text),
+                    over,
                     turn: held.turn,
                 });
             }
@@ -183,13 +248,28 @@ impl Keeper {
 
     /// What came of writing a text that was taken. Written, the file is kept no longer,
     /// unless newer text has come for it meanwhile: that waits its own time, and what came of
-    /// the older text is not said of it.
+    /// the older text is not said of it. And written, the file is known to hold that text:
+    /// the next is written over it.
     pub fn wrote(&mut self, job: &Job, outcome: Result<(), Refusal>) {
+        // A file whose window has gone, or whose text the reader gave up, is known no longer,
+        // and a write of it that was under way does not make it known again. Where the file
+        // is known, it holds this text now, whatever its window said of it meanwhile.
+        if outcome.is_ok() {
+            if let Some(known) = self.known.get_mut(&job.file) {
+                *known = Disk::Holds(Arc::clone(&job.text));
+            }
+        }
         let Some(held) = self.held.get_mut(&job.file) else {
-            // Its window has gone meanwhile.
+            // Its window has gone meanwhile, or its text was given up.
             return;
         };
-        held.writing = false;
+        if held.taken != Some(job.turn) {
+            // The text was given up while it was being written, and another has been given
+            // for the file since. What came of the writing is said of nothing: the text held
+            // now waits its own time.
+            return;
+        }
+        held.taken = None;
         if held.turn != job.turn {
             return;
         }
@@ -205,7 +285,7 @@ impl Keeper {
     pub fn state(&self, file: &File) -> State {
         match self.held.get(file) {
             None => State::Saved,
-            Some(held) if held.writing || held.waits.is_some() => State::Waiting,
+            Some(held) if held.taken.is_some() || held.waits.is_some() => State::Waiting,
             Some(held) => match &held.refused {
                 Some(refusal) => State::Refused(refusal.clone()),
                 None => State::Saved,
@@ -215,9 +295,9 @@ impl Keeper {
 
     /// Whether a file of the window is being written now; of any window, where none is named.
     pub fn writing(&self, window: Option<&str>) -> bool {
-        self.held
-            .iter()
-            .any(|(file, held)| held.writing && window.is_none_or(|window| file.window == window))
+        self.held.iter().any(|(file, held)| {
+            held.taken.is_some() && window.is_none_or(|window| file.window == window)
+        })
     }
 
     /// The files of a window that could not be written, each with the reason; of every
@@ -233,11 +313,22 @@ impl Keeper {
     /// Forget what a window gave: the window has gone.
     pub fn forget(&mut self, window: &str) {
         self.held.retain(|file, _| file.window != window);
+        self.known.retain(|file, _| file.window != window);
+    }
+
+    /// Let go of what was kept for one file: its reader took the file as the disk has it, in
+    /// place of what was typed. What the file holds is known no longer either: the window
+    /// reads it anew, and says what it read with the next text.
+    pub fn let_go(&mut self, file: &File) {
+        self.held.remove(file);
+        self.known.remove(file);
     }
 }
 
-/// What writes a file: given the file and the text it is to hold, it says what came of it.
-pub type Write<'a> = &'a (dyn Fn(&File, &[u8]) -> Result<(), Refusal> + Sync);
+/// What writes a file: given the file, what it is known to hold, and the text it is to hold,
+/// it says what came of it. It writes the text over what the file is known to hold and over
+/// nothing else (`files::write_over`).
+pub type Write<'a> = &'a (dyn Fn(&File, &Disk, &[u8]) -> Result<(), Refusal> + Sync);
 
 /// A keeper between the threads of a program: one gives it what is typed, one writes each
 /// file when its time comes (`run`), and any may wait for a file to be on the disk (`kept`)
@@ -275,16 +366,18 @@ impl Saver {
     /// Write the texts taken, and say what came of each.
     fn write_all(&self, jobs: &[Job], write: Write<'_>) {
         for job in jobs {
-            let outcome = write(&job.file, &job.text);
+            let outcome = write(&job.file, &job.over, &job.text);
             self.keeper().wrote(job, outcome);
             self.changed.notify_all();
         }
     }
 
-    /// Keep the text a file is now to hold. It is written when its time comes.
-    pub fn keep(&self, file: File, text: Vec<u8>) {
-        self.keeper().keep(file, text, Instant::now());
+    /// Keep the text a file is now to hold, and with it, where the window says so, what the
+    /// file held when the window read it (`Keeper::keep`). It is written when its time comes.
+    pub fn keep(&self, file: File, text: Vec<u8>, over: Option<Disk>) -> Result<(), NotTold> {
+        let kept = self.keeper().keep(file, text, over, Instant::now());
         self.changed.notify_all();
+        kept
     }
 
     /// Wait until what was kept for a file is on the disk, or could not be written: then the
@@ -391,6 +484,13 @@ impl Saver {
         self.keeper().forget(window);
         self.changed.notify_all();
     }
+
+    /// Let go of what was kept for one file (`Keeper::let_go`). Whoever waits for the file
+    /// is answered: nothing of it is on its way any more.
+    pub fn let_go(&self, file: &File) {
+        self.keeper().let_go(file);
+        self.changed.notify_all();
+    }
 }
 
 #[cfg(test)]
@@ -411,6 +511,28 @@ mod tests {
         }
     }
 
+    /// What a file held when its window read it, in these tests.
+    fn as_read() -> Disk {
+        Disk::holds(b"as read\n")
+    }
+
+    /// Give a keeper a text as a window gives one: the first text of a file says what the
+    /// file held when the window read it, and the texts after it do not.
+    fn give(keeper: &mut Keeper, file: File, text: &[u8], now: Instant) {
+        let over = (!keeper.known.contains_key(&file)).then(as_read);
+        keeper
+            .keep(file, text.to_vec(), over, now)
+            .expect("the core was told what the file held");
+    }
+
+    /// The same, of a saver.
+    fn hand(saver: &Saver, file: File, text: &[u8]) {
+        let over = (!saver.keeper().known.contains_key(&file)).then(as_read);
+        saver
+            .keep(file, text.to_vec(), over)
+            .expect("the core was told what the file held");
+    }
+
     fn texts(jobs: &[Job]) -> Vec<(&str, &str)> {
         jobs.iter()
             .map(|job| {
@@ -426,14 +548,14 @@ mod tests {
     fn what_is_typed_is_written_a_moment_after_the_last_key() {
         let mut keeper = Keeper::default();
         let began = Instant::now();
-        keeper.keep(script(), b"l".to_vec(), began);
+        give(&mut keeper, script(), b"l", began);
         assert_eq!(keeper.state(&script()), State::Waiting);
         assert_eq!(keeper.due(), Some(began + PAUSE));
         assert!(keeper.take_due(began + PAUSE - MS).is_empty());
 
         // A key before the pause is over: the pause begins again from it.
-        keeper.keep(script(), b"le".to_vec(), began + 200 * MS);
-        keeper.keep(script(), b"let".to_vec(), began + 250 * MS);
+        give(&mut keeper, script(), b"le", began + 200 * MS);
+        give(&mut keeper, script(), b"let", began + 250 * MS);
         assert_eq!(keeper.due(), Some(began + 250 * MS + PAUSE));
         assert!(keeper.take_due(began + 250 * MS + PAUSE - MS).is_empty());
 
@@ -460,7 +582,7 @@ mod tests {
                 written.push((now - began, job.text.len()));
                 keeper.wrote(&job, Ok(()));
             }
-            keeper.keep(script(), vec![b'a'; key as usize + 1], now);
+            give(&mut keeper, script(), &vec![b'a'; key as usize + 1], now);
             let due = keeper.due().expect("what was typed waits its time");
             assert!(due <= now + PAUSE);
         }
@@ -474,12 +596,12 @@ mod tests {
     fn text_given_while_its_file_is_written_is_written_after_and_never_at_once() {
         let mut keeper = Keeper::default();
         let began = Instant::now();
-        keeper.keep(script(), b"first".to_vec(), began);
+        give(&mut keeper, script(), b"first", began);
         let first = keeper.take_due(began + PAUSE);
         assert_eq!(texts(&first), [("scripts/main.zeff", "first")]);
 
         // The disk is slow: more is typed, and its time comes, before the first is written.
-        keeper.keep(script(), b"second".to_vec(), began + PAUSE + MS);
+        give(&mut keeper, script(), b"second", began + PAUSE + MS);
         assert_eq!(keeper.due(), None);
         assert!(keeper.take_due(began + LIMIT * 2).is_empty());
         assert!(keeper.writing(Some("project-1")));
@@ -498,7 +620,7 @@ mod tests {
     fn a_refusal_is_kept_with_the_text_and_tried_again_with_the_next_key() {
         let mut keeper = Keeper::default();
         let began = Instant::now();
-        keeper.keep(script(), b"let a = 1\n".to_vec(), began);
+        give(&mut keeper, script(), b"let a = 1\n", began);
         let jobs = keeper.take_due(began + PAUSE);
         keeper.wrote(&jobs[0], Err(read_only()));
         assert_eq!(keeper.state(&script()), State::Refused(read_only()));
@@ -511,7 +633,7 @@ mod tests {
 
         // The next key tries again, with the text as it then is.
         let later = began + LIMIT * 100;
-        keeper.keep(script(), b"let a = 12\n".to_vec(), later);
+        give(&mut keeper, script(), b"let a = 12\n", later);
         assert_eq!(keeper.state(&script()), State::Waiting);
         assert!(keeper.refused(None).is_empty());
         let jobs = keeper.take_due(later + PAUSE);
@@ -524,9 +646,9 @@ mod tests {
     fn what_came_of_an_older_text_is_not_said_of_a_newer() {
         let mut keeper = Keeper::default();
         let began = Instant::now();
-        keeper.keep(script(), b"older".to_vec(), began);
+        give(&mut keeper, script(), b"older", began);
         let older = keeper.take_due(began + PAUSE);
-        keeper.keep(script(), b"newer".to_vec(), began + PAUSE + MS);
+        give(&mut keeper, script(), b"newer", began + PAUSE + MS);
 
         // The older text was refused; the newer has not been tried, and is not called refused.
         keeper.wrote(&older[0], Err(read_only()));
@@ -535,9 +657,9 @@ mod tests {
 
         // Nor is the newer called saved because the older was written.
         let mut keeper = Keeper::default();
-        keeper.keep(script(), b"older".to_vec(), began);
+        give(&mut keeper, script(), b"older", began);
         let older = keeper.take_due(began + PAUSE);
-        keeper.keep(script(), b"newer".to_vec(), began + PAUSE + MS);
+        give(&mut keeper, script(), b"newer", began + PAUSE + MS);
         keeper.wrote(&older[0], Ok(()));
         assert_eq!(keeper.state(&script()), State::Waiting);
         let newer = keeper.take_due(began + PAUSE + MS + PAUSE);
@@ -548,20 +670,22 @@ mod tests {
     fn a_window_that_closes_has_all_it_gave_written_at_once_and_no_other_windows() {
         let mut keeper = Keeper::default();
         let began = Instant::now();
-        keeper.keep(script(), b"let a = 1\n".to_vec(), began);
-        keeper.keep(
+        give(&mut keeper, script(), b"let a = 1\n", began);
+        give(
+            &mut keeper,
             File::of("project-1", "notes.md"),
-            b"# Notes\n".to_vec(),
+            b"# Notes\n",
             began,
         );
-        keeper.keep(
+        give(
+            &mut keeper,
             File::of("project-2", "notes.md"),
-            b"# Others\n".to_vec(),
+            b"# Others\n",
             began,
         );
         // A file of the window that was refused earlier.
         let refused = File::of("project-1", "zeff.toml");
-        keeper.keep(refused.clone(), b"[project]\n".to_vec(), began);
+        give(&mut keeper, refused.clone(), b"[project]\n", began);
         let jobs = keeper.take_due(began + PAUSE);
         for job in &jobs {
             if job.file == refused {
@@ -570,10 +694,11 @@ mod tests {
                 keeper.wrote(job, Ok(()));
             }
         }
-        keeper.keep(script(), b"let a = 2\n".to_vec(), began + LIMIT);
-        keeper.keep(
+        give(&mut keeper, script(), b"let a = 2\n", began + LIMIT);
+        give(
+            &mut keeper,
             File::of("project-2", "notes.md"),
-            b"# More\n".to_vec(),
+            b"# More\n",
             began + LIMIT,
         );
 
@@ -609,7 +734,7 @@ mod tests {
     fn what_was_refused_is_not_taken_again_unless_it_is_to_be_tried() {
         let mut keeper = Keeper::default();
         let began = Instant::now();
-        keeper.keep(script(), b"let a = 1\n".to_vec(), began);
+        give(&mut keeper, script(), b"let a = 1\n", began);
         let jobs = keeper.take_due(began + PAUSE);
         keeper.wrote(&jobs[0], Err(read_only()));
         assert!(keeper.take_all(Some("project-1"), false).is_empty());
@@ -625,10 +750,11 @@ mod tests {
     fn what_a_window_gave_is_forgotten_with_the_window() {
         let mut keeper = Keeper::default();
         let began = Instant::now();
-        keeper.keep(script(), b"let a = 1\n".to_vec(), began);
-        keeper.keep(
+        give(&mut keeper, script(), b"let a = 1\n", began);
+        give(
+            &mut keeper,
             File::of("project-2", "notes.md"),
-            b"# Others\n".to_vec(),
+            b"# Others\n",
             began,
         );
         let jobs = keeper.take_due(began + PAUSE);
@@ -645,21 +771,276 @@ mod tests {
         );
     }
 
+    /// What each text taken was to be written over.
+    fn overs(jobs: &[Job]) -> Vec<Disk> {
+        jobs.iter().map(|job| job.over.clone()).collect()
+    }
+
+    #[test]
+    fn a_text_is_written_over_what_its_window_read_and_the_next_over_what_was_written() {
+        let mut keeper = Keeper::default();
+        let began = Instant::now();
+        // The first text of a file says what the file held when its window read it.
+        keeper
+            .keep(script(), b"first".to_vec(), Some(as_read()), began)
+            .unwrap();
+        let first = keeper.take_due(began + PAUSE);
+        assert_eq!(overs(&first), [as_read()]);
+
+        // Written, the file is known to hold that text, and the next is written over it:
+        // the window does not say again what it read long ago.
+        keeper.wrote(&first[0], Ok(()));
+        keeper
+            .keep(script(), b"second".to_vec(), None, began + LIMIT)
+            .unwrap();
+        let second = keeper.take_due(began + LIMIT + PAUSE);
+        assert_eq!(overs(&second), [Disk::holds(b"first")]);
+
+        // Refused, the file is known to hold what it held: the text is tried over the same.
+        keeper.wrote(&second[0], Err(read_only()));
+        let again = keeper.take_all(Some("project-1"), true);
+        assert_eq!(texts(&again), [("scripts/main.zeff", "second")]);
+        assert_eq!(overs(&again), [Disk::holds(b"first")]);
+        keeper.wrote(&again[0], Ok(()));
+        assert_eq!(keeper.state(&script()), State::Saved);
+
+        // What the file is known to hold outlasts the text: it is known when more is typed
+        // long after the last was saved.
+        keeper
+            .keep(script(), b"third".to_vec(), None, began + LIMIT * 100)
+            .unwrap();
+        let third = keeper.take_due(began + LIMIT * 100 + PAUSE);
+        assert_eq!(overs(&third), [Disk::holds(b"second")]);
+    }
+
+    #[test]
+    fn text_given_while_an_older_is_written_is_written_over_the_older() {
+        let mut keeper = Keeper::default();
+        let began = Instant::now();
+        give(&mut keeper, script(), b"first", began);
+        let first = keeper.take_due(began + PAUSE);
+        give(&mut keeper, script(), b"second", began + PAUSE + MS);
+        // The first is on the disk by the time the second is taken: that is what the second
+        // is written over, and not what the window read before either.
+        keeper.wrote(&first[0], Ok(()));
+        let second = keeper.take_due(began + LIMIT * 2);
+        assert_eq!(texts(&second), [("scripts/main.zeff", "second")]);
+        assert_eq!(overs(&second), [Disk::holds(b"first")]);
+    }
+
+    #[test]
+    fn a_window_that_read_its_file_anew_says_so_and_its_text_is_written_over_that() {
+        let mut keeper = Keeper::default();
+        let began = Instant::now();
+        give(&mut keeper, script(), b"first", began);
+        let first = keeper.take_due(began + PAUSE);
+        keeper.wrote(&first[0], Ok(()));
+
+        // Another program changed the file; the window showed it anew, and what is typed
+        // now is typed over that. A file that was not there is said as plainly.
+        let changed = Disk::holds(b"changed elsewhere\n");
+        keeper
+            .keep(
+                script(),
+                b"second".to_vec(),
+                Some(changed.clone()),
+                began + LIMIT,
+            )
+            .unwrap();
+        let second = keeper.take_due(began + LIMIT + PAUSE);
+        assert_eq!(overs(&second), [changed]);
+        keeper.wrote(&second[0], Err(read_only()));
+        keeper
+            .keep(
+                script(),
+                b"third".to_vec(),
+                Some(Disk::Nothing),
+                began + LIMIT * 2,
+            )
+            .unwrap();
+        let third = keeper.take_due(began + LIMIT * 2 + PAUSE);
+        assert_eq!(overs(&third), [Disk::Nothing]);
+
+        // One window's file is not another's: each knows its own.
+        let other = File::of("project-2", "scripts/main.zeff");
+        keeper
+            .keep(
+                other.clone(),
+                b"theirs".to_vec(),
+                Some(as_read()),
+                began + LIMIT * 2,
+            )
+            .unwrap();
+        let theirs = keeper.take_all(Some("project-2"), false);
+        assert_eq!(overs(&theirs), [as_read()]);
+    }
+
+    #[test]
+    fn a_text_is_not_kept_for_a_file_the_core_was_never_told_of() {
+        let mut keeper = Keeper::default();
+        let began = Instant::now();
+        assert_eq!(
+            keeper.keep(script(), b"let a = 1\n".to_vec(), None, began),
+            Err(NotTold)
+        );
+        // Nothing is kept, nothing waits, and nothing is ever written.
+        assert_eq!(keeper.state(&script()), State::Saved);
+        assert_eq!(keeper.due(), None);
+        assert!(keeper.take_all(None, true).is_empty());
+
+        // Told of one file, the core is not thereby told of another, nor of the same path in
+        // another window.
+        give(&mut keeper, script(), b"let a = 1\n", began);
+        assert_eq!(
+            keeper.keep(
+                File::of("project-1", "notes.md"),
+                b"# Notes\n".to_vec(),
+                None,
+                began
+            ),
+            Err(NotTold)
+        );
+        assert_eq!(
+            keeper.keep(
+                File::of("project-2", "scripts/main.zeff"),
+                b"let a = 1\n".to_vec(),
+                None,
+                began
+            ),
+            Err(NotTold)
+        );
+    }
+
+    #[test]
+    fn a_text_its_reader_gave_up_is_let_go_and_its_file_is_known_no_longer() {
+        let mut keeper = Keeper::default();
+        let began = Instant::now();
+        let notes = File::of("project-1", "notes.md");
+        give(&mut keeper, script(), b"mine", began);
+        give(&mut keeper, notes.clone(), b"# Notes\n", began);
+        let jobs = keeper.take_due(began + PAUSE);
+        for job in &jobs {
+            keeper.wrote(job, Err(read_only()));
+        }
+        assert_eq!(keeper.refused(None).len(), 2);
+
+        // The reader takes the script as the disk has it: what was typed in it is kept no
+        // longer, and is not tried when the window closes. The other file is as it was.
+        keeper.let_go(&script());
+        assert_eq!(keeper.state(&script()), State::Saved);
+        assert_eq!(keeper.refused(None), [(notes.clone(), read_only())]);
+        assert_eq!(
+            texts(&keeper.take_all(Some("project-1"), true)),
+            [("notes.md", "# Notes\n")]
+        );
+
+        // The window reads the file anew, and must say what it read with the next text.
+        assert_eq!(
+            keeper.keep(script(), b"more".to_vec(), None, began + LIMIT),
+            Err(NotTold)
+        );
+        keeper
+            .keep(
+                script(),
+                b"more".to_vec(),
+                Some(Disk::holds(b"theirs")),
+                began + LIMIT,
+            )
+            .unwrap();
+
+        // A text let go while it was being written: what comes of the writing is said of
+        // nothing, and does not make the file known again.
+        let under_way = keeper.take_all(Some("project-1"), false);
+        assert_eq!(texts(&under_way), [("scripts/main.zeff", "more")]);
+        keeper.let_go(&script());
+        keeper.wrote(&under_way[0], Ok(()));
+        assert_eq!(keeper.state(&script()), State::Saved);
+        assert_eq!(
+            keeper.keep(script(), b"later".to_vec(), None, began + LIMIT * 2),
+            Err(NotTold)
+        );
+    }
+
+    #[test]
+    fn a_write_of_a_text_given_up_is_not_taken_for_a_write_of_the_next() {
+        for outcome in [Ok(()), Err(read_only())] {
+            let mut keeper = Keeper::default();
+            let began = Instant::now();
+            give(&mut keeper, script(), b"given up", began);
+            let under_way = keeper.take_due(began + PAUSE);
+            assert_eq!(texts(&under_way), [("scripts/main.zeff", "given up")]);
+
+            // The reader gives the text up while it is being written, the window reads the
+            // file anew, and a key is typed: all before the writing is done.
+            keeper.let_go(&script());
+            keeper
+                .keep(
+                    script(),
+                    b"the next".to_vec(),
+                    Some(Disk::holds(b"theirs")),
+                    began + PAUSE,
+                )
+                .unwrap();
+            assert!(!keeper.writing(None));
+
+            // What came of the older writing is not said of the text held now: it is
+            // neither taken for written nor refused, and waits its own time.
+            let written = outcome.is_ok();
+            keeper.wrote(&under_way[0], outcome);
+            assert_eq!(keeper.state(&script()), State::Waiting);
+            assert!(keeper.refused(None).is_empty());
+            let jobs = keeper.take_due(began + PAUSE * 2);
+            assert_eq!(texts(&jobs), [("scripts/main.zeff", "the next")]);
+            // Where the older text was written after all, the file holds it now, and the
+            // next is written over it; otherwise over what the window read.
+            let over: &[u8] = if written { b"given up" } else { b"theirs" };
+            assert_eq!(overs(&jobs), [Disk::holds(over)]);
+
+            // Nor does it end a write of the next text that is under way.
+            assert!(keeper.writing(None));
+            keeper.wrote(&under_way[0], Ok(()));
+            assert!(keeper.writing(None));
+            assert_eq!(keeper.state(&script()), State::Waiting);
+            keeper.wrote(&jobs[0], Ok(()));
+            assert_eq!(keeper.state(&script()), State::Saved);
+            assert!(!keeper.writing(None));
+        }
+    }
+
+    #[test]
+    fn what_a_windows_files_held_is_forgotten_with_the_window() {
+        let mut keeper = Keeper::default();
+        let began = Instant::now();
+        give(&mut keeper, script(), b"let a = 1\n", began);
+        let jobs = keeper.take_due(began + PAUSE);
+        keeper.forget("project-1");
+        // A write that was under way when the window went does not bring the file back.
+        keeper.wrote(&jobs[0], Ok(()));
+        // A new window of the same label knows nothing of what the old one read.
+        assert_eq!(
+            keeper.keep(script(), b"let a = 2\n".to_vec(), None, began + LIMIT),
+            Err(NotTold)
+        );
+    }
+
     /// What a saver wrote, in order, and what it is to refuse.
     #[derive(Default)]
-    struct Disk {
+    struct Wrote {
         written: Mutex<Vec<(String, String)>>,
+        /// What each text written was written over.
+        overs: Mutex<Vec<Disk>>,
         refusing: AtomicBool,
         slow: Mutex<Duration>,
     }
 
-    impl Disk {
-        fn write(&self, file: &File, text: &[u8]) -> Result<(), Refusal> {
+    impl Wrote {
+        fn write(&self, file: &File, over: &Disk, text: &[u8]) -> Result<(), Refusal> {
             let slow = *self.slow.lock().unwrap();
             thread::sleep(slow);
             if self.refusing.load(Ordering::SeqCst) {
                 return Err(read_only());
             }
+            self.overs.lock().unwrap().push(over.clone());
             self.written
                 .lock()
                 .unwrap()
@@ -679,12 +1060,12 @@ mod tests {
     #[test]
     fn the_saver_writes_the_latest_text_once_the_typing_pauses_and_says_when() {
         let saver = Saver::paced(40 * MS, 4000 * MS);
-        let disk = Disk::default();
+        let disk = Wrote::default();
         thread::scope(|threads| {
-            threads.spawn(|| saver.run(&|file, text| disk.write(file, text)));
-            saver.keep(script(), b"l".to_vec());
-            saver.keep(script(), b"le".to_vec());
-            saver.keep(script(), b"let".to_vec());
+            threads.spawn(|| saver.run(&|file, over, text| disk.write(file, over, text)));
+            hand(&saver, script(), b"l");
+            hand(&saver, script(), b"le");
+            hand(&saver, script(), b"let");
             assert_eq!(saver.kept(&script()), Ok(()));
             // The keeper's own tests hold that the latest text alone is written; here, where
             // real time passes, that the last thing written is the latest.
@@ -698,11 +1079,11 @@ mod tests {
 
             // What cannot be written is said to whoever waits, and the text is kept.
             disk.refusing.store(true, Ordering::SeqCst);
-            saver.keep(script(), b"let a".to_vec());
+            hand(&saver, script(), b"let a");
             assert_eq!(saver.kept(&script()), Err(read_only()));
             assert_eq!(saver.kept(&script()), Err(read_only()));
             disk.refusing.store(false, Ordering::SeqCst);
-            saver.keep(script(), b"let a = 1".to_vec());
+            hand(&saver, script(), b"let a = 1");
             assert_eq!(saver.kept(&script()), Ok(()));
             assert_eq!(
                 disk.written().last(),
@@ -714,14 +1095,56 @@ mod tests {
     }
 
     #[test]
+    fn the_saver_writes_each_text_over_what_its_file_is_known_to_hold() {
+        let saver = Saver::paced(LIMIT * 600, LIMIT * 600);
+        let disk = Wrote::default();
+        let write = |file: &File, over: &Disk, text: &[u8]| disk.write(file, over, text);
+        // Nothing is kept for a file the core was never told of.
+        assert_eq!(saver.keep(script(), b"first".to_vec(), None), Err(NotTold));
+        assert_eq!(saver.kept(&script()), Ok(()));
+        assert!(saver.flush(None, &write).is_empty());
+        assert!(disk.written().is_empty());
+
+        saver
+            .keep(script(), b"first".to_vec(), Some(as_read()))
+            .unwrap();
+        assert!(saver.flush(None, &write).is_empty());
+        saver.keep(script(), b"second".to_vec(), None).unwrap();
+        assert!(saver.flush(None, &write).is_empty());
+        saver
+            .keep(script(), b"third".to_vec(), Some(Disk::Nothing))
+            .unwrap();
+        assert!(saver.flush(None, &write).is_empty());
+        assert_eq!(
+            *disk.overs.lock().unwrap(),
+            [as_read(), Disk::holds(b"first"), Disk::Nothing]
+        );
+
+        // A text its reader gave up is written by nothing: not when its time comes, and not
+        // when its window closes. Whoever waited for it is answered.
+        disk.refusing.store(true, Ordering::SeqCst);
+        saver.keep(script(), b"fourth".to_vec(), None).unwrap();
+        assert_eq!(
+            saver.flush(Some("project-1"), &write),
+            [(script(), read_only())]
+        );
+        disk.refusing.store(false, Ordering::SeqCst);
+        saver.let_go(&script());
+        assert_eq!(saver.kept(&script()), Ok(()));
+        assert!(saver.flush(None, &write).is_empty());
+        assert_eq!(disk.written().len(), 3);
+        assert_eq!(saver.keep(script(), b"fifth".to_vec(), None), Err(NotTold));
+    }
+
+    #[test]
     fn a_flush_writes_at_once_what_waits_and_gives_back_what_cannot_be_written() {
         // A pause far longer than the test: nothing is written of its own accord.
         let saver = Saver::paced(LIMIT * 600, LIMIT * 600);
-        let disk = Disk::default();
-        let write = |file: &File, text: &[u8]| disk.write(file, text);
-        saver.keep(script(), b"let a = 1\n".to_vec());
-        saver.keep(File::of("project-1", "notes.md"), b"# Notes\n".to_vec());
-        saver.keep(File::of("project-2", "notes.md"), b"# Others\n".to_vec());
+        let disk = Wrote::default();
+        let write = |file: &File, over: &Disk, text: &[u8]| disk.write(file, over, text);
+        hand(&saver, script(), b"let a = 1\n");
+        hand(&saver, File::of("project-1", "notes.md"), b"# Notes\n");
+        hand(&saver, File::of("project-2", "notes.md"), b"# Others\n");
         assert!(saver.flush(Some("project-1"), &write).is_empty());
         assert_eq!(
             disk.written(),
@@ -735,7 +1158,7 @@ mod tests {
         // What cannot be written is given back, and kept; flushed again it is tried again,
         // and once only each time.
         disk.refusing.store(true, Ordering::SeqCst);
-        saver.keep(script(), b"let a = 2\n".to_vec());
+        hand(&saver, script(), b"let a = 2\n");
         assert_eq!(
             saver.flush(Some("project-1"), &write),
             [(script(), read_only())]
@@ -755,7 +1178,7 @@ mod tests {
         );
 
         // A window that has gone is waited for by nobody.
-        saver.keep(script(), b"let a = 3\n".to_vec());
+        hand(&saver, script(), b"let a = 3\n");
         saver.forget("project-1");
         assert_eq!(saver.kept(&script()), Ok(()));
         assert!(saver.flush(None, &write).is_empty());
@@ -765,20 +1188,20 @@ mod tests {
     #[test]
     fn a_window_that_goes_has_what_still_waits_written_and_what_was_refused_left() {
         let saver = Saver::paced(LIMIT * 600, LIMIT * 600);
-        let disk = Disk::default();
-        let write = |file: &File, text: &[u8]| disk.write(file, text);
+        let disk = Wrote::default();
+        let write = |file: &File, over: &Disk, text: &[u8]| disk.write(file, over, text);
         // One file could not be written when the window was asked to close, and its reader
         // was asked about it.
         disk.refusing.store(true, Ordering::SeqCst);
-        saver.keep(script(), b"let a = 1\n".to_vec());
+        hand(&saver, script(), b"let a = 1\n");
         assert_eq!(
             saver.flush(Some("project-1"), &write),
             [(script(), read_only())]
         );
         disk.refusing.store(false, Ordering::SeqCst);
         // A key pressed in another file as the window went.
-        saver.keep(File::of("project-1", "notes.md"), b"# Notes\n".to_vec());
-        saver.keep(File::of("project-2", "notes.md"), b"# Others\n".to_vec());
+        hand(&saver, File::of("project-1", "notes.md"), b"# Notes\n");
+        hand(&saver, File::of("project-2", "notes.md"), b"# Others\n");
         saver.finish("project-1", &write);
         // That file is written. The one refused is not tried again, though it could now be
         // written: the reader was told it would not be. Another window's file waits its time.
@@ -799,19 +1222,20 @@ mod tests {
     #[test]
     fn a_flush_waits_for_a_write_under_way_and_writes_what_came_meanwhile() {
         let saver = Saver::paced(20 * MS, 4000 * MS);
-        let disk = Disk::default();
+        let disk = Wrote::default();
         *disk.slow.lock().unwrap() = 150 * MS;
         thread::scope(|threads| {
-            threads.spawn(|| saver.run(&|file, text| disk.write(file, text)));
-            saver.keep(script(), b"first".to_vec());
+            threads.spawn(|| saver.run(&|file, over, text| disk.write(file, over, text)));
+            hand(&saver, script(), b"first");
             // The saver's own thread begins to write the first text, slowly.
             while !saver.keeper().writing(None) {
                 thread::sleep(MS);
             }
-            saver.keep(script(), b"second".to_vec());
+            hand(&saver, script(), b"second");
             // The window closes now: when the flush returns, the file is as the window had it.
             assert!(saver
-                .flush(Some("project-1"), &|file, text| disk.write(file, text))
+                .flush(Some("project-1"), &|file, over, text| disk
+                    .write(file, over, text))
                 .is_empty());
             assert_eq!(
                 disk.written(),
