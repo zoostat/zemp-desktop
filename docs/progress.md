@@ -34,3 +34,24 @@ is released only once Zemp Lite 0.4.1 and Zeff 0.11.0 are released. An app that 
 (the Mac alone; the work begun on finished steps).
 
 **Next.** Step 1, `[engine]` (model 1 · high): the repository.
+
+## 23 December 2026: step 1, the repository
+
+**Done.** Zemp Lite is the base, a submodule at `lite/` at 6a7aab72, named in `base.json`; `check:base`
+refuses another commit, a changed file in it, and a shared tool at another version than Lite's. `LICENSE`
+and `NOTICE`. The tools pinned at Lite's versions, the version `0.1.0-dev`, and the routine as far as it
+exists: format, lint, the base, Lite's check of names run here, and 15 tests of the tools. GitHub's check
+with two jobs, `words` and `routine` on a Mac; the repository's variable for the word check was set to
+the value of Zemp Lite's. `docs/design/` holds the plain style, the window in its first form, the boxes
+and the 86 methods as data, written afresh from the handbook and read for the forbidden words.
+`docs/releases/0.1-built.md` begins with a fourth amendment of #443, the row for section 15 and five
+risks, all worded for the Zeff session to copy, and with four things Desktop would ask of Lite.
+
+**Green.** The routine here, and GitHub's check on commit 74818d3 (`words`, and `routine` on a Mac).
+
+**For the owner to decide.** Nothing is waiting. One answer was taken as recommended and can be overruled
+(question 10 of the checklist): where thirteen methods sit that the drawing does not place in the menus.
+A file `docs/releases/0.1.html`, a preview of the checklist written by an editor, was found and left
+where it is; Git now ignores such previews.
+
+**Next.** Step 2, `[engine]` (model 1 · high): one code, two builds.
