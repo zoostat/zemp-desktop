@@ -35,12 +35,15 @@ The tools are pinned: Node at the version in `.nvmrc`, and every package at an e
 
 ```
 npm ci
+npm run browsers
 npm run routine
 ```
 
 `npm run routine` is what is run before every commit and what GitHub runs on a Mac: the format, the lint,
-the base at its commit and untouched, no name ending in an ellipsis, and the tests. It grows with the
-steps of the release.
+the types, the base at its commit and untouched, no name ending in an ellipsis, the unit tests, the build
+with its check that Zemp Lite's code is used as it stands, and the tests in two browsers, which
+`npm run browsers` fetches once into the project's own folder. The routine grows with the steps of the
+release.
 
 ## Licence
 

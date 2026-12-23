@@ -1,7 +1,7 @@
 // The check of the base (`check-base.mjs`), held to what it passes and what it refuses.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asked, engineCommits, faults } from "./check-base.mjs";
+import { asked, engineCommits, faults, lockFaults } from "./check-base.mjs";
 
 const LITE = "6a7aab72f452abe99d917ef1121fcd81c44ca4e0";
 const ZEFF = "80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98";
@@ -117,4 +117,72 @@ test("the engine's commits are read from the lines that name the Zeff repository
     engineCommits('typst = { git = "https://github.com/typst/typst", rev = "abc" }'),
     [],
   );
+});
+
+/** A lock file with these packages, each given as `[where, version, digest]`. */
+const lock = (...held) => ({
+  packages: Object.fromEntries([
+    ["", { name: "root" }],
+    ...held.map(([where, version, integrity]) => [where, { version, integrity }]),
+  ]),
+});
+
+test("two lock files that hold the same files pass, whatever only this repository holds", () => {
+  const lite = lock(
+    ["node_modules/svelte", "5.57.3", "sha512-a"],
+    ["node_modules/nspell", "2.1.5", "sha512-n"],
+  );
+  const own = lock(
+    ["node_modules/svelte", "5.57.3", "sha512-a"],
+    ["node_modules/own-thing", "1.0.0", "sha512-o"],
+  );
+  assert.deepEqual(lockFaults(own, lite), []);
+  assert.deepEqual(faults(facts({ ownLock: own, liteLock: lite })), []);
+});
+
+test("a package locked at another version than Lite's is refused, wherever it is held", () => {
+  const lite = lock(
+    ["node_modules/style-mod", "4.1.4", "sha512-s"],
+    ["node_modules/a/node_modules/crelt", "1.0.7", "sha512-c"],
+  );
+  const own = lock(
+    ["node_modules/style-mod", "4.2.0", "sha512-t"],
+    ["node_modules/a/node_modules/crelt", "1.0.8", "sha512-d"],
+  );
+  assert.deepEqual(faults(facts({ ownLock: own, liteLock: lite })), [
+    "node_modules/style-mod is locked at 4.2.0 here and 4.1.4 in Zemp Lite",
+    "node_modules/a/node_modules/crelt is locked at 1.0.8 here and 1.0.7 in Zemp Lite",
+  ]);
+});
+
+test("a package of the same version that is another file is refused", () => {
+  const lite = lock(["node_modules/svelte", "5.57.3", "sha512-a"]);
+  const own = lock(["node_modules/svelte", "5.57.3", "sha512-b"]);
+  assert.deepEqual(lockFaults(own, lite), [
+    "node_modules/svelte 5.57.3 is another file here than in Zemp Lite",
+  ]);
+});
+
+test("a type checker set as Lite's passes, with or without the place of Lite's source", () => {
+  const liteTypes = { strict: true, noUncheckedIndexedAccess: true, target: "ES2022" };
+  const ownTypes = {
+    target: "ES2022",
+    strict: true,
+    noUncheckedIndexedAccess: true,
+    paths: { "$lite/*": ["./lite/src/*"] },
+  };
+  assert.deepEqual(faults(facts({ liteTypes, ownTypes })), []);
+});
+
+test("a type checker set less strictly, or otherwise, than Lite's is refused", () => {
+  const liteTypes = { strict: true, noUncheckedIndexedAccess: true };
+  for (const ownTypes of [
+    { strict: true },
+    { strict: false, noUncheckedIndexedAccess: true },
+    { strict: true, noUncheckedIndexedAccess: true, allowJs: true },
+  ]) {
+    assert.deepEqual(faults(facts({ liteTypes, ownTypes })), [
+      "the type checker is set otherwise here than in Zemp Lite (tsconfig.json)",
+    ]);
+  }
 });

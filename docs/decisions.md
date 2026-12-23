@@ -149,3 +149,62 @@ of Zemp Lite fetched from GitHub; nothing in `~/dev/zemp-lite` or `~/dev/zeff` w
 **Dependencies added (with licences).** Four tools of the build, none of them linked into the app, each
 at the version Zemp Lite pins: `prettier` 3.10.1 (MIT), `eslint` 10.15.0 (MIT), `@eslint/js` 10.0.1
 (MIT), `globals` 17.14.0 (MIT). What they bring with them is in `package-lock.json`.
+
+## 23 December 2026: step 2, one code, two builds
+
+- **Lite's modules are named `$lite/`.** Desktop's build (`vite.config.ts`, at the root) reads them from
+  `lite/src` as they stand; the type checker is told the same place. *Reason:* one name in one place, so
+  that the base can move, or one day come as a package, with no import rewritten (rule 3 of #443).
+- **One copy of each library, by where the packages are.** `lite/` has no `node_modules` of its own, so a
+  module of Lite's that imports Svelte or CodeMirror finds this repository's, and the build is also told
+  to keep one of each. Nothing is installed inside `lite/`.
+- **The lock file starts from Lite's.** `package-lock.json` was made from Lite's own lock file, so every
+  package the two hold, down to what a library brings with it, is the same version and the same file:
+  222 packages, all 222 identical to Lite's. `check:base` now refuses a package both hold that differs,
+  and a type checker set otherwise than Lite's (but for the place of Lite's source).
+- **What Lite's build defines is given by Desktop's.** Lite's version is the base's own, read from
+  `lite/package.json`, since Lite's modules write "Zemp Lite" beside it; Desktop's version is a value of
+  its own. The engine's digest and size and the Paper module's facts describe what a browser fetches,
+  which Desktop does not do, and are empty, as in Lite's own development server before its engine is
+  built. Lite's page "Coming from R or Stata" is made by Lite's build and is empty here until Help is
+  built (step 11).
+- **`check:bundle`.** The build writes down the modules it holds and what each imports (outside the
+  built files, with no path of this computer in it). The check refuses: a module from outside `src/`,
+  `lite/src/` and the packages; a package linked twice, or from anywhere but this repository's
+  `node_modules`; a package at another version than Lite's lock file has; a package under a licence that
+  is not permissive; and an import of a module of Lite's that leads anywhere but Lite's source or a
+  package. *Reason for the last:* a build can lead one module's import to another file, and that is the
+  one way this repository could change Lite without editing it.
+- **Lite's own edition check is not run here** (the plan of step 2 said it would be). Run on `lite/` it
+  fails with six imports that "name no file": Lite's Paper reads its spelling dictionaries by a path
+  into Lite's own `node_modules`, which the base does not carry here and which nothing here may put
+  there. Lite's check is green on GitHub at 6a7aab72, `check:base` holds the base to that commit
+  untouched, and running it a second time would prove nothing more. What is Desktop's to check is in
+  `check:bundle`. The checklist is corrected. At step 11, when Paper is brought in, the build leads those
+  six paths to this repository's packages; the cleaner way is asked of Lite in `0.1-built.md`.
+- **The first page** is Desktop's own root: the name, Lite's editor on the opening of "Taking up
+  training", and the status bar naming the app and its base. It is in Lite's theme and fonts, follows
+  the computer's light or dark, and runs nothing: the engine is step 5a. The start window takes its
+  place at step 3.
+- **The browser tests** read the colours from Lite's own table, not from values written out, so that a
+  colour Lite changes cannot pass unnoticed. They are served on port 4184, apart from Lite's 4174, since
+  a session in Lite's repository may run its tests at the same time.
+- **The build's warning of a large file is set at 4 MB.** *Reason:* the app's files are read from the
+  disk, not fetched over a network, so splitting them buys nothing; the installer's size is watched at
+  step 6.
+
+**Dependencies added (with licences).** Each at the version Zemp Lite pins.
+
+- *Linked into the app:* `@codemirror/autocomplete` 6.20.4, `@codemirror/commands` 6.11.1,
+  `@codemirror/language` 6.13.1, `@codemirror/lint` 6.9.8, `@codemirror/search` 6.7.3,
+  `@codemirror/state` 6.7.6, `@codemirror/view` 6.43.15 and `@lezer/highlight` 1.2.5 (all MIT), which
+  Lite's editor is made of; and with them, as the build links them, `@codemirror/streamparser` 6.0.0,
+  `@lezer/common` 1.5.5, `@marijn/find-cluster-break` 1.0.4, `crelt` 1.0.7, `style-mod` 4.1.4,
+  `w3c-keyname` 2.2.8, `svelte` 5.57.3 and `clsx` 2.1.1 (all MIT). `check:bundle` reads the licence of
+  every package the build links, at every build.
+- *Tools of the build and the tests, not linked:* `svelte` 5.57.3 (MIT; its compiler),
+  `@sveltejs/vite-plugin-svelte` 7.3.1 (MIT), `vite` 8.3.8 (MIT), `vitest` 5.1.0 (MIT), `typescript`
+  6.0.3 (Apache-2.0), `svelte-check` 4.7.8 (MIT), `typescript-eslint` 8.72.2 (MIT),
+  `eslint-plugin-svelte` 3.24.1 (MIT), `prettier-plugin-svelte` 4.1.1 (MIT), `@types/node` 24.19.2
+  (MIT), `@playwright/test` 1.65.1 (Apache-2.0), and Playwright's two browsers, WebKit and Chromium,
+  fetched into the project's own `node_modules` for the tests alone.

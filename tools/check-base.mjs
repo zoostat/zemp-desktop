@@ -7,7 +7,11 @@
 //   3. a file in `lite/` is changed, added or removed;
 //   4. Lite's version, or the engine its host pins, is not what `base.json` says;
 //   5. a tool or a library this repository shares with Lite is at another version than Lite's,
-//      or Node is.
+//      or Node is;
+//   6. a package that both lock files hold is not the same file in both, so that what a shared
+//      library brings with it is Lite's too (from step 2);
+//   7. the type checker is set otherwise than Lite's, but for where Lite's source is found
+//      (from step 2).
 //
 // Usage: node tools/check-base.mjs [root]      (the root is this repository by default)
 import { execFileSync } from "node:child_process";
@@ -36,12 +40,41 @@ export function engineCommits(cargo) {
 }
 
 /**
+ * What two lock files disagree on, each fault a sentence. A package that both hold, at the same
+ * place, is the same version and the same file (its digest) in both. A package that only this
+ * repository holds is its own, and is not asked.
+ */
+export function lockFaults(ownLock, liteLock) {
+  const said = [];
+  const lite = liteLock.packages ?? {};
+  for (const [where, mine] of Object.entries(ownLock.packages ?? {})) {
+    const theirs = lite[where];
+    if (where === "" || theirs === undefined) continue;
+    if (theirs.version !== mine.version) {
+      said.push(`${where} is locked at ${mine.version} here and ${theirs.version} in Zemp Lite`);
+    } else if (theirs.integrity !== mine.integrity) {
+      said.push(`${where} ${mine.version} is another file here than in Zemp Lite`);
+    }
+  }
+  return said;
+}
+
+/** The options of a type checker, as one text, without where Lite's source is found. */
+const strictness = (options) =>
+  JSON.stringify(
+    Object.entries(options ?? {})
+      .filter(([name]) => name !== "paths")
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
+
+/**
  * What is wrong with the base, each fault a sentence; none where it is as `base.json` says.
  * `facts` is what was read: `base` (the file), `recorded` (the commit this repository records
  * for `lite/`), `stands` (the commit `lite/` is at, or `null` where it is not there), `changed`
  * (the files changed in it), `liteManifest` and `ownManifest` (the two `package.json`),
- * `liteNode` and `ownNode` (the two `.nvmrc`), and `hostCargo` (the text of Lite's
- * `worker/Cargo.toml`).
+ * `liteNode` and `ownNode` (the two `.nvmrc`), `hostCargo` (the text of Lite's
+ * `worker/Cargo.toml`), `liteLock` and `ownLock` (the two lock files), and `liteTypes` and
+ * `ownTypes` (the options of the two type checkers).
  */
 export function faults(facts) {
   const { base, recorded, stands, changed, liteManifest, ownManifest, liteNode, ownNode } = facts;
@@ -82,6 +115,10 @@ export function faults(facts) {
   if (ownNode !== liteNode) {
     said.push(`Node is ${ownNode} here and ${liteNode} in Zemp Lite`);
   }
+  said.push(...lockFaults(facts.ownLock ?? {}, facts.liteLock ?? {}));
+  if (facts.ownTypes !== undefined && strictness(facts.ownTypes) !== strictness(facts.liteTypes)) {
+    said.push("the type checker is set otherwise here than in Zemp Lite (tsconfig.json)");
+  }
   return said;
 }
 
@@ -110,6 +147,12 @@ export function gather(root) {
     liteNode: there ? read(path.join(lite, ".nvmrc")).trim() : "",
     ownNode: read(path.join(root, ".nvmrc")).trim(),
     hostCargo: there ? read(path.join(lite, "worker", "Cargo.toml")) : "",
+    liteLock: there ? JSON.parse(read(path.join(lite, "package-lock.json"))) : {},
+    ownLock: JSON.parse(read(path.join(root, "package-lock.json"))),
+    liteTypes: there ? JSON.parse(read(path.join(lite, "tsconfig.json"))).compilerOptions : {},
+    ownTypes: fs.existsSync(path.join(root, "tsconfig.json"))
+      ? JSON.parse(read(path.join(root, "tsconfig.json"))).compilerOptions
+      : undefined,
   };
 }
 
@@ -125,7 +168,7 @@ if (
   if (said.length === 0) {
     const { lite, zeff } = facts.base;
     console.log(
-      `the check of the base: Zemp Lite ${lite.version} at ${lite.commit.slice(0, 8)}, untouched, on Zeff ${zeff.version}; the shared tools at Lite's versions`,
+      `the check of the base: Zemp Lite ${lite.version} at ${lite.commit.slice(0, 8)}, untouched, on Zeff ${zeff.version}; the shared tools at Lite's versions, down to the lock file; the type checks as strict as Lite's`,
     );
   } else {
     console.error(`the check of the base: ${said.length} fault(s)`);

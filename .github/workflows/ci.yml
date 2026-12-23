@@ -85,6 +85,9 @@ jobs:
       - name: Lint
         run: npm run check:lint
 
+      - name: Type check, as strict as Zemp Lite's
+        run: npm run check:types
+
       - name: Base check (Zemp Lite at its pinned commit, untouched; the shared tools at its versions)
         run: npm run check:base
 
@@ -93,3 +96,29 @@ jobs:
 
       - name: Unit tests
         run: npm run test:unit
+
+      - name: Build
+        run: npm run build
+
+      - name: Build check (one copy of each shared library; Lite's imports stay in Lite)
+        run: npm run check:bundle
+
+      # The two browsers go into the project's own node_modules, as on a developer's machine.
+      - name: Install the test browsers (WebKit and Chromium)
+        run: npm run browsers
+
+      - name: Browser tests, in WebKit and Chromium
+        run: npm run test:browser
+
+      # Where a browser test failed, what the page held at that moment is kept (Playwright
+      # writes it under test-results/), so that the failure can be read and not guessed at.
+      - name: Keep what the page held where a browser test failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test-results
+          path: |
+            test-results/**/error-context.md
+            test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 14
