@@ -2,117 +2,51 @@
 
 ## 23 December 2026: the repository
 
-**Done.** The repository is created with the specification copied from Zeff (commit 5c273c5e), the record
-of the choice of repository in `docs/decisions.md`, and no code.
-
-**Next.** Release 0.1, the open preview (#443 as amended): the owner says "Start release 0.1" in a session
-opened in this folder. #443 has the release start once Zemp Lite 0.4.1 is released; on 23 December 2026
-Lite 0.4.1 is at step 13 of its 25. The boxes also wait for Zeff 0.11.0 to be tagged. A draft of the
-release's 31 steps, written in the planning session, is outside the repository in
-`~/dev/handbook/zemp-desktop-0.1-draft-plan.md`, and its mockup is in `~/dev/handbook/zemp-desktop-0.1-mockup/`.
-
-**For the owner to decide.** Nothing now.
+The repository was created with the specification copied from Zeff (commit 5c273c5e) and the record of
+the choice of repository in `docs/decisions.md`, with no code. A draft of the release's steps and its
+mockup are outside the repository, in `~/dev/handbook/`.
 
 ## 23 December 2026: release 0.1 opened
 
-**Done.** The owner said "Start release zemp-desktop 0.1", allowed what the work needs to be downloaded,
-asked that each question be decided as recommended and that each step follow the last without waiting,
-that the finished steps of Zeff 0.11 and Zemp Lite 0.4.1 be built on, and that 0.1 and the two releases
-after it be for the Mac alone. The reading the rule asks was made: #443 and the decisions it names, the
-specification's sections, the testing handbook, Zemp Lite at 6a7aab72 and Zeff at 5c273c5e. Two trials
-showed that Lite's engine host runs as a native program on Zeff 0.10.0 with no change (its 60 tests pass),
-and that on Zeff 0.11.0's code it needs work of its own (19 of 51 tests move). The plan is
-`docs/releases/0.1.md`: 34 steps on the draft's 29 numbers, for the Mac. The choices are in
-`docs/decisions.md`.
-
-**Green.** No code yet. The tree is clean and the commit hooks are in force.
-
-**For the owner to decide.** Nothing is waiting: the nine questions of the checklist were answered as
-recommended, and any of them can be overruled. Three to know. The app is built now on unreleased work and
-is released only once Zemp Lite 0.4.1 and Zeff 0.11.0 are released. An app that is not signed needs
-**Open Anyway** in System Settings on macOS 15 and later. And #443 needs two notes in the Zeff repository
-(the Mac alone; the work begun on finished steps).
-
-**Next.** Step 1, `[engine]` (model 1 · high): the repository.
+The owner said "Start release zemp-desktop 0.1", allowed what the work needs to be downloaded, and asked
+that each question be decided as recommended, that each step follow the last without waiting, that the
+finished steps of Zeff 0.11 and Zemp Lite 0.4.1 be built on, and that 0.1 and the two releases after it
+be for the Mac alone. The plan is `docs/releases/0.1.md`, and the choices are in `docs/decisions.md`.
+Three things to know stand: the app is built on unreleased work and is released only once Zemp Lite
+0.4.1 and Zeff 0.11.0 are released; an app that is not signed needs **Open Anyway** in System Settings on
+macOS 15 and later; and #443 needs its fourth amendment copied in the Zeff repository
+(`docs/releases/0.1-built.md`, part 1.1).
 
 ## 23 December 2026: step 1, the repository
 
-**Done.** Zemp Lite is the base, a submodule at `lite/` at 6a7aab72, named in `base.json`; `check:base`
-refuses another commit, a changed file in it, and a shared tool at another version than Lite's. `LICENSE`
-and `NOTICE`. The tools pinned at Lite's versions, the version `0.1.0-dev`, and the routine as far as it
-exists: format, lint, the base, Lite's check of names run here, and 15 tests of the tools. GitHub's check
-with two jobs, `words` and `routine` on a Mac; the repository's variable for the word check was set to
-the value of Zemp Lite's. `docs/design/` holds the plain style, the window in its first form, the boxes
-and the 86 methods as data, written afresh from the handbook and read for the forbidden words.
-`docs/releases/0.1-built.md` begins with a fourth amendment of #443, the row for section 15 and five
-risks, all worded for the Zeff session to copy, and with four things Desktop would ask of Lite.
-
-**Green.** The routine here, and GitHub's check on commit 74818d3 (`words`, and `routine` on a Mac).
-
-**For the owner to decide.** Nothing is waiting. One answer was taken as recommended and can be overruled
-(question 10 of the checklist): where thirteen methods sit that the drawing does not place in the menus.
-A file `docs/releases/0.1.html`, a preview of the checklist written by an editor, was found and left
-where it is; Git now ignores such previews.
-
-**Next.** Step 2, `[engine]` (model 1 · high): one code, two builds.
+Zemp Lite became the base, a submodule at `lite/` at 6a7aab72, with the tools pinned at Lite's versions,
+the first routine, GitHub's check with its two jobs (`words`, and `routine` on a Mac), and the design in
+`docs/design/`. Green on commit 74818d3. Still open for the owner: question 10 of the checklist (where
+thirteen methods sit that the drawing does not place in the menus) was answered as recommended and can
+be overruled; the repository's variable for the word check was set to the value of Zemp Lite's; and a
+preview `docs/releases/0.1.html`, written by an editor, was found and left where it is.
 
 ## 23 December 2026: step 2, one code, two builds
 
-**Done.** Desktop has a build of its own. It reads Zemp Lite's code from `lite/` as it stands, under one
-name, and shares one copy of every library with it; the lock file was made from Lite's own, so all 222
-packages are the same files as Lite's. The first page is Desktop's own root drawing Lite's editor on a
-Zeff script, in Lite's theme and fonts, light and dark. Two checks hold the arrangement: `check:base`
-(now also the lock file and the strictness of the type checks) and the new `check:bundle` (one copy of
-each library, at Lite's versions, under permissive licences, and no import of Lite's led to a module of
-Desktop's). One thing the plan had was found impossible and corrected: Lite's own edition check cannot
-be run on the base here, because Lite reads its dictionaries from its own installed packages; it stays
-green in Lite's repository, and what is Desktop's to check is in `check:bundle`.
-
-**Green.** The routine here (33 tests of the tools, 3 unit tests, 16 browser tests in WebKit and
-Chromium), and GitHub's check on commit b2f541e (`words`, and `routine` on a Mac in 2 minutes 22
-seconds).
-
-**For the owner to decide.** Nothing.
-
-**Next.** Step 3, `[engine]` (model 1 · high): the window on the Mac.
+Desktop gained a build of its own that reads Zemp Lite's code from `lite/` as it stands and shares one
+copy of every library with it, held by `check:base` and `check:bundle`. One thing the plan had was found
+impossible and corrected: Lite's own edition check cannot be run on the base here. Green on commit
+b2f541e.
 
 ## 23 December 2026: step 3, the window on the Mac
 
-**Done.** Zemp Desktop is an app for the Mac: Tauri 2 on the Mac's own web view. A start window lists the
-projects opened last and has **Open folder**. Each project opens in a window of its own, the first in the
-middle of what the screen has free and each later one a step down and to the right; opening a project
-closes the start window, and closing the last project's window brings it back. A project is held by a
-lock in its `.zeff/` folder, written as Zeff 0.11.0 writes its own, so that two programs never open one
-project. A folder that is no project, a project open elsewhere, a lock left by another computer and a
-folder that has gone are each said in a sheet, with at most one thing to do about it. The Mac's menu bar
-has Zemp Desktop, File, Edit and Window. The page asks the core through five commands and reaches nothing
-else; what the core decides is a crate with no window in it, so that it is tested without one. The routine
-gained the Rust's format, lint and tests, `check:core` (the licence of everything linked, what the page
-may ask and load), the build of the app, and the app checking itself in three real starts.
-
-The app was opened and looked at on this Mac, with a settings folder of its own, so that the owner's was
-never made. Five things found by looking were mended: the Window menu's list of windows, British spelling
-in the Mac's own items, the version in the About panel, the count of open projects at the foot of the
-start window, and a second window laid exactly over the first.
-
-Two things met and recorded (`docs/releases/0.1-built.md`, 1.4). Five crates under the MPL-2.0 come with
-Tauri: four are tools of the build and are not linked, and the fifth is replaced by an empty stand-in,
-since nothing of it is used on a Mac; a question for #172 is worded for the Zeff session. And `serde`
-1.0.229, which the lock files of Zeff and of Zemp Lite name, has been withdrawn by its authors.
-
-**Green.** The routine here (76 tests of the tools, 9 unit tests, 69 tests of the core, 54 browser tests
-in WebKit and Chromium, the app's own check in three starts), and GitHub's check on commit d38b645
-(`words`, and `routine` on a Mac in 7 minutes 7 seconds, the app built and checking itself there).
-
-**For the owner to decide.** Nothing is waiting. Taken as recommended, and each can be overruled: the one
-thing a refusal may offer (**Clear the lock**, **Remove from the list**); **Start window** in the File and
-Window menus, as the drawing has it; that the start window goes when a project opens, and counts the open
-projects at its foot; where the windows are placed; what a project's window shows until step 4; and the
-stand-in for the crate under the MPL-2.0. Two to know: while the routine runs, the app's windows show on
-the screen for a second or two; and the Mac's own Writing Tools button appears beside text selected in the
-editor, left as the Mac offers it.
-
-**Next.** Step 4, `[engine]` (model 1 · high): projects as folders on disk.
+Zemp Desktop became an app for the Mac (Tauri 2 on the Mac's own web view): a start window with the
+projects opened last and **Open folder**, a window to each project, a lock in each project's `.zeff/`
+folder written as the engine writes its own, the Mac's menu bar, and a core with no window in it that
+the page asks through its commands and nothing else. The routine gained the Rust's checks, `check:core`,
+the build of the app and the app checking itself. Green on commit d38b645. Recorded for the Zeff session
+(`docs/releases/0.1-built.md`, part 1.4): five crates under the MPL-2.0 that come with Tauri, four of
+them tools of the build and the fifth replaced by an empty stand-in, with a question for #172; and
+`serde` 1.0.229, withdrawn by its authors, in the lock files of Zeff and Zemp Lite. Taken as recommended,
+and each can be overruled: the one thing a refusal may offer; **Start window** in the File and Window
+menus; that the start window goes when a project opens and counts the open projects at its foot; where
+the windows are placed. Two to know: while the routine runs the app's windows show for a second or two;
+and the Mac's own Writing Tools button appears beside text selected in the editor.
 
 ## 23 December 2026: step 4a, a project's folder on disk
 
@@ -181,3 +115,33 @@ still: the sheet that asks before a window closes, and a window closed by its re
 code the app's check runs, and are to be looked at when the app can next be opened by hand.
 
 **Next.** Step 4c, `[engine]` (model 1 · high): **New project**.
+
+## 23 December 2026: step 4c, New project
+
+**Done.** **New project** is in the start window and in the File menu (Command-N). It asks for a name in
+the start window's column, in Zemp Lite's own form, and says where the project will lie: Zeff, in the
+reader's documents, unless the reader chooses another place. The project made is what `zeff new` makes,
+to the character, and opens in a window of its own. Its name is held to the engine's own rule, and the
+field writes capitals small and spaces as underscores as the reader types. A folder is made whole or not
+at all, a folder that is there is never changed, and a project is never made inside another; each
+refusal is a sentence under the form that says what to do. The app's check of itself has a fourth start,
+in which the app makes a project through its real window and the folder is held to the command line's.
+
+The form was looked at in the Mac's web engine, light and dark: empty, with a name, with a refusal under
+it, and with a long place.
+
+**Green.** The routine here (105 tests of the tools, 45 unit tests, 148 tests of the core and 9 of the
+bridge, 134 browser tests in WebKit and Chromium, the app's own check in four starts), and GitHub's
+check on commit 33055cf (`words`, and `routine` on a Mac in 7 minutes 30 seconds). Two faults put in on purpose, a word of what is written and the
+field's writing of capitals, were each caught by the unit tests, the browser tests and the app's check.
+
+**For the owner to decide.** Nothing is waiting. Taken as recommended, and each can be overruled: that a
+name is written the engine's way as it is typed (the other way is to take it as typed and refuse it with
+the advice); that a new project lies in Documents/Zeff, and that a place chosen for one project is not
+kept for the next; Command-N for **New project**. Two to know. The first time the app writes in the
+documents folder the Mac will ask the reader whether it may; that question has not been seen here, since
+no test may write there. And two small findings for the Zeff session are worded in
+`docs/releases/0.1-built.md`, part 1.6. Not seen on the screen: the system's choice of a folder under
+**Choose place**, which no test can press.
+
+**Next.** Step 4d, `[engine]` (model 1 · high): changes outside noticed.
