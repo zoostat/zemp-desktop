@@ -25,4 +25,8 @@
     "files_kept",
     "files_forget",
     "leaving_given",
+    "engine_start",
+    "engine_send",
+    "engine_take",
+    "engine_end",
 ]

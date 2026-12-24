@@ -1,12 +1,15 @@
 //! What the app holds while it runs: the open projects, the projects opened last, the notes
-//! each window is still to show, what was typed and is not yet on the disk, the windows that
-//! are closing, and the places the reader chose for new projects.
+//! each window is still to show, what was typed and is not yet on the disk, the engine
+//! programs of the windows, the windows that are closing, and the places the reader chose
+//! for new projects.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use zemp_desktop_core::check::Mode;
 use zemp_desktop_core::desk::Desk;
+use zemp_desktop_core::engine::{self, Engines};
 use zemp_desktop_core::keeping::Saver;
 use zemp_desktop_core::leaving::Leaving;
 use zemp_desktop_core::making::Places;
@@ -48,7 +51,21 @@ pub struct Shared {
     /// What was typed in the windows and is not yet on the disk. It is apart from the rest:
     /// a file is written while nothing else is held.
     pub saver: Arc<Saver>,
+    /// The engine programs of the windows: two for each project's window, started when its
+    /// page asks and ended with the window. They are apart from the rest too: a page waits
+    /// here for what its program writes while everything else goes on.
+    pub engines: Arc<Engines>,
     held: Mutex<Held>,
+}
+
+/// Where the engine program lies: beside the app's own program, in the app as it is
+/// installed and as it is built. Where the app cannot say where it lies itself, the program
+/// is asked for by its name alone; if it is not found, a window says so when it starts one.
+fn engine_program() -> PathBuf {
+    match std::env::current_exe() {
+        Ok(own) => engine::beside(&own),
+        Err(_) => PathBuf::from(engine::PROGRAM),
+    }
 }
 
 impl Shared {
@@ -56,6 +73,7 @@ impl Shared {
         Shared {
             mode,
             saver: Arc::new(Saver::default()),
+            engines: Arc::new(Engines::new(engine_program())),
             held: Mutex::new(Held::default()),
         }
     }

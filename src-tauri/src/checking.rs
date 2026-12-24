@@ -18,6 +18,13 @@
 //! own, does the same once more, so that the second folder is given a number, writes what
 //! happened to a file, has a line typed in each project and quits as its menu quits it.
 //!
+//! Started with `--check-run`, it runs a script instead: it shows the start window, opens the
+//! project it was given through the real window, waits for the window to name at its foot
+//! the Zeff its engine program reports, asks the window to run the script it shows as its
+//! own **Run** does, waits for the results, writes what the window shows of them and which
+//! engine programs the app started to a file, has a line typed in the script and quits as
+//! its menu quits it. Whoever started the check then sees that no engine program is left.
+//!
 //! Nothing here stands in for the app: the windows are the app's windows, the page is the
 //! app's page, the lock is the project's lock. The check only waits, reads and writes down.
 
@@ -49,6 +56,10 @@ const CHECK_NEW: &str = "zemp-desktop:check-new";
 /// the form of a zip (`src/app/check-making.ts`).
 const CHECK_ZIP: &str = "zemp-desktop:check-zip";
 
+/// The name of the event by which a project's window is asked, in a check, to run the script
+/// it shows, as its own Run does (`src/app/check-running.ts`).
+const CHECK_RUN: &str = "zemp-desktop:check-run";
+
 /// The line the check writes in the script the window shows, on the disk itself, as another
 /// program would (`tools/check-app.mjs` holds the script to it).
 const OUTSIDE: &str = "// written by another program";
@@ -69,6 +80,7 @@ pub fn begin(app: AppHandle, check: Check) {
             What::Project => run(&app, &check, &mut report),
             What::New => run_new(&app, &mut report),
             What::Zip => run_zip(&app, &mut report),
+            What::Run => run_script(&app, &check, &mut report),
         }
         .err();
         report["failed"] = json!(failed);
@@ -196,6 +208,9 @@ fn run(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String>
     // asks it to. Nothing was typed meanwhile, so nothing is asked of a reader, and the file
     // is as the other program left it.
     let had = std::fs::read_to_string(&shown).map_err(|why| why.to_string())?;
+    // The script may hold such a line from an earlier start: the window has shown this one
+    // when it shows one more of them than the file held.
+    let wanted = had.lines().filter(|line| *line == OUTSIDE).count() + 1;
     shared.with(|held| held.drawn.remove(&label));
     std::fs::write(&shown, format!("{had}{OUTSIDE}\n")).map_err(|why| why.to_string())?;
     report["changed_outside"] = drawn_where(
@@ -204,9 +219,9 @@ fn run(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String>
         "shown what another program wrote in its file",
         |seen| {
             seen["saved"] == "saved"
-                && seen["code"]
-                    .as_array()
-                    .is_some_and(|lines| lines.iter().any(|one| *one == OUTSIDE))
+                && seen["code"].as_array().is_some_and(|lines| {
+                    lines.iter().filter(|one| **one == OUTSIDE).count() == wanted
+                })
         },
     )?;
     report["changed_outside_on_disk"] = json!(std::fs::read_to_string(&shown).ok());
@@ -234,11 +249,16 @@ fn run(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String>
     let window = app
         .get_webview_window(&label)
         .ok_or("the project's window has gone")?;
+    // Its two engine programs are running while it is open, and have gone once it has.
+    let programs = shared.engines.started();
+    report["engine_programs_while_open"] = json!(there(&programs));
     type_in(app, &label)?;
     window.close().map_err(|why| why.to_string())?;
     if !until(|| shared.with(|held| held.desk.is_empty())) {
         return Err("the project was not closed with its window".to_string());
     }
+    until(|| there(&programs).is_empty());
+    report["engine_programs_after_closing"] = json!(there(&programs));
     report["typed_at_close_on_disk"] = json!(std::fs::read_to_string(&shown).ok());
     report["lock_after_closing"] = json!(lock_text(&root));
     let none_open = words::open_said(0);
@@ -346,6 +366,56 @@ fn run_zip(app: &AppHandle, report: &mut Value) -> Result<(), String> {
     Ok(())
 }
 
+/// The check of a run: the project opened through the real window, and the script its window
+/// shows run through the window's own Run, by the window's own engine programs.
+fn run_script(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String> {
+    let shared = app.state::<Shared>();
+    report["start"] = drawn(app, START)?;
+    let opening = tauri::async_runtime::block_on(opening::open(app, &check.given, None, true));
+    report["opening"] = json!(opening);
+    let label = match (opening.outcome, &opening.label) {
+        ("opened", Some(label)) => label.clone(),
+        _ => {
+            return Err(match &opening.said {
+                Some(said) => format!("the project was not opened: {} {}", said.title, said.body),
+                None => format!("the project was not opened: {}", opening.outcome),
+            })
+        }
+    };
+    let root = shared
+        .with(|held| held.desk.root_of(&label).map(Path::to_path_buf))
+        .ok_or("the project's window holds no project")?;
+    report["folder"] = json!(root.display().to_string());
+
+    // The window with its engine: its two programs are started, and its foot names the Zeff
+    // they report. A window whose engine did not start says why, and the check with it.
+    report["project"] = drawn_where(
+        app,
+        &label,
+        "named the engine at its foot, or said why it has none",
+        |seen| {
+            seen["actions"].is_object()
+                && (seen["engine"]["version"].is_string() || seen["engine"]["said"].is_string())
+        },
+    )?;
+    if let Some(said) = report["project"]["engine"]["said"].as_str() {
+        return Err(format!("the window's engine did not start: {said}"));
+    }
+    report["engine_programs"] = json!(shared.engines.started());
+
+    // Run, asked of the window as its own button asks: the script as the editor holds it is
+    // run by the engine program, which reads the project's folder itself, and the window
+    // shows what the run printed and what the engine said.
+    shared.with(|held| held.drawn.remove(&label));
+    ask(app, &label, CHECK_RUN)?;
+    report["ran"] = drawn_where(app, &label, "shown the results of a run", |seen| {
+        seen["engine"]["ran"].is_string() && seen["engine"]["running"] == false
+    })?;
+    report["engine_programs_after_the_run"] = json!(shared.engines.started());
+    report["windows_at_the_end"] = json!(labels(app));
+    Ok(())
+}
+
 /// The first project the app made in a check, of a new project or of a zip: waited for, and
 /// written down as its window shows it, with its folder, its lock and the list of projects
 /// opened last. Its window's label.
@@ -400,9 +470,14 @@ fn placed(app: &AppHandle, label: &str) -> Option<Value> {
 
 /// Ask a project's window to type a line in the file it shows.
 fn type_in(app: &AppHandle, label: &str) -> Result<(), String> {
+    ask(app, label, CHECK_TYPE)
+}
+
+/// Ask a project's window, in a check, to do what one of the page's own events asks for.
+fn ask(app: &AppHandle, label: &str, asked: &str) -> Result<(), String> {
     app.get_webview_window(label)
         .ok_or("the project's window has gone")?
-        .eval(format!("window.dispatchEvent(new Event('{CHECK_TYPE}'))"))
+        .eval(format!("window.dispatchEvent(new Event('{asked}'))"))
         .map_err(|why| why.to_string())
 }
 
@@ -470,6 +545,27 @@ fn look(app: &AppHandle, label: &str) -> Value {
             .and_then(|inner| serde_json::from_str(&inner).ok())
             .unwrap_or(json!(answer)),
         Err(_) => json!("the web view did not answer"),
+    }
+}
+
+/// Those of `programs`, each by the system's own number, that are still there: as the
+/// system's own list of what is running has them.
+fn there(programs: &[u32]) -> Vec<u32> {
+    if programs.is_empty() {
+        return Vec::new();
+    }
+    let asked: Vec<String> = programs.iter().map(u32::to_string).collect();
+    let listed = std::process::Command::new("/bin/ps")
+        .args(["-o", "pid=", "-p", &asked.join(",")])
+        .output();
+    match listed {
+        Ok(listed) => String::from_utf8_lossy(&listed.stdout)
+            .lines()
+            .filter_map(|line| line.trim().parse().ok())
+            .filter(|pid| programs.contains(pid))
+            .collect(),
+        // Where the list cannot be had, none is said to have gone.
+        Err(_) => programs.to_vec(),
     }
 }
 

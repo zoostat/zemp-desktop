@@ -544,6 +544,37 @@ pub fn nothing_unpacking() -> Refusal {
     }
 }
 
+/// What is said when one of a window's engine programs could not be started: with the
+/// system's reason, and with what stands all the same.
+pub fn engine_not_started(why: &str) -> Refusal {
+    Refusal {
+        code: "no-engine",
+        said: format!(
+            "Zemp Desktop could not start the Zeff engine: {why}. Nothing can be run or checked in this window until it starts; the project's files are as they were, and can be edited."
+        ),
+    }
+}
+
+/// What is said to a page that speaks to an engine program its window does not have: one
+/// that was ended, or another window's.
+pub fn engine_not_there() -> Refusal {
+    Refusal {
+        code: "no-engine-here",
+        said: "This window has no such engine program: it was ended, or never started.".to_string(),
+    }
+}
+
+/// What is said when a page speaks to an engine program as no page of the app does: a fault
+/// of the app, which a reader should never meet.
+pub fn engine_ill_spoken(how: &str) -> Refusal {
+    Refusal {
+        code: "ill-asked",
+        said: format!(
+            "Zemp Desktop spoke to the Zeff engine wrongly ({how}), so nothing was sent. This is a fault of the app, not of the project."
+        ),
+    }
+}
+
 /// What is said when the app could not finish an action on a project's files for a reason
 /// of its own.
 pub fn not_finished(why: &str) -> Refusal {

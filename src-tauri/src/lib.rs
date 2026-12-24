@@ -71,6 +71,10 @@ pub fn run() {
             commands::files_kept,
             commands::files_forget,
             commands::leaving_given,
+            commands::engine_start,
+            commands::engine_send,
+            commands::engine_take,
+            commands::engine_end,
         ])
         .setup(|app| {
             let shared = app.state::<Shared>();
@@ -106,6 +110,8 @@ pub fn run() {
                 leaving::write(app, file, over, text)
             });
             shared.with(|held| held.desk.leave_all());
+            // No engine program outlives the app: each is asked to go, and waited for.
+            shared.engines.end_all();
         }
         // The app was asked for from the Dock with no window showing.
         #[cfg(target_os = "macos")]

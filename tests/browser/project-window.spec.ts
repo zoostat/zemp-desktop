@@ -4,7 +4,7 @@
 // that, the bridge of the tests holds a real project in a temporary folder with the core's
 // own code, so that what is seen of a folder here is what the app does with one.
 import fs from "node:fs";
-import { asked, colour, commands, filesAnswered, rescript, RUNNING } from "./core";
+import { asked, BUDGET, colour, commands, ZEFF, filesAnswered, rescript, RUNNING } from "./core";
 import { expect, listed, open, SHOWN, test, TRAINING, windowOf, word } from "./project";
 
 const CLEARED =
@@ -86,7 +86,14 @@ for (const theme of ["light", "dark"] as const) {
       // Nothing is said until there is something to say.
       await expect(page.getByRole("status")).toBeEmpty();
       const status = page.getByRole("contentinfo", { name: "Status" });
-      await expect(status.locator("span:not(:empty)")).toHaveText(["Wages panel", ...RUNNING]);
+      // The foot names the project, the app and its base; and, once the window's engine
+      // program has said so, the memory a run may use and the Zeff that runs.
+      await expect(status.locator("span:not(:empty)")).toHaveText([
+        "Wages panel",
+        BUDGET,
+        ...RUNNING,
+        ZEFF,
+      ]);
 
       // The page asked what it is, listed the project's folder and the script's, and read
       // the script; it asked for nothing else, and loaded nothing but itself.
@@ -550,7 +557,7 @@ test.describe("the window of a project", () => {
     const drawn = told?.args["drawn"] as Record<string, unknown>;
     expect(drawn).toMatchObject({
       heading: "wages-panel",
-      buttons: ["Close"],
+      buttons: ["Close", "Run"],
       files: {
         listed: ["data", "scripts", "scripts/main.zeff", ".gitignore", "zeff.toml"],
         open: ["scripts"],

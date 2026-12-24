@@ -19,7 +19,9 @@
 //   7. the compiler is not the engine's: the one Zemp Lite's host pins;
 //   8. the app does not name its language as British English, in which its own words are
 //      written: the items the Mac itself adds to the menus then come in another spelling;
-//   9. the bridge of the tests, or the stand-in before it, carries anything but the commands
+//   9. (and, from step 5b, the same of the commands on a window's engine programs, and of
+//      the names under which a program's number and a piece's travel beside its bytes)
+//      the bridge of the tests, or the stand-in before it, carries anything but the commands
 //      on a project's files that the core answers and the commands by which a project is
 //      made, or carries a file otherwise than the app does: the tests of the page in a
 //      browser are worth what they say only where the two stand exactly where the app's core
@@ -227,8 +229,15 @@ export function namesIn(text, list) {
 export const headerIn = (text) =>
   /\bconst PATH_HEADER\b[^=;\n]*=\s*"([^"]+)"/.exec(text)?.[1] ?? null;
 
-/** The name under which the stand-in of the browser tests looks for that path. */
-export const headerReadIn = (text) => /\bheaders\?\.\["([^"]+)"\]/.exec(text)?.[1] ?? null;
+/**
+ * The name under which the stand-in of the browser tests looks for that path: `core`, the
+ * core's own name for it, where the stand-in reads that among what it reads; and otherwise
+ * the first name it reads, which is then told as another.
+ */
+export const headerReadIn = (text, core = null) => {
+  const read = [...text.matchAll(/\bheaders\?\.\["([^"]+)"\]/g)].map((found) => found[1]);
+  return core !== null && read.includes(core) ? core : (read[0] ?? null);
+};
 
 /** Every name under which the stand-in of the browser tests looks for something sent beside a message. */
 export const headersReadIn = (text) =>
@@ -320,6 +329,60 @@ export function bridgeFaults({ listed, bridge, standIn, making, headers }) {
           `the path of a file to be written travels under ${headers.core} in the core and ${name ?? "nothing"} in ${who}`,
         );
       }
+    }
+  }
+  return said;
+}
+
+/** The commands on a window's engine programs: those of the list that begin `engine_`. */
+export const engineCommands = (listed) => listed.filter((name) => name.startsWith("engine_"));
+
+/**
+ * What is wrong with how the tests carry a window's engine programs. `listed` is the commands
+ * of `commands.in`; `bridge` is the commands on the engine programs the bridge answers, and
+ * `standIn` those the stand-in of the browser tests carries to it (`null` where a list could
+ * not be read); `headers` is the names under which a program's number and a piece's travel
+ * beside the bytes for a program, as the core and the page each set them (`engine`,
+ * `piece`), and every name the stand-in reads (`standInReads`).
+ */
+export function engineFaults({ listed, bridge, standIn, headers }) {
+  const said = [];
+  const wanted = engineCommands(listed).sort();
+  if (wanted.length === 0) said.push("commands.in lists no command on the engine programs");
+  for (const [who, names] of [
+    ["the bridge of the tests answers", bridge],
+    ["the stand-in of the browser tests carries to the bridge", standIn],
+  ]) {
+    if (names === null) {
+      said.push(`the commands on the engine programs ${who} could not be read`);
+      continue;
+    }
+    const got = [...new Set(names)].sort();
+    const missing = wanted.filter((name) => !got.includes(name));
+    const extra = got.filter((name) => !wanted.includes(name));
+    if (missing.length > 0) said.push(`${who} not ${missing.join(", ")}, which the core answers`);
+    if (extra.length > 0) {
+      said.push(
+        `${who} ${extra.join(", ")}, which is no command on the engine programs of commands.in`,
+      );
+    }
+  }
+  for (const [what, name] of [
+    ["the number of an engine program", "engine"],
+    ["the number of a piece for an engine program", "piece"],
+  ]) {
+    const core = headers.core[name];
+    if (core === null || core === undefined) {
+      said.push(`the core does not name the header ${what} travels under`);
+      continue;
+    }
+    if (headers.page[name] !== core) {
+      said.push(
+        `${what} travels under ${core} in the core and ${headers.page[name] ?? "nothing"} in the page`,
+      );
+    }
+    if (!headers.standInReads.includes(core)) {
+      said.push(`the stand-in of the browser tests does not read ${what} (${core})`);
     }
   }
   return said;
@@ -626,7 +689,23 @@ function main() {
       headers: {
         core: headerIn(text("src-tauri/core/src/files.rs")),
         page: headerIn(text("src/core/core.ts")),
-        standIn: headerReadIn(standIn),
+        standIn: headerReadIn(standIn, headerIn(text("src-tauri/core/src/files.rs"))),
+      },
+    }),
+  );
+  const headersOf = (file) => ({
+    engine: constIn(text(file), "ENGINE_HEADER"),
+    piece: constIn(text(file), "PIECE_HEADER"),
+  });
+  said.push(
+    ...engineFaults({
+      listed,
+      bridge: namesIn(text("src-tauri/bridge/src/main.rs"), "ENGINE"),
+      standIn: namesIn(standIn, "ENGINE"),
+      headers: {
+        core: headersOf("src-tauri/core/src/engine.rs"),
+        page: headersOf("src/core/core.ts"),
+        standInReads: headersReadIn(standIn),
       },
     }),
   );
@@ -673,7 +752,7 @@ function main() {
       ? `${arm.linked} crates linked on each kind of Mac`
       : `${arm.linked} crates linked on a Mac with Apple's chip and ${intel.linked} on one with Intel's`;
   console.log(
-    `the check of the core: ${linked}, each under a permissive licence, and none that speaks to a network; ${arm.tools} more are tools of the build, ${arm.toolOnly} of them under the ${TOOL_ONLY} and not linked; the page may ask the core for ${listed.length} commands (${listed.join(", ")}) and nothing else; the bridge of the tests answers the ${fileCommands(listed).length} of them that act on a project's files and the ${MAKING.length} by which a project is made or a zip opened as one, as the app does, and is in no app; what a text was typed over is named alike by the core, the page and the tests; the page loads nothing but the app itself; the versions agree, the compiler is the engine's, and the app's language is named as British English`,
+    `the check of the core: ${linked}, each under a permissive licence, and none that speaks to a network; ${arm.tools} more are tools of the build, ${arm.toolOnly} of them under the ${TOOL_ONLY} and not linked; the page may ask the core for ${listed.length} commands (${listed.join(", ")}) and nothing else; the bridge of the tests answers the ${fileCommands(listed).length} of them that act on a project's files and the ${MAKING.length} by which a project is made or a zip opened as one, as the app does, and keeps a window's engine programs by the ${engineCommands(listed).length} commands on them, and is in no app; what a text was typed over is named alike by the core, the page and the tests; the page loads nothing but the app itself; the versions agree, the compiler is the engine's, and the app's language is named as British English`,
   );
 }
 

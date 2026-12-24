@@ -1,4 +1,4 @@
-// The built app checking itself (release 0.1, steps 3 to 4f). A Mac's own web view cannot be
+// The built app checking itself (release 0.1, steps 3 to 5b). A Mac's own web view cannot be
 // driven by a test tool, so the app is started with `--check`: it shows the start window,
 // opens the project it is given through the real window, is asked for it a second time, has a
 // line typed in the script shown, writes a line in that script as another program would and
@@ -13,7 +13,7 @@
 // another name than the project's, as a reader who has renamed the folder has it, so that the
 // name a window shows is known to be the one `zeff.toml` gives.
 //
-// It starts the app five times, on folders of its own under `node_modules/.cache`:
+// It starts the app six times, on folders of its own under `node_modules/.cache`:
 //   1. a first start: nothing has been opened yet; the project opens in a window of its own,
 //      in the middle of what its screen has free, and its lock is held, written as the engine
 //      writes one; the window lists the project's files and shows the script a run starts
@@ -59,7 +59,17 @@
 //      and the app quit, and once it has gone each folder holds the project of the zip, to
 //      the byte, without what the Finder added and without the engine's folder as it was
 //      zipped, the line typed, the lock, emptied, and nothing else; the place holds the two
-//      folders and nothing else, and the zip is as it was.
+//      folders and nothing else, and the zip is as it was;
+//   6. a script run by the app itself (`--check-run`): Zemp Lite's own example project, copied
+//      as it is kept (`lite/tests/scripts/example`), is opened in a window of its own, which
+//      starts its two engine programs and names at its foot the Zeff they report and the
+//      memory a run may use; the window is asked to run the script it shows, as its own
+//      **Run** does, and shows what the run printed and what the engine said, each to the
+//      byte what Lite keeps for that project (`expected/`); no program was started for the
+//      run; a line is typed in the script and the app quit, and once it has gone no engine
+//      program is left, and the folder holds the example as it was, the line typed, the
+//      lock, emptied, and nothing else. Before any start, the engine program that lies
+//      beside the app is held to the one that was built, byte for byte.
 //
 // Usage: node tools/check-app.mjs [the app's program]
 //        (`npm run build:app` first; the program is `src-tauri/target/release/zemp-desktop`
@@ -372,7 +382,13 @@ function projectFaults(which, window, facts, notes) {
   expect("the files listed", window.files, facts.files);
   expect("the file shown", window.code, facts.text.split("\n"));
   expect("what it says", window.notes, notes);
-  expect("what can be pressed", window.buttons, notes.length > 0 ? ["Close"] : []);
+  // Close, where the window has something to say; and Run, of the script it shows.
+  expect("what can be pressed", window.buttons, notes.length > 0 ? ["Close", "Run"] : ["Run"]);
+  // The engine joins the foot when its program has said which Zeff it is, which may be a
+  // moment after the window is drawn; a window whose engine did not start says why.
+  if (typeof window.engine?.said === "string") {
+    said.push(`${which} says that its engine did not start: ${window.engine.said}`);
+  }
   expect("the status", window.status, [facts.name, ...running]);
   if (!String(window.words).includes(facts.shown)) {
     said.push(`${which} does not show the project's folder, ${facts.shown}`);
@@ -396,6 +412,93 @@ function projectFaults(which, window, facts, notes) {
     said.push(`${which}: the file is set in ${quoted(editor.family)}, not in the letters of code`);
   }
   return said;
+}
+
+/** The memory a run may use, as the foot of a project's window says it. */
+export const BUDGET = /^A run may use [\d,]+ MB$/;
+
+/**
+ * What is wrong with the report of a start in which the app ran a script (`--check-run`).
+ * `facts` is as for `faults`, of the project run: `files` is what its window lists, `printed`
+ * and `told` are what the run must print and what the engine must say of it, to the byte.
+ */
+export function runFaults(report, facts) {
+  if (report === null || typeof report !== "object") return ["the app wrote no report"];
+  const said = [];
+  const expect = (what, got, wanted) => {
+    if (!same(got, wanted)) said.push(`${what} is ${quoted(got)}, not ${quoted(wanted)}`);
+  };
+  if (report.failed !== null) said.push(`the app says its check failed: ${report.failed}`);
+  expect("what the app calls itself", report.app, `Zemp Desktop ${facts.version}`);
+  expect("how the project was opened", report.opening?.outcome, "opened");
+  expect("the folder the window holds", report.folder, facts.folder);
+
+  // The window, with its engine: named at the foot, with the memory a run may use.
+  const window = report.project;
+  said.push(...windowFaults("the project's window", window, facts));
+  if (window !== null && typeof window === "object") {
+    expect("the heading", window.heading, facts.name);
+    expect("the files listed", window.files, facts.files);
+    expect("what can be pressed", window.buttons, ["Run"]);
+    expect("what the window says", window.notes, []);
+    const engine = window.engine ?? {};
+    expect("the engine named at the foot", engine.version, `Zeff ${shown(facts.engine)}`);
+    if (typeof engine.budget !== "string" || !BUDGET.test(engine.budget)) {
+      said.push(`the foot says ${quoted(engine.budget)} of the memory a run may use`);
+    }
+    expect("what the window says of its engine", engine.said, null);
+    expect("the files the engine was not given", engine.left, []);
+    expect("the run before any was asked for", engine.ran, null);
+  }
+
+  // Its two engine programs, and no other started for the run.
+  const programs = report.engine_programs;
+  const two =
+    Array.isArray(programs) &&
+    programs.length === 2 &&
+    programs.every((pid) => Number.isInteger(pid) && pid > 0) &&
+    programs[0] !== programs[1];
+  if (!two) {
+    said.push(`the window started the engine programs ${quoted(programs)}, not two of them`);
+  }
+  expect("the engine programs after the run", report.engine_programs_after_the_run, programs);
+
+  // The run: what it printed and what the engine said, each as the window shows it.
+  const ran = report.ran?.engine;
+  if (ran === null || typeof ran !== "object") {
+    said.push("the window showed nothing of a run");
+  } else {
+    expect("the script that ran", ran.ran, facts.files.chosen);
+    expect("why there was no run", ran.failed, null);
+    expect("how the run ended", ran.ended, "0");
+    expect("whether a run is still going", ran.running, false);
+    expect("what the run printed", ran.printed, facts.printed);
+    expect("what the engine said of the run", ran.told, facts.told);
+    expect("the files of the run that were kept", ran.kept, []);
+    expect("the files of the run that were not kept", ran.unkept, []);
+    expect("what is said beside the engine's own message", ran.beside, []);
+    expect("what the window says of its engine after the run", ran.said, null);
+  }
+  expect("how the script stands after the run", report.ran?.saved, "saved");
+  return said;
+}
+
+/**
+ * The engine programs that are still there: of the lines of `ps -axo pid=,command=`, those
+ * of a program called `zemp-engine` that is one of `pids` or was started on `folder`.
+ */
+export function enginesLeft(listing, pids, folder) {
+  return listing
+    .split("\n")
+    .map((line) => /^\s*(\d+)\s+(.*)$/.exec(line))
+    .filter((found) => found !== null)
+    .map((found) => ({ pid: Number(found[1]), command: found[2] }))
+    .filter(
+      ({ pid, command }) =>
+        /(^|\/)zemp-engine( |$)/.test(command) &&
+        (pids.includes(pid) || command.includes(`--folder ${folder}`)),
+    )
+    .map(({ pid, command }) => `${pid} ${command}`);
 }
 
 /** What a project's window is asked to be, in points, where its screen has the room. */
@@ -572,6 +675,23 @@ export function faults(report, facts) {
   );
   expect("the projects open once that start window is closed", report.open_beside, ["project-1"]);
 
+  // The window's two engine programs, running while it is open and gone once it is closed.
+  const programs = report.engine_programs_while_open;
+  const two =
+    Array.isArray(programs) &&
+    programs.length === 2 &&
+    programs.every((pid) => Number.isInteger(pid) && pid > 0) &&
+    programs[0] !== programs[1];
+  if (!two) {
+    said.push(
+      `the engine programs running while the project is open are ${quoted(programs)}, not two of them`,
+    );
+  }
+  expect(
+    "the engine programs still there once the window is closed",
+    report.engine_programs_after_closing,
+    [],
+  );
   expect("the lock once the window is closed", report.lock_after_closing, "");
   expect("the windows once the project is closed", report.windows_after_closing, ["start"]);
   said.push(...startFaults("the start window, come back", report.start_again, facts, true));
@@ -875,6 +995,7 @@ export function filesIn(folder) {
  * been opened yet.
  */
 function start(program, folder, work, name, how = "--check") {
+  // Each check but the first kind keeps settings of its own.
   const report = path.join(work, `${name}.json`);
   fs.rmSync(report, { force: true });
   const settings = path.join(work, how === "--check" ? "settings" : `settings-${name}`);
@@ -924,6 +1045,22 @@ async function main() {
     process.exit(1);
   }
   const built = await gather(root);
+
+  // The engine program lies beside the app, and is the one that was built.
+  const beside = path.join(path.dirname(program), "zemp-engine");
+  const engineBuilt = path.join(root, "engine/target/release/zemp-engine");
+  if (!fs.existsSync(beside) || !fs.existsSync(engineBuilt)) {
+    console.error(
+      `the engine program is not beside the app: ${beside} or ${engineBuilt} is not there (npm run build:engine)`,
+    );
+    process.exit(1);
+  }
+  if (!fs.readFileSync(beside).equals(fs.readFileSync(engineBuilt))) {
+    console.error(
+      `the engine program beside the app, ${beside}, is not the one that was built (npm run build:engine)`,
+    );
+    process.exit(1);
+  }
 
   // What `zeff new` makes, as it is kept, by the engine this app carries.
   const kept = JSON.parse(fs.readFileSync(path.join(root, KEPT), "utf8"));
@@ -1199,6 +1336,79 @@ async function main() {
     }
   }
 
+  // 6. A script run by the app itself: Zemp Lite's example project, as Lite keeps it, run
+  // through the real window by the window's own engine programs. What it prints and what
+  // the engine says are held to what Lite keeps for it, to the byte.
+  const example = path.join(root, "lite/tests/scripts/example");
+  const exampleAt = path.join(at, "example");
+  fs.cpSync(example, exampleAt, { recursive: true });
+  const inExample = filesIn(example).map(([file]) => file);
+  const exampleFolders = [
+    ...new Set(
+      inExample
+        .filter((file) => file.includes("/"))
+        .map((file) => file.slice(0, file.lastIndexOf("/"))),
+    ),
+  ].sort();
+  const exampleName = /^name = "([^"]+)"$/m.exec(
+    fs.readFileSync(path.join(example, "zeff.toml"), "utf8"),
+  )?.[1];
+  const exampleText = (file) => fs.readFileSync(path.join(example, file), "utf8");
+  const exampleBefore = digests(exampleAt);
+  const running = start(program, exampleAt, at, "run", "--check-run");
+  held(
+    "a script run by the app",
+    running,
+    runFaults(running.report, {
+      ...built,
+      folder: exampleAt,
+      name: exampleName,
+      files: {
+        listed: listedOf(
+          { folders: exampleFolders, files: Object.fromEntries(inExample.map((f) => [f, null])) },
+          OPEN,
+        ),
+        open: OPEN,
+        chosen: SHOWN,
+      },
+      printed: exampleText("expected/stdout.txt"),
+      told: exampleText("expected/stderr.txt"),
+    }),
+    0,
+  );
+  // The app has gone: no engine program of its windows is left.
+  const listing = spawnSync("/bin/ps", ["-axo", "pid=,command="], { encoding: "utf8" });
+  const stillThere = enginesLeft(
+    listing.stdout ?? "",
+    Array.isArray(running.report?.engine_programs) ? running.report.engine_programs : [],
+    exampleAt,
+  );
+  if (listing.status !== 0) {
+    said.push("a script run by the app: the programs of this computer could not be listed");
+  } else if (stillThere.length > 0) {
+    said.push(
+      `a script run by the app: engine programs were left after the app quit: ${stillThere.join("; ")}`,
+    );
+  }
+  // The folder is the example as it was, with the line the check typed in its script and
+  // the lock, emptied: the run wrote nothing in it, and neither did its engine programs.
+  {
+    const wanted = {
+      folders: [".zeff", ...exampleBefore.folders].sort(),
+      files: {
+        ...exampleBefore.files,
+        [SHOWN]: digestOf(Buffer.from(exampleText(SHOWN) + typed(1), "utf8")),
+        ".zeff/open.lock": digestOf(Buffer.alloc(0)),
+      },
+    };
+    const now = digests(exampleAt);
+    if (!same(now, wanted)) {
+      said.push(
+        `a script run by the app: the project's folder holds ${quoted(now)}, not ${quoted(wanted)}`,
+      );
+    }
+  }
+
   if (said.length > 0) {
     console.error(`the app's check of itself: ${said.length} fault(s)`);
     for (const fault of said) console.error(`  ${fault}`);
@@ -1207,7 +1417,7 @@ async function main() {
   }
   fs.rmSync(at, { recursive: true, force: true });
   console.log(
-    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; wrote a line in the script on the disk as another program would, which the window showed within seconds of its own accord, leaving the file as it was written; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with those lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed and the other program's, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; refused a folder that is no project, writing nothing in it; and, started anew, opened the form of a new project as its menu asks for it, typed ${TYPED_NAME} in it, which the field wrote as ${kept.name}, and made the project in a place that was not there, to the character what \`zeff new\` makes, opened it in a window of its own, refused a second of the same name in a sentence, typed a line in its script and quit, leaving the folder with that line, the lock emptied and nothing else; and, started once more, was asked for Open a zip as its menu asks for it, was given a zip of a project's folder made by the Mac's own tool, proved it in the window with Lite's reader, said what it holds and where its folder would lie, made the folder under the project's name and opened it in a window of its own, opened the same zip again in a folder with a number after its name, typed a line in each and quit, leaving in each folder the project of the zip to the byte, a file of ${size(NOISE)} that no zip makes smaller among them, without what the Finder and the engine had added, the lock emptied and nothing else, and the zip as it was`,
+    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; wrote a line in the script on the disk as another program would, which the window showed within seconds of its own accord, leaving the file as it was written; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone, and its two engine programs gone with it; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with those lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed and the other program's, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; refused a folder that is no project, writing nothing in it; and, started anew, opened the form of a new project as its menu asks for it, typed ${TYPED_NAME} in it, which the field wrote as ${kept.name}, and made the project in a place that was not there, to the character what \`zeff new\` makes, opened it in a window of its own, refused a second of the same name in a sentence, typed a line in its script and quit, leaving the folder with that line, the lock emptied and nothing else; and, started once more, was asked for Open a zip as its menu asks for it, was given a zip of a project's folder made by the Mac's own tool, proved it in the window with Lite's reader, said what it holds and where its folder would lie, made the folder under the project's name and opened it in a window of its own, opened the same zip again in a folder with a number after its name, typed a line in each and quit, leaving in each folder the project of the zip to the byte, a file of ${size(NOISE)} that no zip makes smaller among them, without what the Finder and the engine had added, the lock emptied and nothing else, and the zip as it was; and, started a last time with the engine program beside it that was built, opened Zemp Lite's example project, started its window's two engine programs, named Zeff ${shown(built.engine)} and the memory a run may use at the window's foot, ran the script through the window's own Run, and showed what it printed and what the engine said, each to the byte what Zemp Lite keeps for that project; typed a line and quit, leaving no engine program behind, and the folder as it was but for that line and the lock, emptied`,
   );
 }
 

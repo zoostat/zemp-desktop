@@ -20,7 +20,7 @@
     "check:names": "node lite/tools/check-names.mjs . && node --test tools/check-names.test.mjs",
     "check:kept": "node tools/zeff-new.mjs && node --test tools/zeff-new.test.mjs",
     "build:bridge": "cd src-tauri && cargo build --locked --release -p zemp-desktop-bridge",
-    "build:engine": "cd engine && cargo build --locked --release",
+    "build:engine": "cd engine && cargo build --locked --release && mkdir -p ../src-tauri/target/release && cp -f target/release/zemp-engine ../src-tauri/target/release/zemp-engine",
     "check:engine": "node tools/check-engine.mjs && node --test tools/check-engine.test.mjs",
     "test:unit": "vitest run",
     "test:engine": "node tools/lite-messages.mjs && node --test tools/lite-messages.test.mjs",
@@ -32,7 +32,7 @@
     "check:core": "node tools/check-core.mjs && node --test tools/check-core.test.mjs",
     "build:app": "tauri build --no-bundle -- --locked",
     "check:app": "node tools/check-app.mjs && node --test tools/check-app.test.mjs",
-    "app": "tauri build --bundles app -- --locked && open 'src-tauri/target/release/bundle/macos/Zemp Desktop.app'",
+    "app": "npm run build:engine && tauri build --bundles app -- --locked && cp -f engine/target/release/zemp-engine 'src-tauri/target/release/bundle/macos/Zemp Desktop.app/Contents/MacOS/zemp-engine' && open 'src-tauri/target/release/bundle/macos/Zemp Desktop.app'",
     "icon": "node tools/app-icon.mjs",
     "routine": "npm run check:format && npm run check:lint && npm run check:types && npm run check:base && npm run check:names && npm run check:kept && npm run build:bridge && npm run build:engine && npm run check:engine && npm run test:unit && npm run test:engine && npm run build && npm run check:bundle && npm run test:browser && npm run check:rust && npm run test:rust && npm run check:core && npm run build:app && npm run check:app"
   },

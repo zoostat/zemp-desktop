@@ -1,0 +1,352 @@
+// The engine as a window has it (release 0.1, step 5b), over the real engine program: the two
+// programs started by the core's own code behind the bridge of the tests, on a project in a
+// temporary folder of this computer, and spoken to through the pipe, the carrier and Zemp
+// Lite's engine class, as the page speaks to them in the app. What a run kept is held to the
+// disk itself.
+import { afterEach, describe, expect, it } from "vitest";
+import { engineOver, OnDisk, type Given } from "../../tests/bridge";
+import type { Budget, Left } from "./carried";
+import { besideNoFile, budgetSaid, WindowEngines, type Hears } from "./engines";
+import type { EngineCommands, Taken, Which } from "./piped";
+
+const SCRIPT = "scripts/main.zeff";
+const LONG = 60_000;
+const PAY = "id,wage\n1,10\n2,20\n3,30\n";
+const COUNT = 'let pay = import("data/pay.csv")\nprint(pay.n_rows())\n';
+const figure = (path: string): string =>
+  "let pay = frame(educ = [10.0, 12, 14, 16], wage = [11.0, 14, 19, 26])\n" +
+  `pay.plot(x: educ, y: wage).points().export("${path}", size: [120, 80])\n`;
+
+let open: OnDisk[] = [];
+let windows: WindowEngines[] = [];
+afterEach(async () => {
+  for (const one of windows) one.close();
+  await Promise.all(open.map((disk) => disk.close()));
+  open = [];
+  windows = [];
+});
+
+/** The core's commands with what a test may watch and hold back. */
+function watched(core: EngineCommands) {
+  const started: { which: Which; number: number }[] = [];
+  const ended: number[] = [];
+  /** While set, what the program for checks wrote is held back from the page. */
+  let held: Promise<void> | null = null;
+  let release: () => void = () => undefined;
+  const numberOf = (which: Which): number | undefined =>
+    started.filter((one) => one.which === which).at(-1)?.number;
+  const commands: EngineCommands = {
+    start: async (which) => {
+      const number = await core.start(which);
+      started.push({ which, number });
+      return number;
+    },
+    send: (number, piece, bytes) => core.send(number, piece, bytes),
+    take: async (number): Promise<Taken> => {
+      const taken = await core.take(number).then(
+        (given) => ({ given }),
+        (why: unknown) => ({ why }),
+      );
+      if (held !== null && number === numberOf("checks")) await held;
+      if ("why" in taken) throw taken.why;
+      return taken.given;
+    },
+    end: (number) => {
+      ended.push(number);
+      return core.end(number);
+    },
+  };
+  return {
+    commands,
+    started,
+    ended,
+    numberOf,
+    /** Hold back what the program for checks writes, until `release` is called. */
+    hold: (): void => {
+      held = new Promise<void>((resolve) => (release = resolve));
+    },
+    release: (): void => {
+      held = null;
+      release();
+    },
+  };
+}
+
+/** A project on the disk, and the two engines of its window. */
+async function windowOn(files: Given = {}, limit?: number) {
+  const disk = await OnDisk.make({ [SCRIPT]: COUNT, "data/pay.csv": PAY, ...files });
+  open.push(disk);
+  const watch = watched(engineOver(disk.bridge));
+  const lefts: Left[][] = [];
+  const budgets: Budget[] = [];
+  const hears: Hears = { left: (files) => lefts.push(files), budget: (now) => budgets.push(now) };
+  const engines = new WindowEngines(watch.commands, disk.bridge.name, hears, limit);
+  windows.push(engines);
+  return { disk, engines, lefts, budgets, ...watch };
+}
+
+describe("the two engine programs of a window", () => {
+  it("says in the core's own sentence, and no other, that a program could not be started", async () => {
+    const said =
+      "Zemp Desktop could not start the Zeff engine: no such file. Nothing can be run or checked in this window until it starts; the project's files are as they were, and can be edited.";
+    const none: EngineCommands = {
+      start: () => Promise.reject({ code: "no-engine", said }),
+      send: () => Promise.resolve(),
+      take: () => new Promise<Taken>(() => undefined),
+      end: () => Promise.resolve(),
+    };
+    const engines = new WindowEngines(none, "wages");
+    windows.push(engines);
+    await expect(engines.open()).rejects.toHaveProperty("message", said);
+    await expect(engines.run(SCRIPT, "print(1)\n")).rejects.toHaveProperty("message", said);
+  });
+
+  it(
+    "are started on the project's folder, say which Zeff they are, and which budget stands",
+    async () => {
+      const { engines, started, budgets, lefts } = await windowOn();
+      expect(await engines.open()).toBe("0.10.0");
+      expect(started.map((one) => one.which).sort()).toEqual(["checks", "runs"]);
+      expect(new Set(started.map((one) => one.number)).size).toBe(2);
+      // The program's own budget, a share of this computer's memory, told once.
+      expect(budgets).toHaveLength(1);
+      expect(budgets[0]?.whose).toBe("desktop");
+      expect(budgets[0]?.megabytes).toBeGreaterThan(1000);
+      expect(budgetSaid(budgets[0] ?? null)).toMatch(/^A run may use [\d,]+ MB$/);
+      // Nothing of this folder is left out, and so nothing is said of it.
+      expect(lefts.flat()).toEqual([]);
+      // Asked again, nothing is started again.
+      expect(await engines.open()).toBe("0.10.0");
+      expect(started).toHaveLength(2);
+    },
+    LONG,
+  );
+
+  it(
+    "run a script on the folder as the disk has it, which no file crossed the page to reach",
+    async () => {
+      const { disk, engines } = await windowOn();
+      const first = await engines.run(SCRIPT, COUNT);
+      expect(first.outcome.exitCode).toBe(0);
+      expect(first.outcome.stdout).toBe("3\n");
+      expect(first).toMatchObject({ kept: null, unkept: null });
+      // Another program adds a row: the next run reads the file anew.
+      disk.put("data/pay.csv", `${PAY}4,40\n`);
+      expect((await engines.run(SCRIPT, COUNT)).outcome.stdout).toBe("4\n");
+      expect(engines.running).toBe(false);
+    },
+    LONG,
+  );
+
+  it(
+    "keep in the folder what a reader's run wrote, and nothing of a run the interface made for itself",
+    async () => {
+      const { disk, engines } = await windowOn();
+      const before = disk.all();
+      // The interface's own run: its figure stays in the engine.
+      const aside = await engines.aside(SCRIPT, figure("output/aside.svg"));
+      expect(aside.exitCode).toBe(0);
+      expect(aside.written).toEqual(["output/aside.svg"]);
+      expect(disk.all()).toEqual(before);
+      // The reader's run: its figure is in the folder when the run is told.
+      const ran = await engines.run(SCRIPT, figure("output/figure.svg"));
+      expect(ran.outcome.exitCode).toBe(0);
+      expect(ran.kept).toEqual({ written: ["output/figure.svg"], unwritten: [] });
+      expect(ran.unkept).toBeNull();
+      expect(disk.text("output/figure.svg")?.includes("<svg xmlns")).toBe(true);
+      // And the other run's figure is not: it was let go when this run began.
+      expect(disk.what("output/aside.svg")).toBeNull();
+      await engines.settled();
+      // A run aside after it keeps nothing either, and leaves the kept figure as it is.
+      const kept = disk.bytes("output/figure.svg");
+      await engines.aside(SCRIPT, figure("output/figure.svg").replace("26]", "27]"));
+      expect(disk.bytes("output/figure.svg")).toEqual(kept);
+    },
+    LONG,
+  );
+
+  it(
+    "say what a run wrote and the folder could not take, as that run's own",
+    async () => {
+      const { disk, engines } = await windowOn({ "output/figure.svg": "kept by hand\n" });
+      disk.readOnly("output/figure.svg");
+      const ran = await engines.run(SCRIPT, figure("output/figure.svg"));
+      expect(ran.outcome.exitCode).toBe(0);
+      expect(ran.kept?.written).toEqual([]);
+      expect(ran.kept?.unwritten.map((file) => [file.path, file.why])).toEqual([
+        ["output/figure.svg", "read-only"],
+      ]);
+      expect(disk.text("output/figure.svg")).toBe("kept by hand\n");
+      disk.readOnly("output/figure.svg", false);
+    },
+    LONG,
+  );
+
+  it(
+    "tell what the program left out of the folder, which is said beside the engine's own message",
+    async () => {
+      const { disk, engines, lefts } = await windowOn();
+      disk.link(disk.putElsewhere("out.csv", PAY), "data/out.csv");
+      const ran = await engines.run(SCRIPT, COUNT.replace("data/pay.csv", "data/out.csv"));
+      expect(ran.outcome.exitCode).toBe(1);
+      expect(ran.outcome.stderr).toMatch(/^error\[Z0715\]: no file `data\/out.csv` in the project/);
+      const left = lefts.at(-1) ?? [];
+      expect(left.map((file) => [file.path, file.why])).toEqual([["data/out.csv", "link-out"]]);
+      const beside = besideNoFile(ran.outcome.stderr, left);
+      expect(beside).toHaveLength(1);
+      expect(beside[0]).toMatch(
+        /^data\/out\.csv is in the project's folder, and the engine was not given it: .+\.$/,
+      );
+      // Nothing is said beside a message that names another file.
+      expect(besideNoFile("error[Z0715]: no file `data/none.csv` in the project\n", left)).toEqual(
+        [],
+      );
+    },
+    LONG,
+  );
+
+  it(
+    "check a text by the second program, which sees the folder as the disk has it",
+    async () => {
+      const { disk, engines } = await windowOn();
+      const sound = await engines.check(SCRIPT, COUNT);
+      expect("checked" in sound && sound.checked.exitCode).toBe(0);
+      const faulty = await engines.check(SCRIPT, "let a = \n");
+      if (!("checked" in faulty)) throw new Error("a check is answered");
+      expect(faulty.checked.exitCode).not.toBe(0);
+      const errors = faulty.checked.findings.filter((one) => one["severity"] === "error");
+      expect(errors.length).toBeGreaterThan(0);
+      // A file a reader's run wrote is known to a check once it is kept in the folder.
+      // Before it, the check can only say that the file is checked when the script runs.
+      const TABLE = 'let pay = import("data/pay.csv")\npay.save("output/pay.csv")\n';
+      const READS = 'let kept = import("output/pay.csv")\nprint(kept.n_rows())\n';
+      const unknown = await engines.check(SCRIPT, READS);
+      const ran = await engines.run(SCRIPT, TABLE);
+      expect(ran.kept?.written).toEqual(["output/pay.csv"]);
+      expect(disk.what("output/pay.csv")).toBe("file");
+      const known = await engines.check(SCRIPT, `${READS}\n`);
+      if (!("checked" in unknown) || !("checked" in known)) throw new Error("a check is answered");
+      expect(unknown.checked.found).toContain("`output/pay.csv` is checked at run time");
+      expect(known.checked.found).not.toContain("is checked at run time");
+      expect(known.checked.exitCode).toBe(0);
+      // A check goes on while a run does: the two are two programs.
+      const [ranAgain, checked] = await Promise.all([
+        engines.run(SCRIPT, COUNT),
+        engines.check(SCRIPT, COUNT),
+      ]);
+      expect(ranAgain.outcome.stdout).toBe("3\n");
+      expect("checked" in checked).toBe(true);
+    },
+    LONG,
+  );
+
+  it(
+    "end a program that has not answered a check in its time, start it again, and not ask the same text again",
+    async () => {
+      const { engines, started, ended, hold, release, numberOf } = await windowOn({}, 300);
+      await engines.open();
+      const first = numberOf("checks");
+      hold();
+      const late = await engines.check(SCRIPT, COUNT);
+      expect(late).toEqual({
+        unchecked:
+          "The check of scripts/main.zeff was not answered within 300 thousandths of a second, and was ended. It is checked again when its text changes.",
+      });
+      // Its program was ended, and no other.
+      expect(ended).toEqual([first]);
+      release();
+      // The same text is not asked again by itself: nothing is started for it.
+      expect(await engines.check(SCRIPT, COUNT)).toEqual(late);
+      expect(started.filter((one) => one.which === "checks")).toHaveLength(1);
+      // Another text is checked, by a program started anew.
+      const next = await engines.check(SCRIPT, `${COUNT}print(1)\n`);
+      expect("checked" in next && next.checked.exitCode).toBe(0);
+      expect(started.filter((one) => one.which === "checks")).toHaveLength(2);
+      expect(numberOf("checks")).not.toBe(first);
+      // The text given up may be asked again once another has been: it is no longer the last.
+      // And the program for runs was not touched by any of it.
+      expect((await engines.run(SCRIPT, COUNT)).outcome.stdout).toBe("3\n");
+      expect(started.filter((one) => one.which === "runs")).toHaveLength(1);
+    },
+    LONG,
+  );
+
+  it(
+    "say that a program ended at a check, and not ask that text again by itself",
+    async () => {
+      const { engines, started, commands, hold, release, numberOf } = await windowOn();
+      await engines.open();
+      const first = numberOf("checks");
+      if (first === undefined) throw new Error("the program for checks is started");
+      // The program goes, and the page has not yet heard of it when it asks: the check is
+      // sent to a program that is not there any more.
+      hold();
+      await commands.end(first);
+      const asked = engines.check(SCRIPT, COUNT);
+      await new Promise((wait) => setTimeout(wait, 200));
+      release();
+      const gone = await asked;
+      if (!("unchecked" in gone)) throw new Error("a check of a program that went is not answered");
+      expect(gone.unchecked).toMatch(
+        /^The check of scripts\/main\.zeff was not finished\. .+ It is checked again when its text changes\.$/,
+      );
+      expect(await engines.check(SCRIPT, COUNT)).toEqual(gone);
+      expect(started.filter((one) => one.which === "checks")).toHaveLength(1);
+      const next = await engines.check(SCRIPT, `${COUNT}\n`);
+      expect("checked" in next).toBe(true);
+      expect(started.filter((one) => one.which === "checks")).toHaveLength(2);
+    },
+    LONG,
+  );
+
+  it(
+    "say that the folder is no longer where it was opened, and keep nothing there",
+    async () => {
+      const { disk, engines, lefts } = await windowOn();
+      expect((await engines.run(SCRIPT, COUNT)).outcome.stdout).toBe("3\n");
+      const moved = disk.moveAway();
+      const ran = await engines.run(SCRIPT, figure("output/figure.svg"));
+      expect(lefts.at(-1)?.map((file) => [file.path, file.why])).toEqual([["", "folder-moved"]]);
+      expect(ran.outcome.exitCode).toBe(0);
+      expect(ran.kept?.written).toEqual([]);
+      expect(ran.kept?.unwritten.map((file) => [file.path, file.why])).toEqual([
+        ["output/figure.svg", "folder-moved"],
+      ]);
+      expect(disk.all(moved).filter((path) => path.startsWith("output"))).toEqual([]);
+    },
+    LONG,
+  );
+
+  it(
+    "end both programs when the window goes, and say so of what is asked afterwards",
+    async () => {
+      const { engines, ended, started } = await windowOn();
+      await engines.open();
+      engines.close();
+      expect([...ended].sort()).toEqual(started.map((one) => one.number).sort());
+    },
+    LONG,
+  );
+});
+
+describe("what the foot of a window says of the memory a run may use", () => {
+  const budget = (whose: Budget["whose"], megabytes: number | null, said = ""): Budget => ({
+    type: "budget",
+    whose,
+    megabytes,
+    said,
+  });
+
+  it("is the program's own budget, the project's, or why neither stands", () => {
+    expect(budgetSaid(null)).toBeNull();
+    expect(budgetSaid(budget("desktop", 6442))).toBe("A run may use 6,442 MB");
+    expect(budgetSaid(budget("project", null))).toBe("A run may use what zeff.toml sets");
+    expect(budgetSaid(budget("browser", null, "the memory of this computer is not known"))).toBe(
+      "A run may use what a browser's window may: the memory of this computer is not known",
+    );
+    // Where the project's file cannot be read, a run says so itself.
+    expect(
+      budgetSaid(budget(null, null, "the project's `zeff.toml` could not be read")),
+    ).toBeNull();
+  });
+});

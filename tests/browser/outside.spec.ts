@@ -338,7 +338,7 @@ for (const theme of ["light", "dark"] as const) {
       const said = page.getByRole("alert");
       await expect(said).toHaveText(changed(SCRIPT));
       const file = page.getByRole("region", { name: "The file" });
-      await expect(file.getByRole("button")).toHaveText([KEEP, SHOW]);
+      await expect(file.getByRole("button")).toHaveText(["Run", KEEP, SHOW]);
       await expect(answer(page, KEEP)).toHaveAttribute(
         "title",
         "Saves what was typed in this window over the file as the other program left it.",
@@ -380,7 +380,7 @@ for (const theme of ["light", "dark"] as const) {
       await row(page, SCRIPT).click();
       await expect(lines(page)).toHaveText(["let a = 1", "let b = 2", "let c = 30"]);
       await expect(said).toHaveText(changed(SCRIPT));
-      await expect(file.getByRole("button")).toHaveText([KEEP, SHOW]);
+      await expect(file.getByRole("button")).toHaveText(["Run", KEEP, SHOW]);
 
       // The window can be seen again, and is come back to: the file is tried again, found
       // changed still, and the question stands. What was typed is not read over.
@@ -508,7 +508,7 @@ test.describe("a file that another program takes away while what was typed in it
     await met(page, disk, null);
     await expect(page.getByRole("alert")).toHaveText(removed(SCRIPT));
     const file = page.getByRole("region", { name: "The file" });
-    await expect(file.getByRole("button")).toHaveText([KEEP, LEAVE]);
+    await expect(file.getByRole("button")).toHaveText(["Run", KEEP, LEAVE]);
     await expect(answer(page, KEEP)).toHaveAttribute(
       "title",
       "Saves what was typed in this window as the file again.",

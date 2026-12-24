@@ -5,7 +5,9 @@
 //! window, writes what each window drew to a file, and quits; started with `--check-new`, it
 //! makes a project in the place it is given, through the start window's own form, and opens
 //! it; started with `--check-zip`, it opens the zip it is given as a new folder, through the
-//! start window's own reader and form. The checks of the release and GitHub's read that file.
+//! start window's own reader and form; started with `--check-run`, it opens the project it is
+//! given and runs the script its window shows, through the window's own **Run** and the
+//! window's own engine programs. The checks of the release and GitHub's read that file.
 //! A check keeps its settings in a folder of its own, so that it never touches the reader's
 //! list of projects; it makes its projects in a place of its own, never in the reader's
 //! documents; and it is not handed to a copy of the app that is already running.
@@ -31,6 +33,9 @@ pub enum What {
     New,
     /// It opens the zip it is given as a new folder, through **Open a zip** (`--check-zip`).
     Zip,
+    /// It opens the project it is given and runs the script its window shows
+    /// (`--check-run`).
+    Run,
 }
 
 /// What a check is given.
@@ -38,8 +43,9 @@ pub enum What {
 pub struct Check {
     /// What the check does.
     pub what: What,
-    /// What it does it with: the project's folder; in a check of **New project**, the place a
-    /// project is made in; in a check of **Open a zip**, the zip.
+    /// What it does it with: the project's folder, to be opened, or opened and run; in a check
+    /// of **New project**, the place a project is made in; in a check of **Open a zip**, the
+    /// zip.
     pub given: PathBuf,
     /// The file the report is written to.
     pub report: PathBuf,
@@ -49,7 +55,7 @@ pub struct Check {
 
 /// How to start a check, said when it is started wrongly.
 pub const USAGE: &str =
-    "usage: zemp-desktop --check <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-new <a place for a project> --report <file> [--settings <folder>]\n       zemp-desktop --check-zip <a zip> --report <file> [--settings <folder>]";
+    "usage: zemp-desktop --check <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-new <a place for a project> --report <file> [--settings <folder>]\n       zemp-desktop --check-zip <a zip> --report <file> [--settings <folder>]\n       zemp-desktop --check-run <project folder> --report <file> [--settings <folder>]";
 
 /// The mode the arguments ask for, the program's own name left out. Arguments the app does not
 /// know are passed over, since a system may add its own when it starts an app; a check that is
@@ -77,6 +83,10 @@ where
                 asked.push(What::Zip);
                 &mut given
             }
+            "--check-run" => {
+                asked.push(What::Run);
+                &mut given
+            }
             "--report" => &mut report,
             "--settings" => &mut settings,
             _ => continue,
@@ -91,7 +101,7 @@ where
         [what] => what,
         _ => {
             return Err(format!(
-                "--check, --check-new and --check-zip are three checks, and one is run at a time\n{USAGE}"
+                "--check, --check-new, --check-zip and --check-run are four checks, and one is run at a time\n{USAGE}"
             ))
         }
     };
@@ -115,7 +125,7 @@ impl Check {
     pub fn place(&self) -> PathBuf {
         match self.what {
             What::New => self.given.clone(),
-            What::Project | What::Zip => self.settings.join("projects"),
+            What::Project | What::Zip | What::Run => self.settings.join("projects"),
         }
     }
 }
@@ -191,6 +201,36 @@ mod tests {
         // The two checks are not run as one.
         let both = asked(&["--check", "wages", "--check-new", "made", "--report", "r"]);
         assert!(both.expect_err("two checks").contains(USAGE));
+    }
+
+    #[test]
+    fn a_check_of_a_run_is_given_the_project_whose_script_is_run() {
+        let Ok(Mode::Check(check)) = asked(&[
+            "--check-run",
+            "/tmp/p/example",
+            "--report",
+            "/tmp/p/report.json",
+            "--settings",
+            "/tmp/p/settings",
+        ]) else {
+            panic!("a check");
+        };
+        assert_eq!(
+            check,
+            Check {
+                what: What::Run,
+                given: PathBuf::from("/tmp/p/example"),
+                report: PathBuf::from("/tmp/p/report.json"),
+                settings: PathBuf::from("/tmp/p/settings"),
+            }
+        );
+        assert_eq!(check.place(), Path::new("/tmp/p/settings/projects"));
+        // One check at a time, and a check that names no project is none.
+        let both = asked(&["--check", "wages", "--check-run", "wages", "--report", "r"]);
+        let said = both.expect_err("two checks");
+        assert!(said.contains("four checks") && said.contains(USAGE));
+        assert!(asked(&["--check-run", "--report", "r"]).is_err());
+        assert!(USAGE.contains("--check-run <project folder>"));
     }
 
     #[test]

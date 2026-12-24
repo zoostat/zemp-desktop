@@ -4,6 +4,7 @@
 // you hold: the window is closing" (`LEAVING`).
 import { invoke } from "@tauri-apps/api/core";
 import type { Entry } from "$lite/project/folder";
+import type { EngineCommands, Taken } from "../engine/piped";
 import { OVER_HEADER, sentOf, type Disk } from "./kept";
 
 /** A place for a new project: the folder, and the same as a window shows it. */
@@ -234,6 +235,44 @@ const zips: Zips = {
 };
 
 /**
+ * Beside the bytes for an engine program: which program they are for, by the number it was
+ * started under, and which piece they are, counted from 0 (`src-tauri/core/src/engine.rs`).
+ */
+export const ENGINE_HEADER = "zemp-engine";
+export const PIECE_HEADER = "zemp-piece";
+
+/** What the core gives of what an engine program wrote: its bytes, or that it has ended. */
+function takenOf(given: unknown): Taken {
+  if (typeof given === "object" && given !== null && !Array.isArray(given)) {
+    const ended = (given as { ended?: unknown }).ended;
+    if (typeof ended === "string") return { ended };
+  }
+  const bytes = bytesOf(given);
+  if (bytes === null) throw new Error("the core gave nothing of what the engine program wrote");
+  return bytes;
+}
+
+/**
+ * The window's two engine programs, as the core keeps them (`src-tauri/core/src/engine.rs`):
+ * one for the reader's runs, one for the editor's checks. Each is started on the project's
+ * folder, which it reads itself, and is spoken to in bytes: the page sends each piece of its
+ * input with its number, and asks for what it has written, which the core answers as soon as
+ * there is any. Both end with the window.
+ */
+const engine: EngineCommands = {
+  start: (which) => invoke<number>("engine_start", { which }),
+  send: async (number, piece, bytes) => {
+    await invoke<null>("engine_send", bytes, {
+      headers: { [ENGINE_HEADER]: String(number), [PIECE_HEADER]: String(piece) },
+    });
+  },
+  take: async (number) => takenOf(await invoke<unknown>("engine_take", { number })),
+  end: async (number) => {
+    await invoke<null>("engine_end", { number });
+  },
+};
+
+/**
  * The event by which the core tells a window's page that there is something new to ask for
  * (`src-tauri/src/windows.rs`). It carries nothing: the page asks what this window is, again.
  */
@@ -275,6 +314,8 @@ export const core = {
   files,
   /** What is typed in them, kept and written by the core. */
   keeping,
+  /** The window's two engine programs. */
+  engine,
   /** The answer to `LEAVING`: the core holds everything typed in this window. */
   leavingGiven: async (): Promise<void> => {
     await invoke<null>("leaving_given");

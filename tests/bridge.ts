@@ -8,6 +8,9 @@
 // it makes a new one as the app does, in a reader's own folder that is a temporary one
 // (`Home`).
 //
+// The bridge keeps the window's engine programs too, as the app's core does (step 5b): the
+// engine program lies beside it, where `npm run build:engine` leaves a copy.
+//
 // `npm run build:bridge` builds the program; the routine does so before the tests that use it.
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import fs from "node:fs";
@@ -17,6 +20,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import type { Entry } from "../lite/src/project/folder";
 import type { Files, Keeping, Place, Refusal } from "../src/core/core";
+import type { EngineCommands } from "../src/engine/piped";
 import { sentOf } from "../src/core/kept";
 import kept from "./kept/zeff-new.json" with { type: "json" };
 
@@ -31,6 +35,14 @@ export type Answer = { ok: unknown } | { refused: Refusal } | { error: string };
 /** Bytes as hexadecimal digits, the form in which a file crosses the bridge. */
 export const hexOf = (bytes: Uint8Array): string => Buffer.from(bytes).toString("hex");
 export const bytesOf = (hex: string): Uint8Array => new Uint8Array(Buffer.from(hex, "hex"));
+
+/** What travels with a command on an engine program (`Bridge.engine`). */
+export interface EngineAsked {
+  which?: string;
+  number?: number;
+  piece?: number;
+  hex?: string;
+}
 
 /** What the bridge says when it is ready: the project it holds, or the usual place of new ones. */
 type Ready = { root: string; name: string } | { place: Place };
@@ -51,6 +63,8 @@ export class Bridge {
   readonly #waiting: Map<number, (answer: Answer) => void>;
   readonly #ended: Promise<void>;
   #asked = 0;
+  /** Whether the bridge was asked to end: nothing more is written to it. */
+  #closed = false;
 
   private constructor(
     program: ChildProcessWithoutNullStreams,
@@ -128,15 +142,35 @@ export class Bridge {
    * kept, of what the text was typed over (`src/core/kept.ts`).
    */
   ask(command: string, at: string, hex?: string, name?: string, over?: string): Promise<Answer> {
+    return this.#put(command, { path: at, hex, name, over });
+  }
+
+  /**
+   * Write one question, and wait for its answer. A page may still ask when its test is over
+   * and the bridge has been ended (a window's engine is asked without pause): such a question
+   * is answered here, since nothing can be written to a bridge that has ended.
+   */
+  #put(command: string, given: object): Promise<Answer> {
+    if (this.#closed) return Promise.resolve({ error: "the bridge has ended" });
     const id = ++this.#asked;
     return new Promise((answered) => {
       this.#waiting.set(id, answered);
-      this.#program.stdin.write(`${JSON.stringify({ id, command, path: at, hex, name, over })}\n`);
+      this.#program.stdin.write(`${JSON.stringify({ id, command, ...given })}\n`);
     });
+  }
+
+  /**
+   * Ask the bridge of one of the window's engine programs: `which` of the two is started,
+   * or the `number` of the one spoken to, with the `piece` and its bytes as `hex` where bytes
+   * are sent.
+   */
+  engine(command: string, given: EngineAsked): Promise<Answer> {
+    return this.#put(command, given);
   }
 
   /** End the bridge, which gives the project up. */
   async close(): Promise<void> {
+    this.#closed = true;
     this.#program.stdin.end();
     await this.#ended;
   }
@@ -197,6 +231,33 @@ export function keepingOver(bridge: Bridge): Keeping {
     },
     kept: (at) => ask("files_kept", at),
     forget: (at) => ask("files_forget", at),
+  };
+}
+
+/**
+ * The window's engine programs, asked of the bridge: what the page's own `core.engine` is in
+ * the app. The bridge keeps them by the core's own code, and starts the engine program that
+ * lies beside it, as the app starts the one beside itself.
+ */
+export function engineOver(bridge: Bridge): EngineCommands {
+  const ask = async (command: string, given: EngineAsked): Promise<unknown> => {
+    const answer = await bridge.engine(command, given);
+    if ("refused" in answer) throw answer.refused;
+    if ("error" in answer) throw new Error(answer.error);
+    return answer.ok;
+  };
+  return {
+    start: async (which) => (await ask("engine_start", { which })) as number,
+    send: async (number, piece, bytes) => {
+      await ask("engine_send", { number, piece, hex: hexOf(bytes) });
+    },
+    take: async (number) => {
+      const given = (await ask("engine_take", { number })) as { bytes?: string; ended?: string };
+      return given.bytes === undefined ? { ended: given.ended ?? "" } : bytesOf(given.bytes);
+    },
+    end: async (number) => {
+      await ask("engine_end", { number });
+    },
   };
 }
 

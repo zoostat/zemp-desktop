@@ -35,7 +35,7 @@ pub async fn choose(app: &AppHandle, window: WebviewWindow) -> Result<Option<Vec
     if let Mode::Check(check) = &shared.mode {
         return match check.what {
             What::Zip => given(app, check.given.clone()).await.map(Some),
-            What::Project | What::New => Ok(None),
+            What::Project | What::New | What::Run => Ok(None),
         };
     }
     if shared.with(|held| std::mem::replace(&mut held.choosing, true)) {

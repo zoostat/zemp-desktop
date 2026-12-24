@@ -7,6 +7,8 @@ import {
   answeredIn,
   askedIn,
   bridgeFaults,
+  engineCommands,
+  engineFaults,
   commandFaults,
   constIn,
   crateFaults,
@@ -453,6 +455,63 @@ test("a file's path that travels under another name in the page or the stand-in 
   ]);
 });
 
+const ENGINE = ["engine_start", "engine_send", "engine_take", "engine_end"];
+const engined = (over = {}) => ({
+  listed: [...LISTED, ...ENGINE],
+  bridge: ENGINE,
+  standIn: ENGINE,
+  headers: {
+    core: { engine: "zemp-engine", piece: "zemp-piece" },
+    page: { engine: "zemp-engine", piece: "zemp-piece" },
+    standInReads: ["zemp-engine", "zemp-piece", "zemp-path"],
+  },
+  ...over,
+});
+
+test("a bridge and a stand-in that carry the commands on the engine programs, as the app does, pass", () => {
+  assert.deepEqual(engineCommands([...LISTED, ...ENGINE]), ENGINE);
+  assert.deepEqual(engineFaults(engined()), []);
+  assert.deepEqual(engineFaults(engined({ bridge: [...ENGINE].reverse() })), []);
+});
+
+test("a bridge or a stand-in that carries other commands on the engine programs is told so", () => {
+  assert.deepEqual(engineFaults(engined({ bridge: ENGINE.slice(1) })), [
+    "the bridge of the tests answers not engine_start, which the core answers",
+  ]);
+  assert.deepEqual(engineFaults(engined({ standIn: [...ENGINE, "engine_kill"] })), [
+    "the stand-in of the browser tests carries to the bridge engine_kill, which is no command on the engine programs of commands.in",
+  ]);
+  assert.deepEqual(engineFaults(engined({ standIn: null })), [
+    "the commands on the engine programs the stand-in of the browser tests carries to the bridge could not be read",
+  ]);
+  assert.deepEqual(engineFaults(engined({ listed: LISTED, bridge: [], standIn: [] })), [
+    "commands.in lists no command on the engine programs",
+  ]);
+});
+
+test("a number that travels under another name beside the bytes for an engine program is told so", () => {
+  const headers = (over) => ({ headers: { ...engined().headers, ...over } });
+  assert.deepEqual(
+    engineFaults(engined(headers({ page: { engine: "x-engine", piece: "zemp-piece" } }))),
+    [
+      "the number of an engine program travels under zemp-engine in the core and x-engine in the page",
+    ],
+  );
+  assert.deepEqual(
+    engineFaults(engined(headers({ page: { engine: "zemp-engine", piece: null } }))),
+    [
+      "the number of a piece for an engine program travels under zemp-piece in the core and nothing in the page",
+    ],
+  );
+  assert.deepEqual(engineFaults(engined(headers({ standInReads: ["zemp-engine", "zemp-path"] }))), [
+    "the stand-in of the browser tests does not read the number of a piece for an engine program (zemp-piece)",
+  ]);
+  assert.deepEqual(
+    engineFaults(engined(headers({ core: { engine: null, piece: "zemp-piece" } }))),
+    ["the core does not name the header the number of an engine program travels under"],
+  );
+});
+
 test("the bridge's commands and the header are read from where they are written", () => {
   assert.deepEqual(
     namesIn(
@@ -473,6 +532,11 @@ test("the bridge's commands and the header are read from where they are written"
   assert.equal(headerIn('.get(files::PATH_HEADER)\nlet other = "x";'), null);
   assert.equal(headerReadIn('const sent = options?.headers?.["zemp-path"];'), "zemp-path");
   assert.equal(headerReadIn("no header read"), null);
+  // Among several names read, the core's own is the one held; without it, the first is told.
+  const several = 'a = options?.headers?.["zemp-engine"]; b = options?.headers?.["zemp-path"];';
+  assert.equal(headerReadIn(several, "zemp-path"), "zemp-path");
+  assert.equal(headerReadIn(several, "x-path"), "zemp-engine");
+  assert.equal(headerReadIn(several), "zemp-engine");
 });
 
 const WORDS = {

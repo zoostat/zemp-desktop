@@ -50,7 +50,33 @@ export interface Drawn {
    */
   unzipping: { zip: string; held: string; place: string | null; refused: string | null } | null;
   notes: string[];
+  /** The foot of the window, the engine's parts left out: they are told under `engine`. */
   status: string[];
+  /**
+   * The engine in a project's window: the version its foot names and the memory a run may
+   * use, each as the foot says it; what the window says of the engine and of the files left
+   * out of the folder; the last run, as its results show it (what was printed and said, each
+   * as it is); how many places of the editor are underlined as errors of the check, and why the
+   * script is not checked, where it is not. `null` where the window is no project's.
+   */
+  engine: {
+    version: string | null;
+    budget: string | null;
+    said: string | null;
+    left: string[];
+    run: string | null;
+    running: boolean;
+    ran: string | null;
+    ended: string | null;
+    printed: string | null;
+    told: string | null;
+    failed: string | null;
+    kept: string[];
+    unkept: string[];
+    beside: string[];
+    errors: number;
+    unchecked: string | null;
+  } | null;
   /** The families of letters the page loaded from its own files. */
   fonts: string[];
   theme: string | null;
@@ -61,6 +87,8 @@ export interface Drawn {
 }
 
 const words = (element: Element): string => (element.textContent ?? "").replace(/\s+/g, " ").trim();
+/** What an element holds, with its spaces and line ends as they are. */
+const asItIs = (element: Element): string => element.textContent ?? "";
 const all = (selector: string): Element[] => [...document.querySelectorAll(selector)];
 const path = (row: Element): string => row.getAttribute("data-path") ?? "";
 
@@ -140,9 +168,30 @@ export async function drawn(): Promise<Drawn> {
             refused: all(`${ZIP_FORM} [role='alert']`).map(words)[0] ?? null,
           },
     notes: all("[role='status'] p").map(words),
-    status: all("footer span")
+    status: all("footer span:not([data-engine]):not([data-budget])")
       .map(words)
       .filter((part) => part !== ""),
+    engine:
+      document.querySelector("nav[aria-label='Files']") === null
+        ? null
+        : {
+            version: all("footer [data-engine]").map(words)[0] ?? null,
+            budget: all("footer [data-budget]").map(words)[0] ?? null,
+            said: all("[data-engine-said]").map(words)[0] ?? null,
+            left: all("[data-left]").map(words),
+            run: all("button[data-run]").map(words)[0] ?? null,
+            running: all("button[data-run]").map(words)[0] === "Running",
+            ran: all("[data-ran]").map(words)[0] ?? null,
+            ended: all("[data-ended]").map((one) => one.getAttribute("data-ended"))[0] ?? null,
+            printed: all("[data-printed]").map(asItIs)[0] ?? null,
+            told: all("[data-said]").map(asItIs)[0] ?? null,
+            failed: all("[data-failed]").map(words)[0] ?? null,
+            kept: all("[data-kept]").map(words),
+            unkept: all("[data-unkept]").map(words),
+            beside: all("[data-beside]").map(words),
+            errors: all(".cm-lintRange-error").length,
+            unchecked: all("[data-unchecked]").map(words)[0] ?? null,
+          },
     fonts: [
       ...new Set(
         [...document.fonts]

@@ -24,6 +24,10 @@
     "allow-files-keep",
     "allow-files-kept",
     "allow-files-forget",
-    "allow-leaving-given"
+    "allow-leaving-given",
+    "allow-engine-start",
+    "allow-engine-send",
+    "allow-engine-take",
+    "allow-engine-end"
   ]
 }

@@ -8,6 +8,8 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   ACTIONS,
+  BUDGET,
+  enginesLeft,
   MENUS,
   OPEN,
   SHOWN,
@@ -28,6 +30,7 @@ import {
   outsideIn,
   placedFaults,
   refusalFaults,
+  runFaults,
   shown,
   thereAlready,
   typed,
@@ -106,7 +109,7 @@ const COMMENT = { light: "rgb(100, 105, 120)", dark: "rgb(144, 149, 163)" };
 const projectWindow = (notes) => ({
   ...page,
   heading: "wages-panel",
-  buttons: notes.length > 0 ? ["Close"] : [],
+  buttons: notes.length > 0 ? ["Close", "Run"] : ["Run"],
   columns: [],
   rows: [],
   files: { listed: [...LISTED], open: ["scripts"], chosen: "scripts/main.zeff" },
@@ -190,6 +193,8 @@ const good = (listed = false, noted = []) => ({
   windows_beside: ["project-1", "start"],
   start_closed_beside: true,
   open_beside: ["project-1"],
+  engine_programs_while_open: [4101, 4102],
+  engine_programs_after_closing: [],
   lock_after_closing: "",
   start_again: startWindow(true),
   windows_after_closing: ["start"],
@@ -817,6 +822,32 @@ test("a lock that is not the engine's, or is not given up, is told so", () => {
     }),
     "the holder of the lock is named null",
   );
+  // A window whose engine did not start says why, and that is a fault of the app.
+  assert.equal(
+    fault((report) => {
+      report.project.engine = { said: "Zemp Desktop could not start the Zeff engine: no." };
+    }),
+    "the project's window says that its engine did not start: Zemp Desktop could not start the Zeff engine: no.",
+  );
+  // The window's engine programs: two while it is open, none once it is closed.
+  assert.equal(
+    fault((report) => {
+      report.engine_programs_while_open = [4101];
+    }),
+    "the engine programs running while the project is open are [4101], not two of them",
+  );
+  assert.equal(
+    fault((report) => {
+      delete report.engine_programs_while_open;
+    }),
+    "the engine programs running while the project is open are nothing, not two of them",
+  );
+  assert.equal(
+    fault((report) => {
+      report.engine_programs_after_closing = [4102];
+    }),
+    "the engine programs still there once the window is closed is [4102], not []",
+  );
 });
 
 test("a project opened twice, or a window that does not say it was asked for again, is told so", () => {
@@ -834,7 +865,7 @@ test("a project opened twice, or a window that does not say it was asked for aga
   );
   assert.deepEqual(silent, [
     'the project\'s window, asked for again: what it says is [], not ["Already open in this window"]',
-    'the project\'s window, asked for again: what can be pressed is [], not ["Close"]',
+    'the project\'s window, asked for again: what can be pressed is ["Run"], not ["Close","Run"]',
   ]);
   assert.equal(
     fault((report) => {
@@ -866,7 +897,7 @@ test("a lock left by a program that had ended must be told of in the window", ()
   const said = faults(good(true, []), { ...facts, listed: true, noted: [CLEARED] });
   assert.deepEqual(said, [
     `the project's window: what it says is [], not ${JSON.stringify([CLEARED])}`,
-    'the project\'s window: what can be pressed is [], not ["Close"]',
+    'the project\'s window: what can be pressed is ["Run"], not ["Close","Run"]',
     `the project's window, asked for again: what it says is ["Already open in this window"], not ${JSON.stringify([CLEARED, "Already open in this window"])}`,
   ]);
 });
@@ -1586,4 +1617,189 @@ test("what a zip holds is said as its form says it, and a folder is read to the 
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// The sixth start: Zemp Lite's example project, run through the real window.
+const PRINTED = "summary · by female\n\n  female   variable     N\n";
+const TOLD = "note: 33 of the 3,911 clusters hold one observation (line 12)\n";
+const EXAMPLE = ["expected", "scripts", "scripts/main.zeff", "zeff.toml"];
+const runFacts = {
+  ...facts,
+  folder: "/Users/reader/check/example",
+  name: "scratch",
+  files: { listed: EXAMPLE, open: ["scripts"], chosen: "scripts/main.zeff" },
+  printed: PRINTED,
+  told: TOLD,
+};
+const engineOf = (over = {}) => ({
+  version: "Zeff 0.10",
+  budget: "A run may use 12,884 MB",
+  said: null,
+  left: [],
+  run: "Run",
+  running: false,
+  ran: null,
+  ended: null,
+  printed: null,
+  told: null,
+  failed: null,
+  kept: [],
+  unkept: [],
+  beside: [],
+  errors: 0,
+  unchecked: null,
+  ...over,
+});
+const runWindow = (engine) => ({
+  ...page,
+  heading: "scratch",
+  buttons: ["Run"],
+  files: { listed: [...EXAMPLE], open: ["scripts"], chosen: "scripts/main.zeff" },
+  notes: [],
+  saved: "saved",
+  engine,
+});
+const ranReport = () => ({
+  app: "Zemp Desktop 0.1.0-dev",
+  webview: "22625.2.8",
+  failed: null,
+  opening: { outcome: "opened", label: "project-1", said: null },
+  folder: "/Users/reader/check/example",
+  project: runWindow(engineOf()),
+  engine_programs: [4101, 4102],
+  ran: runWindow(engineOf({ ran: "scripts/main.zeff", ended: "0", printed: PRINTED, told: TOLD })),
+  engine_programs_after_the_run: [4101, 4102],
+});
+const ranBut = (change) => {
+  const report = ranReport();
+  change(report);
+  return runFaults(report, runFacts);
+};
+
+test("a report of an app that ran a script as it should has no fault", () => {
+  assert.deepEqual(runFaults(ranReport(), runFacts), []);
+  assert.ok(BUDGET.test("A run may use 6,442 MB"));
+  assert.ok(!BUDGET.test("A run may use what zeff.toml sets"));
+});
+
+test("an app that wrote no report of a run, or says it failed, is told so", () => {
+  assert.deepEqual(runFaults(null, runFacts), ["the app wrote no report"]);
+  assert.deepEqual(
+    ranBut((report) => {
+      report.failed = "the window project-1 had not shown the results of a run within 30 seconds";
+    }),
+    [
+      "the app says its check failed: the window project-1 had not shown the results of a run within 30 seconds",
+    ],
+  );
+});
+
+test("a window that does not name its engine, or the memory a run may use, is told so", () => {
+  assert.deepEqual(
+    ranBut((report) => {
+      report.project.engine.version = "Zeff 0.9";
+    }),
+    ['the engine named at the foot is "Zeff 0.9", not "Zeff 0.10"'],
+  );
+  assert.deepEqual(
+    ranBut((report) => {
+      report.project.engine.budget = null;
+    }),
+    ["the foot says null of the memory a run may use"],
+  );
+  assert.deepEqual(
+    ranBut((report) => {
+      report.project.engine.left = ["A file of the folder is not given to the engine."];
+    }),
+    [
+      'the files the engine was not given is ["A file of the folder is not given to the engine."], not []',
+    ],
+  );
+});
+
+test("a window that started other engine programs than its two, or more for the run, is told so", () => {
+  assert.deepEqual(
+    ranBut((report) => {
+      report.engine_programs = [4101];
+      report.engine_programs_after_the_run = [4101];
+    }),
+    ["the window started the engine programs [4101], not two of them"],
+  );
+  assert.deepEqual(
+    ranBut((report) => {
+      report.engine_programs_after_the_run = [4101, 4102, 4103];
+    }),
+    ["the engine programs after the run is [4101,4102,4103], not [4101,4102]"],
+  );
+});
+
+test("a run that printed or said another byte than is kept for the project is told so", () => {
+  assert.deepEqual(
+    ranBut((report) => {
+      report.ran.engine.printed = PRINTED.replace("  female", " female");
+    }),
+    [
+      `what the run printed is ${JSON.stringify(PRINTED.replace("  female", " female"))}, not ${JSON.stringify(PRINTED)}`,
+    ],
+  );
+  assert.deepEqual(
+    ranBut((report) => {
+      report.ran.engine.told = `${TOLD}\n`;
+    }),
+    [
+      `what the engine said of the run is ${JSON.stringify(`${TOLD}\n`)}, not ${JSON.stringify(TOLD)}`,
+    ],
+  );
+  assert.deepEqual(
+    ranBut((report) => {
+      report.ran.engine.ended = "1";
+    }),
+    ['how the run ended is "1", not "0"'],
+  );
+  assert.deepEqual(
+    ranBut((report) => {
+      report.ran.engine = engineOf({
+        ran: "scripts/main.zeff",
+        failed: "Zemp Desktop could not start the Zeff engine: no.",
+      });
+    }),
+    [
+      'why there was no run is "Zemp Desktop could not start the Zeff engine: no.", not null',
+      'how the run ended is null, not "0"',
+      `what the run printed is null, not ${JSON.stringify(PRINTED)}`,
+      `what the engine said of the run is null, not ${JSON.stringify(TOLD)}`,
+    ],
+  );
+  assert.deepEqual(
+    ranBut((report) => {
+      delete report.ran;
+    }),
+    [
+      "the window showed nothing of a run",
+      'how the script stands after the run is nothing, not "saved"',
+    ],
+  );
+});
+
+test("an engine program left after the app has gone is found by its number or by its folder", () => {
+  const listing = [
+    "    1 /sbin/launchd",
+    " 4101 /Users/reader/app/zemp-engine --folder /Users/reader/check/example --device-bytes 34359738368",
+    " 4102 /Users/reader/app/zemp-desktop",
+    " 5000 /Users/reader/app/zemp-engine --folder /Users/reader/check/other --device-bytes 34359738368",
+    " 5001 zemp-engine --folder /Users/reader/check/example --device-bytes 34359738368",
+    " 5002 /usr/bin/grep zemp-engine-notes",
+    "",
+  ].join("\n");
+  assert.deepEqual(enginesLeft(listing, [4101, 4102], "/Users/reader/check/example"), [
+    "4101 /Users/reader/app/zemp-engine --folder /Users/reader/check/example --device-bytes 34359738368",
+    "5001 zemp-engine --folder /Users/reader/check/example --device-bytes 34359738368",
+  ]);
+  // One started on another folder is found by its number alone.
+  assert.deepEqual(enginesLeft(listing, [5000], "/Users/reader/check/none"), [
+    "5000 /Users/reader/app/zemp-engine --folder /Users/reader/check/other --device-bytes 34359738368",
+  ]);
+  // A number given again to another program is no engine program left.
+  assert.deepEqual(enginesLeft(listing, [4102, 1], "/Users/reader/check/none"), []);
+  assert.deepEqual(enginesLeft("", [4101], "/Users/reader/check/example"), []);
 });

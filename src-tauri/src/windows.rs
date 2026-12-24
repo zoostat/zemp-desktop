@@ -1,5 +1,6 @@
 //! The windows: the start window, and one for each open project.
 
+use tauri::webview::PageLoadEvent;
 use tauri::{
     AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
 };
@@ -30,6 +31,11 @@ fn builder<'a>(
             })
         })
         .on_page_load(move |window, load| {
+            // A page that is loaded anew has new engine programs: those of the page before
+            // it go as it begins to load.
+            if matches!(load.event(), PageLoadEvent::Started) && desk::is_project(window.label()) {
+                window.state::<Shared>().engines.end_of(window.label());
+            }
             // A check notes what each window loads, to say so if a window does not draw.
             if checking {
                 let noted = format!("{}: {:?} {}", window.label(), load.event(), load.url());
@@ -235,6 +241,9 @@ pub fn event(window: &Window, event: &WindowEvent) {
             shared.saver.finish(label, &|file, over, text| {
                 leaving::write(app, file, over, text)
             });
+            // Its engine programs go with it: each has its input closed, finishes a keeping
+            // in hand, and ends; one that lingers is ended.
+            shared.engines.end_of(label);
             let quit = shared.with(|held| {
                 held.desk.leave(label);
                 held.notes.remove(label);

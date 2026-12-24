@@ -1,0 +1,316 @@
+// The engine in a project's window (release 0.1, step 5b). The page is the built one, in
+// WebKit and in Chromium. In front of it stands the stand-in for the app's core (`core.ts`);
+// behind that, the bridge of the tests holds a real project in a temporary folder and keeps
+// the window's two engine programs by the core's own code: so a script run here is run by the
+// real engine program, on the folder as the disk has it, and what a run kept is read from the
+// disk itself.
+import type { Page } from "@playwright/test";
+import { CHECK_ASIDE } from "../../src/app/check-running";
+import { asked, BUDGET, ZEFF, engineAsked, given } from "./core";
+import { expect, listed, open, test } from "./project";
+
+const SCRIPT = "scripts/main.zeff";
+const PAY = "id,wage\n1,10\n2,20\n3,30\n";
+const COUNT = 'let pay = import("data/pay.csv")\nprint(pay.n_rows())\n';
+const FIGURE =
+  "let pay = frame(educ = [10.0, 12, 14, 16], wage = [11.0, 14, 19, 26])\n" +
+  'pay.plot(x: educ, y: wage).points().export("output/figure.svg", size: [120, 80])\n';
+const REFUSED =
+  "Zemp Desktop could not start the Zeff engine: No such file or directory (os error 2). Nothing can be run or checked in this window until it starts; the project's files are as they were, and can be edited.";
+
+const foot = (page: Page) => page.getByRole("contentinfo", { name: "Status" });
+const results = (page: Page) => page.getByRole("region", { name: "Results" });
+const run = (page: Page) => page.locator("button[data-run]");
+const standing = (page: Page) =>
+  page.getByRole("region", { name: "The file" }).locator("[data-saved]");
+
+/** Type at the end of the file shown, as a reader does. */
+async function typeAtEnd(page: Page, text: string): Promise<void> {
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.type(text);
+}
+
+/** The window, opened and with its engine there. */
+async function opened(page: Page, disk: Parameters<typeof open>[1]): Promise<void> {
+  await open(page, disk);
+  await expect(foot(page).locator("[data-engine]")).toHaveText(ZEFF);
+}
+
+test.describe("the engine in a project's window", () => {
+  test("is named at the foot, with the memory a run may use, once its two programs are started", async ({
+    page,
+    project,
+  }) => {
+    const faults: string[] = [];
+    page.on("pageerror", (error) => faults.push(error.message));
+    await opened(page, await project({ [SCRIPT]: COUNT, "data/pay.csv": PAY }));
+    await expect(foot(page).locator("[data-budget]")).toHaveText(BUDGET);
+    await expect(run(page)).toHaveText("Run");
+    await expect(run(page)).toBeEnabled();
+    // One program for the runs and one for the checks, and nothing said of either.
+    const starts = (await engineAsked(page)).filter((one) => one.command === "engine_start");
+    expect(starts.map((one) => one.which).sort()).toEqual(["checks", "runs"]);
+    await expect(page.locator("[data-engine-said], [data-left]")).toHaveCount(0);
+    await expect(results(page)).toHaveCount(0);
+    expect(faults).toEqual([]);
+  });
+
+  test("runs the script shown as it stands, and shows what it printed and what the engine said", async ({
+    page,
+    project,
+  }) => {
+    const disk = await project({ [SCRIPT]: COUNT, "data/pay.csv": PAY });
+    await opened(page, disk);
+    await run(page).click();
+    await expect(results(page).getByRole("heading", { level: 2 })).toHaveText(
+      "Results of scripts/main.zeff",
+    );
+    await expect(results(page).locator("[data-ended]")).toHaveAttribute("data-ended", "0");
+    await expect(results(page).locator("[data-ended]")).toHaveText("ran");
+    // What it printed is shown as it is, and what the engine said beside it.
+    expect(await results(page).locator("[data-printed]").textContent()).toBe("3\n");
+    await expect(results(page).locator("[data-said]")).toContainText(
+      "note: data/pay.csv read as CSV: 3 rows × 2 variables",
+    );
+    await expect(run(page)).toHaveText("Run");
+
+    // What is typed is run as it stands, and is on the disk before the engine reads the folder.
+    await typeAtEnd(page, "print(pay.nope)\n");
+    await run(page).click();
+    await expect(results(page).locator("[data-ended]")).toHaveAttribute("data-ended", "1");
+    await expect(results(page).locator("[data-ended]")).toHaveText("stopped by an error");
+    await expect(results(page).locator("[data-said]")).toContainText("error[");
+    expect(disk.text(SCRIPT)).toBe(`${COUNT}print(pay.nope)\n`);
+    await expect(standing(page)).toHaveText("saved");
+
+    // Another program changes the data: the next run reads the file anew, by itself.
+    disk.put("data/pay.csv", `${PAY}4,40\n`);
+    disk.put(SCRIPT, COUNT);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page.locator(".cm-line")).toHaveText(COUNT.split("\n"));
+    await run(page).click();
+    await expect(results(page).locator("[data-ended]")).toHaveAttribute("data-ended", "0");
+    expect(await results(page).locator("[data-printed]").textContent()).toBe("4\n");
+  });
+
+  test("runs from the keyboard as Zemp Lite's editor asks for a run", async ({ page, project }) => {
+    await opened(page, await project({ [SCRIPT]: 'print("from the keys")\n' }));
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("Meta+Enter");
+    await expect(results(page).locator("[data-printed]")).toHaveText("from the keys");
+  });
+
+  test("offers no run of a file that is no script", async ({ page, project }) => {
+    await opened(page, await project({ [SCRIPT]: COUNT, "notes.md": "# Notes\n" }));
+    await page.getByRole("navigation", { name: "Files" }).locator('[data-path="notes.md"]').click();
+    await expect(page.getByRole("textbox", { name: "notes.md" })).toBeVisible();
+    await expect(run(page)).toHaveCount(0);
+  });
+
+  test("checks the script as it is typed, and underlines what the check finds", async ({
+    page,
+    project,
+  }) => {
+    await opened(page, await project({ [SCRIPT]: COUNT, "data/pay.csv": PAY }));
+    // A sound script has nothing underlined.
+    const marked = page.locator(".cm-lintRange-error");
+    await expect(marked).toHaveCount(0);
+    await typeAtEnd(page, "print(pay.nope)");
+    // The typing pauses, the second program checks the text, and the place is underlined.
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toHaveText("pay.nope");
+    await expect(page.locator(".cm-line").nth(2)).toHaveText("print(pay.nope)");
+    // No run was asked for: the check is the editor's own.
+    await expect(results(page)).toHaveCount(0);
+    // Mended, the mark goes.
+    for (let at = 0; at < "pay.nope)".length; at += 1) await page.keyboard.press("Backspace");
+    await page.keyboard.type("pay.n_rows())");
+    await expect(page.locator(".cm-line").nth(2)).toHaveText("print(pay.n_rows())");
+    await expect(marked).toHaveCount(0);
+  });
+
+  test("keeps in the folder what a run wrote, and shows it among the files", async ({
+    page,
+    project,
+  }) => {
+    const disk = await project({ [SCRIPT]: FIGURE });
+    await opened(page, disk);
+    expect(disk.what("output")).toBeNull();
+    // The window's look at its folder every few seconds is stilled, as where the window
+    // cannot be seen: what is listed after the run, the run itself had listed.
+    await page.evaluate(() =>
+      Object.defineProperty(document, "visibilityState", { get: () => "hidden" }),
+    );
+    await run(page).click();
+    await expect(results(page).locator("[data-ended]")).toHaveAttribute("data-ended", "0");
+    await expect(results(page).locator("[data-kept]")).toHaveText(["output/figure.svg"]);
+    await expect(results(page)).toContainText("Kept in the project's folder: output/figure.svg");
+    expect(disk.text("output/figure.svg")?.includes("<svg xmlns")).toBe(true);
+    // The window lists the folder the run made, at once and without being asked.
+    await expect.poll(() => listed(page)).toContain("output");
+    expect(await page.evaluate(() => document.visibilityState)).toBe("hidden");
+    await expect(results(page).locator("[data-unkept]")).toHaveCount(0);
+  });
+
+  test("says as an error of the run what it wrote and the folder could not take", async ({
+    page,
+    project,
+  }) => {
+    const disk = await project({ [SCRIPT]: FIGURE, "output/figure.svg": "kept by hand\n" });
+    disk.readOnly("output/figure.svg");
+    await opened(page, disk);
+    await run(page).click();
+    await expect(results(page).locator("[data-unkept]")).toHaveText(
+      /^The run wrote output\/figure\.svg, and it could not be kept in the project's folder: .+\.$/,
+    );
+    await expect(results(page).locator("[data-unkept]")).toHaveAttribute("role", "alert");
+    await expect(results(page).locator("[data-kept]")).toHaveCount(0);
+    expect(disk.text("output/figure.svg")).toBe("kept by hand\n");
+    disk.readOnly("output/figure.svg", false);
+  });
+
+  test("leaves the folder as it was after a run the interface made for itself", async ({
+    page,
+    project,
+  }) => {
+    const disk = await project({ [SCRIPT]: FIGURE });
+    await open(page, disk, { checking: true });
+    // The window's own check of its files is over, and the engine is there.
+    const drawn = async (): Promise<Record<string, unknown>[]> =>
+      (await asked(page))
+        .filter((one) => one.command === "check_drawn")
+        .map((one) => one.args["drawn"] as Record<string, unknown>);
+    // The window tells what it shows after each look at its folder, every few seconds.
+    await expect
+      .poll(
+        async () =>
+          (await drawn()).some(
+            (one) =>
+              one["actions"] !== null && (one["engine"] as { version: unknown }).version === ZEFF,
+          ),
+        { timeout: 20_000 },
+      )
+      .toBe(true);
+    const before = disk.all();
+    await page.evaluate((event) => window.dispatchEvent(new Event(event)), CHECK_ASIDE);
+    await expect.poll(async () => (await drawn()).at(-1)?.["aside"] ?? null).not.toBeNull();
+    // The run wrote its figure in the engine, and nothing of it is in the folder.
+    expect((await drawn()).at(-1)?.["aside"]).toEqual({
+      exit: 0,
+      written: ["output/figure.svg"],
+      failed: null,
+    });
+    expect(disk.all()).toEqual(before);
+    await expect(results(page)).toHaveCount(0);
+  });
+
+  test("reads a large data file itself: its bytes do not cross to the page", async ({
+    page,
+    project,
+  }) => {
+    // Some four megabytes of rows.
+    const rows = Array.from({ length: 400_000 }, (_, at) => `${at + 1},${(at % 97) + 10}`);
+    const big = `id,wage\n${rows.join("\n")}\n`;
+    expect(big.length).toBeGreaterThan(3_000_000);
+    const disk = await project({
+      [SCRIPT]: 'let pay = import("data/big.csv")\nprint(pay.n_rows())\nprint(pay.mean(wage))\n',
+      "data/big.csv": big,
+    });
+    await opened(page, disk);
+    await run(page).click();
+    await expect(results(page).locator("[data-ended]")).toHaveAttribute("data-ended", "0", {
+      timeout: 60_000,
+    });
+    expect((await results(page).locator("[data-printed]").textContent())?.split("\n")[0]).toBe(
+      "400000",
+    );
+    // Everything the core gave the page, by every command, is a small part of the file; and
+    // the file was never read through the page.
+    const crossed = await given(page);
+    const all = Object.values(crossed.by).reduce((sum, bytes) => sum + bytes, 0);
+    expect(all).toBeGreaterThan(0);
+    expect(all).toBeLessThan(big.length / 20);
+    expect(crossed.most).toBeLessThan(big.length / 20);
+    const read = (await asked(page))
+      .filter((one) => one.command === "files_read")
+      .map((one) => one.args["path"]);
+    // The script alone was read through the page: when it opened, and again after the run.
+    expect([...new Set(read)]).toEqual([SCRIPT]);
+  });
+
+  test("starts its programs anew when its page is loaded anew", async ({ page, project }) => {
+    await opened(page, await project({ [SCRIPT]: COUNT, "data/pay.csv": PAY }));
+    await run(page).click();
+    await expect(results(page).locator("[data-ended]")).toHaveAttribute("data-ended", "0");
+    const first = (await engineAsked(page))
+      .filter((one) => one.command === "engine_take")
+      .map((one) => one.number);
+    await page.reload();
+    await expect(foot(page).locator("[data-engine]")).toHaveText(ZEFF);
+    await expect(results(page)).toHaveCount(0);
+    await run(page).click();
+    expect(await results(page).locator("[data-printed]").textContent()).toBe("3\n");
+    // The page speaks to two programs it did not speak to before.
+    const second = (await engineAsked(page))
+      .filter((one) => one.command === "engine_take")
+      .map((one) => one.number);
+    expect(second.some((number) => first.includes(number))).toBe(false);
+  });
+
+  test("says why nothing can be run where the engine does not start, and leaves the files to be edited", async ({
+    page,
+    project,
+  }) => {
+    const disk = await project({ [SCRIPT]: COUNT, "data/pay.csv": PAY });
+    await open(page, disk, {}, { engineRefused: { code: "no-engine", said: REFUSED } });
+    const said = page.locator("[data-engine-said]");
+    await expect(said).toHaveText(REFUSED);
+    await expect(said).toHaveAttribute("role", "alert");
+    await expect(foot(page).locator("[data-engine]")).toHaveCount(0);
+    // Run says the same of that run, and nothing is said twice of the check.
+    await run(page).click();
+    await expect(results(page).locator("[data-failed]")).toHaveText(REFUSED);
+    await expect(results(page).locator("[data-ended]")).toHaveText("not run");
+    await expect(page.locator("[data-unchecked]")).toHaveCount(0);
+    // The file is edited and saved as before.
+    await typeAtEnd(page, "print(1)");
+    await expect(standing(page)).toHaveText("saved");
+    expect(disk.text(SCRIPT)).toBe(`${COUNT}print(1)`);
+  });
+
+  test("says that the folder is no longer where it was opened, where a run finds it gone", async ({
+    page,
+    project,
+  }) => {
+    const disk = await project({ [SCRIPT]: COUNT, "data/pay.csv": PAY });
+    await opened(page, disk);
+    disk.moveAway();
+    await run(page).click();
+    await expect(page.locator("[data-left]")).toHaveText(
+      "The project's folder is no longer where it was opened. A run reads what was read of it before it went, and nothing a run writes is kept. Put the folder back where it was, or close this window and open the project where it now lies.",
+    );
+  });
+
+  test("says which files of the folder the engine is not given, and why, beside the engine's own message", async ({
+    page,
+    project,
+  }) => {
+    const disk = await project({
+      [SCRIPT]: COUNT.replace("data/pay.csv", "data/out.csv"),
+      "data/pay.csv": PAY,
+    });
+    disk.link(disk.putElsewhere("out.csv", PAY), "data/out.csv");
+    await opened(page, disk);
+    await expect(page.locator("[data-left]")).toHaveText(
+      /^A file of the folder is not given to the engine, and a script cannot read it: data\/out\.csv \(.+\)\.$/,
+    );
+    await run(page).click();
+    await expect(results(page).locator("[data-said]")).toContainText(
+      "error[Z0715]: no file `data/out.csv` in the project",
+    );
+    await expect(results(page).locator("[data-beside]")).toHaveText(
+      /^data\/out\.csv is in the project's folder, and the engine was not given it: .+\.$/,
+    );
+  });
+});

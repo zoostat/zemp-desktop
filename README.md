@@ -51,7 +51,7 @@ held crate for crate to Zemp Lite's engine host, the unit tests (Zemp Lite's kep
 projects through the engine program among them, byte for byte), Zemp Lite's own tests of its worker's messages against that program,
 the build with its check that Zemp Lite's code is used as it stands, the tests in two browsers (which `npm run browsers` fetches once into the
 project's own folder), the format, lint and tests of the Rust, the check of what the app links and what its
-page may ask of it, and at the end the app itself, built and started five times to check itself. Its
+page may ask of it, and at the end the app itself, built and started six times to check itself, the last time to run a script through its own window. Its
 windows show for a second or two then, and it never touches your own list of projects or your documents. The routine grows
 with the steps of the release.
 
@@ -59,7 +59,8 @@ with the steps of the release.
 npm run app
 ```
 
-builds the app and opens it. It is `src-tauri/target/release/bundle/macos/Zemp Desktop.app`.
+builds the engine program and the app, puts the program into the app, and opens it. It is
+`src-tauri/target/release/bundle/macos/Zemp Desktop.app`.
 
 ## Licence
 

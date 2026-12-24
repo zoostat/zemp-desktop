@@ -1505,3 +1505,97 @@ line of unsafe code in each crate, and it changes a rule of step 4a's crate as w
 small, it guards the reader's files, and it belongs to neither step alone; so it is a step of its
 own, taken in its turn, and until then each writer refuses and says why. Nothing is dropped or moved
 to another release.
+
+
+## 24 December 2026: step 5b, the engine in the window
+
+Each choice is one the owner may overrule.
+
+- **The engine program lies beside the app's own program,** under its own name, `zemp-engine`.
+  The routine copies it there once it is built (`build:engine`), and `npm run app` puts it into
+  the app it opens. *Reason:* a program finds what lies beside it without a setting, on any Mac.
+  The packing for both kinds of Mac is step 5d's and the installer's is step 6's. The app's check
+  refuses a copy that is not the built one, byte for byte.
+- **Four commands, and the pieces numbered.** `engine_start` starts one of a window's two
+  programs, `engine_send` gives it bytes, `engine_take` waits for what it has written since, or
+  for word that it ended and how, and `engine_end` ends it. The page numbers the pieces it sends,
+  and the core writes them in that order. *Reason:* two commands a page sends in one turn are
+  answered each on a thread of its own and may reach the core in either order; a frame cut in
+  two would then be put together wrongly. A piece sent twice is refused.
+- **What waits is bounded.** Of pieces that came before their turn, 256 or 64 MiB; of what a
+  program wrote and its page has not taken, 8 MiB, after which the program is not read further
+  until the page takes; of what a program said as it went, its last 2,048 bytes. *Reason:*
+  nothing a page or a program does may make the app grow without end.
+- **A program is ended by closing its input, then given two seconds, then ended by the
+  system.** *Reason:* with its input closed the program finishes a keeping in hand and goes of
+  itself, at once where it is idle; two seconds is far more than any keeping took here, and
+  short enough that a window's closing is not felt. When the app quits it waits for each, at
+  most two seconds more.
+- **A window speaks to its own programs and to no other window's,** and a page that is loaded
+  anew has new ones: those of the page before it are ended as the new page begins to load.
+- **The editor's checks are always answered by the second program.** It looks at the folder
+  before each check, and a reader's run is kept in the folder at once, so a check after a run
+  knows the files that run wrote. It knows nothing of what a run held in memory, and needs
+  nothing of it: a check is of the text against the folder. *Reason:* a check is answered while
+  a run goes on, as in Zemp Lite with its two workers; the first program would answer only once
+  the run has ended.
+- **A check has thirty seconds.** One not answered by then has its program ended; the program is
+  started again when a check is next asked, and the same text is not asked again by itself. The
+  window says so, and says the same where the program went in the middle of a check. *Reason:*
+  a text that ends the checker would otherwise end it at every key (a chain of some 35,000
+  `else if` does, step 5a's review). The checks tried here, of short scripts, were answered in a
+  moment; thirty seconds is the patience the app's own checks have. Whether a long script needs
+  more is a thing to learn from use, and the limit is one number.
+- **A reader's run is kept once, at once, before the next can begin;** a run the interface makes
+  for itself keeps nothing, and neither does a run that was stopped. The window's closing waits
+  for a keeping in hand, after it has waited for what was typed. *Reason:* step 5a's rule, that
+  the program keeps only what a run wrote and nobody has kept, asked once.
+- **The window does the keeping itself, through the program's `keep`; no seam is asked of Zemp
+  Lite yet.** At this step the window that runs a script is Desktop's own. Lite's interface,
+  which would read each file out of the engine and write it back through the project's writer,
+  joins from step 7; the seam (`0.1-built.md`, part 2, point 17) is needed then, and until Lite
+  has it the bytes of a run's files would cross to the window and back. Nothing crosses now.
+- **Everything typed is on the disk before a run begins,** since the program reads the folder
+  itself; the script shown is run as it stands in the window, as Lite runs it.
+- **What a check finds is underlined in the script,** with the engine's sentence and its advice
+  shown where the pointer rests. *Reason:* Zemp Lite's
+  "errors on their lines" are drawn by its margin layout alone, and its language server comes
+  with step 10; the plain editor that the window has takes findings as underlines, with nothing
+  of Lite's changed.
+- **A script is checked four tenths of a second after the typing pauses,** one check at a time,
+  and only the latest text.
+- **Run is offered for any file shown that ends in `.zeff`,** by a button over the file and by
+  the editor's own key (Command and Return). While a run goes the button says Running and
+  cannot be pressed: there is no Stop and no Cancel until step 5c.
+- **The results are shown under the file, plainly:** whether the script ran, was stopped by an
+  error or was not run; what it printed and what the engine said, in the letters of code and to
+  the byte; the files kept; and, as an error of that run, each file the folder could not take.
+  The results set as a report are step 9's.
+- **What the engine was not given is said at the head of the window:** the first five files by
+  name, each with its reason, and the rest counted; that the folder is no longer where it was
+  opened, with the two things a reader can do; and, beside the engine's own "no file", that the
+  file named is in the folder and why the engine was not given it.
+- **The foot names the memory a run may use,** after the project's name, and last the engine,
+  as its program reports it. An engine that does not start is said at the head of the window,
+  with the files left to be edited.
+- **The app's check runs a script (`--check-run`, a sixth start):** Zemp Lite's own example
+  project, copied as Lite keeps it, opened in the real window and run by the window's own Run;
+  what it printed and what the engine said are held to what Lite keeps for that project, byte
+  for byte. Its first start now also holds that a window's two programs are running while it is
+  open and have gone once it is closed, and that none is left when the app has quit.
+- **A window tells a check of the app what it shows only after it has looked at its folder.**
+  Two tellings that came earlier, when the engine had started and when a check was answered,
+  were taken out: one of them could reach the app with the script as it was before another
+  program wrote in it, and the app's check then failed on a later start. The step of the check
+  that a stale telling could have satisfied now counts the lines it waits for.
+- **The bridge of the tests keeps the engine programs by the core's own code,** and a question
+  that reaches the bridge's class after the bridge was ended is answered there. *Reason:* a
+  window asks its engine without pause, so a page still open when its test was over wrote to a
+  closed pipe, and a test failed now and then (6 runs in 156). After the mend, 390 runs in two
+  browsers passed.
+
+**Not reached by the app's own check at this step,** and said so that nobody takes it as tried:
+the app quit while a run is in its middle, and a program that dies under the window. The core's
+tests hold both (a program that does not go is ended after its two seconds; one that ends of
+itself is told with what it said), and the page's tests hold the second through the bridge; the
+app as built is tried on both at step 5c, whose row names them.

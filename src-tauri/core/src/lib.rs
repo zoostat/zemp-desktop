@@ -4,13 +4,14 @@
 //! it decides in doing so is here, as plain Rust with no window in it: whether a folder is a
 //! project, who holds it, which window has it, what a window may do with its project's files,
 //! when what is typed in a window is written, how a window closes, how a new project is made,
-//! how a zip is made a folder,
-//! which projects were opened last, what is said when something is refused, what the Mac's
-//! menu bar holds, where a window goes on the screen, and what a window may load. The app (`../src`) does what this says and
-//! adds nothing to it.
+//! how a zip is made a folder, how a window's engine programs are started, spoken to and
+//! ended, which projects were opened last, what is said when something is refused, what the
+//! Mac's menu bar holds, where a window goes on the screen, and what a window may load. The
+//! app (`../src`) does what this says and adds nothing to it.
 
 pub mod check;
 pub mod desk;
+pub mod engine;
 pub mod files;
 pub mod folder;
 pub mod keeping;

@@ -7,18 +7,38 @@
   // other file that is text is shown to be read. The folder is another program's to change
   // too: the window looks at it again when it is come back to and every few seconds while it
   // can be seen, and shows anew what has changed. The core never writes what was typed over
-  // another program's change: where the two meet, the reader is asked which to keep. The
-  // places of a project (the data, the results, the paper, the help) join with the steps
-  // that build them. Until then the window shows what there is and leads nowhere else.
+  // another program's change: where the two meet, the reader is asked which to keep.
+  //
+  // The engine is in the window too (step 5b): two programs of its own, started by the core
+  // on the project's folder, which they read themselves. **Run** runs the script shown and
+  // shows what it printed and what the engine said, as they are; what the run wrote is kept
+  // in the folder by the engine program itself, and what the folder could not take is said
+  // as an error of that run. The script shown is checked as it is typed, by the second
+  // program, and what the check finds is underlined where the engine places it. The places of a project (the
+  // data, the results set as a report, the paper, the help) join with the steps that build
+  // them. Until then the window shows what there is and leads nowhere else.
   import { onMount, tick } from "svelte";
   import Editor from "$lite/editor/Editor.svelte";
+  import type { Diagnostic } from "$lite/engine/language";
   import type { Entry } from "$lite/project/folder";
   import { readOnlyWords } from "$lite/project/text";
   import { fileActions, type FileActions } from "../app/check-files";
+  import { CHECK_ASIDE, CHECK_RUN, type Aside } from "../app/check-running";
   import { CHECK_TYPE, typeAtEnd } from "../app/check-typing";
   import { drawn } from "../app/drawn";
   import StatusBar from "../app/StatusBar.svelte";
   import { core, LEAVING, TOLD, type ProjectWindow } from "../core/core";
+  import type { Budget, Left } from "../engine/carried";
+  import { budgetSaid, WindowEngines } from "../engine/engines";
+  import {
+    CHECK_AFTER,
+    leftSaid,
+    notRun,
+    resultsOf,
+    runs,
+    underlined,
+    type Results,
+  } from "./running";
   import { showAnew } from "./anew";
   import { DiskFolder } from "./disk";
   import { entryAt, FIRST, foldersAbove, liesIn, rowsOf, without } from "./listing";
@@ -81,6 +101,27 @@
   let answering = $state(false);
   /** The part of the window that shows the file: its editor is found in it. */
   let fileShown = $state<HTMLElement | null>(null);
+
+  /** The files of the folder the engine was not given, and the budget that stands for a run. */
+  let left = $state<Left[]>([]);
+  let budget = $state<Budget | null>(null);
+  // svelte-ignore state_referenced_locally
+  const engines = new WindowEngines(core.engine, first.name, {
+    left: (files) => (left = files),
+    budget: (now) => (budget = now),
+  });
+  /** The version of Zeff the engine program reports; and why there is no engine, where there is none. */
+  let engine = $state<string | null>(null);
+  let engineSaid = $state<string | null>(null);
+  /** The script a run is going of, and what the last run came to. */
+  let running = $state<string | null>(null);
+  let results = $state<Results | null>(null);
+  /** What the last check found in a script, each error and warning at its place. */
+  let found = $state<{ path: string; marks: Diagnostic[] } | null>(null);
+  /** Why the script shown is not checked, where it is not. */
+  let unchecked = $state<{ path: string; said: string } | null>(null);
+  /** In a check of the app by itself: what the last run aside came to. */
+  let aside: Aside | null = null;
   /**
    * In a check of the app by itself: what came of the six actions on the project's files,
    * once they are done. Until then the window says nothing of what it shows, so that the app
@@ -190,6 +231,88 @@
     if (text === reading.text) return;
     reading = { ...reading, text };
     saving.edit(chosen, text, reading.form);
+  }
+
+  /**
+   * Run the script shown, as it stands in the editor. What was typed anywhere in the window
+   * is on the disk first, since the engine program reads the folder itself. What the run
+   * wrote is in the folder when this ends, and the list of files shows it.
+   */
+  async function run(): Promise<void> {
+    const script = chosen;
+    if (script === null || reading?.kind !== "text" || !runs(script) || running !== null) return;
+    const text = reading.text;
+    running = script;
+    try {
+      await saving.idle();
+      results = resultsOf(script, await engines.run(script, text), left);
+      engineSaid = null;
+    } catch (why) {
+      results = notRun(script, said(why));
+    } finally {
+      running = null;
+    }
+    try {
+      await again();
+    } catch {
+      // The next look shows what the run wrote.
+    }
+    if (first.checking && actions !== null) await report();
+  }
+
+  /** The text that waits to be checked, and whether a check is going. */
+  let wanted: { path: string; text: string } | null = null;
+  let checking = false;
+  let checkLater: number | undefined;
+
+  /** Check the text that waits, and after it whatever came to wait meanwhile: one at a time. */
+  async function checkNext(): Promise<void> {
+    if (checking || wanted === null) return;
+    const { path, text } = wanted;
+    wanted = null;
+    checking = true;
+    try {
+      const answer = await engines.check(path, text);
+      // It is shown while the script shown is the one checked, with that very text.
+      if (chosen === path && reading?.kind === "text" && reading.text === text) {
+        if ("checked" in answer) {
+          found = { path, marks: underlined(answer.checked.findings, path, text) };
+          unchecked = null;
+          // The engine answers: what was said of its not starting no longer holds.
+          engineSaid = null;
+        } else {
+          found = null;
+          unchecked = { path, said: answer.unchecked };
+        }
+      }
+    } catch {
+      // Nothing is shown of a check that could not be asked.
+    } finally {
+      checking = false;
+      if (wanted !== null) void checkNext();
+    }
+  }
+
+  // The script shown is checked a moment after it is shown, and after the typing pauses.
+  $effect(() => {
+    if (chosen === null || reading?.kind !== "text" || !runs(chosen)) return;
+    wanted = { path: chosen, text: reading.text };
+    window.clearTimeout(checkLater);
+    checkLater = window.setTimeout(() => void checkNext(), CHECK_AFTER);
+  });
+
+  /** In a check of the app by itself: the script shown is run aside, as the interface runs one. */
+  async function runAside(): Promise<void> {
+    const script = chosen;
+    if (script === null || reading?.kind !== "text") return;
+    try {
+      await saving.idle();
+      const outcome = await engines.aside(script, reading.text);
+      aside = { exit: outcome.exitCode, written: outcome.written, failed: null };
+    } catch (why) {
+      aside = { exit: null, written: [], failed: said(why) };
+    }
+    await report();
   }
 
   /** The window as it opens: the project's own folder, and the file it shows first. */
@@ -308,7 +431,7 @@
 
   /** In a check of the app by itself: tell the app what this window shows. */
   async function report(): Promise<void> {
-    await core.checkDrawn({ ...(await drawn()), actions });
+    await core.checkDrawn({ ...(await drawn()), actions, aside });
   }
 
   /** Ask the core again: anything new to say, and the files as they stand now. */
@@ -334,9 +457,12 @@
     const afresh = (): void => void ask().catch(() => undefined);
     // The window is about to close: the core is given whatever was typed that it does not
     // yet hold, and is then told that it has everything. It writes it, and closes the window.
+    // A keeping of a run's files that is in hand is waited for too, so that what a run wrote
+    // is in the folder before its window goes.
     const leaving = (): void =>
       void saving
         .given()
+        .then(() => engines.settled())
         .then(() => core.leavingGiven())
         .catch(() => undefined);
     // In a check of the app by itself: a line is typed in the file shown, as keys would type
@@ -359,7 +485,22 @@
     window.addEventListener("focus", afresh);
     window.addEventListener(TOLD, afresh);
     window.addEventListener(LEAVING, leaving);
-    if (first.checking) window.addEventListener(CHECK_TYPE, checkTypes);
+    const checkRuns = (): void => void run().catch(() => undefined);
+    const checkAside = (): void => void runAside().catch(() => undefined);
+    if (first.checking) {
+      window.addEventListener(CHECK_TYPE, checkTypes);
+      window.addEventListener(CHECK_RUN, checkRuns);
+      window.addEventListener(CHECK_ASIDE, checkAside);
+    }
+    // The window's two engine programs are started as it opens: the foot says which Zeff
+    // they are, and a window whose engine does not start says why.
+    void engines.open().then(
+      // In a check of the app by itself, the next look at the folder tells the app of it: a
+      // window tells the app what it shows only after it has looked, so that what it tells
+      // is never older than the disk.
+      (version) => (engine = version),
+      (why: unknown) => (engineSaid = said(why)),
+    );
     void begin().then(async () => {
       if (!first.checking) return;
       actions = await fileActions(core.files);
@@ -372,6 +513,10 @@
       window.removeEventListener(TOLD, afresh);
       window.removeEventListener(LEAVING, leaving);
       window.removeEventListener(CHECK_TYPE, checkTypes);
+      window.removeEventListener(CHECK_RUN, checkRuns);
+      window.removeEventListener(CHECK_ASIDE, checkAside);
+      window.clearTimeout(checkLater);
+      engines.close();
     };
   });
 </script>
@@ -393,6 +538,12 @@
       <button data-kind="tool" onclick={() => (notes = [])}>Close</button>
     {/if}
   </div>
+  {#if engineSaid !== null || left.length > 0}
+    <div class="engine" aria-label="Engine">
+      {#if engineSaid !== null}<p role="alert" data-engine-said>{engineSaid}</p>{/if}
+      {#each leftSaid(left) as one (one)}<p data-left>{one}</p>{/each}
+    </div>
+  {/if}
   {#if unlisted[""] !== undefined}
     <main class="page">
       <p class="lost" role="alert">{unlisted[""]}</p>
@@ -451,7 +602,21 @@
                   : "not saved"}
               </p>
             {/if}
+            {#if reading?.kind === "text" && runs(chosen)}
+              <span class="gap"></span>
+              <button
+                type="button"
+                data-kind="tool"
+                data-run
+                title="Runs this script as it stands here, and shows what it prints."
+                disabled={running !== null}
+                onclick={() => void run()}>{running === chosen ? "Running" : "Run"}</button
+              >
+            {/if}
           </header>
+          {#if unchecked !== null && unchecked.path === chosen && engineSaid === null}
+            <p class="unsaved" data-unchecked>{unchecked.said}</p>
+          {/if}
           {#if reading?.kind === "text" && standing?.state === "refused"}
             <p class="unsaved" role="alert">{standing.said} {STAYS}</p>
           {:else if reading?.kind === "text" && standing?.state === "asked"}
@@ -488,7 +653,8 @@
                 language={languageOf(chosen)}
                 readOnly={!editable(chosen)}
                 onchange={typed}
-                onrun={() => undefined}
+                onrun={() => void run()}
+                diagnostics={found !== null && found.path === chosen ? found.marks : []}
               />
             {/key}
           {:else if reading.refused}
@@ -496,11 +662,48 @@
           {:else}
             <p class="lost">{reading.said}</p>
           {/if}
+          {#if results !== null}
+            <!-- What the last run came to: what it printed and what the engine said, each as
+                 it is, and what became of the files it wrote. -->
+            <section class="results" aria-label="Results" aria-busy={running !== null}>
+              <header class="bar">
+                <h2>Results of <span class="mono" data-ran>{results.script}</span></h2>
+                <p class="read" data-ended={results.exit === null ? "none" : results.exit}>
+                  {results.failed !== null
+                    ? "not run"
+                    : results.exit === 0
+                      ? "ran"
+                      : "stopped by an error"}
+                </p>
+              </header>
+              {#if results.failed !== null}
+                <p class="unsaved" role="alert" data-failed>{results.failed}</p>
+              {/if}
+              {#if results.printed !== ""}<pre
+                  class="mono"
+                  data-printed>{results.printed}</pre>{/if}
+              {#if results.said !== ""}<pre class="mono told" data-said>{results.said}</pre>{/if}
+              {#if results.failed === null && results.printed === "" && results.said === ""}
+                <p class="read nothing">The script ran, and printed nothing.</p>
+              {/if}
+              {#each results.beside as one (one)}<p class="unsaved" data-beside>{one}</p>{/each}
+              {#each results.unkept as one (one)}
+                <p class="unsaved" role="alert" data-unkept>{one}</p>
+              {/each}
+              {#if results.kept.length > 0}
+                <p class="read kept">
+                  Kept in the project's folder: {#each results.kept as path, at (path)}{at > 0
+                      ? ", "
+                      : ""}<span class="mono" data-kept>{path}</span>{/each}
+                </p>
+              {/if}
+            </section>
+          {/if}
         {/if}
       </section>
     </main>
   {/if}
-  <StatusBar open={here.name} />
+  <StatusBar open={here.name} {engine} budget={budgetSaid(budget)} />
 </div>
 
 <style>
@@ -543,6 +746,43 @@
   }
   .said p {
     margin: 0;
+  }
+  /* What the engine program says of itself and of the folder, between the questions asked of it. */
+  .engine {
+    background: var(--warning-soft);
+    border-bottom: 1px solid var(--line);
+    padding: 8px 20px;
+  }
+  .engine p {
+    margin: 0;
+  }
+  .gap {
+    flex: 1;
+  }
+  /* The last run, under the file it is of: as tall as what it holds, to two fifths of the
+     window's file at the most, and moved within itself beyond that. */
+  .results {
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    max-height: 40%;
+    overflow: auto;
+  }
+  .results pre {
+    font-size: calc(12.5px * var(--ui-scale, 1));
+    line-height: 1.45;
+    margin: 0;
+    padding: 8px 20px;
+    white-space: pre;
+  }
+  .results .told {
+    border-top: 1px solid var(--line);
+    color: var(--ink-2);
+  }
+  .results .nothing,
+  .results .kept {
+    padding: 8px 20px;
   }
   .page {
     display: flex;

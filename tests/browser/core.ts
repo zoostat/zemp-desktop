@@ -16,12 +16,19 @@
 // the core's own code. A file crosses here as Tauri carries it in the app: its bytes as they
 // are, and the path of a file to be written beside them. What a text to be kept was typed
 // over crosses as the page sent it, untouched: the bridge reads it by the core's own code.
+//
+// The window's engine programs are behind the bridge too (step 5b): the core's own code
+// starts the real engine program on the project's folder, and its bytes cross here as Tauri
+// carries them in the app. What the page asks of them is noted apart from the rest
+// (`engineAsked`), since a page asks for what its program wrote for as long as it lives; and
+// the bytes that cross to the page are counted, by the command that gave them (`given`).
 import type { Page } from "@playwright/test";
 import { TOKENS, type Token } from "../../lite/src/theme/tokens";
 import lite from "../../lite/package.json" with { type: "json" };
 import manifest from "../../package.json" with { type: "json" };
+import kept from "../kept/zeff-new.json" with { type: "json" };
 import type { Opening, Place, Recent, Refusal, StartWindow, ThisWindow } from "../../src/core/core";
-import type { Answer, Bridge } from "../bridge";
+import type { Answer, Bridge, EngineAsked } from "../bridge";
 
 /** Where the core says a new project is made, to the tests' reader: Zeff, in the documents. */
 export const USUAL: Place = { folder: "/Users/reader/Documents/Zeff", shown: "~/Documents/Zeff" };
@@ -63,6 +70,11 @@ export interface Script {
    * asked for, an opening or the core's refusal. Made and opened, by default.
    */
   makings?: Record<string, Opening | { refused: Refusal }>;
+  /**
+   * What `engine_start` is refused with, where the engine program cannot be started: the
+   * core's own refusal. Started by the bridge, where nothing is given.
+   */
+  engineRefused?: Refusal;
   /** Commands that fail, as the core fails one: with words. */
   fails?: string[];
   /**
@@ -92,6 +104,12 @@ interface Held extends Script {
   mostKeeping: number;
   /** The folders of the projects the bridge made, in the order made. */
   made: string[];
+  /** What the page asked of its engine programs, in order: the command, and what went with it. */
+  engineAsked: { command: string; which?: string; number?: number; piece?: number }[];
+  /** The bytes given to the page, counted by the command that gave them. */
+  given: Record<string, number>;
+  /** The most bytes one answer gave the page. */
+  mostGiven: number;
 }
 
 declare global {
@@ -105,6 +123,8 @@ declare global {
       name?: string,
       over?: string,
     ) => Promise<Answer>;
+    /** The bridge's keeping of the window's engine programs, where a test has put it there. */
+    __engine?: (command: string, given: EngineAsked) => Promise<Answer>;
   }
 }
 
@@ -121,6 +141,9 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       (command: string, path: string, hex?: string, name?: string, over?: string) =>
         behind.ask(command, path, hex ?? undefined, name ?? undefined, over ?? undefined),
     );
+    await page.exposeFunction("__engine", (command: string, given: EngineAsked) =>
+      behind.engine(command, given),
+    );
   }
   await page.addInitScript((given) => {
     const held: Held = {
@@ -131,12 +154,69 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       keeping: {},
       mostKeeping: 0,
       made: [],
+      engineAsked: [],
+      given: {},
+      mostGiven: 0,
     };
     window.__core = held;
     const hexOf = (bytes: Uint8Array): string =>
       [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
     const bytesOf = (hex: string): Uint8Array =>
       Uint8Array.from(hex.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
+    /** Count the bytes an answer gives the page. */
+    const counted = (command: string, bytes: Uint8Array): Uint8Array => {
+      held.given[command] = (held.given[command] ?? 0) + bytes.length;
+      held.mostGiven = Math.max(held.mostGiven, bytes.length);
+      return bytes;
+    };
+    /**
+     * A command on the window's engine programs, carried to the bridge and back as Tauri
+     * carries it: the bytes for a program as they are, with the program's number and the
+     * piece's beside them; and what a program wrote as its bytes, or `{ended}`.
+     */
+    const engine = async (
+      command: string,
+      args: unknown,
+      options?: { headers?: Record<string, string> },
+    ): Promise<unknown> => {
+      const asked: EngineAsked = {};
+      if (command === "engine_send") {
+        if (!(args instanceof Uint8Array)) throw "engine_send was not given bytes";
+        const number = options?.headers?.["zemp-engine"];
+        const piece = options?.headers?.["zemp-piece"];
+        if (!/^\d+$/.test(number ?? "") || !/^\d+$/.test(piece ?? "")) {
+          throw "engine_send was not given the program's number and the piece's";
+        }
+        asked.number = Number(number);
+        asked.piece = Number(piece);
+        asked.hex = hexOf(args);
+      } else if (command === "engine_start") {
+        asked.which = String((args as Record<string, unknown>)["which"]);
+      } else {
+        asked.number = Number((args as Record<string, unknown>)["number"]);
+      }
+      const noted: Held["engineAsked"][number] = { command };
+      if (asked.which !== undefined) noted.which = asked.which;
+      if (asked.number !== undefined) noted.number = asked.number;
+      if (asked.piece !== undefined) noted.piece = asked.piece;
+      held.engineAsked.push(noted);
+      if (held.fails?.includes(command)) throw `the core could not answer ${command}`;
+      if (command === "engine_start" && held.engineRefused !== undefined) throw held.engineRefused;
+      if (window.__engine === undefined) {
+        throw `this test put no engine behind the core, and the page asked ${command}`;
+      }
+      const late = held.slow?.[command] ?? 0;
+      if (late > 0) await new Promise((wait) => setTimeout(wait, late));
+      const answer = await window.__engine(command, asked);
+      if ("refused" in answer) throw answer.refused;
+      if ("error" in answer) throw answer.error;
+      if (command === "engine_take") {
+        const taken = answer.ok as { bytes?: string; ended?: string };
+        if (taken.bytes === undefined) return { ended: taken.ended ?? "" };
+        return counted(command, bytesOf(taken.bytes)).buffer;
+      }
+      return answer.ok;
+    };
     /** A command on the project's files, carried to the bridge and back as Tauri carries it. */
     const files = async (
       command: string,
@@ -180,7 +260,7 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       if ("error" in answer) throw answer.error;
       // A file is given as its bytes, as they are.
       if (command === "files_read") {
-        return answer.ok === null ? null : bytesOf(answer.ok as string).buffer;
+        return answer.ok === null ? null : counted(command, bytesOf(answer.ok as string)).buffer;
       }
       return answer.ok;
     };
@@ -278,12 +358,14 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       "files_kept",
       "files_forget",
     ];
+    const ENGINE = ["engine_start", "engine_send", "engine_take", "engine_end"];
     const invoke = (
       command: string,
       args: Record<string, unknown> = {},
       options?: { headers?: Record<string, string> },
     ): Promise<unknown> => {
       if (FILES.includes(command)) return files(command, args, options);
+      if (ENGINE.includes(command)) return engine(command, args, options);
       if (STARTING.includes(command)) return starting(command, args, options);
       held.asked.push({ command, args });
       if (held.fails?.includes(command)) {
@@ -348,6 +430,14 @@ export const filesAnswered = (page: Page): Promise<string[]> =>
 /** The folders of the projects the bridge behind the start window made, in the order made. */
 export const made = (page: Page): Promise<string[]> => page.evaluate(() => window.__core.made);
 
+/** What the page asked of its engine programs, in order. */
+export const engineAsked = (page: Page): Promise<Held["engineAsked"]> =>
+  page.evaluate(() => window.__core.engineAsked);
+
+/** The bytes given to the page, counted by the command that gave them, and the most in one answer. */
+export const given = (page: Page): Promise<{ by: Record<string, number>; most: number }> =>
+  page.evaluate(() => ({ by: window.__core.given, most: window.__core.mostGiven }));
+
 /** The most texts of one file that were on their way to the core at once. */
 export const mostKeeping = (page: Page): Promise<number> =>
   page.evaluate(() => window.__core.mostKeeping);
@@ -378,6 +468,12 @@ export const RUNNING = [
   `Zemp Desktop ${shown(manifest.version)}`,
   `Zemp Lite ${shown(lite.version)}`,
 ];
+
+/** The engine as the foot of a project's window names it, from what its program reports. */
+export const ZEFF = `Zeff ${shown(kept.engine)}`;
+
+/** The memory a run may use, as the foot of a project's window says it on this computer. */
+export const BUDGET = /^A run may use [\d,]+ MB$/;
 
 /**
  * Note every address the page loads from, and every fault it throws. A page of the app loads

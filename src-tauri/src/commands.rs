@@ -7,6 +7,7 @@ use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use zemp_desktop_core::desk::NotHeld;
 use zemp_desktop_core::desk::{self, START};
+use zemp_desktop_core::engine::{self, Taken, Which};
 use zemp_desktop_core::folder::{Entry, Folder, Kind};
 use zemp_desktop_core::keeping::{Disk, File};
 use zemp_desktop_core::making::Place;
@@ -424,6 +425,83 @@ pub async fn files_forget(
 pub async fn leaving_given(app: AppHandle, window: WebviewWindow) -> Result<(), Refusal> {
     leaving::given(&app, window.label(), None);
     Ok(())
+}
+
+/// Start one of this window's two engine programs on the window's project: `runs`, which
+/// runs the reader's scripts, or `checks`, which answers the editor's checks. The page is
+/// given the number it speaks to the program under. The program reads the project's folder
+/// itself; a window whose folder is no longer where it was opened is given none.
+#[tauri::command]
+pub async fn engine_start(
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    which: String,
+) -> Result<u64, Refusal> {
+    let which = Which::named(&which)
+        .ok_or_else(|| words::engine_ill_spoken("it named neither of a window's two programs"))?;
+    let label = window.label().to_string();
+    let root = shared
+        .with(|held| held.desk.held_root(&label).map(|root| root.to_path_buf()))
+        .map_err(Refusal::from)?;
+    let engines = shared.engines.clone();
+    away(move || engines.start(&label, which, &root)).await
+}
+
+/// A number that travels beside the bytes for an engine program.
+fn number_beside(request: &Request<'_>, header: &str) -> Result<u64, Refusal> {
+    request
+        .headers()
+        .get(header)
+        .and_then(|sent| sent.to_str().ok())
+        .and_then(|sent| sent.parse::<u64>().ok())
+        .ok_or_else(|| words::engine_ill_spoken("bytes were sent without their number"))
+}
+
+/// Bytes for the input of one of this window's engine programs: the message is the bytes
+/// themselves, and beside them travel the program's number and the piece's
+/// (`engine::ENGINE_HEADER`, `engine::PIECE_HEADER`). The pieces of one program are written
+/// in the order of their numbers, whichever reaches the core first.
+#[tauri::command]
+pub async fn engine_send(
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    request: Request<'_>,
+) -> Result<(), Refusal> {
+    let number = number_beside(&request, engine::ENGINE_HEADER)?;
+    let piece = number_beside(&request, engine::PIECE_HEADER)?;
+    let bytes = match request.body() {
+        InvokeBody::Raw(bytes) => Some(bytes.clone()),
+        InvokeBody::Json(serde_json::Value::Array(numbers)) => files::bytes_of_numbers(numbers),
+        InvokeBody::Json(_) => None,
+    }
+    .ok_or_else(|| words::engine_ill_spoken("what was sent was no bytes"))?;
+    shared.engines.send(window.label(), number, piece, bytes)
+}
+
+/// What one of this window's engine programs has written since the page last took, waited
+/// for: its bytes as they are; or, once the program has ended and all it wrote was taken,
+/// `{"ended": …}` with what it said as it went.
+#[tauri::command]
+pub async fn engine_take(
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    number: u64,
+) -> Result<Response, Refusal> {
+    let (engines, label) = (shared.engines.clone(), window.label().to_string());
+    Ok(match away(move || engines.take(&label, number)).await? {
+        Taken::Bytes(bytes) => Response::new(bytes),
+        Taken::Ended(said) => Response::new(serde_json::json!({ "ended": said }).to_string()),
+    })
+}
+
+/// End one of this window's engine programs: its input is closed, and it goes.
+#[tauri::command]
+pub async fn engine_end(
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    number: u64,
+) -> Result<(), Refusal> {
+    shared.engines.end(window.label(), number)
 }
 
 /// Make a folder of this window's project, and the folders above it.

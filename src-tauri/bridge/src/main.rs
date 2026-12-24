@@ -33,6 +33,14 @@
 //! is answered late, and others meanwhile: `files_kept`, which waits until what was typed is
 //! on the disk. It ends when its input ends: it writes what it still keeps, as a window that
 //! closes does, and gives the project up.
+//!
+//! It keeps the window's engine programs too, by the core's own code again
+//! (`zemp_desktop_core::engine`): the program lies beside the bridge, as it lies beside the
+//! app. `engine_start`, with `"which"` of the window's two programs, answers the number the
+//! program is spoken to under; `engine_send` takes `"number"`, the `"piece"` and its bytes
+//! under `"hex"`; `engine_take`, answered late, gives what the program wrote as
+//! `{"bytes": …}` in hexadecimal digits, or `{"ended": …}` with what it said as it went; and
+//! `engine_end` ends one. All end with the bridge.
 
 use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -42,6 +50,7 @@ use std::sync::{Mutex, MutexGuard};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use zemp_desktop_core::desk::{Arrival, Desk, NotHeld, START};
+use zemp_desktop_core::engine::{self, Engines, Taken, Which};
 use zemp_desktop_core::files;
 use zemp_desktop_core::folder::Folder;
 use zemp_desktop_core::keeping::{Disk, File, Saver};
@@ -68,6 +77,15 @@ struct Asked {
     /// What a new project is to be called; or, with `zip_finish`, what the zip is called.
     #[serde(default)]
     name: Option<String>,
+    /// With `engine_start`: which of the window's two engine programs.
+    #[serde(default)]
+    which: Option<String>,
+    /// With the other commands on an engine program: the number it was started under; and,
+    /// with bytes for it, which piece they are.
+    #[serde(default)]
+    number: Option<u64>,
+    #[serde(default)]
+    piece: Option<u64>,
 }
 
 /// What a question comes to.
@@ -108,6 +126,12 @@ const STARTING: [&str; 7] = [
 
 /// The command that is answered late: once what was typed is on the disk.
 const KEPT: &str = "files_kept";
+
+/// The commands on a window's engine programs, as `src-tauri/commands.in` lists them.
+const ENGINE: [&str; 4] = ["engine_start", "engine_send", "engine_take", "engine_end"];
+
+/// The other command that is answered late: once the program has written something, or ended.
+const TAKE: &str = "engine_take";
 
 /// What the start window has behind it: where a new project is made unless another place is
 /// chosen, the reader's own folder, from which a place is shown, and the places chosen.
@@ -238,14 +262,36 @@ impl Starting {
 
 /// What stands behind the page: the open project, and what was typed in it that the disk
 /// does not yet hold; or, behind the start window, what a new project is made with.
-#[derive(Default)]
 struct Behind {
     desk: Mutex<Desk>,
     saver: Saver,
     starting: Option<Starting>,
+    /// The engine programs of the window, kept as the app keeps them.
+    engines: Engines,
+}
+
+impl Default for Behind {
+    fn default() -> Behind {
+        // The engine program lies beside the bridge, as it lies beside the app.
+        let program = match std::env::current_exe() {
+            Ok(own) => engine::beside(&own),
+            Err(_) => PathBuf::from(engine::PROGRAM),
+        };
+        Behind::with_engine(program)
+    }
 }
 
 impl Behind {
+    /// The bridge with the engine program at a place of its own.
+    fn with_engine(program: PathBuf) -> Behind {
+        Behind {
+            desk: Mutex::default(),
+            saver: Saver::default(),
+            starting: None,
+            engines: Engines::new(program),
+        }
+    }
+
     fn desk(&self) -> MutexGuard<'_, Desk> {
         self.desk
             .lock()
@@ -286,6 +332,12 @@ fn answer(behind: &Behind, label: &str, asked: &Asked) -> Answer {
         return match &behind.starting {
             Some(starting) if label == START => starting.answer(asked),
             _ => Answer::Refused(words::not_the_start_window()),
+        };
+    }
+    if ENGINE.contains(&asked.command.as_str()) {
+        return match engine_answer(behind, label, asked) {
+            Ok(given) => Answer::Ok(given),
+            Err(refusal) => Answer::Refused(refusal),
         };
     }
     if !COMMANDS.contains(&asked.command.as_str()) {
@@ -358,6 +410,57 @@ fn answer(behind: &Behind, label: &str, asked: &Asked) -> Answer {
     match done {
         Ok(given) => Answer::Ok(given),
         Err(refusal) => Answer::Refused(refusal),
+    }
+}
+
+/// Answer a command on the window's engine programs, as the app answers its page
+/// (`src-tauri/src/commands.rs`): by the core's own keeping of them. The answer to
+/// `engine_take` comes when the program has written something, or has ended.
+fn engine_answer(behind: &Behind, label: &str, asked: &Asked) -> Result<Value, Refusal> {
+    let numbered = |number: Option<u64>| {
+        number.ok_or_else(|| words::engine_ill_spoken("bytes were sent without their number"))
+    };
+    match asked.command.as_str() {
+        "engine_start" => {
+            let which = asked
+                .which
+                .as_deref()
+                .and_then(Which::named)
+                .ok_or_else(|| {
+                    words::engine_ill_spoken("it named neither of a window's two programs")
+                })?;
+            // The desk is let go before the program is started.
+            let root = behind
+                .desk()
+                .held_root(label)
+                .map(Path::to_path_buf)
+                .map_err(Refusal::from)?;
+            behind
+                .engines
+                .start(label, which, &root)
+                .map(|number| json!(number))
+        }
+        "engine_send" => {
+            let number = numbered(asked.number)?;
+            let piece = numbered(asked.piece)?;
+            let bytes = asked
+                .hex
+                .as_deref()
+                .and_then(files::bytes_of_hex)
+                .ok_or_else(|| words::engine_ill_spoken("what was sent was no bytes"))?;
+            behind
+                .engines
+                .send(label, number, piece, bytes)
+                .map(|()| Value::Null)
+        }
+        TAKE => Ok(match behind.engines.take(label, numbered(asked.number)?)? {
+            Taken::Bytes(bytes) => json!({ "bytes": files::hex_of(&bytes) }),
+            Taken::Ended(said) => json!({ "ended": said }),
+        }),
+        _ => behind
+            .engines
+            .end(label, numbered(asked.number)?)
+            .map(|()| Value::Null),
     }
 }
 
@@ -479,9 +582,10 @@ fn main() -> ExitCode {
                 continue;
             }
             let said = match question(&asked) {
-                // This one is answered when what was typed is on the disk; the questions
-                // after it are not kept waiting for that.
-                Ok(asked) if asked.command == KEPT => {
+                // These are answered late, one when what was typed is on the disk and the
+                // other when an engine program has written something; the questions after
+                // them are not kept waiting for that.
+                Ok(asked) if asked.command == KEPT || asked.command == TAKE => {
                     threads.spawn(move || {
                         let _ = say(&line(asked.id, &answer(behind, label, &asked)));
                     });
@@ -498,6 +602,8 @@ fn main() -> ExitCode {
         // Whoever still waits for a file is then answered, and the threads end.
         behind.flush();
         behind.saver.stop();
+        // The engine programs go with it, and whoever waits for one is answered.
+        behind.engines.end_all();
     });
     behind.desk().leave_all();
     ExitCode::SUCCESS
@@ -575,6 +681,108 @@ mod tests {
         assert!(!root.join("output").exists());
     }
 
+    /// The engine program, as `npm run build:engine` leaves it.
+    fn engine_program() -> PathBuf {
+        let program = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../engine/target/release")
+            .join(engine::PROGRAM);
+        assert!(
+            program.is_file(),
+            "the engine program is not built: run `npm run build:engine` first"
+        );
+        program
+    }
+
+    /// One frame for the engine program: a message with no bytes of its own.
+    fn frame(message: &Value) -> Vec<u8> {
+        let head = message.to_string().into_bytes();
+        let mut frame = (head.len() as u32).to_le_bytes().to_vec();
+        frame.extend_from_slice(&0u32.to_le_bytes());
+        frame.extend_from_slice(&head);
+        frame
+    }
+
+    /// The heads of the whole frames in what a program wrote.
+    fn heads(mut bytes: &[u8]) -> Vec<Value> {
+        let mut heads = vec![];
+        while bytes.len() >= 8 {
+            let head = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
+            let body = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+            if bytes.len() < 8 + head + body {
+                break;
+            }
+            heads.push(serde_json::from_slice(&bytes[8..8 + head]).unwrap());
+            bytes = &bytes[8 + head + body..];
+        }
+        heads
+    }
+
+    #[test]
+    fn the_windows_engine_programs_are_kept_as_the_app_keeps_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("wages");
+        std::fs::create_dir_all(root.join("scripts")).unwrap();
+        std::fs::write(root.join("zeff.toml"), "[project]\nname = \"wages\"\n").unwrap();
+        let behind = Behind::with_engine(engine_program());
+        let holder = Holder::this_process(PROGRAM, "2026-12-24 10:10");
+        let Ok(Arrival::New { label, .. }) = behind.desk().arrive(&root, &holder) else {
+            panic!("a project that is free is opened");
+        };
+        let ask = |asked: Value| reply(&behind, &label, &asked.to_string());
+        // Neither of the two, and no program at all.
+        let neither = ask(json!({ "id": 1, "command": "engine_start", "which": "both" }));
+        assert_eq!(neither["refused"]["code"], "ill-asked");
+        let none = ask(json!({ "id": 2, "command": "engine_take", "number": 7 }));
+        assert_eq!(none["refused"]["code"], "no-engine-here");
+        let unnumbered = ask(json!({ "id": 3, "command": "engine_send", "hex": "00" }));
+        assert_eq!(unnumbered["refused"]["code"], "ill-asked");
+        // One is started, and says that it is ready.
+        let started = ask(json!({ "id": 4, "command": "engine_start", "which": "runs" }));
+        let number = started["ok"].as_u64().expect("the program's number");
+        let mut written = vec![];
+        let take = |id: u64| ask(json!({ "id": id, "command": "engine_take", "number": number }));
+        while heads(&written).is_empty() {
+            let taken = take(5);
+            let hex = taken["ok"]["bytes"].as_str().expect("bytes of the program");
+            written.extend(files::bytes_of_hex(hex).unwrap());
+        }
+        assert_eq!(heads(&written)[0]["type"], "ready");
+        // A question sent in two pieces, the second first, is read whole and answered.
+        let asked = frame(&json!({ "type": "open", "id": 1, "name": "wages", "flag": 1 }));
+        let (first, second) = asked.split_at(5);
+        let send = |piece: u64, bytes: &[u8]| {
+            ask(json!({
+                "id": 6, "command": "engine_send", "number": number, "piece": piece,
+                "hex": files::hex_of(bytes),
+            }))
+        };
+        assert_eq!(send(1, second), json!({ "id": 6, "ok": null }));
+        assert_eq!(send(0, first), json!({ "id": 6, "ok": null }));
+        let mut answered = vec![];
+        while !heads(&answered).iter().any(|head| head["id"] == 1) {
+            let taken = take(7);
+            let hex = taken["ok"]["bytes"].as_str().expect("bytes of the program");
+            answered.extend(files::bytes_of_hex(hex).unwrap());
+        }
+        // Ended, it has gone, and says so once all it wrote is taken.
+        let pids = behind.engines.started();
+        assert_eq!(pids.len(), 1);
+        assert_eq!(
+            ask(json!({ "id": 8, "command": "engine_end", "number": number })),
+            json!({ "id": 8, "ok": null })
+        );
+        let mut last = take(9);
+        while last["ok"]["bytes"].is_string() {
+            last = take(9);
+        }
+        assert!(last["ok"]["ended"].is_string() || last["refused"]["code"] == "no-engine-here");
+        assert_eq!(behind.engines.end_all(), 0);
+        // The folder moved away: no program is started on it.
+        std::fs::rename(&root, dir.path().join("moved")).unwrap();
+        let moved = ask(json!({ "id": 10, "command": "engine_start", "which": "checks" }));
+        assert_eq!(moved["refused"]["code"], "gone");
+    }
+
     #[test]
     fn what_the_app_refuses_is_refused_in_the_apps_words() {
         let (dir, root, behind, label) = opened();
@@ -641,6 +849,9 @@ mod tests {
                             hex,
                             over: None,
                             name: None,
+                            which: None,
+                            number: None,
+                            piece: None,
                         }
                     )
                 ),

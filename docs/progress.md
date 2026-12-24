@@ -126,67 +126,65 @@ paragraph for the specification is in `0.1-built.md`, part 1.8.
 ## 24 December 2026: step 5a, the engine program
 
 **Done.** The engine is a program of its own, `zemp-engine`: Zemp Lite's engine host, the one a browser
-runs, linked natively and unchanged on Zeff 0.10.0, from the same sources at the same versions (Lite's
-own lock file), with the same options of every crate the two builds share, under the same release
-profile and compiler; a Mac's build links a few crates a browser's does not. It answers every message of Lite's worker, so Lite's own engine class
-stands above it unchanged. Started on a project's folder it reads the folder itself, so a data file
-never passes through a window. Every sample is identical: Lite's example, kept scripts, Scratch
-project, the paper's table and figure, 30 figures, and a figure and a graph each saved as SVG, PDF and
-PNG are, through the program, byte for byte what Zemp Lite keeps and the released command line printed
-and wrote; Lite's own 29 tests of its worker's messages pass against the program as Lite wrote them.
-The step was split in two when reached (5b is the app starting the program for each window).
+runs, linked natively and unchanged on Zeff 0.10.0, from Lite's own lock file, with the same options,
+release profile and compiler. It answers every message of Lite's worker, so Lite's engine class stands
+above it unchanged, and it reads a project's folder itself, so a data file never passes through a
+window. Every sample is identical, byte for byte, to what Zemp Lite keeps and the released command line
+gave; Lite's own 29 tests of its worker's messages pass against it. Green on commit 41a6e5e.
 
-**Reviewed and mended.** The owner switched the many-agent mode on for the review (24 December 2026).
-Eight reviewers, each answered by a refuter, two who planted faults, one who built the command line of
-Zeff 0.10.0 and ran 6,802 scripts through both programs, and a critic: 157 findings, each decided
-(`docs/decisions.md`, "what its review changed"). A second reading of the mended tree was begun on a
-notice and stopped at once when the owner's rule arrived that the mode is not used any more; the 49
-findings it had reported were checked and mended by the one session. From here on every step is read
-by one session with the usual checks. What the two changed that the owner should know:
+**Reviewed and mended.** The owner switched the many-agent mode on for the review (24 December 2026):
+157 findings, each decided (`docs/decisions.md`, "what its review changed"). A second reading was begun
+on a notice and stopped at once when the owner's rule arrived that the mode is not used any more; its
+49 findings were checked and mended by the one session. From here on every step is read by one session
+with the usual checks. What the owner should know of it: **a run may use three eighths of the
+computer's memory** (6,442 MB on a Mac of 16 GB), since Lite's host keeps the last run while the next
+runs; **a run's files are written into the folder only when asked, and each once,** and nothing but
+what a run wrote; a file that may not be written, or whose name the disk takes for another's, is never
+replaced; a project moved away while open is neither read nor written, which is said; a filter after
+the data changed is refused; and the program no longer grows over a window's life.
 
-- **A run may use three eighths of the computer's memory, not three quarters** (6,442 MB on a Mac of
-  16 GB): at three quarters a script within the budget, run twice, took one and a half times the
-  computer's memory, because Lite's host keeps the last run while the next runs.
-- **A run's files are written into the folder only when the page asks, and each once.** Lite's
-  interface makes runs of its own, to draw a plot or save a figure, and their files would have landed
-  in the reader's project, over a figure edited by hand too. Nothing but what a run wrote is ever
-  written: asked late or twice, the keeping had put older bytes over a file the reader had changed.
-- **A file that may not be written is never replaced,** nor one whose name the disk takes for the
-  same (capitals, `ß` and `SS`); a named pipe no longer holds the program; a folder beside the
-  project is no longer taken for it; and a project moved away while it is open is neither read nor
-  written where its path now leads, which is said.
-- **The program no longer grows over a window's life** (it grew by megabytes at every run, without
-  end), and runs in an environment of its own.
-- **A filter after the data changed is refused,** where it showed rows the run never read.
-- **The checks themselves were hardened:** a build with other options passed the old check, and a
-  checking tool that ended with 0 whatever it found passed every test. Twenty-two faults planted in
-  the folder's code, one at a time, are each caught by the tests now.
+**Known limits of 0.1 found by it** (`docs/decisions.md`; asked of Zeff or Lite in `0.1-built.md`,
+parts 1.9 and 2): `today()`, `now()` and `timer()` end a project's run with an internal error, since
+Lite's host gives it no clock; a file reached under two names is two files to a run; a filter, a report
+and a plot's drawing cannot be cancelled; **a filter in the Data view runs the script again, so after a
+simulation with no seed it shows another draw, and after a run that saved over a file it read, the
+saved file's rows (Lite's own, in a browser too; it concerns Lite 0.4.1)**; the reading of a large
+table is not bounded by the budget; on a share that refuses the Mac's full flush nothing is written,
+which the new step 5e mends; in the app's real window Cancel is Stop until step 5c. The release is 41
+steps.
 
-**Known limits of 0.1 found by it** (each in `docs/decisions.md`, asked of Zeff or of Lite in
-`0.1-built.md`, parts 1.9 and 2): `today()`, `now()` and `timer()` end a project's run with an internal
-error, since Lite's host gives it no clock; a file reached under two names is two files to a run; a
-filter, a report and a plot's drawing cannot be cancelled; **a filter in the Data view runs the script
-again, so after a simulation with no seed it shows another draw, and after a run that saved over a file
-it read, the saved file's rows (Lite's own, in a browser too; it concerns Lite 0.4.1)**; the reading
-of a large table is not bounded by the budget; on a share that refuses the Mac's full flush nothing is written, which the new step 5e
-mends for the engine program and for the app's own writer; in the app's real window Cancel is Stop
-until step 5c serves the window with shared memory. The release is 41 steps.
+## 24 December 2026: step 5b, the engine in the window
 
-**Green.** The routine here: 55 tests of the engine program, 208 unit tests (122 of them of the page's
-side of the engine and of the program on real folders), Lite's 29 tests of the messages, 34 tests of
-the two tools of the engine among the tools' own, the core's and the bridge's tests, 200 browser tests
-in WebKit and Chromium, and the app's own check in five starts. GitHub's check of the mended step is
-green in both its jobs, and the step is ticked.
+**Done.** A project's window has the engine. The app starts two engine programs for each window, one
+for runs and one for the editor's checks, and ends both with the window; none is left when the app has
+quit. **Run** stands over a script (and Command-Return runs it): what it printed and what the engine
+said are shown under the file, with the files the run wrote, which the program keeps in the folder at
+once. The script is checked as it is typed, and what the check finds is underlined. The window says
+which files the engine was not given and why, that a folder is no longer where it was opened, and why
+an engine did not start; its foot names the memory a run may use and the engine's version. A data file
+of 400,000 rows never crosses to the window. There is no Stop yet: that is step 5c.
 
-**For the owner to decide.** Each choice above can be overruled, above all the share of memory, that
-a run's files are kept only on asking, and that a moved folder is neither read nor written. To try before the release, since the review could not: a project
-in a folder kept in iCloud, and one on a share. For the other sessions: the register's entry on the
-memory share, six things for the engine (part 1.9), and points 13 to 20 for Zemp Lite (part 2). Still
-standing from before: the Zeff session's word that the menu item **Table 1** is renamed
-**Descriptive** (#352 amended), due with Zeff 0.12.0 and so not at 0.1; and one slip of mine: I undid a
-one-line change of my own in `tsconfig.json` with a Git command that discards changes, which the
-standing rules keep for the owner's yes; nothing else was lost by it, and it will not be done again.
+**Green.** The routine here: 248 unit tests (40 new, of the pipe, of the window's two engines on
+the real program, and of the results), 226 browser tests in WebKit and Chromium (26 new), the core's
+194 tests and the bridge's 13, the engine program's 55, Lite's 29 of the messages, 159 tests of the
+tools, and the app's own check in six starts, the last of which runs Zemp Lite's example project
+through the real window and holds what it printed to what Lite keeps, byte for byte. Seventy faults were put in on purpose, one at a time; seven were not caught at
+first, and a test was sharpened for each until it was. Two faults of the checks themselves were found
+and mended (a browser test that failed now and then; a window that told the app's check what it showed
+before it had looked). GitHub's check is awaited, and the step is ticked when it is green.
 
-**Next.** Step 5b, `[engine]` (model 1 · high): the engine in the window. The owner sets the model
+**For the owner to decide.** Each choice of the step can be overruled (`docs/decisions.md`): a check
+has thirty seconds before its program is started anew; a program is given two seconds to go; the
+program lies beside the app's own; what a check finds is underlined, and marked on its line only once
+Lite's layout joins (step 7); results are shown plainly until Output (step 9). Standing from 5a: the
+share of memory; that a run's files are kept only on asking; that a moved folder is neither read nor
+written. To try before the release: a project in a folder kept in iCloud, and one on a share. For the
+other sessions: the register's entry on the memory share, six things for the engine (part 1.9), and
+points 13 to 21 for Zemp Lite (part 2). Still standing: **Table 1** is renamed **Descriptive** (#352
+amended), due with Zeff 0.12.0 and so not at 0.1; and one slip of mine at step 5a: I undid a one-line
+change of my own in `tsconfig.json` with a Git command that discards changes, which the standing rules
+keep for the owner's yes; nothing else was lost by it, and it will not be done again.
+
+**Next.** Step 5c, `[engine]` (model 1 · high): Progress, Cancel and Stop. The owner sets the model
 and the effort himself: a session goes on through steps that share them, and stops and asks where the
 next step needs another.
