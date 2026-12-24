@@ -175,7 +175,8 @@ until step 5c serves the window with shared memory. The release is 41 steps.
 **Green.** The routine here: 55 tests of the engine program, 208 unit tests (122 of them of the page's
 side of the engine and of the program on real folders), Lite's 29 tests of the messages, 34 tests of
 the two tools of the engine among the tools' own, the core's and the bridge's tests, 200 browser tests
-in WebKit and Chromium, and the app's own check in five starts.
+in WebKit and Chromium, and the app's own check in five starts. GitHub's check of the mended step is
+green in both its jobs, and the step is ticked.
 
 **For the owner to decide.** Each choice above can be overruled, above all the share of memory, that
 a run's files are kept only on asking, and that a moved folder is neither read nor written. To try before the release, since the review could not: a project
