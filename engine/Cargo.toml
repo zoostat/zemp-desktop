@@ -37,6 +37,13 @@ zeff-engine = { git = "https://github.com/zoostat/zeff", rev = "80a8f9f7dcf79d2a
 # With the options the engine's own language server takes it with, and no other: an option
 # switched on here would be switched on for the engine too.
 serde_json = "=1.0.154"
+# For the names the system gives its own numbers (how a file is opened, why a call failed);
+# no call of it is made, and the lock file has it already, at this version. With none of its
+# options, as Lite's host links it.
+libc = { version = "=0.2.191", default-features = false }
+# For the two ways an accent is written, where a file's name is held against the name a disk
+# has for it. The engine links it already, at this version and with these options.
+unicode-normalization = "=0.1.26"
 
 # The engine's own release profile, as the Zeff repository and Lite's host have it.
 [profile.release]

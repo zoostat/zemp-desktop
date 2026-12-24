@@ -76,7 +76,8 @@ of Zemp Lite fetched from GitHub; nothing in `~/dev/zemp-lite` or `~/dev/zeff` w
   one process for runs and one for the editor's checks, as Lite has two workers. *Reason:* the interface
   is then Lite's, unchanged, and the numbers are the browser's by construction (rule 7 of #443); nothing
   is built twice (rule 3); and the first trial shows that it works. The program reads the folder from
-  disk itself and writes back what a run wrote, so no data file passes through the window. *Its cost at
+  disk itself and writes into it what a run wrote (since the review of step 5a: when the window asks
+  for a run's files to be kept), so no data file passes through the window. *Its cost at
   0.1, kept as known issues:* a project's files are held in memory while it is open; data roots outside
   the project's folder are not read; the engine's run records and result cache are not written by the
   app. Each goes when Lite's host is opened to a folder on disk, which is asked of Lite in
@@ -951,8 +952,9 @@ parts, and the release 40 steps.
 
 **Reason.** The same rule: a step is small enough to finish and commit in one session. 5a is the whole
 of the program: Zemp Lite's host linked natively, every message of Lite's worker as a frame, the
-project's folder read from the disk and written back, the memory a run may use, and the proofs (Lite's
-own tests of the messages against the program, and the engine's samples byte for byte). It is proved
+project's folder read from the disk and a run's files kept in it, the memory a run may use, and the
+proofs (Lite's own tests of the messages against the program, and Lite's kept scripts and example
+projects byte for byte). It is proved
 without the app, and leaves the app as it was. 5b joins the two: the core starts and ends the
 programs, the page speaks to them through Lite's own engine class, and a reader runs a script. Nothing
 of the step is dropped or moved to another release.
@@ -960,7 +962,10 @@ of the step is dropped or moved to another release.
 
 ## 24 December 2026: step 5a, the engine program
 
-Each choice is one the owner may overrule.
+Each choice is one the owner may overrule. The step was reviewed by a panel of readers, refuters and
+a critic before it was ticked, and what a second reading had reported before it was stopped was
+checked and mended after (the section after this one says what each changed); what stands here is
+the program as it is after the mending.
 
 **How it is built**
 
@@ -974,23 +979,89 @@ Each choice is one the owner may overrule.
   host, each at the same version, from the same source, with the same checksum and dependencies, and
   the program itself is the only one more; the engine is the commit `base.json` names; the release
   profile is the Zeff repository's and Lite's host's; the compiler is the one the Zeff repository pins
-  (1.99.1) and is the one in use; and on each kind of Mac every crate is built with the options Lite's
-  host builds it with.
-- **The program names three dependencies and adds no crate:** Zemp Lite's host (`zemp-worker`, by its
+  (1.99.1) and is the one in use; and on each kind of Mac every crate linked into the program is
+  built with the options it is linked into Lite's host with. The options are asked of the tree of
+  what is linked, crate for crate: the whole resolution gives a crate every option that any tool
+  of the build has it with, and so it had hidden `libc`, which the program at first linked with two
+  options that Lite's host links it without.
+- **The check also refuses what it cannot read.** The program's manifest may hold the seven tables
+  the check knows and no other (so none that sets an option for one crate, patches a crate or
+  replaces one), each once; no text over several lines, which could show the check a table that is
+  none; no key of the release profile written with a dot or in quotes; no script of the build
+  (`build`, `links`, or a `build.rs` beside the manifest, which Cargo runs unasked); and Lite's
+  host taken from `../lite/worker` and from nowhere else. No file of settings for Cargo may lie in
+  the repository, and none that pins a compiler in the program's own folder. A file of settings
+  above the repository, or in Cargo's own folder, may set only what the check knows to be harmless
+  (how Cargo speaks and reaches a network, its registries, its own commands, the number of jobs):
+  every other setting is refused by name, since the check cannot know the settings of Cargos to
+  come, and where crates come from (`paths`, `source`) is among them. The environment the check
+  runs in, which is the one the program is built in, may hold none of the variables by which Cargo
+  or the compiler builds otherwise (`RUSTFLAGS` and its kin) or elsewhere (`CARGO_TARGET_DIR`: the
+  tests start the program where it is built). The lock file is compared from the files themselves,
+  so a changed checksum is told also where Cargo will not read such a file; Cargo is asked to
+  answer without colour whatever the environment says; and in Lite's folder it is asked with the
+  compiler this repository pins, so that rustup fetches nothing in the middle of a check (Lite's
+  own file pins the same compiler with a target more). *Reason:* each is a way to build another
+  engine than the one everywhere else with every earlier check still passing; the readers found
+  them by doing it.
+- **The check holds the program's messages to those of Lite's worker, name for name:** the 26 that
+  Lite's worker script answers, and the program's own `keep` besides. A message Lite's worker
+  learns at a later base and the program does not is then told at once.
+- **The program names five dependencies and adds no crate:** Zemp Lite's host (`zemp-worker`, by its
   path in `lite/`, Apache-2.0), the engine (`zeff-engine` 0.10.0, by the commit of its tag,
-  Apache-2.0), and `serde_json` 1.0.154 (MIT or Apache-2.0), which the engine's own language server
-  already links. 78 crates are linked on a Mac with Apple's chip and 80 on one with Intel's, every one
-  the engine's or the host's own; the check reads the licence of each at every run, and a linked crate
-  must be permissive. Fourteen more are tools of the build and are not linked, and the check holds
-  them to a permissive licence too. (The lock file names crates that no Mac builds, since it is the
-  lock file for every kind of computer; one of those, `tiny-keccak`, is under CC0-1.0 alone. It is
-  neither linked nor built here, and the check would refuse it if it ever were.)
+  Apache-2.0), `serde_json` 1.0.154 (MIT or Apache-2.0), which the engine's own language server
+  already links, `libc` 0.2.191 (MIT or Apache-2.0), which the lock file holds already at that
+  version: it is named for the names the system gives its own numbers (how a file is opened, why a
+  call failed), no call of it is made, and it is taken with none of its options, as Lite's host
+  links it; and `unicode-normalization` 0.1.26 (MIT or Apache-2.0), which the engine links already
+  at that version and with the same options, for the two ways an accent is written where the name
+  of a file to be kept is held against the name the disk has for it. 78 crates are linked on a Mac with Apple's chip and 80 on
+  one with Intel's, every one the engine's or the host's own; the check reads the licence of each at
+  every run, and a linked crate must be permissive. Fourteen more are tools of the build and are not
+  linked, and the check holds them to a permissive licence too. (The lock file names crates that no
+  Mac builds, since it is the lock file for every kind of computer; one of those, `tiny-keccak`, is
+  under CC0-1.0 alone. It is neither linked nor built here, and the check would refuse it if it ever
+  were.)
 - **`serde_json` is taken with its usual options and no other.** *Reason:* Cargo builds a crate once
   for a whole program, with every option anybody asked for. An option switched on here would be
   switched on for the engine's language server too, and the engine would no longer be the engine
   built everywhere else. One was tried and taken out for that reason.
+- **No unsafe code: the crate forbids it.** Where one call of the system's would have needed it (see
+  "What a run wrote", the disk that refuses the full flush), the program does without.
 - **The routine builds the program before the unit tests** (`build:engine`), since those tests run
   it; the first build takes some minutes, and a later one about a minute and a half.
+
+**How it starts and ends**
+
+- **The program starts itself once more, in an environment of its own:** emptied, and holding two
+  things, the mark that says so and `MallocLargeCache=0`. *Reasons:* (1) the engine reads variables
+  of the environment (`ZEFF_UNFUSED` among them) that change whether a statement runs and the memory
+  it is said to need, and a window's engine must compute as every other does, whatever the app was
+  started from. (2) A Mac's allocator keeps a large block that was freed for the next that asks,
+  and never gives it back: a program that lives as long as a window grew by some seven megabytes
+  with each run on a table of five megabytes, and the review measured 559 MB after thirty runs and
+  5.8 GB after fifteen runs on a table of 100 MB. With the setting the program is as large as what
+  it has in use (70 MB, flat over fourteen runs), at some seven per cent more of the processor's
+  time and with every result the same. The setting is Apple's own and written in no manual of
+  theirs, so a test holds it: fourteen runs leave the program no larger than four. Whoever sets
+  the mark by hand gets the environment they gave; the app never does.
+- **The computer's memory is learnt from the system** (`/usr/sbin/sysctl -n hw.memsize`), or given
+  by the app in `--device-bytes`; a figure of 0 is "not known", and the system is asked. Where it
+  cannot be learnt the program says so in one line on its error stream and Lite's own budget
+  stands.
+- **When the app closes its end, the program finishes what is in hand, stops a run before its next
+  step, begins nothing that was waiting, and ends with 0.** One thing that was waiting is still
+  done: a `keep`, since the run whose files it names is over and the reader asked for them. It
+  never ends with a file half written.
+- **Where nobody reads its answers any more, it ends with code 2 and a line that says so,** though
+  its input is still open; and where the engine's thread fails, with code 101 at once. *Reason:*
+  a program whose window is gone must not go on computing for nobody, and one whose engine has
+  failed must not sit and answer nothing.
+- **Not stopped by any of this, in 0.1:** a filter of a run's rows, a report, a search of the rows
+  and the drawing of a plot are not cancelled by Cancel (Lite's host gives them no flag), and a
+  check, the dependencies, the variables and the language server's reading are stopped only by
+  ending the program. Step 5b ends a program by closing its input, waiting a short time, and then
+  ending it.
 
 **How it speaks**
 
@@ -1000,39 +1071,113 @@ Each choice is one the owner may overrule.
   cross as bytes, not as text four thirds their size.
 - **A stream of frames that ends between two frames has ended; one that ends inside a frame is
   broken.** The program then ends with a line saying which part was cut short, and code 2.
+- **An answer too long for a frame** (a head above a gigabyte, a body above four) **is not sent:**
+  whoever asked is told so in its place, by an `error` that carries the question's `id`.
 - **The cancel flag crosses as its value, with the number of what it belongs to.** In a browser the
   page and the worker share four bytes of memory; two programs share none. The page keeps the
   flag, sends its value before each run and each example of Help, and looks at it every 15
   thousandths of a second while one is going. Each project that is opened has a flag of its own,
   and each example another, as in a browser; a value names the project or the example it is for, so
-  that a Cancel meant for one can never stop another. The thread that reads the frames keeps the
-  value while the engine computes on a thread of its own, with the 64 MB of stack `zeff run` gives
-  it.
-- **When the app closes its end, the program answers what it was asked before, stops a run before
-  its next step, and ends.** It never ends with a file half written.
+  that a Cancel meant for one can never stop another. **The number is written into the `open` and
+  the `example` message itself** (`flag`), so the two sides never count apart; a number not above
+  the last is another page's, which counts anew, and what was kept for the page before is then
+  nothing. The thread that reads the frames keeps the value while the engine computes on a thread
+  of its own, with the 64 MB of stack `zeff run` gives it.
+- **A text that is no sound text** (half of a pair of code units, which a page can hold and no file
+  can) **crosses with U+FFFD in the place of each half,** as a browser gives it to Lite's worker.
 - **A report of a failure names the machine as `zeff report-bug` does** (`aarch64 macos`), where
   Lite's worker says `wasm32 browser`. It is the one line of Lite's tests of the messages that is
   changed when they are run against the program.
+- **What else differs from Lite's worker, each on purpose:** a number in an answer that the program
+  takes apart and puts together again (the two indexes of Help, a page of either, and the outcome
+  of an example) is read and written by the JSON library. A whole number passes through as it is,
+  and so does a short decimal; a long decimal may come out as the neighbouring value, one step in
+  its last place (the library, with the options the engine takes it with, reads about one in four
+  of the longest so). Today those answers hold whole numbers only: a test walks both indexes,
+  every page of them, an example's outcome and the ranges, and fails on the first number that is
+  not whole, and another pins two decimals that do move, so that the record says no more than
+  holds. The members of those answers may come in another order; `memory.own` of a statement is
+  counted in this machine's words of eight bytes where a browser's are four, so the figure Lite's
+  Run panel shows is the larger here; the hash in the file name of a report is another than a
+  browser's, since the report names this machine; and `read` of `zeff.toml` answers with the text
+  as the disk or the page gave it, never the engine's copy with the budget's line.
 
-**The project's folder**
+**The project's folder: what is read**
 
 - **The program reads the folder itself, and a data file never crosses to the window.** It is
   started on the folder; when the project is opened, and before a script is run or checked (and
   before the other questions that read the project's code: what a script depends on, the language's
-  answers, Help of the project's own functions, the variables, a report), it looks at the folder and
-  reads again every file that has changed, forgets every file that is gone, and learns of every
-  folder made or removed. The disk is the truth. Questions about a run that is over (its rows, its
-  figures) look at nothing: they are of that run.
+  answers, Help, the variables, a report), it looks at the folder and reads again every file that
+  has changed, forgets every file that is gone, and learns of every folder made or removed. The
+  disk is the truth. Questions about a run that is over (its rows, its figures, a file read out of
+  the engine) look at nothing: they are of that run.
 - **A file has changed where its size, its times or its place on the disk differ** (the length, the
   time it was last written to the nanosecond, the time its record last changed, and the file's
   number on its disk). *Reason:* reading every file to compare it would make each run of a project
-  with large data slow. A file changed to other bytes of the same length with its time put back is
-  still seen, by the time its record changed, which no program can put back.
-- **Not held:** the engine's own folder `.zeff/`, any `.git` folder, the Finder's `.DS_Store`, and
-  files of the program's own names (a file half written by it, were it ever cut off).
+  with large data slow. On a Mac's own disk (APFS) a file changed to other bytes of the same length
+  with its time put back is still seen, by the time its record changed, which no program can set
+  there.
+- **A file written a moment ago is read again at the next look, whatever the disk shows of it.** A
+  disk that keeps no time of change, or whole seconds only (a memory stick in exFAT or FAT, a
+  share), shows a file written twice within one tick of its clock as unchanged. So a file whose
+  times lie within three seconds of the moment it was read (two minutes where the disk's clock has
+  no parts of a second, since a Mac's client for a share may also hand out a file's older bytes for
+  a while) is young: it is read again at the next look, and given to the engine only where its
+  bytes differ. The window lies on both sides of the moment: a file dated far ahead of the clock is
+  not young for as long as it is ahead, since a writing now would give it another time. And a
+  share's clock need not agree with the computer's, so a file is also young for the same while
+  after the program itself saw it change or appear, by the program's own clock, whatever time the
+  disk gives it (a second reader reproduced the fault on a share ninety seconds behind: a file
+  saved twice in a moment kept its first bytes for good). A stamp is kept only where the bytes read
+  are as many as it says and a second look after the reading shows the same. *Known limits:* on
+  such a disk a file of the same length rewritten in place after it is young no more, with its time
+  put back, is not read again; a file written twice within one tick of a share whose clock is more
+  than the window away from the computer's, just before the project is opened, is read as it first
+  was (the program did not see it change); and on any disk a file another program changes through
+  a memory mapping is not seen until that program closes it. Closing and opening the project reads
+  everything anew.
+- **A file is read through one opening, which follows no link anywhere on its path and waits for
+  nothing:** what is opened must be the plain file the look saw, by its number on its disk, as long
+  and as old as the look saw it. The path opened is the file's one true path, which holds no link
+  (a folder reached through a link is walked by where it truly lies), and the Mac is asked to
+  refuse the opening if any part of the path is a link by then (a flag of macOS 11; the app asks
+  for 12). *Reason:* a file, or a folder on its way, swapped for a link between the look and the
+  reading must not be read from outside the folder; a named pipe in the folder must not hold the
+  program for ever; and a file that has grown since it was counted against what may be held must
+  not be read whole past that bound.
+- **The folder is the one that was opened.** Its number on its disk is noted when the program
+  starts; before every look and every keeping the path must still lead to that very folder, at its
+  one true path. Where the folder was moved away, another put in its place, or a link left where
+  it lay, nothing is read and nothing is written: what was read stands, the app is told
+  (`folder-moved`), and when the folder is back it is the project again. The app's own writer
+  (step 4a) holds the same rule. *Reason:* a second reader moved a project and left a link at its
+  path; a run then read the other folder, and a file one folder down was written into it.
+- **Not held:** the engine's own folder `.zeff/`, the app's own `.zemp/`, any `.git` folder, the
+  Finder's `.DS_Store`, a file the app is in the middle of writing (`.name.zemp-saving`), and the
+  companion a disk that keeps no marks of its own gives a file (`._name`, where `name` lies beside
+  it; left in, it broke a project's `functions/` on such a disk). The three folders are known
+  in every spelling a Mac's disk takes for theirs: other capitals, and a ligature for two letters
+  (`.zeﬀ`).
+- **Left out, and the app is told** (`unread`, each with a reason by a short name and in words): a
+  file too large for the bound of the files held; one that cannot be read, or a folder that cannot
+  be listed, in the system's words; what is no file (a pipe, a socket, a device); a link that
+  leads to nothing, out of the folder, into one of the three folders above, to a folder reached
+  through another link, or back to a folder the path has passed; a file that changes while it is
+  read; a name that is no text; a `zeff.toml` above a megabyte, which is no project's file and is
+  not read before the others are counted; and a file this program was cut off writing
+  (`.name.zemp-keeping`), which may be deleted and which the next keeping of that file replaces.
+  Such a file is told only once it has lain for a minute: a window has two engine programs on one
+  folder, and what the other is keeping at that moment was not cut off.
+  Where a folder cannot be listed, what was held under it stays held for that look: a listing that
+  failed says nothing of what is gone.
+- **`unread` is told when the list is another than was last told,** also an empty one once nothing
+  is left out any more; not again at every look.
+- **A script that names a file left out is told by the engine that there is no such file** (Z0715);
+  the true reason is in `unread` alone. Step 5b shows the two together.
 - **A link is followed only where it stays inside the folder,** a link to a folder only once along a
   path and never back to a folder the path has passed through: the rules of the app's own reading
-  of a folder (step 4a).
+  of a folder (step 4a). A folder beside the project whose name begins with the project's
+  (`wages-old` beside `wages`) is outside it.
 - **Folders are told to the engine too, also one that holds nothing.** *Found at this step:* the
   engine writes a file only into a folder that is there (it makes `output/` alone as needed), and
   Lite's host knows a folder only by a file put into it. A folder the reader made in the Finder,
@@ -1040,46 +1185,207 @@ Each choice is one the owner may overrule.
   program gives it a file of its own name in such a folder and has it forgotten at once, which
   leaves the folder and nothing in it. A folder removed from the disk is removed for the engine.
 - **Names are held exactly as the disk gives them.** A Mac's own disk takes `Data.csv` and
-  `data.csv` for one file; the engine does not, and a script must write a name as it is written on
-  the disk. *Known difference,* which keeps a project the same on every computer.
+  `data.csv` for one file; the engine does not, and a script that writes the name in other
+  capitals is refused in the engine's own words, which name the spelling the disk has (Z0702).
+  *Known difference,* which keeps a project the same on every computer. *Known issue until step
+  13a:* a name with an accent can be written in two ways (one character, or a letter and an
+  accent), which a Mac's disk also takes for one; a script that writes the other way than the
+  disk is told that there is no such file (Z0715) and no more. Here the difference is the host's
+  and not the engine's: `zeff run` 0.10.0 on a Mac asks the disk, which takes either way, and
+  reads the file; Lite's host holds the project in memory by path and knows two names. The names
+  are not made alike here: the program then says what Lite says in a browser, and the engine of
+  0.11.0 tells the disk's own spelling itself.
 - **A text the window puts in stands until the disk has another at that path.** The window gives
   the engine what is typed before the core has written it, so that the editor's checks follow the
-  keys. A file the window tells the engine to forget is read again from the disk if the disk still
-  has it.
-- **A folder without a `zeff.toml` is no project,** and the engine says so in its own words (Z0709).
-  The program never makes one.
-- **What a run wrote is written into the folder when the run ends,** each file whole: written beside
-  its place, made safe on the disk, and given its name in one step, so that the folder never holds
-  half of it. A file that was there keeps who may read and write it. A link to a file inside the
-  project is written through and stays a link; nothing is ever written through a link that leads
-  out of the folder, nor into `.zeff/`.
-- **Two messages of the program's own,** which Lite's worker has not: `unread` (the files of the
-  folder it did not bring into the engine, each with the reason) and `unwritten` (the files a run
-  wrote that it could not write into the folder, each with the reason; the engine forgets such a
-  file, so that it holds nothing the disk has not). The page's carrier gives them to a listener of
-  its own, never to Lite's engine class. The window shows them from step 5b.
+  keys; what the disk had at that moment is noted, and the text stands until the disk shows
+  something else. A file the window tells the engine to forget is read again from the disk if the
+  disk still has it. *Known and small:* where the core then writes an older text than the page
+  last put in, the engine holds the older one until the next look after the page's next key (the
+  young-file rule reads it again within moments).
+- **A folder without a `zeff.toml` is no project:** a run or a check there is refused with the one
+  sentence of Lite's host, ``error[Z0709]: the project's `zeff.toml` could not be read``, which an
+  empty file, one that is no TOML and one that names an edition the engine does not know get as
+  well; the engine's own account of what is wrong with the file, and its exit code 4 for the
+  edition, do not reach the reader (asked of Lite). The program never makes a `zeff.toml`.
+- **A file with two names is two files to a run.** Lite's host holds the project in memory by
+  path, so a file reached by a link inside the folder, or under two names of one file, is held
+  twice: written by one name in a run, it is read by the other, in the same run, as it was.
+  `zeff run` reads what was written. Kept, the disk has one file again, and the next run reads
+  that. *Known limit of 0.1,* until the host works on the folder itself (asked of Lite); a test
+  pins it, so that the day it is mended is seen.
+
+**What a run wrote**
+
+- **A run by itself writes nothing into the folder.** What it wrote is in the engine, to be read
+  out, and is named in the run's outcome. The page then asks for files to be kept, by their paths
+  (`keep`), and is answered with those written and those not, each with its reason (`kept`). What
+  nobody asked to keep is let go when the next run that is not made aside begins: a run starts
+  from what the disk has. A folder that holds such a file stays for the engine while the file is
+  still to be kept, also where the folder is taken from the disk meanwhile; keeping the file makes
+  it again. *Reason:* Lite's interface makes many runs of its own that the reader
+  never asked for, to draw a plot at a size, to save a figure in another format, to read a table's
+  rows; each writes files of the interface's own names (`output/zemp-figure-1.svg`,
+  `output/zemp-export.pdf`). Lite keeps a run's files in the reader's project only after the
+  reader's own run, and drops the others. Written into the folder as each run ended, those files
+  would have filled the reader's `output/` with files nobody asked for, and a figure the reader
+  had edited by hand could have been written over by a run made to draw a picture on the screen.
+  *For step 5b:* Lite's interface keeps a run's files by reading each out of the engine and
+  writing it through the project's own writer; the app is to keep them through `keep` in its
+  place, so that data never crosses to the window. How that is joined without changing Lite is
+  5b's to settle, and may need a seam asked of Lite.
+- **Nothing is kept but what a run wrote and nobody has kept or let go.** `keep` writes a path only
+  while the program holds it as a run's file still to be kept; every other path is answered
+  `nothing-to-keep` and nothing is written. Kept once, a file is the reader's, and a second asking
+  does not write it again. *Reason:* a second reader showed that `keep` wrote whatever the engine
+  held at a path: asked late or twice, it put the engine's older bytes over a file the reader had
+  changed since, and answered "written"; a data file, a text the page had put in, and `zeff.toml`
+  with the budget's line could be written the same way. What a path is called is judged first, so
+  a path that is never written is told as such whatever is held there. A `keep` that names no list
+  of paths is refused, and what is no text in the list is told as no path (`bad-name`), as an
+  empty path is. *Known limit:* a run made aside that writes the path of a file of the reader's
+  run still to be kept takes its place in the engine; Lite's interface names its own files apart.
+- **Each file is kept whole, or not at all:** written beside its place under a name of its own
+  (`.name.zemp-keeping`), given the rights of the file it replaces before any byte is written,
+  made safe on the disk, and given its name in one step; the folder is made safe after. The file
+  that was there keeps its plain rights (who may read, write and run it) and the day it was made;
+  an access list, the Finder's tags and other marks of the older file are not carried over
+  (*known limit*, as for the app's own writer). It is a new file, so
+  another name of the older file keeps the older bytes. A link to a file inside the project is
+  written through and stays a link. A folder made on the way (`output/` where there was none) is
+  taken away again where the file could then not be written.
+- **Never written, each told with its reason:** over a file that may not be written, whether by its
+  rights or locked in the Finder (`read-only`; such a file used to be replaced, since replacing a
+  file asks only the folder's leave); through a link that leads out of the folder or to nothing,
+  or by a path that passes such a link, also where the other folder's name begins with the
+  project's (`link-out`, `link-to-nothing`); onto a link to a folder (`link-to-folder`); where a
+  folder lies at the place, or a file where a folder was to be (`in-the-way`); into `.zeff/`,
+  `.zemp/` or a `.git` folder, in any spelling a Mac's disk takes for theirs, or under one of the
+  names the app and this program write by (`engines-own`, `apps-own`, `gits-own`); through a link
+  back to a folder the path lies in, or a second link to a folder on one path, as a look follows
+  neither (`link-back`, `link-after-link`); over a file whose name the disk takes for the same
+  and a reader does not (`other-spelling`: the reader's `Figure.svg` is not replaced by a run's
+  `figure.svg`, nor `Maß.svg` by `MASS.svg`); where the folder is no longer where it was opened
+  (`folder-moved`); and where the system refuses, in the system's words (`unwritten`).
+- **Every folder on the way is held to the project by its one true path, and to what it is on the
+  disk.** Each folder stepped into must lie under the project's folder, and must not be the
+  engine's or the app's own by its number on the disk, whatever name or link led to it. The name
+  at the file's place is judged by the disk: where something lies there and the folder lists no
+  entry spelt as asked, the entry that is the same file is found by its number, and only a
+  difference in how an accent is written is let pass (the two ways are one name to a reader; the
+  file keeps the name the folder has for it); a link at the place is asked the same; and where the
+  folder cannot be listed, a file that is there is not replaced (`unwritten`). *Known limit:* a
+  folder swapped for a link and back within the one writing, between the last look at it and the
+  naming, is not seen; and where a folder is moved under a writing that is then refused, the file
+  beside the place is left in the folder that was moved, to be told as left half written.
+- **Where the disk refuses to make a file safe, nothing is written** (`no-safe-writing`). A Mac
+  makes a file safe by one call (the full flush); some shares refuse it (WebDAV does). The plain
+  flush that would serve there needs one call the standard library does not offer, and so one
+  line of unsafe code, which this crate forbids. Skipping the flush is not safe: on a share the
+  bytes travel when the file is closed, and a close that fails is not told. *Chosen:* no unsafe
+  code and no unsafe writing; on such a share a run's files stay in the engine and the reader is
+  told why. The app's own writer (step 4a) has the same gap: there a save on such a share is
+  refused with the system's words. One mend for both, with the one call allowed and reviewed, is
+  a step of its own in the checklist, 5e. On such a share a keeping that is refused may also leave
+  the companion file the Mac itself makes there (`._name`); it is not a file of the project, is
+  never held, and goes with the same step.
+- **What a run wrote and the folder could not take stays in the engine until the next run
+  begins,** so that it can still be read out and saved elsewhere; the run's own words say
+  "saved", with exit 0, since for the engine it was. Step 5b shows what was not kept as an error
+  of that run.
+- **Until step 13a a run may write anywhere in the project,** over the data it read too: the engine
+  of 0.10.0 has no rule against it. A save into `.zeff/` is said "saved" and is left out of the
+  run's `written` altogether, so nothing is ever asked to be kept there. The engine of 0.11.0
+  refuses a write into `.zeff/`, `scripts/`, `functions/` or a folder the project does not declare
+  (Z0707) and a save over a file the run read where the folder may be written (Z0718), and a read
+  of `.zeff/` or `.zemp/` (Z0719); 13a brings them.
+
+**What the reader sees of a run that changed underneath**
+
+- **A filter of the last run's rows is refused once the project's files have changed since that
+  run,** with "the project's files have changed since this run: run the script again". *Found by
+  the review:* Lite's host answers a filter by running the last run's script again on the files
+  it holds now, so after a data file changed on the disk and anything looked, the rows shown under
+  the old run's heading were rows of the new file, with no word. The script the run was of is not
+  counted as a change (it is saved while it is typed), nor is a file written again with the bytes
+  it had; taking a filter away is always allowed. *Asked of Lite:* that a filter work on the
+  frames the run left.
+- **A filter runs the script again, and in two cases that second run is not the run.** After a run
+  that drew at random with no seed set (a simulation, a sample, a bootstrap without `seed()`), a
+  filter shows another draw under the run's heading; and after a run that saved over a file it
+  read, it shows rows of the saved file. Both are Lite's host's own, and so Lite's in a browser
+  too. *Chosen:* recorded and pinned by a test, not refused. A refusal by the run's `written`
+  would refuse every filter from the second run of any script that saves its output again, and
+  one by the note that no seed was set would refuse frames that draw nothing; with a seed set the
+  two runs agree. *Asked of Lite* with the point above: a filter on the run's own frames cures
+  all three. The owner is told plainly, since it concerns Lite 0.4.1.
+- **The clock functions do not work in a project's run in 0.1.** `today()`, `now()` and `timer(…)`
+  end the run with ``error[Z9001]: internal error: this is a bug in Zeff`` (… "was called in a run
+  that has no clock"), exit 2: Lite's host gives a run of a project no clock, as it gives none in
+  a browser (Help's examples have one). Of the 6,802 scripts the review ran through both
+  programs, 12 differed for this; 11 more differed only in the seed a run chooses where the
+  script sets none, which is no difference of the programs. *Asked of Lite:* a clock for a project's runs. A test
+  pins the three, so that the day the base gives a clock is seen.
 
 **The memory a run may use**
 
-- **A run may use three quarters of the computer's memory.** The specification (Engine and Project
-  Specification, section 8.3, point 7) gives the desktop app "available memory minus a safety
-  margin"; the quarter kept back is the margin, for the system, the window and the second engine
-  program. On a Mac of 16 GB that is 12 GB, where a browser's tab has at most 3.5 GB. *Open to the
-  owner:* the share.
+- **A run may use three eighths of the computer's installed memory.** On a Mac of 16 GB that is
+  6,442 MB (6.4 GB), where a browser's tab has at most 3.5 GB. *Reason for the share:* Lite's host
+  keeps the frames of the last run until the next run has ended, so a script that fits the budget,
+  run twice, holds two runs' worth at its peak; and each of a window's two engine programs holds
+  the project's files, up to a quarter of the budget each. Two budgets and two such quarters are
+  fifteen sixteenths of the computer at three eighths, and more than the computer at any share
+  above two fifths: with three quarters, the review ran a script within the budget twice and saw the program
+  at one and a half times the computer's memory. *Reason for installed memory,* where the
+  specification (Engine and Project Specification, section 8.3, point 7) says "available memory
+  minus a safety margin" and gives the margin no figure: a budget that moved with whatever else is
+  open would refuse on one day the run it allowed on another, and a project must run the same.
+  The five eighths kept back are the margin. *Open to the owner:* the share; and, asked of Lite,
+  that the host let go of the last run's frames when the next begins, after which the share could
+  be larger.
 - **It is given as the project's own `memory`, in the engine's copy of `zeff.toml` and never on the
   disk.** *Reason:* Lite's host takes its budget from the size of the device and never above a
   browser's 3.5 GB, and it is not changed here; but a project's own `memory` in `zeff.toml` is
   honoured by the engine everywhere. So where the project sets none, the copy of `zeff.toml` the
-  engine holds in memory is given one line, `memory = "…MB"`, placed so that no line of the file
-  moves, and accepted only if the engine's own reader finds the copy equal to the file in
-  everything else. A project that sets its own `memory` keeps it. The file on the disk is never
-  touched. The engine's message when a step would exceed the budget (Z0704) then names the right
-  figure, and its advice, to raise `memory` in `zeff.toml`, is true.
-- **The files held in memory are bounded: a quarter of the budget, smallest first.** A file that
-  does not fit is left out and named in `unread` with its size; a script that reads it is told by
-  the engine that it is not there. *Open to the owner:* the share. *Known limit of 0.1,* until the
-  host reads from the disk itself (asked of Lite, `0.1-built.md`): a project's files are in memory
-  while it is open, in each of a window's two engine programs.
+  engine holds in memory is given one line, `memory = "…MB"`, and accepted only if the engine's
+  own reader finds the copy equal to the file in everything else. The line takes the place of the
+  blank line after the `[project]` table where there is one, so that no line of the file moves and
+  a message that names a line of `zeff.toml` names the right one; where there is none it is a line
+  more at the table's end, and the lines after it are one lower. A table written `["project"]` or
+  with dotted keys (`project.name = …`) and a file that begins with a byte-order mark are read
+  too. A project that sets its own `memory` keeps it. The file on the disk is never touched, and
+  whoever reads `zeff.toml` out of the engine is given the text as it was. The engine's message
+  when a step would exceed the budget (Z0704) then names the right figure, and its advice, to
+  raise `memory` in `zeff.toml`, is true. One thing shows the line: a script that imports
+  `zeff.toml` itself as data reads the engine's copy, a line longer than the file.
+- **Which budget stands is told to the app** (`budget`, a message of the program's own, when it is
+  another than before): the program's, with its megabytes; the project's own; or Lite's, with the
+  reason, where no place was found for the line (a `[project]` written as one value in braces).
+  Where the project's file cannot be read at all, the message names no budget (`whose` is `null`),
+  with the reason. The window shows it from step 5b.
+- **The files held in memory are bounded: a quarter of the budget that stands, smallest first,**
+  the project's own `memory` where it sets one, and a quarter of the program's own figure also
+  where Lite's budget stands for a run. A file that does not fit is left out and named in
+  `unread` with its size; a script that reads it is told by the engine that it is not there. *Open
+  to the owner:* the share. *Known limit of 0.1,* until the host reads from the disk itself (asked
+  of Lite, `0.1-built.md`): a project's files are in memory while it is open, in each of a
+  window's two engine programs.
+- **What the budget does not bound, in 0.1** (the engine's and the host's; asked of Zeff and of
+  Lite): the engine's estimate for reading a table is some five times the file where the reading
+  takes thirteen to twenty-six, so a run refused by the budget has already been well above it for
+  a moment; a check, the dependencies, the variables, a report and the language server each read
+  an imported table whole to learn its columns, outside the budget and with no way to stop them;
+  a filter and a report are judged against the budget that stands for a run (the program's line or
+  the project's own `memory`), and against Lite's flat 3.5 GB only where `budget` says `browser`;
+  and the estimate counts what the host keeps for the Data view, so the figure in Z0704 can be a
+  little above the command line's. The multiples above are measurements of this engine and move
+  with its versions, so no test holds them to a figure; the tests hold that a run within the
+  budget runs and one beyond it is refused with the budget's figure.
+- **What a very long script does, in 0.1** (the engine's; asked of Zeff, `0.1-built.md`, part 1.9):
+  one `if` with some 35,000 `else if` branches, a megabyte of text, ends the program at a check,
+  and in a module of `functions/` at every question; the dependencies of a script grow with the
+  cube of the length of a chain of statements (seventeen seconds at 2,000), and a check of chained
+  functions with the square. The program is not ended by a check that goes on; step 5b ends one
+  that has not answered within a stated time, and does not ask the same text again by itself.
 
 **How it is proved**
 
@@ -1088,10 +1394,114 @@ Each choice is one the owner may overrule.
   file from a marked line on and puts a head of its own before it, which starts the program where
   Lite's starts a worker thread; it refuses a file of Lite's that is no longer laid out as it reads
   it, or that holds more or fewer tests than this base is known to hold, since a test lost in the
-  taking would pass unseen.
+  taking would pass unseen. Each test is given two minutes, so one that waits for an answer that
+  never comes fails.
+- **Zemp Lite's kept scripts and example projects are run through the program on real folders,
+  byte for byte** (they are Lite's, each with what the released command line of the engine
+  printed, said and wrote; the engine's own sample projects are step 5d's). Where Lite keeps no
+  record the test holds what the command line of 0.10.0 gave when it was run for this step: each
+  script's exit code, and the digest of the one table Lite keeps no copy of.
+- **Lite's own engine class stands above the carrier and the real program in a test:** a project
+  opened, run, checked, cancelled between two steps, and stopped through it.
+- **Each tool that checks is itself run as a program by its test,** on a copy with a fault planted:
+  it must end with 1 and name the fault. *Reason:* the review planted faults that every suite
+  passed, among them a check that would have ended with 0 whatever it found. The check of the
+  program's build is run so on fifteen faults, one at a time; and the tool that runs Lite's tests
+  reads the runner's own counts, so that a test passed over is no test passed.
+- **The careful writer is tested by its steps.** The filling of the file, the making safe and the
+  last word before the naming can each be put in by a test: what each sees when it is called (the
+  file beside its place, empty, with the older file's rights; all of it there and not yet named;
+  the older file as it was), and what is left where each fails (the older file, and nothing beside
+  it). *Reason:* a second reader planted five faults in the writer together, and every suite
+  passed. Twenty-two faults were then planted in the folder's code one at a time, and the unit
+  tests caught each.
 - **Lite's tests of the host in Rust are not run again here.** They are Lite's, run by Lite's own
   check on the same host at the same commit, and the lock file is held equal.
 - **The page's frames and its carrier are one module** (`src/engine/carried.ts`) that imports no
   other of the app's. *Reason:* the tests run it under Node itself, which finds a module only by
   its whole file name; and the type checker's settings, which the base check holds equal to
   Lite's, do not allow a whole file name in an import.
+
+
+## 24 December 2026: step 5a, what its review changed
+
+The step computes nothing itself, but it guards the reader's files, bounds the memory, and decides
+what the engine sees; a wrong answer there prints with no error. So before it was ticked it was read
+by a panel: eight reviewers by subject, each answered by a refuter whose task was to prove the
+finding wrong, two who planted faults to see whether any test noticed, one who built the command
+line of Zeff 0.10.0 at the pinned commit and ran some 6,800 scripts through both programs, and a
+critic who looked for what nobody had read, which led to four more readings (a program that lives
+for hours, what is not a run, a project on a share, the page's carrier). 157 findings came back;
+each was decided, and what was confirmed is mended, pinned by a test, or written above as a known
+limit with whom it is asked of.
+
+**What changed, and why**
+
+- **The share of memory, from three quarters to three eighths.** At three quarters a script within
+  the budget, run twice, took one and a half times the computer's memory, because the host keeps
+  the last run's frames while the next runs.
+- **A run's files are kept only when the page asks** (`keep`), where they were written into the
+  folder as each run ended. The interface's own runs would have put their files into the reader's
+  project.
+- **A file that may not be written is no longer replaced,** nor one under a name in other capitals;
+  a folder beside the project with a longer name is no longer taken for the project; a named pipe
+  no longer holds the program; a file is read through one opening that follows no link.
+- **The young-file rule,** for disks that do not show a file written twice in a moment as changed.
+- **The program's own environment and the allocator's setting,** for a program that lives as long
+  as a window.
+- **A filter after the files changed is refused,** where it showed rows of a file the run never
+  read under that run's heading.
+- **The numbers of the flags travel in the messages,** where the two sides each counted, and could
+  count apart after a message that failed to be sent.
+- **The page's carrier** puts a frame together once however many pieces it comes in (a file of
+  hundreds of megabytes read out took minutes); gives the messages that follow one its listener
+  failed at; notes nothing of a message it could not send; and makes a text sound.
+- **The checks of the build and the tools' own tests,** as above.
+
+**What was looked at and left, each for a reason**
+
+- *Names with accents made alike:* not done (see "Names are held exactly").
+- *Skipping a write where the file already holds the same bytes:* not done; the file is written
+  whole each time, and the day it was made is kept. The owner may ask for it.
+- *An `error` that carries no `id`* is not counted as the answer to a run asked without one; Lite's
+  engine class gives every message an `id`.
+- *Two programs on one folder at once* (300 runs against 3,980 checks), open files over thousands
+  of checks, and the program's size over 3,000 checks were examined and found sound.
+
+**The second reading, and what it changed.** After the mending a second panel was set to read the
+mended tree. It was begun on a notice, minutes before the owner's rule of 24 December reached this
+session that such panels are not used any more, and was stopped at once. Six of its readers and two
+refuters had reported by then: 49 findings. They were taken as leads, each checked by the one
+session against the code, and what held was mended with a test of its own: `keep` writes only what
+a run wrote and nobody has kept; the folder is held to the one that was opened, and every folder on
+a file's way to the project; the engine's and the app's folders are known by what they are on the
+disk; a name the disk takes for another's is judged by the disk; no link anywhere on a path that
+is read; the young-file rule by the program's own clock, and on both sides of the moment; a file
+being kept this moment is not told as left behind; a `zeff.toml` too large is not read; a run's
+file stays to be kept when its folder goes; the carrier holds what the program says before anyone
+listens, and gives the whole messages that came before a broken one; the check of the build asks
+what is truly linked and refuses what it does not know; and the record was corrected where it
+said more than holds (numbers that pass through, the codes of 0.11.0, the count of scripts that
+differed, the share above which two budgets exceed the computer). Two of its readers and four
+refuters had not reported; nothing is known from them. Every step from here on is read by one
+session with the usual checks.
+
+**What the review could not reach,** and the owner is asked to try before the release: a project
+in a folder kept in iCloud (by the manuals, opening it downloads every file up to the bound, and
+offline each fails anew at every look), and a share other than WebDAV (SMB, NFS). On a share that
+does not answer, the program waits as the Mac does (ninety seconds a file on WebDAV), and each look
+lists every folder over the network.
+
+
+## 24 December 2026: step 5e added
+
+**Choice.** A step is added after 5d: **5e**, writing where a disk refuses the full flush. The
+release is 41 steps.
+
+**Reason.** The review of step 5a found that on a share that refuses the Mac's full flush (WebDAV
+does) the engine program keeps none of a run's files, and that the app's own writer of step 4a
+cannot save a script there. The mend is the same in both, one call of the system's that needs one
+line of unsafe code in each crate, and it changes a rule of step 4a's crate as well as 5a's. It is
+small, it guards the reader's files, and it belongs to neither step alone; so it is a step of its
+own, taken in its turn, and until then each writer refuses and says why. Nothing is dropped or moved
+to another release.

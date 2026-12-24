@@ -11,10 +11,15 @@
 // and here is this computer, as `zeff report-bug` names it (`DIFFERS`).
 //
 // The file put together is written under `engine/target/`, which is not kept, and run by
-// Node's own test runner. `LITE_TESTS` is how many tests Lite's file holds at the base
-// carried: a test that went missing would otherwise pass unseen.
+// Node's own test runner, each test within two minutes: a test that waits for an answer that
+// never comes fails, and does not hold the routine for good. `LITE_TESTS` is how many tests
+// Lite's file holds at the base carried: a test that went missing would otherwise pass unseen.
+// The runner's own count is read too: every one of them must have run and passed, and none
+// may have been skipped, left to do, or cut off.
 //
-// Usage: node tools/lite-messages.mjs
+// Usage: node tools/lite-messages.mjs [a file of tests in the place of Lite's, and how many it holds]
+//
+// The two words are for this tool's own test, which runs it on files of its own making.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -34,6 +39,38 @@ export const DEFINED = [
 ];
 /** How many tests Lite's file holds at the base carried. */
 export const LITE_TESTS = 29;
+/**
+ * How Node's test runner is asked to run the file put together: each test within two minutes,
+ * and its outcome written so that its counts can be read.
+ */
+export const RUNNER = ["--test", "--test-timeout=120000", "--test-reporter=tap"];
+
+/** The counts the runner writes at the end of its outcome: `# pass 29` and the like. */
+export function countsOf(outcome) {
+  const counts = {};
+  for (const found of outcome.matchAll(/^# (tests|pass|fail|cancelled|skipped|todo) (\d+)$/gm)) {
+    counts[found[1]] = Number(found[2]);
+  }
+  return counts;
+}
+
+/** What the runner's counts say is wrong, where `expected` tests were to run and pass. */
+export function countFaults(counts, expected) {
+  const said = [];
+  for (const [name, wanted] of [
+    ["tests", expected],
+    ["pass", expected],
+    ["fail", 0],
+    ["cancelled", 0],
+    ["skipped", 0],
+    ["todo", 0],
+  ]) {
+    if (counts[name] !== wanted) {
+      said.push(`the runner counts ${counts[name] ?? "no"} ${name}, and ${wanted} are expected`);
+    }
+  }
+  return said;
+}
 
 /** This machine as the engine names it in a report: `aarch64 macos`. */
 export function machine(arch = process.arch, platform = process.platform) {
@@ -127,19 +164,42 @@ if (
   process.argv[1] !== undefined &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
+  const tests = process.argv[2] === undefined ? LITES : path.resolve(process.argv[2]);
+  const expected = process.argv[3] === undefined ? LITE_TESTS : Number(process.argv[3]);
   const out = path.join(root, "engine", "target", "lite-messages");
   fs.mkdirSync(out, { recursive: true });
-  const file = path.join(out, "worker.test.mjs");
+  // Lite's own under its own name; a file given in its place under a name of its own.
+  const file = path.join(
+    out,
+    tests === LITES ? "worker.test.mjs" : `given-${path.basename(tests, ".mjs")}.test.mjs`,
+  );
   fs.writeFileSync(
     file,
-    composed(fs.readFileSync(LITES, "utf8"), LITES, path.join(root, "tests", "engine.ts")),
+    composed(
+      fs.readFileSync(tests, "utf8"),
+      tests,
+      path.join(root, "tests", "engine.ts"),
+      expected,
+    ),
   );
-  const done = spawnSync(process.execPath, ["--test", file], { stdio: "inherit" });
-  if (done.status !== 0) {
+  // Run from within a test of Node's own runner, the runner started here would take itself
+  // for a part of that one, and end with 0 whatever its tests did: so it is told nothing of it.
+  const environment = { ...process.env };
+  delete environment.NODE_TEST_CONTEXT;
+  const done = spawnSync(process.execPath, [...RUNNER, file], {
+    stdio: ["ignore", "pipe", "inherit"],
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+    env: environment,
+  });
+  process.stdout.write(done.stdout ?? "");
+  const miscounted = countFaults(countsOf(done.stdout ?? ""), expected);
+  if (done.status !== 0 || miscounted.length > 0) {
     console.error("Zemp Lite's tests of the messages do not pass against the engine program.");
-    process.exit(done.status ?? 1);
+    for (const fault of miscounted) console.error(`  ${fault}`);
+    process.exit(done.status || 1);
   }
   console.log(
-    `Zemp Lite's ${LITE_TESTS} tests of its worker's messages pass against the engine program, each as Lite wrote it but for ${DIFFERS.length} line (${DIFFERS.map((one) => one.why).join("; ")}).`,
+    `Zemp Lite's ${expected} tests of its worker's messages pass against the engine program, each as Lite wrote it but for ${DIFFERS.length} line (${DIFFERS.map((one) => one.why).join("; ")}).`,
   );
 }

@@ -10,10 +10,13 @@
 //! In a browser each project that is opened brings a flag of its own, and each example of
 //! Help another; and the worker reads the flag of the project that is open, or of the example
 //! that is running. So that it is the same here, a value is sent with the number of what it
-//! belongs to: the project, counted as the `open` messages come, or the example, counted as
-//! the `example` messages come. A value may arrive before its project is opened, since the
-//! frames are read while the engine computes, and it is kept until then; and a value of a
-//! project that is open no more, or of an example that has ended, is the value of nothing.
+//! belongs to, the project or the example; and the page writes that number into the `open`
+//! and the `example` message itself, so that the two sides never count apart. A value may
+//! arrive before its project is opened, since the frames are read while the engine computes,
+//! and it is kept until then; and a value of a project that is open no more, or of an example
+//! that has ended, is the value of nothing. A message that carries no number is counted as
+//! the next; and a number that is not above the last is another page's, which counts anew:
+//! what was kept of the page before is then nothing.
 //!
 //! An example has also a time by which it must end, as in the worker's script.
 
@@ -51,8 +54,6 @@ const SLOW: u8 = 2;
 /// Whether the app has closed its end of the frames: its window has gone, and a run is not
 /// to go on for nobody.
 static ENDING: AtomicBool = AtomicBool::new(false);
-/// Held while files a run wrote are being written into the project's folder.
-static WRITING: Mutex<()> = Mutex::new(());
 
 fn sent() -> MutexGuard<'static, Sent> {
     SENT.lock().unwrap_or_else(PoisonError::into_inner)
@@ -88,19 +89,32 @@ pub fn set(of: &str, number: u64, value: bool) -> bool {
     true
 }
 
-/// A project is opened: the next in number, and the flags of those before it are nothing.
-pub fn project_opened() {
-    let mut sent = sent();
-    let number = PROJECT.fetch_add(1, Ordering::SeqCst) + 1;
-    sent.runs.retain(|of, _| *of >= number);
+/// What is now the number of the project, or of the example: the one its message carries,
+/// or the next. The values kept for those before it are dropped; and all of them, where the
+/// number is not above the last, since then another page speaks.
+fn numbered(count: &AtomicU64, kept: &mut BTreeMap<u64, bool>, number: Option<u64>) {
+    let before = count.load(Ordering::SeqCst);
+    let number = number.unwrap_or(before.saturating_add(1));
+    if number > before {
+        kept.retain(|of, _| *of >= number);
+    } else {
+        kept.clear();
+    }
+    count.store(number, Ordering::SeqCst);
 }
 
-/// An example begins, the next in number, to end within `limit` milliseconds where one is
-/// given.
-pub fn example_begins(limit: Option<u64>) {
+/// A project is opened, under the number its message carries, or the next: the flags of
+/// those before it are nothing.
+pub fn project_opened(number: Option<u64>) {
     let mut sent = sent();
-    let number = EXAMPLE.fetch_add(1, Ordering::SeqCst) + 1;
-    sent.examples.retain(|of, _| *of >= number);
+    numbered(&PROJECT, &mut sent.runs, number);
+}
+
+/// An example begins, under the number its message carries, or the next, to end within
+/// `limit` milliseconds where one is given.
+pub fn example_begins(number: Option<u64>, limit: Option<u64>) {
+    let mut sent = sent();
+    numbered(&EXAMPLE, &mut sent.examples, number);
     UNTIL.store(
         limit.map_or(u64::MAX, |limit| now().saturating_add(limit)),
         Ordering::SeqCst,
@@ -124,6 +138,11 @@ pub fn ending() {
     ENDING.store(true, Ordering::SeqCst);
 }
 
+/// Whether the app has closed its end.
+pub fn is_ending() -> bool {
+    ENDING.load(Ordering::SeqCst)
+}
+
 /// What the engine asks before each step: whether to stop there.
 pub fn cancelled() -> bool {
     if ENDING.load(Ordering::SeqCst) {
@@ -141,10 +160,24 @@ pub fn cancelled() -> bool {
     STOPPED.load(Ordering::SeqCst) != NOT
 }
 
-/// Held while a run's files are written into the project's folder, so that the program does
-/// not end with a file half written.
-pub fn writing() -> MutexGuard<'static, ()> {
-    WRITING.lock().unwrap_or_else(PoisonError::into_inner)
+/// For the tests: the flags are the program's own, one set for all of it, so the tests that
+/// raise them and the tests that run a script take turns.
+#[cfg(test)]
+pub static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// For the tests: the flags as they are when the program starts. A test that holds
+/// [`ONE_AT_A_TIME`] begins with it, since the test before left them as it ended.
+#[cfg(test)]
+pub fn as_at_the_start() {
+    let mut sent = sent();
+    sent.runs.clear();
+    sent.examples.clear();
+    PROJECT.store(0, Ordering::SeqCst);
+    EXAMPLE.store(0, Ordering::SeqCst);
+    GOING.store(false, Ordering::SeqCst);
+    UNTIL.store(u64::MAX, Ordering::SeqCst);
+    STOPPED.store(NOT, Ordering::SeqCst);
+    ENDING.store(false, Ordering::SeqCst);
 }
 
 #[cfg(test)]
@@ -155,6 +188,10 @@ mod tests {
     // the order a program lives through.
     #[test]
     fn the_flags_say_when_to_stop_and_only_the_one_that_is_meant() {
+        let _turn = ONE_AT_A_TIME
+            .lock()
+            .unwrap_or_else(|held| held.into_inner());
+        as_at_the_start();
         begin();
         // No project open: nothing to stop, and a flag of no kind is none.
         assert!(!cancelled());
@@ -163,7 +200,7 @@ mod tests {
         // A value that comes before its project is opened waits for it.
         assert!(set("run", 1, true));
         assert!(!cancelled());
-        project_opened();
+        project_opened(None);
         assert!(cancelled());
         assert!(set("run", 1, false));
         assert!(!cancelled());
@@ -174,7 +211,7 @@ mod tests {
         assert!(!cancelled());
         assert!(set("run", 1, true));
         assert!(cancelled());
-        project_opened();
+        project_opened(None);
         assert!(cancelled(), "the second project's own flag stands at 1");
         assert!(set("run", 2, false));
         assert!(
@@ -185,13 +222,13 @@ mod tests {
         assert_eq!(sent().runs.keys().copied().collect::<Vec<_>>(), [2]);
 
         // A project opened with no flag is never stopped: nothing is sent for it.
-        project_opened();
+        project_opened(None);
         assert!(!cancelled());
 
         // An example has a flag of its own; the run's flag does not stop it, nor its flag a run.
         assert!(set("run", 3, true));
         assert!(set("example", 2, true));
-        example_begins(None);
+        example_begins(None, None);
         assert!(
             !cancelled(),
             "the run's flag, and the next example's, stop no example"
@@ -210,25 +247,63 @@ mod tests {
         assert!(!cancelled());
 
         // The second example was asked to stop before it began.
-        example_begins(Some(60_000));
+        example_begins(None, Some(60_000));
         assert!(cancelled());
         assert_eq!(example_ends(), Some("asked"));
 
         // An example beyond its time is stopped, and says so; one within it is not.
-        example_begins(Some(60_000));
+        example_begins(None, Some(60_000));
         assert!(!cancelled());
         assert_eq!(example_ends(), None);
-        example_begins(Some(1));
+        example_begins(None, Some(1));
         std::thread::sleep(std::time::Duration::from_millis(20));
         assert!(cancelled());
         assert_eq!(example_ends(), Some("slow"));
         assert!(!cancelled());
         assert!(sent().examples.is_empty());
 
-        // The app has closed its end: everything stops, and nothing starts it again.
-        ending();
+        // An example's time is counted from where it begins, not from where the program did.
+        // The program is older by now than the time this example is given: counted from
+        // the program's start, it would be over before it began.
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        example_begins(None, Some(50));
+        assert!(
+            !cancelled(),
+            "fifty thousandths of a second from now, not from the start"
+        );
+        assert_eq!(example_ends(), None);
+
+        // The page writes the number into the message, and it is taken from there.
+        assert!(set("run", 9, true));
+        project_opened(Some(9));
+        assert!(cancelled(), "the ninth project's own flag");
+        assert!(set("run", 9, false));
+        assert!(set("example", 7, true));
+        example_begins(Some(7), None);
         assert!(cancelled());
-        project_opened();
+        assert_eq!(example_ends(), Some("asked"));
+
+        // A number that is not above the last is another page's, which counts anew: nothing
+        // the page before it sent is kept, not even under the same number.
+        assert!(set("run", 2, true));
+        assert!(set("run", 9, true));
+        project_opened(Some(2));
+        assert!(!cancelled(), "the page before had a project 2, stopped");
+        assert!(sent().runs.is_empty());
+        assert!(set("run", 2, true));
+        assert!(cancelled());
+        assert!(set("run", 2, false));
+        assert!(set("example", 1, true));
+        example_begins(Some(1), None);
+        assert!(!cancelled(), "the page before had an example 1, stopped");
+        assert_eq!(example_ends(), None);
+
+        // The app has closed its end: everything stops, and nothing starts it again.
+        assert!(!is_ending());
+        ending();
+        assert!(is_ending());
+        assert!(cancelled());
+        project_opened(None);
         assert!(cancelled());
     }
 }

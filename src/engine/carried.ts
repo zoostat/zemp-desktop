@@ -13,10 +13,16 @@
 //   stays here, and its value is sent as a frame of its own before each run and example, and
 //   whenever it changes while one is going. Each project that is opened brings a flag of its
 //   own, and each example another; so a value is sent with the number of what it belongs to,
-//   the project or the example, counted as their messages are posted.
-// - What the program says of its own: the files of the project's folder it did not bring into
-//   the engine (`unread`), and the files a run wrote that it could not write into the folder
-//   (`unwritten`). Lite's worker says neither; they are given to `onleft`, and not to Lite.
+//   the project or the example, and that number is written into the `open` and the `example`
+//   message itself (`flag`), so that the two sides never count apart.
+// - What the program says and takes of its own, which Lite's worker does not know and Lite
+//   is not given: the files of the project's folder it did not bring into the engine
+//   (`unread`, given to `onleft`); which budget stands for a run (`budget`, given to
+//   `onbudget`); and the keeping of files a run wrote (`keep`, asked through `keep()`).
+//
+// A text that is no sound text (half of a pair of code units, which a page can hold and no
+// file can) crosses with U+FFFD in the place of each half, as a browser gives it to Lite's
+// worker.
 //
 // The frames and the worker are one module, which imports no other of the app's: the tests of
 // the engine program load it under Node itself, which finds a module only by its whole name.
@@ -46,13 +52,34 @@ export interface Frame {
 /** A stream of frames that cannot be read on. */
 export class FrameError extends Error {
   override name = "FrameError";
+  /** The whole frames that came in the same piece, before the one that cannot be read. */
+  before: Frame[] = [];
 }
 
 const NOTHING = new Uint8Array(0);
 
+/** Half of a pair of code units with no other half beside it. */
+const HALF = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/** A text with U+FFFD in the place of each half pair: the text a file can hold. */
+export const soundText = (text: string): string => text.replace(HALF, "\uFFFD");
+
+/** A message as JSON, every text of it sound: its values, and the names of its members. */
+function written(head: Record<string, unknown>): string {
+  return JSON.stringify(head, (_name, value: unknown) => {
+    if (typeof value === "string") return soundText(value);
+    if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
+    const names = Object.keys(value);
+    if (names.every((name) => soundText(name) === name)) return value;
+    return Object.fromEntries(
+      names.map((name) => [soundText(name), (value as Record<string, unknown>)[name]]),
+    );
+  });
+}
+
 /** One frame as its bytes. */
 export function framed(head: Record<string, unknown>, body: Uint8Array = NOTHING): Uint8Array {
-  const text = new TextEncoder().encode(JSON.stringify(head));
+  const text = new TextEncoder().encode(written(head));
   if (text.length > HEAD_MOST) {
     throw new FrameError("the head of a frame is too long to be sent");
   }
@@ -73,41 +100,61 @@ export function framed(head: Record<string, unknown>, body: Uint8Array = NOTHING
  * and each frame is given back once all of it has come.
  */
 export class Frames {
-  /** What has come and is not yet a whole frame. */
-  #held: Uint8Array = NOTHING;
+  /** What has come and is not yet a whole frame, piece by piece, and how much that is. */
+  #pieces: Uint8Array[] = [];
+  #held = 0;
+  /** How much must have come before there is more to read: 8, the two lengths, or a frame. */
+  #needed = 8;
 
   /** How many bytes have come of a frame that is not yet whole: 0 between two frames. */
   get waiting(): number {
-    return this.#held.length;
+    return this.#held;
   }
 
-  /** The frames that are whole now that `piece` has come, in order. */
+  /**
+   * The frames that are whole now that `piece` has come, in order. Where one cannot be read,
+   * a `FrameError` is thrown that carries the whole frames before it (`before`): they came,
+   * and are not lost with the one that broke.
+   */
   push(piece: Uint8Array): Frame[] {
-    let held: Uint8Array = piece;
-    if (this.#held.length > 0) {
-      held = new Uint8Array(this.#held.length + piece.length);
-      held.set(this.#held, 0);
-      held.set(piece, this.#held.length);
-    }
+    if (piece.length === 0) return [];
+    // The piece is the caller's, who may write over it: what is kept is kept apart.
+    this.#pieces.push(piece.slice());
+    this.#held += piece.length;
+    // Nothing is put together before all of a frame has come: a frame that comes in many
+    // pieces is copied once, not once for each piece.
+    if (this.#held < this.#needed) return [];
+    const [only] = this.#pieces;
+    const held =
+      this.#pieces.length === 1 && only !== undefined ? only : joined(this.#pieces, this.#held);
     const frames: Frame[] = [];
+    const broken = (message: string): FrameError => {
+      const error = new FrameError(message);
+      error.before = frames;
+      return error;
+    };
     let at = 0;
+    this.#needed = 8;
     while (held.length - at >= 8) {
       const lengths = new DataView(held.buffer, held.byteOffset + at, 8);
       const head = lengths.getUint32(0, true);
       const body = lengths.getUint32(4, true);
       if (head > HEAD_MOST) {
-        throw new FrameError(
+        throw broken(
           `a frame's head is said to be ${head} bytes, more than the ${HEAD_MOST} a head may be`,
         );
       }
-      if (held.length - at < 8 + head + body) break;
+      if (held.length - at < 8 + head + body) {
+        this.#needed = 8 + head + body;
+        break;
+      }
       let text: string;
       try {
         text = new TextDecoder("utf-8", { fatal: true }).decode(
           held.subarray(at + 8, at + 8 + head),
         );
       } catch {
-        throw new FrameError("a frame's head is not text in UTF-8");
+        throw broken("a frame's head is not text in UTF-8");
       }
       let read: unknown;
       try {
@@ -116,7 +163,7 @@ export class Frames {
         read = null;
       }
       if (typeof read !== "object" || read === null || Array.isArray(read)) {
-        throw new FrameError("a frame's head is not a JSON object");
+        throw broken("a frame's head is not a JSON object");
       }
       frames.push({
         head: read as Record<string, unknown>,
@@ -125,15 +172,40 @@ export class Frames {
       });
       at += 8 + head + body;
     }
-    // What is left is kept apart from the piece, which is the caller's.
-    this.#held = at === held.length ? NOTHING : held.slice(at);
+    const left = held.length - at;
+    this.#pieces = left === 0 ? [] : [at === 0 ? held : held.slice(at)];
+    this.#held = left;
     return frames;
   }
 }
 
+/** Pieces put together, in order: `length` bytes in all. */
+function joined(pieces: Uint8Array[], length: number): Uint8Array {
+  const whole = new Uint8Array(length);
+  let at = 0;
+  for (const piece of pieces) {
+    whole.set(piece, at);
+    at += piece.length;
+  }
+  return whole;
+}
+
 // The worker.
 
-/** How the bytes travel: to the program, and from it. The app's and the tests' differ. */
+/**
+ * How the bytes travel: to the program, and from it. The app's and the tests' differ. What
+ * `Carried` relies on, of either:
+ *
+ * - `send` takes the bytes of each call whole, and the program is given them in the order
+ *   of the calls; it does not throw. Bytes for a program that has gone are dropped.
+ * - `onbytes` is given every byte the program has written since it started, in order, cut
+ *   into pieces anywhere; also what the program wrote before a listener was set, which may
+ *   be given at the very moment the listener is set.
+ * - `onend` is called once, after the last piece has been given, where the program ends
+ *   without having been asked to.
+ * - `end` ends the program; nothing is heard after it. It may be called from inside
+ *   `onbytes` or `onend`, and is called at most once.
+ */
 export interface Pipe {
   /** Send bytes to the program's standard input. */
   send(bytes: Uint8Array): void;
@@ -149,16 +221,43 @@ export interface Pipe {
 export interface Left {
   /** Its path from the project's folder. */
   path: string;
-  /** The kind of reason, by a short name: `too-large`, `link-out`, `unwritten` and the rest. */
+  /** The kind of reason, by a short name: `too-large`, `link-out`, `read-only` and the rest. */
   why: string;
   /** The reason, in words. */
   said: string;
 }
 
-/** What the program says of its own: files not brought into the engine, or not written. */
+/**
+ * The files of the project's folder the program did not bring into the engine. It is told
+ * whenever the list is another than was last told: also an empty one, once nothing is left
+ * out any more.
+ */
 export interface LeftFiles {
-  type: "unread" | "unwritten";
+  type: "unread";
   files: Left[];
+}
+
+/** Which budget stands for a run of the project, told whenever it is another than before. */
+export interface Budget {
+  type: "budget";
+  /**
+   * Whose it is: `desktop` (the program's own, a share of the computer's memory), `project`
+   * (the project's own `memory`), `browser` (Lite's own, where the program's could not be
+   * set); `null` where the project's file cannot be read.
+   */
+  whose: "desktop" | "project" | "browser" | null;
+  /** The budget in megabytes of a million bytes, where it is the program's own. */
+  megabytes: number | null;
+  /** Why the program's own does not stand, where it does not. */
+  said: string;
+}
+
+/** What became of the files a run wrote that were to be kept in the project's folder. */
+export interface Kept {
+  /** The paths written. */
+  written: string[];
+  /** The files not written, each with the reason; they stay in the engine until the next run. */
+  unwritten: Left[];
 }
 
 /** How often a flag is looked at while a run or an example is going, in milliseconds. */
@@ -183,11 +282,56 @@ const flagOf = (of: Flag["of"], number: number, cancel: unknown): Flag | null =>
     ? { of, number, shared: new Int32Array(cancel), sent: null }
     : null;
 
+/** The value a flag stands at: 0, or 1 for anything else. */
+const valueOf = (flag: Flag): number => (Atomics.load(flag.shared, 0) === 0 ? 0 : 1);
+
+/** The bytes a `file` message carries, however the page holds them. */
+function bytesOf(given: unknown): Uint8Array {
+  if (given instanceof Uint8Array) return given;
+  if (ArrayBuffer.isView(given)) {
+    return new Uint8Array(given.buffer, given.byteOffset, given.byteLength);
+  }
+  if (given instanceof ArrayBuffer) return new Uint8Array(given);
+  throw new TypeError("the bytes of a file are to be given as bytes");
+}
+
+/** What marks the `id` of a question the carrier asks for itself, which Lite never hears of. */
+const OWN = "zemp-keep-";
+
 export class Carried implements WorkerLike {
-  onmessage: ((event: { data: unknown }) => void) | null = null;
-  onerror: ((event: { message?: string }) => void) | null = null;
-  /** Hears what the program says of its own (see the head of this file). */
+  // Lite's two listeners. Lite's class makes its worker first and sets the listeners after,
+  // and a pipe may give what the program has said already at the moment it is made: so a
+  // message, or the program's end, that comes while there is no listener is held, and given
+  // to the listener when one is set.
+  #onmessage: ((event: { data: unknown }) => void) | null = null;
+  #onerror: ((event: { message?: string }) => void) | null = null;
+  #unheard: Record<string, unknown>[] = [];
+  #untold: string | null = null;
+
+  get onmessage(): ((event: { data: unknown }) => void) | null {
+    return this.#onmessage;
+  }
+  set onmessage(listener: ((event: { data: unknown }) => void) | null) {
+    this.#onmessage = listener;
+    if (listener === null) return;
+    for (const said of this.#unheard.splice(0)) this.#unfailing(() => listener({ data: said }));
+  }
+
+  get onerror(): ((event: { message?: string }) => void) | null {
+    return this.#onerror;
+  }
+  set onerror(listener: ((event: { message?: string }) => void) | null) {
+    this.#onerror = listener;
+    if (listener === null || this.#untold === null) return;
+    const message = this.#untold;
+    this.#untold = null;
+    listener({ message });
+  }
+
+  /** Hears which files of the folder the program did not bring into the engine. */
   onleft: ((left: LeftFiles) => void) | null = null;
+  /** Hears which budget stands for a run. */
+  onbudget: ((budget: Budget) => void) | null = null;
 
   readonly #pipe: Pipe;
   readonly #frames = new Frames();
@@ -202,6 +346,12 @@ export class Carried implements WorkerLike {
   #runs: Asked[] = [];
   #examples: Asked[] = [];
   #looking: ReturnType<typeof setInterval> | null = null;
+  /** The keepings asked for and not yet answered, by their `id`. */
+  #keepings = 0;
+  readonly #keeping = new Map<
+    string,
+    { resolve: (kept: Kept) => void; reject: (error: Error) => void }
+  >();
 
   constructor(pipe: Pipe, every: number = LOOK_EVERY) {
     this.#pipe = pipe;
@@ -216,30 +366,56 @@ export class Carried implements WorkerLike {
   postMessage(message: unknown): void {
     if (this.#ended) return;
     const said = { ...(message as Record<string, unknown>) };
+    // Everything is made ready first, and noted only once it is a frame: a message that
+    // cannot be put into one leaves the carrier as it was. (A pipe's `send` does not throw.)
     let body: Uint8Array | undefined;
+    let flag: Flag | null = null;
     if (said.type === "file") {
-      body = said.bytes instanceof Uint8Array ? said.bytes : new Uint8Array(0);
+      body = bytesOf(said.bytes);
       said.bytes = true;
     }
     if (said.type === "open") {
-      this.#projects += 1;
-      this.#project = flagOf("run", this.#projects, said.cancel);
+      flag = flagOf("run", this.#projects + 1, said.cancel);
       delete said.cancel;
+      said.flag = this.#projects + 1;
     }
     if (said.type === "example") {
-      this.#exampled += 1;
-      const flag = flagOf("example", this.#exampled, said.cancel);
+      flag = flagOf("example", this.#exampled + 1, said.cancel);
       delete said.cancel;
+      said.flag = this.#exampled + 1;
+    }
+    // The flag as it stands now, before the run: the page clears it before it asks.
+    if (said.type === "run") flag = this.#project;
+    const frame = framed(said, body);
+    if (said.type === "open") {
+      this.#projects += 1;
+      this.#project = flag;
+    } else if (said.type === "example") {
+      this.#exampled += 1;
       this.#tell(flag);
       this.#examples.push({ id: said.id, flag });
+    } else if (said.type === "run") {
+      this.#tell(flag);
+      this.#runs.push({ id: said.id, flag });
     }
-    if (said.type === "run") {
-      // The flag as it stands now, before the run: the page clears it before it asks.
-      this.#tell(this.#project);
-      this.#runs.push({ id: said.id, flag: this.#project });
-    }
-    this.#pipe.send(framed(said, body));
+    this.#pipe.send(frame);
     this.#look();
+  }
+
+  /**
+   * Keep in the project's folder files that a run wrote, by their paths as the run's outcome
+   * names them: each is written from the engine's memory, whole or not at all. A run by
+   * itself writes nothing into the folder.
+   */
+  keep(paths: string[]): Promise<Kept> {
+    if (this.#ended) return Promise.reject(new Error("the engine program has ended"));
+    const id = `${OWN}${this.#keepings + 1}`;
+    const frame = framed({ type: "keep", paths, id });
+    this.#keepings += 1;
+    return new Promise<Kept>((resolve, reject) => {
+      this.#keeping.set(id, { resolve, reject });
+      this.#pipe.send(frame);
+    });
   }
 
   terminate(): void {
@@ -248,16 +424,23 @@ export class Carried implements WorkerLike {
     this.#still();
     this.#pipe.onbytes = null;
     this.#pipe.onend = null;
-    this.#pipe.end();
+    // What was held for a listener that never came is let go: an ended worker says no more.
+    this.#unheard = [];
+    this.#untold = null;
+    try {
+      this.#pipe.end();
+    } finally {
+      this.#unkept("the engine program was ended");
+    }
   }
 
   /** Send a flag's value, where it is not the value last sent. */
   #tell(flag: Flag | null): void {
     if (flag === null) return;
-    const value = Atomics.load(flag.shared, 0) === 0 ? 0 : 1;
+    const value = valueOf(flag);
     if (flag.sent === value) return;
-    flag.sent = value;
     this.#pipe.send(framed({ type: "flag", of: flag.of, number: flag.number, value }));
+    flag.sent = value;
   }
 
   /** Look at the flags from time to time while a run or an example is going. */
@@ -282,29 +465,76 @@ export class Carried implements WorkerLike {
 
   #heard(bytes: Uint8Array): void {
     if (this.#ended) return;
-    let frames;
+    let frames: Frame[];
+    let broken: string | null = null;
     try {
       frames = this.#frames.push(bytes);
     } catch (error) {
-      this.#fail(error instanceof FrameError ? error.message : String(error));
-      return;
+      // The whole frames that came before the one that cannot be read are given first.
+      frames = error instanceof FrameError ? error.before : [];
+      broken = error instanceof FrameError ? error.message : String(error);
     }
     for (const frame of frames) {
       if (this.#ended) return;
-      const said = frame.head;
-      if (said.type === "unread" || said.type === "unwritten") {
-        this.onleft?.(said as unknown as LeftFiles);
-        continue;
-      }
-      if (said.bytes === true) said.bytes = frame.body;
-      this.#answered(said);
-      this.onmessage?.({ data: said });
+      this.#unfailing(() => this.#given(frame));
     }
+    if (broken !== null && !this.#ended) this.#fail(broken);
+  }
+
+  /**
+   * Whoever hears a message may fail at it. That is theirs, and is told as a failure nobody
+   * caught; the messages that follow are given all the same.
+   */
+  #unfailing(give: () => void): void {
+    try {
+      give();
+    } catch (error) {
+      queueMicrotask(() => {
+        throw error;
+      });
+    }
+  }
+
+  /** Give a message to Lite's listener, or hold it until there is one. */
+  #hears(said: Record<string, unknown>): void {
+    if (this.#onmessage === null) this.#unheard.push(said);
+    else this.#onmessage({ data: said });
+  }
+
+  /** Give one message of the program to whoever hears it. */
+  #given(frame: Frame): void {
+    const said = frame.head;
+    if (said.type === "unread") {
+      this.onleft?.(said as unknown as LeftFiles);
+      return;
+    }
+    if (said.type === "budget") {
+      this.onbudget?.(said as unknown as Budget);
+      return;
+    }
+    if (typeof said.id === "string" && said.id.startsWith(OWN)) {
+      const asked = this.#keeping.get(said.id);
+      this.#keeping.delete(said.id);
+      if (said.type === "kept") {
+        asked?.resolve({
+          written: said.written as string[],
+          unwritten: said.unwritten as Left[],
+        });
+      } else {
+        asked?.reject(new Error(typeof said.message === "string" ? said.message : "not kept"));
+      }
+      return;
+    }
+    if (said.bytes === true) said.bytes = frame.body;
+    this.#answered(said);
+    this.#hears(said);
   }
 
   /**
    * A run or an example has its answer: its outcome, or the program's refusal of it, which
-   * carries its `id`. Asked without an `id`, it is known by its outcome alone.
+   * carries its `id`. Asked without an `id`, it is known by its outcome alone; one that was
+   * refused is then looked at until the worker is ended (Lite's class gives every message
+   * an `id`).
    */
   #answered(said: Record<string, unknown>): void {
     const outcome = said.type === "done" || said.type === "exampleDone";
@@ -322,13 +552,25 @@ export class Carried implements WorkerLike {
     this.#look();
   }
 
+  /** Nothing asked to be kept will be answered any more. */
+  #unkept(why: string): void {
+    const waiting = [...this.#keeping.values()];
+    this.#keeping.clear();
+    for (const one of waiting) one.reject(new Error(why));
+  }
+
   /** The program is no worker any more: Lite is told as a worker's failure is told. */
   #fail(message: string): void {
     this.#ended = true;
     this.#still();
     this.#pipe.onbytes = null;
     this.#pipe.onend = null;
-    this.#pipe.end();
-    this.onerror?.({ message });
+    try {
+      this.#pipe.end();
+    } finally {
+      this.#unkept(message);
+      if (this.#onerror === null) this.#untold = message;
+      else this.#onerror({ message });
+    }
   }
 }

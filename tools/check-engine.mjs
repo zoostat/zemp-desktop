@@ -9,14 +9,27 @@
 //   2. the engine is the commit `base.json` names, in the program's manifest and in its lock;
 //   3. its release profile is the engine's own, as the Zeff repository and Lite's host write it;
 //   4. the compiler is the one the Zeff repository pins for that engine, and it is the one in use;
-//   5. on each kind of Mac, every crate is built with the options (features) Lite's host
-//      builds it with: the program switches none on for the engine;
+//   5. on each kind of Mac, every crate linked into the program is built with the options
+//      (features) it is linked into Lite's host with: the program switches none on for the
+//      engine, and none for a crate that only a tool of the build has with more;
 //   6. every crate linked into the program is under a permissive licence, and so is every
-//      tool of its build that is not linked.
+//      tool of its build that is not linked;
+//   7. its manifest holds nothing this check does not read: no table but the seven it knows
+//      (so none that sets an option for one crate, patches a crate or replaces one), each
+//      once, no text over several lines (which could show this check a table that is none),
+//      no key written with a dot or in quotes in the release profile, no script of the
+//      build, and Lite's host taken from `../lite/worker` and from nowhere else;
+//   8. nothing outside the manifest changes how the program is built: no file of settings
+//      for Cargo in the repository, none above it or in Cargo's own folder that sets
+//      anything but what this check knows to be harmless, no file that pins a compiler in
+//      the program's own folder, and no variable of the environment that does any of it;
+//   9. the messages the program answers are those Lite's worker answers, name for name,
+//      and its own (`keep`) besides.
 //
 // Usage: node tools/check-engine.mjs [the repository's folder]
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { crates } from "./check-core.mjs";
@@ -214,14 +227,258 @@ export function licenceFaults(target, linked, built) {
   return said;
 }
 
-/** Every fault of the facts gathered. */
+/** The tables the program's manifest holds: this check knows no other. */
+export const TABLES = [
+  "[package]",
+  "[workspace]",
+  "[lints.rust]",
+  "[lints.clippy]",
+  "[[bin]]",
+  "[dependencies]",
+  "[profile.release]",
+];
+/** How the program's manifest takes Lite's host: by this line, and by no other. */
+export const HOSTS_LINE = `${HOST} = { path = "../lite/worker" }`;
+
+/**
+ * 7. The manifest, line by line: a table this check does not know, a key before the first
+ * table, a key of the release profile that is not a plain name, and Lite's host taken
+ * otherwise than from its place in the repository. `hostAt` is where Cargo found the host,
+ * and `hostsPlace` where it lies in the repository.
+ */
+export function manifestFaults(text, hostAt, hostsPlace) {
+  const said = [];
+  let table = null;
+  let hosts = 0;
+  const opened = new Set();
+  for (const [at, raw] of text.split("\n").entries()) {
+    const line = raw.trim();
+    if (line === "" || line.startsWith("#")) continue;
+    const where = `line ${at + 1} of the engine program's manifest`;
+    // A text over several lines may hold lines that read as a table or a key and are none.
+    if (line.includes('"""') || line.includes("'''")) {
+      said.push(
+        `${where} opens a text over several lines, which this check cannot read past: \`${line}\``,
+      );
+    }
+    if (line.startsWith("[")) {
+      table = /^(\[\[?[^\]#]*\]\]?)\s*(#.*)?$/.exec(line)?.[1] ?? line;
+      if (!TABLES.includes(table)) {
+        said.push(`${where} opens the table ${table}, which this check does not know`);
+      } else if (opened.has(table)) {
+        said.push(`${where} opens the table ${table} a second time`);
+      }
+      opened.add(table);
+      continue;
+    }
+    if (table === null) {
+      said.push(`${where} sets a key before the first table: \`${line}\``);
+    } else if (table === "[package]" && /^"?(build|links)"?\s*(=|\.)/.test(line)) {
+      said.push(
+        `${where} gives the program a script of its build or a library to link: \`${line}\``,
+      );
+    } else if (table === "[profile.release]" && !/^[A-Za-z0-9_-]+\s*=/.test(line)) {
+      said.push(
+        `${where} is in the release profile and is no plain key (written with a dot, in quotes, or over several lines): \`${line}\``,
+      );
+    } else if (table === "[dependencies]" && /^"?zemp-worker\b/.test(line)) {
+      hosts += 1;
+      if (line !== HOSTS_LINE) {
+        said.push(`${where} takes Lite's host as \`${line}\`, not as \`${HOSTS_LINE}\``);
+      }
+    }
+  }
+  if (hosts !== 1) {
+    said.push(`the engine program's manifest takes Lite's host on ${hosts} lines, not on one`);
+  }
+  if (hostAt !== hostsPlace) {
+    said.push(
+      `Lite's host is built from ${hostAt ?? "nowhere"}, not from its place in the repository (${hostsPlace})`,
+    );
+  }
+  return said;
+}
+
+/** The variables of the environment by which Cargo or the compiler builds otherwise. */
+export const BUILD_VARIABLES = [
+  /^RUSTFLAGS$/,
+  /^RUSTC$/,
+  /^RUSTC_WRAPPER$/,
+  /^RUSTC_WORKSPACE_WRAPPER$/,
+  /^RUSTC_BOOTSTRAP$/,
+  /^CARGO_ENCODED_RUSTFLAGS$/,
+  /^CARGO_BUILD_(RUSTFLAGS|RUSTC|RUSTC_WRAPPER|RUSTC_WORKSPACE_WRAPPER|TARGET|TARGET_DIR)$/,
+  // Built elsewhere, the program the tests start is not the one just built.
+  /^CARGO_TARGET_DIR$/,
+  /^CARGO_PROFILE_/,
+  /^CARGO_TARGET_.*_(RUSTFLAGS|LINKER)$/,
+  /^CARGO_UNSTABLE_/,
+];
+
+/**
+ * The settings of Cargo that change nothing of what is built or where: how it speaks, how it
+ * reaches a network, its registries and its own commands. Every other is taken to change the
+ * build, whatever it is called: this check does not know the settings of Cargos to come.
+ */
+export const HARMLESS_SETTINGS = [
+  "term",
+  "net",
+  "http",
+  "registries",
+  "registry",
+  "alias",
+  "cargo-new",
+  "credential-alias",
+  "future-incompat-report",
+  "cache",
+  "doc",
+  "install",
+];
+
+/** Whether a key of Cargo's settings, by its whole name, is one that sets nothing of a build. */
+function harmless(name) {
+  return name === "build.jobs" || HARMLESS_SETTINGS.includes(name.split(".")[0]);
+}
+
+/**
+ * 8. What is outside the manifest. `files` are the files of settings Cargo would read for the
+ * program's build, each with whether it lies in the repository and its text; `environment`
+ * is the environment the check runs in, which is the one the program is built in;
+ * `pinsOwn` are the files in the program's own folder that would pin a compiler for it.
+ */
+export function settingFaults(files, environment, pinsOwn = []) {
+  const said = [];
+  const plain = (name) => name.replaceAll('"', "").replaceAll("'", "").replace(/\s+/g, "");
+  for (const file of files) {
+    if (file.inside) {
+      said.push(
+        `${file.path} is a file of settings for Cargo in the repository, which holds none: the program is built as its manifest says`,
+      );
+      continue;
+    }
+    if (file.text.includes('"""') || file.text.includes("'''")) {
+      said.push(
+        `${file.path} holds a text over several lines, which this check cannot read past: what it sets for the engine program's build is not known`,
+      );
+      continue;
+    }
+    const sets = new Set();
+    let table = "";
+    for (const raw of file.text.split("\n")) {
+      const line = raw.trim();
+      if (line === "" || line.startsWith("#")) continue;
+      const header = /^\[\[?([^\]]*)\]\]?/.exec(line);
+      if (header !== null) {
+        table = plain(header[1]);
+        // A table by its name: `build` holds one harmless key, so it is judged key by key.
+        if (header[1].includes("\\") || (table !== "build" && !harmless(table))) sets.add(table);
+        continue;
+      }
+      const key = /^([^=]+?)\s*=\s*(.*)$/.exec(line);
+      if (key === null) continue;
+      const name = plain(table === "" ? key[1] : `${table}.${key[1]}`);
+      // A key by its whole name. One written with a backslash may spell another name than
+      // it shows; `build` written as one value in braces holds keys this check does not read.
+      if (key[1].includes("\\") || !harmless(name)) sets.add(name);
+    }
+    for (const name of sets) {
+      said.push(
+        `${file.path} sets \`${name}\` for every build of Cargo on this computer, and so for the engine program's`,
+      );
+    }
+  }
+  for (const name of Object.keys(environment).sort()) {
+    if (BUILD_VARIABLES.some((one) => one.test(name))) {
+      said.push(
+        `the environment holds ${name}, by which the engine program would be built otherwise than its manifest says`,
+      );
+    }
+  }
+  for (const file of pinsOwn) {
+    said.push(
+      `${file} would pin a compiler or give a script to the engine program's build: the compiler is pinned by the repository's own rust-toolchain.toml, and the program is built as its manifest says`,
+    );
+  }
+  return said;
+}
+
+/** The program's own messages: what it answers and Lite's worker does not. */
+export const OWN_MESSAGES = ["keep"];
+
+/** The names of the messages Lite's worker script answers, as it writes them. */
+export function hostsMessages(script) {
+  return [
+    ...new Set(
+      [...script.matchAll(/said\.type === "([A-Za-z]+)"|^\s*case "([A-Za-z]+)":/gm)].map(
+        (found) => found[1] ?? found[2],
+      ),
+    ),
+  ].sort();
+}
+
+/** The names of the messages the program answers: the arms of its `match`, as written. */
+export function programsMessages(source) {
+  const names = new Set();
+  for (const arm of source.matchAll(/^\s*((?:"[A-Za-z]+"\s*\|\s*)*"[A-Za-z]+")\s*=>/gm)) {
+    for (const name of arm[1].matchAll(/"([A-Za-z]+)"/g)) names.add(name[1]);
+  }
+  return [...names].sort();
+}
+
+/** 9. The messages of the program against those of Lite's worker. */
+export function messageFaults(hosts, programs) {
+  const said = [];
+  for (const name of hosts) {
+    if (!programs.includes(name)) {
+      said.push(`Lite's worker answers the message \`${name}\`, and the engine program does not`);
+    }
+  }
+  for (const name of programs) {
+    if (!hosts.includes(name) && !OWN_MESSAGES.includes(name)) {
+      said.push(
+        `the engine program answers the message \`${name}\`, which is neither Lite's worker's nor listed as its own`,
+      );
+    }
+  }
+  for (const name of OWN_MESSAGES) {
+    if (hosts.includes(name) || !programs.includes(name)) {
+      said.push(
+        `\`${name}\` is listed as a message of the engine program's own, and ${hosts.includes(name) ? "Lite's worker answers it too" : "the program does not answer it"}`,
+      );
+    }
+  }
+  if (hosts.length < 10) {
+    said.push(
+      `only ${hosts.length} messages were read from Lite's worker script: it is no longer written as this check reads it`,
+    );
+  }
+  return said;
+}
+
+/**
+ * Every fault of the facts gathered. What is read from the files themselves is judged
+ * whether or not Cargo could read them; where Cargo could not (`facts.cargo` says why), that
+ * is a fault of its own, and what only Cargo tells is not judged.
+ */
 export function faults(facts) {
   const said = [
     ...lockFaults(facts.lock, facts.litesLock, facts.hostsTestsOnly),
     ...commitFaults({ base: facts.base, manifest: facts.commit, lock: facts.lock }),
+    ...settingFaults(facts.settings, facts.environment, facts.pinsOwn),
+    ...messageFaults(facts.messages.hosts, facts.messages.programs),
+  ];
+  if (typeof facts.cargo === "string") {
+    said.push(
+      ...manifestFaults(facts.manifest, facts.hostsPlace, facts.hostsPlace),
+      `Cargo could not read the engine program's manifest and lock file as they are: ${facts.cargo}`,
+    );
+    return said;
+  }
+  said.push(
     ...profileFaults(facts.profiles),
     ...compilerFaults(facts.compilers),
-  ];
+    ...manifestFaults(facts.manifest, facts.hostAt, facts.hostsPlace),
+  );
   for (const target of facts.targets) {
     said.push(...featureFaults(target.name, target.features, target.litesFeatures));
     said.push(...licenceFaults(target.name, target.linked, target.built));
@@ -229,11 +486,22 @@ export function faults(facts) {
   return said;
 }
 
-function cargo(folder, words) {
+/**
+ * Cargo, asked in a folder. It answers without colour whatever the environment asks for.
+ * `toolchain`, where given, is the compiler rustup is to use, whatever file of the folder
+ * pins one: Lite's folder pins the same compiler with another target added, which rustup
+ * would fetch in the middle of this check.
+ */
+function cargo(folder, words, toolchain = null) {
   const ran = spawnSync("cargo", words, {
     cwd: folder,
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
+    env: {
+      ...process.env,
+      CARGO_TERM_COLOR: "never",
+      ...(toolchain === null ? {} : { RUSTUP_TOOLCHAIN: toolchain }),
+    },
   });
   if (ran.status !== 0) {
     throw new Error(`cargo ${words.join(" ")} failed: ${ran.stderr || ran.error?.message}`);
@@ -241,33 +509,51 @@ function cargo(folder, words) {
   return ran.stdout;
 }
 
-/** What Cargo resolves for a manifest on a target: each crate with its features, and where it lies. */
-function resolved(folder, target) {
-  const told = JSON.parse(
-    cargo(folder, ["metadata", "--locked", "--format-version", "1", "--filter-platform", target]),
-  );
-  const packages = new Map(told.packages.map((one) => [one.id, one]));
-  const features = new Map();
-  for (const node of told.resolve.nodes) {
-    const one = packages.get(node.id);
-    features.set(`${one.name} ${one.version}`, [...node.features].sort());
-  }
-  return { features, packages: told.packages };
+/** The packages Cargo resolves for a manifest on a target, and where each lies. */
+function resolved(folder, target, toolchain) {
+  return JSON.parse(
+    cargo(
+      folder,
+      ["metadata", "--locked", "--format-version", "1", "--filter-platform", target],
+      toolchain,
+    ),
+  ).packages;
 }
 
-function tree(folder, target, edges) {
+/** The crates of a manifest's tree on a target, each once, with what `format` says of it. */
+function tree(folder, target, edges, format, toolchain) {
   return crates(
-    cargo(folder, [
-      "tree",
-      "--locked",
-      "--target",
-      target,
-      "--edges",
-      edges,
-      "--prefix",
-      "none",
-      "--format",
-      "{p}|{l}",
+    cargo(
+      folder,
+      [
+        "tree",
+        "--color",
+        "never",
+        "--locked",
+        "--target",
+        target,
+        "--edges",
+        edges,
+        "--prefix",
+        "none",
+        "--format",
+        `{p}|${format}`,
+      ],
+      toolchain,
+    ),
+  );
+}
+
+/**
+ * The options each crate is linked with, for a manifest on a target: by name and version, in
+ * order. Asked of the tree of what is linked, and not of the whole resolution, which gives a
+ * crate every option any tool of the build has it with.
+ */
+function linkedWith(folder, target, toolchain) {
+  return new Map(
+    tree(folder, target, "normal,no-proc-macro", "{f}", toolchain).map((crate) => [
+      key(crate),
+      crate.licence === "" ? [] : crate.licence.split(",").sort(),
     ]),
   );
 }
@@ -281,36 +567,28 @@ function main() {
   const program = path.join(root, "engine");
   const hosts = path.join(root, "lite", "worker");
 
-  const targets = TARGETS.map((name) => {
-    const ours = resolved(program, name);
-    return {
-      name,
-      features: ours.features,
-      litesFeatures: resolved(hosts, name).features,
-      linked: tree(program, name, "normal,no-proc-macro"),
-      built: tree(program, name, "normal,build"),
-      packages: ours.packages,
-    };
-  });
-  // The Zeff repository as Cargo checked it out at the engine's commit: the folder above
-  // the engine's own crate that holds the workspace.
-  const engines = targets[0].packages.find((one) => one.name === ENGINE);
-  const holdsWorkspace = (folder) => {
-    const file = path.join(folder, "Cargo.toml");
-    return fs.existsSync(file) && /^\[workspace\]\s*$/m.test(fs.readFileSync(file, "utf8"));
-  };
-  let zeffs = path.dirname(engines.manifest_path);
-  while (!holdsWorkspace(zeffs)) {
-    const above = path.dirname(zeffs);
-    if (above === zeffs) {
-      throw new Error("the Zeff repository was not found above its engine's crate");
-    }
-    zeffs = above;
-  }
   const manifest = text("engine/Cargo.toml");
   const hostsManifest = text("lite/worker/Cargo.toml");
-  const inUse = spawnSync("rustc", ["--version"], { cwd: program, encoding: "utf8" });
-
+  const pinned = channel(text("rust-toolchain.toml"));
+  const real = (file) => (fs.existsSync(file) ? fs.realpathSync(file) : file);
+  // The files of settings Cargo reads for a build in the program's folder: one in each
+  // folder from there up, and one in Cargo's own.
+  const settings = new Map();
+  const cargos = process.env.CARGO_HOME ?? path.join(os.homedir(), ".cargo");
+  const places = [cargos];
+  for (let folder = real(program); ; folder = path.dirname(folder)) {
+    places.push(path.join(folder, ".cargo"));
+    if (path.dirname(folder) === folder) break;
+  }
+  for (const place of places) {
+    for (const name of ["config", "config.toml"]) {
+      const file = path.join(place, name);
+      if (!fs.existsSync(file) || !fs.statSync(file).isFile()) continue;
+      const at = fs.realpathSync(file);
+      const inside = `${at}${path.sep}`.startsWith(`${real(root)}${path.sep}`);
+      settings.set(at, { path: at, inside, text: fs.readFileSync(at, "utf8") });
+    }
+  }
   const facts = {
     lock: lockOf(text("engine/Cargo.lock")),
     litesLock: lockOf(text("lite/worker/Cargo.lock")),
@@ -321,25 +599,76 @@ function main() {
     commit: new RegExp(`^${ENGINE}\\s*=\\s*\\{[^}\\n]*\\brev\\s*=\\s*"([^"]+)"`, "m").exec(
       manifest,
     )?.[1],
-    profiles: {
+    manifest,
+    hostsPlace: path.join(real(root), "lite", "worker", "Cargo.toml"),
+    settings: [...settings.values()],
+    environment: process.env,
+    // What Cargo and rustup would find in the program's own folder without being told of it.
+    pinsOwn: ["rust-toolchain", "rust-toolchain.toml", "build.rs"]
+      .map((name) => path.join("engine", name))
+      .filter((file) => fs.existsSync(path.join(root, file))),
+    messages: {
+      hosts: hostsMessages(text("lite/worker/js/host.mjs")),
+      programs: programsMessages(text("engine/src/serve.rs")),
+    },
+    targets: [],
+  };
+  try {
+    facts.targets = TARGETS.map((name) => ({
+      name,
+      features: linkedWith(program, name, null),
+      litesFeatures: linkedWith(hosts, name, pinned),
+      linked: tree(program, name, "normal,no-proc-macro", "{l}", null),
+      built: tree(program, name, "normal,build", "{l}", null),
+      packages: resolved(program, name, null),
+    }));
+    // The Zeff repository as Cargo checked it out at the engine's commit: the folder above
+    // the engine's own crate that holds the workspace.
+    const engines = facts.targets[0].packages.find((one) => one.name === ENGINE);
+    const holdsWorkspace = (folder) => {
+      const file = path.join(folder, "Cargo.toml");
+      return fs.existsSync(file) && /^\[workspace\]\s*$/m.test(fs.readFileSync(file, "utf8"));
+    };
+    let zeffs = path.dirname(engines.manifest_path);
+    while (!holdsWorkspace(zeffs)) {
+      const above = path.dirname(zeffs);
+      if (above === zeffs) {
+        throw new Error("the Zeff repository was not found above its engine's crate");
+      }
+      zeffs = above;
+    }
+    const inUse = spawnSync("rustc", ["--version"], { cwd: program, encoding: "utf8" });
+    const hosted = facts.targets[0].packages.find((one) => one.name === HOST);
+    facts.profiles = {
       program: tableOf(manifest, "profile.release"),
       zeffs: tableOf(fs.readFileSync(path.join(zeffs, "Cargo.toml"), "utf8"), "profile.release"),
       lites: tableOf(hostsManifest, "profile.release"),
-    },
-    compilers: {
-      pinned: channel(text("rust-toolchain.toml")),
+    };
+    facts.compilers = {
+      pinned,
       zeffs: channel(fs.readFileSync(path.join(zeffs, "rust-toolchain.toml"), "utf8")),
       inUse: (inUse.stdout ?? "").trim() || "no compiler",
-    },
-    targets,
-  };
+    };
+    facts.hostAt = hosted === undefined ? null : real(hosted.manifest_path);
+  } catch (error) {
+    // Cargo's own words, in one line: its first that says what is wrong.
+    const lines = String(error.message ?? error)
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "");
+    facts.cargo = (
+      lines.find((line) => /^error/.test(line)) ??
+      lines[0] ??
+      "no reason given"
+    ).slice(0, 300);
+  }
   const said = faults(facts);
   if (said.length > 0) {
     console.error(`the check of the engine program: ${said.length} fault(s)`);
     for (const fault of said) console.error(`  ${fault}`);
     process.exit(1);
   }
-  const [arm, intel] = targets;
+  const [arm, intel] = facts.targets;
   const count = (target) =>
     `${target.linked.length} linked and ${target.built.length - target.linked.length} tools of the build`;
   const counted =
@@ -347,7 +676,7 @@ function main() {
       ? `${count(arm)} on each kind of Mac`
       : `${count(arm)} on a Mac with Apple's chip, ${count(intel)} on one with Intel's`;
   console.log(
-    `the check of the engine program: its ${facts.lock.length - 1} crates are those of Zemp Lite's host, each at the same version from the same source, and the program itself; the engine is the commit base.json names; the release profile is the engine's own (${written(facts.profiles.program)}); the compiler is the one the Zeff repository pins (${facts.compilers.pinned}); every crate is built with the options Lite's host builds it with; ${counted}, every one under a permissive licence`,
+    `the check of the engine program: its ${facts.lock.length - 1} crates are those of Zemp Lite's host, each at the same version from the same source, and the program itself; the engine is the commit base.json names; the release profile is the engine's own (${written(facts.profiles.program)}); the compiler is the one the Zeff repository pins (${facts.compilers.pinned}); every crate linked is built with the options Lite's host links it with; ${counted}, every one under a permissive licence; the manifest holds the ${TABLES.length} tables this check reads and no other, and nothing outside it sets anything of the build; the program answers the ${facts.messages.hosts.length} messages of Lite's worker and ${OWN_MESSAGES.length} of its own`,
   );
 }
 

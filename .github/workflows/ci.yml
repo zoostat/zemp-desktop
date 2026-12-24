@@ -13,6 +13,8 @@ jobs:
   words:
     name: words
     runs-on: ubuntu-latest
+    # A job that hangs is ended, and fails: it does not hold a runner for hours.
+    timeout-minutes: 10
     steps:
       - name: Check out the repository with its full history
         uses: actions/checkout@v7
@@ -62,6 +64,9 @@ jobs:
   routine:
     name: routine
     runs-on: macos-latest
+    # With nothing kept from a run before, the whole takes some twenty-five minutes; a job
+    # that hangs is ended at an hour, and fails.
+    timeout-minutes: 60
     steps:
       # Zemp Lite is the base, a submodule at lite/, checked out at the commit this repository
       # records for it.
@@ -129,7 +134,7 @@ jobs:
       - name: Engine check (the very crates of Zemp Lite's host, the engine's profile, compiler and options; permissive licences)
         run: npm run check:engine
 
-      - name: Unit tests, Zemp Lite's operations on a real folder among them, and the engine program on the engine's samples, byte for byte
+      - name: Unit tests, Zemp Lite's operations on a real folder among them, and the engine program on Zemp Lite's kept scripts and example projects, byte for byte
         run: npm run test:unit
 
       - name: Zemp Lite's own tests of its worker's messages, against the engine program

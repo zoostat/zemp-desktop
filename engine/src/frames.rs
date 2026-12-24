@@ -41,6 +41,8 @@ pub enum Broken {
     TooLong { head: u32 },
     /// A head that is not text in UTF-8.
     NotText,
+    /// A frame for which there is no memory.
+    NoRoom { part: &'static str, of: u64 },
     /// The system's own failure.
     Failed(io::Error),
 }
@@ -57,14 +59,24 @@ impl fmt::Display for Broken {
                 "a frame's head is said to be {head} bytes, more than the {HEAD_MOST} a head may be"
             ),
             Broken::NotText => write!(f, "a frame's head is not text in UTF-8"),
+            Broken::NoRoom { part, of } => write!(
+                f,
+                "there is no memory for a frame whose {part} is said to be {of} bytes"
+            ),
             Broken::Failed(error) => write!(f, "the frames could not be read: {error}"),
         }
     }
 }
 
-/// Read up to `of` bytes, to the end of the stream if it comes first.
-fn take(from: &mut impl Read, of: u64) -> Result<Vec<u8>, Broken> {
+/// Read up to `of` bytes of a frame's `part`, to the end of the stream if it comes first.
+fn take(from: &mut impl Read, part: &'static str, of: u64) -> Result<Vec<u8>, Broken> {
     let mut held = Vec::new();
+    // The room is asked for at once: where there is none, that is said, and the program
+    // does not end in the middle of a frame.
+    usize::try_from(of)
+        .ok()
+        .and_then(|room| held.try_reserve_exact(room).ok())
+        .ok_or(Broken::NoRoom { part, of })?;
     from.take(of)
         .read_to_end(&mut held)
         .map_err(Broken::Failed)?;
@@ -73,7 +85,7 @@ fn take(from: &mut impl Read, of: u64) -> Result<Vec<u8>, Broken> {
 
 /// The next frame of a stream; `None` where the stream has ended between two frames.
 pub fn read(from: &mut impl Read) -> Result<Option<Frame>, Broken> {
-    let lengths = take(from, 8)?;
+    let lengths = take(from, "lengths", 8)?;
     if lengths.is_empty() {
         return Ok(None);
     }
@@ -96,7 +108,7 @@ pub fn read(from: &mut impl Read) -> Result<Option<Frame>, Broken> {
     if head_length > HEAD_MOST {
         return Err(Broken::TooLong { head: head_length });
     }
-    let head = take(from, u64::from(head_length))?;
+    let head = take(from, "head", u64::from(head_length))?;
     if head.len() as u64 != u64::from(head_length) {
         return Err(Broken::CutShort {
             part: "head",
@@ -105,7 +117,7 @@ pub fn read(from: &mut impl Read) -> Result<Option<Frame>, Broken> {
         });
     }
     let head = String::from_utf8(head).map_err(|_| Broken::NotText)?;
-    let body = take(from, u64::from(body_length))?;
+    let body = take(from, "body", u64::from(body_length))?;
     if body.len() as u64 != u64::from(body_length) {
         return Err(Broken::CutShort {
             part: "body",
@@ -116,20 +128,52 @@ pub fn read(from: &mut impl Read) -> Result<Option<Frame>, Broken> {
     Ok(Some(Frame { head, body }))
 }
 
-/// Write one frame. A head or a body too long for its four bytes of length is refused, and
-/// nothing is written.
-pub fn write(to: &mut impl Write, head: &str, body: &[u8]) -> io::Result<()> {
-    let too_long = |what: &str| {
-        io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("the {what} of a frame is too long to be sent"),
+/// A message too long for a frame: which part of it, and how long that is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TooLong {
+    pub part: &'static str,
+    pub bytes: u64,
+}
+
+impl fmt::Display for TooLong {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "the {} of the answer is {} bytes, more than a frame can carry",
+            self.part, self.bytes
         )
+    }
+}
+
+/// Whether a frame can carry a head and a body of these lengths, where a head may be
+/// `head_most` bytes and a body `body_most`.
+pub fn carries(head: usize, body: usize, head_most: u64, body_most: u64) -> Result<(), TooLong> {
+    if head as u64 > head_most {
+        return Err(TooLong {
+            part: "head",
+            bytes: head as u64,
+        });
+    }
+    if body as u64 > body_most {
+        return Err(TooLong {
+            part: "body",
+            bytes: body as u64,
+        });
+    }
+    Ok(())
+}
+
+/// The most a body may be, in bytes: what four bytes of length can say.
+pub const BODY_MOST: u64 = u32::MAX as u64;
+
+/// Write one frame. A head or a body too long for a frame is refused, and nothing is written.
+pub fn write(to: &mut impl Write, head: &str, body: &[u8]) -> io::Result<()> {
+    carries(head.len(), body.len(), u64::from(HEAD_MOST), BODY_MOST)
+        .map_err(|long| io::Error::new(io::ErrorKind::InvalidInput, long.to_string()))?;
+    let (Ok(head_length), Ok(body_length)) = (u32::try_from(head.len()), u32::try_from(body.len()))
+    else {
+        return Err(io::Error::from(io::ErrorKind::InvalidInput));
     };
-    let head_length = u32::try_from(head.len())
-        .ok()
-        .filter(|length| *length <= HEAD_MOST)
-        .ok_or_else(|| too_long("head"))?;
-    let body_length = u32::try_from(body.len()).map_err(|_| too_long("body"))?;
     to.write_all(&head_length.to_le_bytes())?;
     to.write_all(&body_length.to_le_bytes())?;
     to.write_all(head.as_bytes())?;

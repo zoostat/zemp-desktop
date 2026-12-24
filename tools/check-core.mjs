@@ -546,6 +546,8 @@ function tree(root, target, edges, whole) {
     "cargo",
     [
       "tree",
+      "--color",
+      "never",
       "--manifest-path",
       path.join(root, "src-tauri/Cargo.toml"),
       "--workspace",

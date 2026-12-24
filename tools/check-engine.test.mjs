@@ -2,18 +2,35 @@
 // come to be built from other sources, with other options or by another compiler than the
 // engine everywhere else, is told as what it is.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
+  BUILD_VARIABLES,
   commitFaults,
   compilerFaults,
   faults,
   featureFaults,
+  HOSTS_LINE,
+  hostsMessages,
   licenceFaults,
   lockFaults,
   lockOf,
+  HARMLESS_SETTINGS,
+  manifestFaults,
+  messageFaults,
+  OWN_MESSAGES,
   profileFaults,
+  programsMessages,
+  settingFaults,
+  TABLES,
   tableOf,
 } from "./check-engine.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const ARM = "aarch64-apple-darwin";
 const COMMIT = "80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98";
@@ -56,6 +73,51 @@ dependencies = [
  "zeff-engine",
 ]
 `;
+
+/** The program's manifest, as this check reads one. */
+const MANIFEST = `# The engine program.
+[package]
+name = "zemp-engine"
+version = "0.1.0-dev"
+
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+
+[[bin]]
+name = "zemp-engine"
+path = "src/main.rs"
+
+[dependencies]
+${HOSTS_LINE}
+zeff-engine = { git = "https://github.com/zoostat/zeff", rev = "${COMMIT}" }
+serde_json = "=1.0.154"
+
+# The engine's own.
+[profile.release]
+opt-level = 3   # as fast as it goes
+lto = "fat"
+`;
+
+/** Messages enough to be a worker's. */
+const HOSTS_MESSAGES = [
+  "check",
+  "codes",
+  "example",
+  "file",
+  "filter",
+  "frame",
+  "help",
+  "open",
+  "read",
+  "remove",
+  "rows",
+  "run",
+];
 
 /** Lite's lock file, and the engine program's as it should be: the same, the program added. */
 const lites = () => lockOf(LOCK);
@@ -301,6 +363,12 @@ test("the faults of all the facts are told together, and none where there is non
     commit: COMMIT,
     profiles: { program: PROFILE, zeffs: PROFILE, lites: PROFILE },
     compilers: { pinned: "1.99.1", zeffs: "1.99.1", inUse: "rustc 1.99.1 (58cf8f9c3 2026-10-01)" },
+    manifest: MANIFEST,
+    hostAt: "/repository/lite/worker/Cargo.toml",
+    hostsPlace: "/repository/lite/worker/Cargo.toml",
+    settings: [],
+    environment: { PATH: "/usr/bin", CARGO_TERM_COLOR: "always" },
+    messages: { hosts: HOSTS_MESSAGES, programs: [...HOSTS_MESSAGES, "keep"].sort() },
     targets: [
       {
         name: ARM,
@@ -314,6 +382,9 @@ test("the faults of all the facts are told together, and none where there is non
   assert.deepEqual(faults(facts), []);
   const wrong = {
     ...facts,
+    manifest: `${MANIFEST}\n[patch.crates-io]\nitoa = { path = "../mine" }\n`,
+    environment: { RUSTFLAGS: "-C target-cpu=native" },
+    messages: { hosts: HOSTS_MESSAGES, programs: HOSTS_MESSAGES },
     commit: "2".repeat(40),
     profiles: { ...facts.profiles, program: { ...PROFILE, "opt-level": "2" } },
     compilers: { ...facts.compilers, zeffs: "1.99.2" },
@@ -325,5 +396,500 @@ test("the faults of all the facts are told together, and none where there is non
       },
     ],
   };
-  assert.equal(faults(wrong).length, 1 + 2 + 1 + 1 + 1);
+  assert.equal(faults(wrong).length, 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1);
 });
+
+test("the manifest as it is written holds the tables this check knows, and no fault", () => {
+  assert.deepEqual(
+    manifestFaults(MANIFEST, "/r/lite/worker/Cargo.toml", "/r/lite/worker/Cargo.toml"),
+    [],
+  );
+  // The repository's own is such a one.
+  const own = fs.readFileSync(path.join(ROOT, "engine", "Cargo.toml"), "utf8");
+  const place = path.join(ROOT, "lite", "worker", "Cargo.toml");
+  assert.deepEqual(manifestFaults(own, place, place), []);
+  for (const table of TABLES) assert.ok(own.includes(`\n${table}\n`), table);
+});
+
+test("a table by which one crate, or the tools of the build, would be built otherwise is told", () => {
+  const at = "/r/lite/worker/Cargo.toml";
+  for (const [added, table] of [
+    ['[profile.release.package."*"]\nopt-level = 2\n', '[profile.release.package."*"]'],
+    [
+      "[profile.release.package.zeff-engine]\nopt-level = 0\n",
+      "[profile.release.package.zeff-engine]",
+    ],
+    ["[profile.release.build-override]\nopt-level = 0\n", "[profile.release.build-override]"],
+    ['["profile"."release"]\nlto = "thin"\n', '["profile"."release"]'],
+    ["[ profile.release ]\nlto = false\n", "[ profile.release ]"],
+    ['[patch.crates-io]\nitoa = { path = "../mine" }\n', "[patch.crates-io]"],
+    [
+      '[patch."https://github.com/zoostat/zeff"]\nzeff-engine = { path = "../zeff" }\n',
+      '[patch."https://github.com/zoostat/zeff"]',
+    ],
+    ['[replace]\n"itoa:1.0.18" = { path = "../mine" }\n', "[replace]"],
+    [
+      '[target.aarch64-apple-darwin.dependencies]\nitoa = "1"\n',
+      "[target.aarch64-apple-darwin.dependencies]",
+    ],
+    ["[features]\nfast = []\n", "[features]"],
+    ['[build-dependencies]\ncc = "1"\n', "[build-dependencies]"],
+    ["[profile.dev]\nopt-level = 1\n", "[profile.dev]"],
+  ]) {
+    const said = manifestFaults(`${MANIFEST}\n${added}`, at, at);
+    assert.equal(said.length, 1, added);
+    assert.match(said[0], /^line \d+ of the engine program's manifest opens the table /);
+    assert.ok(said[0].includes(`${table}, which this check does not know`), said[0]);
+  }
+});
+
+test("a key of the release profile that is no plain name, and a key before the first table, is told", () => {
+  const at = "/r/lite/worker/Cargo.toml";
+  for (const line of [
+    "package.zeff-engine.opt-level = 0",
+    '"opt-level" = 2',
+    "build-override = { opt-level = 0 }".replace("build-override", "build-override.opt-level"),
+    'package."*" = { opt-level = 1 }',
+  ]) {
+    const said = manifestFaults(`${MANIFEST}${line}\n`, at, at);
+    assert.equal(said.length, 1, line);
+    assert.ok(said[0].includes("is in the release profile and is no plain key"), said[0]);
+    assert.ok(said[0].includes(line), said[0]);
+  }
+  // A plain key more is the profile's own fault (told by the comparison with the engine's).
+  assert.deepEqual(manifestFaults(`${MANIFEST}panic = "abort"\n`, at, at), []);
+  const before = manifestFaults(`profile.release.lto = "thin"\n${MANIFEST}`, at, at);
+  assert.deepEqual(before, [
+    'line 1 of the engine program\'s manifest sets a key before the first table: `profile.release.lto = "thin"`',
+  ]);
+});
+
+test("a text over several lines, a table opened twice, and a script of the build are told", () => {
+  const at = "/r/lite/worker/Cargo.toml";
+  // A text over several lines can hold a line that reads as a table and is none: the check
+  // would take the release profile from it.
+  const hidden = `${MANIFEST}\n[package.metadata]\nnote = """\n[profile.release]\nlto = "fat"\n"""\n`;
+  const told = manifestFaults(hidden, at, at);
+  assert.equal(told.filter((one) => one.includes("opens a text over several lines")).length, 2);
+  assert.ok(
+    told.some((one) => one.includes("opens the table [profile.release] a second time")),
+    told.join("\n"),
+  );
+  for (const quotes of ['"""', "'''"]) {
+    const one = manifestFaults(
+      MANIFEST.replace('lto = "fat"', `lto = ${quotes}fat${quotes}`),
+      at,
+      at,
+    );
+    assert.equal(one.length, 1, quotes);
+    assert.match(
+      one[0],
+      /^line \d+ of the engine program's manifest opens a text over several lines/,
+    );
+  }
+  // The same table twice: Cargo refuses it, and this check reads only the first.
+  const twice = manifestFaults(`${MANIFEST}\n[dependencies]\nitoa = "1"\n`, at, at);
+  assert.equal(twice.length, 1);
+  assert.match(twice[0], /opens the table \[dependencies\] a second time$/);
+  // A script of the build, or a library to link, named in the package.
+  const versioned = 'version = "0.1.0-dev"';
+  for (const line of ['build = "build.rs"', "build = true", 'links = "m"', '"build" = "b.rs"']) {
+    const one = manifestFaults(MANIFEST.replace(versioned, `${versioned}\n${line}`), at, at);
+    assert.equal(one.length, 1, line);
+    assert.ok(
+      one[0].includes("gives the program a script of its build or a library to link"),
+      one[0],
+    );
+  }
+  assert.deepEqual(
+    manifestFaults(MANIFEST.replace(versioned, `${versioned}\nbuilt-by = "hand"`), at, at),
+    [],
+  );
+});
+
+test("Lite's host is taken from its place in the repository, and from nowhere else", () => {
+  const at = "/r/lite/worker/Cargo.toml";
+  for (const line of [
+    'zemp-worker = { path = "../../zemp-lite/worker" }',
+    'zemp-worker = { path = "../lite/worker", features = ["fast"] }',
+    'zemp-worker = { path = "../lite/worker", default-features = false }',
+    'zemp-worker = { git = "https://github.com/zoostat/zemp-lite", rev = "6a7aab7" }',
+    'zemp-worker.path = "../lite/worker"',
+    '"zemp-worker" = { path = "../lite/worker" }',
+  ]) {
+    const said = manifestFaults(MANIFEST.replace(HOSTS_LINE, line), at, at);
+    assert.equal(said.length, 1, line);
+    assert.ok(
+      said[0].includes(`takes Lite's host as \`${line}\`, not as \`${HOSTS_LINE}\``),
+      said[0],
+    );
+  }
+  assert.deepEqual(manifestFaults(MANIFEST.replace(`${HOSTS_LINE}\n`, ""), at, at), [
+    "the engine program's manifest takes Lite's host on 0 lines, not on one",
+  ]);
+  // The line as it should be, and Cargo finds the host elsewhere all the same.
+  assert.deepEqual(manifestFaults(MANIFEST, "/elsewhere/worker/Cargo.toml", at), [
+    `Lite's host is built from /elsewhere/worker/Cargo.toml, not from its place in the repository (${at})`,
+  ]);
+  assert.equal(manifestFaults(MANIFEST, null, at).length, 1);
+});
+
+test("a file of settings for Cargo in the repository is told, whatever it holds", () => {
+  const said = settingFaults(
+    [{ path: "/r/engine/.cargo/config.toml", inside: true, text: "[term]\ncolor = 'always'\n" }],
+    {},
+  );
+  assert.equal(said.length, 1);
+  assert.match(
+    said[0],
+    /^\/r\/engine\/\.cargo\/config\.toml is a file of settings for Cargo in the repository/,
+  );
+});
+
+test("a file of settings outside the repository is told where it sets anything but what is known to be harmless, in each form", () => {
+  const file = (text) => [{ path: "/home/.cargo/config.toml", inside: false, text }];
+  for (const [text, names] of [
+    ['[build]\nrustflags = ["-C", "target-cpu=native"]\n', ["build.rustflags"]],
+    ['build.rustflags = ["-C", "target-cpu=native"]\n', ["build.rustflags"]],
+    ['build = { rustflags = ["-C", "target-cpu=native"] }\n', ["build"]],
+    ['[build]\nrustc-wrapper = "sccache"\n', ["build.rustc-wrapper"]],
+    ['[build]\ntarget = "x86_64-apple-darwin"\n', ["build.target"]],
+    // Built elsewhere, the program the tests start is not the one just built.
+    ['[build]\njobs = 4\ntarget-dir = "/tmp/target"\n', ["build.target-dir"]],
+    ["[profile.release]\nlto = false\n", ["profile.release", "profile.release.lto"]],
+    ['profile.release.lto = "thin"\n', ["profile.release.lto"]],
+    ["[ profile . release ]\nopt-level = 2\n", ["profile.release", "profile.release.opt-level"]],
+    [
+      '[target.aarch64-apple-darwin]\nrustflags = ["-C", "target-feature=+fma"]\n',
+      ["target.aarch64-apple-darwin", "target.aarch64-apple-darwin.rustflags"],
+    ],
+    [
+      '[target.\'cfg(target_os = "macos")\']\nlinker = "cc"\n',
+      ["target.cfg(target_os=macos)", "target.cfg(target_os=macos).linker"],
+    ],
+    [
+      '[target.aarch64-apple-darwin]\nrunner = "time"\n',
+      ["target.aarch64-apple-darwin", "target.aarch64-apple-darwin.runner"],
+    ],
+    ['[env]\nZEFF_UNFUSED = "1"\n', ["env", "env.ZEFF_UNFUSED"]],
+    ['[patch.crates-io]\nitoa = { path = "/mine" }\n', ["patch.crates-io", "patch.crates-io.itoa"]],
+    ["[unstable]\nbuild-std = ['std']\n", ["unstable", "unstable.build-std"]],
+    // Where the crates come from, and settings this check has never heard of.
+    ['paths = ["/mine/itoa"]\n', ["paths"]],
+    ['include = "more.toml"\n', ["include"]],
+    [
+      '[source.crates-io]\nreplace-with = "mirror"\n',
+      ["source.crates-io", "source.crates-io.replace-with"],
+    ],
+    [
+      '[resolver]\nincompatible-rust-versions = "allow"\n',
+      ["resolver", "resolver.incompatible-rust-versions"],
+    ],
+    [
+      "[a-setting-of-a-cargo-to-come]\nfast = true\n",
+      ["a-setting-of-a-cargo-to-come", "a-setting-of-a-cargo-to-come.fast"],
+    ],
+    // A name written with a backslash may spell another than it shows.
+    ['"bu\\u0069ld".jobs = 4\n', ["bu\\u0069ld.jobs"]],
+    ['["t\\u0065rm"]\ncolor = "never"\n', ["t\\u0065rm", "t\\u0065rm.color"]],
+  ]) {
+    assert.deepEqual(
+      settingFaults(file(text), {}),
+      names.map(
+        (name) =>
+          `/home/.cargo/config.toml sets \`${name}\` for every build of Cargo on this computer, and so for the engine program's`,
+      ),
+      text,
+    );
+  }
+  // A text over several lines cannot be read past.
+  for (const text of ['[term]\nnote = """\n[build]\n"""\n', "[alias]\nb = '''\nbuild\n'''\n"]) {
+    assert.deepEqual(settingFaults(file(text), {}), [
+      "/home/.cargo/config.toml holds a text over several lines, which this check cannot read past: what it sets for the engine program's build is not known",
+    ]);
+  }
+  // What is known to set nothing of a build is left alone.
+  for (const text of [
+    "",
+    "# nothing\n",
+    '[net]\ngit-fetch-with-cli = true\n[term]\ncolor = "always"\n',
+    "[build]\njobs = 4\n",
+    "build.jobs = 2\n",
+    '[alias]\nb = "build"\n[registries.mine]\nindex = "https://example.org/index"\n',
+    '[alias]\nlong = [\n  "build",\n  "--config=term.quiet=true",\n]\n',
+    '[http]\ntimeout = 30\n[registry]\ndefault = "crates-io"\n[cargo-new]\nvcs = "none"\n',
+    '[cache]\nauto-clean-frequency = "never"\n[doc]\nbrowser = "open"\n[install]\nroot = "/tools"\n',
+    '[future-incompat-report]\nfrequency = "never"\n[credential-alias]\nmine = "cargo:macos-keychain"\n',
+  ]) {
+    assert.deepEqual(settingFaults(file(text), {}), [], text);
+  }
+  assert.ok(HARMLESS_SETTINGS.includes("term") && !HARMLESS_SETTINGS.includes("build"));
+});
+
+test("a file in the program's own folder that pins a compiler or is a script of its build is told", () => {
+  assert.deepEqual(settingFaults([], {}, []), []);
+  const said = settingFaults([], {}, ["engine/rust-toolchain.toml", "engine/build.rs"]);
+  assert.equal(said.length, 2);
+  assert.match(said[0], /^engine\/rust-toolchain\.toml would pin a compiler or give a script /);
+  assert.match(said[1], /^engine\/build\.rs would pin a compiler or give a script /);
+});
+
+test("a variable of the environment by which the build would be another is told, and no other", () => {
+  for (const name of [
+    "RUSTFLAGS",
+    "CARGO_ENCODED_RUSTFLAGS",
+    "CARGO_BUILD_RUSTFLAGS",
+    "CARGO_BUILD_TARGET",
+    "CARGO_BUILD_TARGET_DIR",
+    "CARGO_TARGET_DIR",
+    "CARGO_BUILD_RUSTC_WRAPPER",
+    "RUSTC",
+    "RUSTC_WRAPPER",
+    "RUSTC_WORKSPACE_WRAPPER",
+    "RUSTC_BOOTSTRAP",
+    "CARGO_PROFILE_RELEASE_LTO",
+    "CARGO_PROFILE_RELEASE_OPT_LEVEL",
+    "CARGO_PROFILE_RELEASE_PACKAGE_ZEFF_ENGINE_OPT_LEVEL",
+    "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS",
+    "CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER",
+    "CARGO_UNSTABLE_BUILD_STD",
+  ]) {
+    assert.deepEqual(settingFaults([], { PATH: "/usr/bin", [name]: "x" }), [
+      `the environment holds ${name}, by which the engine program would be built otherwise than its manifest says`,
+    ]);
+    assert.ok(BUILD_VARIABLES.some((one) => one.test(name)));
+  }
+  assert.deepEqual(
+    settingFaults([], {
+      PATH: "/usr/bin",
+      HOME: "/home",
+      CARGO_HOME: "/home/.cargo",
+      CARGO_TERM_COLOR: "always",
+      CARGO_INCREMENTAL: "0",
+      CARGO_TARGET_DIRECTORY_OF_MINE: "/tmp/target",
+      RUSTUP_TOOLCHAIN: "1.99.1",
+      RUST_BACKTRACE: "1",
+      MY_RUSTFLAGS: "x",
+    }),
+    [],
+  );
+});
+
+test("the messages are read from Lite's worker script and from the program as each writes them", () => {
+  const script = `
+    if (said.type === "open") {
+    if (said.type === "methodPage" || said.type === "languagePage") {
+        said.type === "methodPage"
+      case "file":
+      case "run": {
+      default:
+  `;
+  assert.deepEqual(hostsMessages(script), ["file", "languagePage", "methodPage", "open", "run"]);
+  const source = `
+            "open" => {
+            "methodPage" | "languagePage" => {
+                let found = if kind == "methodPage" {
+            "file" => {
+            "keep" => {
+            "run" => answer(&x, &[]),
+            _ => {}
+        if kind == "run"
+  `;
+  assert.deepEqual(programsMessages(source), [
+    "file",
+    "keep",
+    "languagePage",
+    "methodPage",
+    "open",
+    "run",
+  ]);
+  // The repository's own: every message of Lite's worker, and the program's own besides.
+  const hosts = hostsMessages(fs.readFileSync(path.join(ROOT, "lite/worker/js/host.mjs"), "utf8"));
+  const programs = programsMessages(
+    fs.readFileSync(path.join(ROOT, "engine/src/serve.rs"), "utf8"),
+  );
+  assert.equal(hosts.length, 26);
+  assert.deepEqual(programs, [...hosts, ...OWN_MESSAGES].sort());
+});
+
+test("a message one side answers and the other does not is told, from both sides", () => {
+  const programs = [...HOSTS_MESSAGES, "keep"].sort();
+  assert.deepEqual(messageFaults(HOSTS_MESSAGES, programs), []);
+  assert.deepEqual(messageFaults([...HOSTS_MESSAGES, "tidy"], programs), [
+    "Lite's worker answers the message `tidy`, and the engine program does not",
+  ]);
+  assert.deepEqual(messageFaults(HOSTS_MESSAGES, [...programs, "dance"]), [
+    "the engine program answers the message `dance`, which is neither Lite's worker's nor listed as its own",
+  ]);
+  assert.deepEqual(messageFaults(HOSTS_MESSAGES, HOSTS_MESSAGES), [
+    "`keep` is listed as a message of the engine program's own, and the program does not answer it",
+  ]);
+  assert.deepEqual(messageFaults([...HOSTS_MESSAGES, "keep"], programs), [
+    "`keep` is listed as a message of the engine program's own, and Lite's worker answers it too",
+  ]);
+  // A script this check can no longer read gives few names, and is told as that.
+  const few = messageFaults(["open"], ["open", "keep"]);
+  assert.deepEqual(few, [
+    "only 1 messages were read from Lite's worker script: it is no longer written as this check reads it",
+  ]);
+});
+
+// The check as a program, on a copy of what it reads with one fault planted: it ends with 1
+// and names the fault; and on the copy as it is, with 0. A check that told nothing, or ended
+// with 0 whatever it found, would pass every test above.
+test(
+  "the check itself, run on a copy with a fault planted, ends with 1 and names it",
+  { timeout: 600_000 },
+  () => {
+    // The copy lies in a folder of its own, so that a file of settings can be put above it.
+    const around = fs.mkdtempSync(path.join(os.tmpdir(), "zemp-check-engine-"));
+    const copy = path.join(around, "repository");
+    try {
+      const skip = new Set(["target", "node_modules", "pkg", ".git"]);
+      const copied = (from, to) =>
+        fs.cpSync(path.join(ROOT, from), path.join(copy, to), {
+          recursive: true,
+          filter: (file) => !skip.has(path.basename(file)),
+        });
+      for (const file of ["base.json", "rust-toolchain.toml"]) copied(file, file);
+      copied("engine", "engine");
+      copied("lite/worker", "lite/worker");
+      const tool = path.join(ROOT, "tools", "check-engine.mjs");
+      const ran = (environment = {}) =>
+        spawnSync(process.execPath, [tool, copy], {
+          encoding: "utf8",
+          env: { ...process.env, ...environment },
+        });
+      const at = (file) => path.join(copy, file);
+      const own = fs.readFileSync(at("engine/Cargo.toml"), "utf8");
+      const sound = ran();
+      assert.equal(sound.status, 0, sound.stderr);
+      assert.match(
+        sound.stdout,
+        /^the check of the engine program: its \d+ crates are those of Zemp Lite's host/,
+      );
+      // Cargo asked to answer in colour answers this check without.
+      assert.equal(ran({ CARGO_TERM_COLOR: "always" }).status, 0);
+      /** The check with `file` holding `text`, then the file as it was (or gone again). */
+      const faulty = (file, text, said, environment) => {
+        const was = fs.existsSync(at(file)) ? fs.readFileSync(at(file), "utf8") : null;
+        fs.mkdirSync(path.dirname(at(file)), { recursive: true });
+        fs.writeFileSync(at(file), text);
+        const done = ran(environment);
+        if (was === null) fs.rmSync(at(file));
+        else fs.writeFileSync(at(file), was);
+        assert.equal(done.status, 1, `${said}: ${done.stdout}${done.stderr}`);
+        assert.equal(done.stdout, "");
+        assert.match(done.stderr, /^the check of the engine program: \d+ fault\(s\)\n/);
+        assert.ok(done.stderr.includes(said), `${said}\n${done.stderr}`);
+      };
+      const toml = "engine/Cargo.toml";
+      faulty(
+        toml,
+        own.replace('lto = "fat"', 'lto = "thin"'),
+        "the engine program's release profile (",
+      );
+      faulty(
+        toml,
+        `${own}\n[profile.release.package.zeff-engine]\nopt-level = 2\n`,
+        "opens the table [profile.release.package.zeff-engine], which this check does not know",
+      );
+      faulty(
+        toml,
+        own.replace(
+          'serde_json = "=1.0.154"',
+          'serde_json = { version = "=1.0.154", features = ["float_roundtrip"] }',
+        ),
+        "serde_json 1.0.154 is built for aarch64-apple-darwin with the options [",
+      );
+      // An option that some tool of the build has the crate with already: told all the same,
+      // since it is not what is linked into Lite's host.
+      const libc = /^libc = \{[^\n]*\}$/m.exec(own)?.[0];
+      assert.ok(libc?.includes("default-features = false"), libc);
+      faulty(
+        toml,
+        own.replace(libc, 'libc = "=0.2.191"'),
+        "libc 0.2.191 is built for aarch64-apple-darwin with the options [default, std], and by Lite's host with []",
+      );
+      faulty(toml, own, "the environment holds RUSTFLAGS", { RUSTFLAGS: "-C target-cpu=native" });
+      faulty(toml, own, "the environment holds CARGO_TARGET_DIR", {
+        CARGO_TARGET_DIR: path.join(around, "target"),
+      });
+      faulty(
+        "engine/.cargo/config.toml",
+        '[build]\nrustflags = ["-C", "target-cpu=native"]\n',
+        ".cargo/config.toml is a file of settings for Cargo in the repository",
+      );
+      fs.rmSync(at("engine/.cargo"), { recursive: true });
+      // A file of settings above the copy, which Cargo reads for every build below it.
+      const above = path.join(around, ".cargo", "config.toml");
+      fs.mkdirSync(path.dirname(above));
+      fs.writeFileSync(above, '[env]\nZEFF_UNFUSED = "1"\n');
+      const told = ran();
+      assert.equal(told.status, 1, told.stdout);
+      assert.ok(
+        told.stderr.includes("sets `env.ZEFF_UNFUSED` for every build of Cargo on this computer"),
+        told.stderr,
+      );
+      fs.writeFileSync(above, '[term]\ncolor = "auto"\n[build]\njobs = 2\n');
+      assert.equal(ran().status, 0);
+      fs.rmSync(path.dirname(above), { recursive: true });
+      // An older way of choosing options, by which a tool of the build under a licence
+      // that is not permissive would be built, and crates linked with other options.
+      faulty(
+        toml,
+        own.replace("[package]\n", '[package]\nresolver = "1"\n'),
+        "is under CC0-1.0, which is not permissive",
+      );
+      // A file in the program's own folder that pins a compiler, and a script of its build.
+      faulty(
+        "engine/rust-toolchain.toml",
+        fs.readFileSync(at("rust-toolchain.toml"), "utf8"),
+        "engine/rust-toolchain.toml would pin a compiler or give a script",
+      );
+      faulty(
+        "engine/build.rs",
+        "fn main() {}\n",
+        "engine/build.rs would pin a compiler or give a script",
+      );
+      // The lock file with another checksum for a crate: told from the files themselves,
+      // also where Cargo will not read such a lock file at all.
+      const lock = fs.readFileSync(at("engine/Cargo.lock"), "utf8");
+      const sum = /^checksum = "([0-9a-f]{64})"$/m.exec(lock)?.[1];
+      assert.ok(sum);
+      faulty(
+        "engine/Cargo.lock",
+        lock.replace(sum, `${sum[0] === "0" ? "1" : "0"}${sum.slice(1)}`),
+        " in the engine program's lock file and ",
+      );
+      // The base names another commit of the engine than the program is built from.
+      const base = JSON.parse(fs.readFileSync(at("base.json"), "utf8"));
+      const other = `${base.zeff.commit[0] === "0" ? "1" : "0"}${base.zeff.commit.slice(1)}`;
+      faulty(
+        "base.json",
+        JSON.stringify({ ...base, zeff: { ...base.zeff, commit: other } }),
+        `and base.json names ${other}`,
+      );
+      // Lite's host taken from elsewhere: a copy of it beside the repository's own.
+      fs.cpSync(at("lite/worker"), at("lite/other"), { recursive: true });
+      faulty(
+        toml,
+        own.replace(HOSTS_LINE, 'zemp-worker = { path = "../lite/other" }'),
+        'takes Lite\'s host as `zemp-worker = { path = "../lite/other" }`',
+      );
+      fs.rmSync(at("lite/other"), { recursive: true });
+      // A message the program no longer answers.
+      const serve = fs.readFileSync(at("engine/src/serve.rs"), "utf8");
+      assert.ok(serve.includes('"codes" => {'));
+      faulty(
+        "engine/src/serve.rs",
+        serve.replace('"codes" => {', '"codex" => {'),
+        "Lite's worker answers the message `codes`, and the engine program does not",
+      );
+      // And sound again, as it was: each fault above was the one planted.
+      assert.equal(ran().status, 0);
+    } finally {
+      fs.rmSync(around, { recursive: true, force: true });
+    }
+  },
+);

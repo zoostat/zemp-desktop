@@ -3,9 +3,24 @@
 // refuses a file of Lite's that is no longer laid out as it reads it, since a test lost in
 // the taking would pass unseen.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { test } from "node:test";
-import { composed, DEFINED, DIFFERS, FROM, LITE_TESTS, LITES, machine } from "./lite-messages.mjs";
+import { fileURLToPath } from "node:url";
+import {
+  composed,
+  countFaults,
+  countsOf,
+  DEFINED,
+  DIFFERS,
+  FROM,
+  LITE_TESTS,
+  LITES,
+  machine,
+  RUNNER,
+} from "./lite-messages.mjs";
 
 const HEAD = `import { Worker } from "node:worker_threads";
 function started(t, deviceBytes) {
@@ -88,3 +103,96 @@ test("Lite's own file, at the base carried, is laid out as the tool reads it", (
   assert.equal(made.split("\n").filter((line) => line.startsWith("test(")).length, LITE_TESTS);
   assert.doesNotMatch(made, /wasm32 browser/);
 });
+
+test("each test is given two minutes and no more, so that one that hangs fails", () => {
+  assert.deepEqual(RUNNER, ["--test", "--test-timeout=120000", "--test-reporter=tap"]);
+});
+
+test("the runner's own counts are read, and every test must have run and passed", () => {
+  const outcome = (skipped, todo = 0) =>
+    `ok 1 - a\n# tests 29\n# suites 0\n# pass ${29 - skipped - todo}\n# fail 0\n# cancelled 0\n# skipped ${skipped}\n# todo ${todo}\n# duration_ms 12.5\n`;
+  assert.deepEqual(countsOf(outcome(0)), {
+    tests: 29,
+    pass: 29,
+    fail: 0,
+    cancelled: 0,
+    skipped: 0,
+    todo: 0,
+  });
+  assert.deepEqual(countFaults(countsOf(outcome(0)), 29), []);
+  assert.deepEqual(countFaults(countsOf(outcome(2)), 29), [
+    "the runner counts 27 pass, and 29 are expected",
+    "the runner counts 2 skipped, and 0 are expected",
+  ]);
+  assert.deepEqual(countFaults(countsOf(outcome(0, 1)), 29), [
+    "the runner counts 28 pass, and 29 are expected",
+    "the runner counts 1 todo, and 0 are expected",
+  ]);
+  assert.equal(countFaults(countsOf(outcome(0)), 30).length, 2);
+  // An outcome with no counts at all is no outcome.
+  assert.equal(countFaults(countsOf("ok 1 - a\n"), 1).length, 6);
+});
+
+// The tool as a program, on files of tests made here in the place of Lite's: where every
+// test passes it ends with 0 and says so, and where one fails it ends with 1 and says that.
+// A tool that ended with 0 whatever the tests did would pass every test above.
+test(
+  "the tool itself ends with 1 where a test fails, and with 0 where all pass",
+  { timeout: 300_000 },
+  () => {
+    const tool = fileURLToPath(new URL("./lite-messages.mjs", import.meta.url));
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "zemp-lite-messages-"));
+    try {
+      const given = (name, second) => {
+        const file = path.join(folder, `${name}.mjs`);
+        fs.writeFileSync(
+          file,
+          `${HEAD}${FROM}
+
+test("a report names its machine", () => {
+  assert.match("- platform: ${machine()}\\n", /- platform: wasm32 browser\\n/);
+});
+
+test("another", () => {
+  ${second}
+});
+`,
+        );
+        return spawnSync(process.execPath, [tool, file, "2"], { encoding: "utf8" });
+      };
+      const passing = given("passing", 'assert.equal(bytes("a").length, 1);');
+      assert.equal(passing.status, 0, passing.stdout + passing.stderr);
+      assert.match(
+        passing.stdout,
+        /Zemp Lite's 2 tests of its worker's messages pass against the engine program/,
+      );
+      const failing = given("failing", 'assert.equal(bytes("a").length, 2);');
+      assert.equal(failing.status, 1, failing.stdout + failing.stderr);
+      assert.match(
+        failing.stderr,
+        /Zemp Lite's tests of the messages do not pass against the engine program\./,
+      );
+      assert.doesNotMatch(failing.stdout, /pass against the engine program/);
+      // A test that is passed over is no test passed: the runner ends with 0, the tool with 1.
+      const skipped = path.join(folder, "skipped.mjs");
+      fs.writeFileSync(
+        skipped,
+        fs
+          .readFileSync(path.join(folder, "passing.mjs"), "utf8")
+          .replace('test("another", () => {', 'test("another", { skip: true }, () => {'),
+      );
+      const passedOver = spawnSync(process.execPath, [tool, skipped, "2"], { encoding: "utf8" });
+      assert.equal(passedOver.status, 1, passedOver.stdout + passedOver.stderr);
+      assert.match(passedOver.stderr, /the runner counts 1 skipped, and 0 are expected/);
+      assert.doesNotMatch(passedOver.stdout, /pass against the engine program/);
+      // And where the file holds another number of tests than is expected, nothing is run.
+      const fewer = spawnSync(process.execPath, [tool, path.join(folder, "passing.mjs"), "3"], {
+        encoding: "utf8",
+      });
+      assert.notEqual(fewer.status, 0);
+      assert.match(fewer.stderr, /hold 2 tests, and 3 are expected at this base/);
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+  },
+);

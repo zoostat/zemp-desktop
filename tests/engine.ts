@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Carried, type LeftFiles, type Pipe } from "../src/engine/carried.ts";
+import { Carried, type Budget, type LeftFiles, type Pipe } from "../src/engine/carried.ts";
 
 /** The engine program, as `npm run build:engine` leaves it. */
 export const PROGRAM = fileURLToPath(
@@ -21,6 +21,8 @@ export interface Start {
   folder?: string;
   /** The memory the device is to be taken to have, in bytes. */
   deviceBytes?: number;
+  /** What the program's environment holds beside the test's own, as it is started. */
+  environment?: Record<string, string>;
 }
 
 /** How a program ended. */
@@ -42,17 +44,28 @@ export function wordsOf(start: Start): string[] {
 }
 
 /** The program started, as a pipe of bytes; `ended` resolves when it has gone. */
-export function programPipe(words: string[]): Pipe & { ended: Promise<Ended>; close(): void } {
+export function programPipe(
+  words: string[],
+  environment: Record<string, string> = {},
+): Pipe & { ended: Promise<Ended>; close(): void; pid: number; closeOutput(): void } {
   if (!fs.existsSync(PROGRAM)) {
     throw new Error("the engine program is not built: run `npm run build:engine` first");
   }
-  const program = spawn(PROGRAM, words, { stdio: ["pipe", "pipe", "pipe"] });
+  const program = spawn(PROGRAM, words, {
+    stdio: ["pipe", "pipe", "pipe"],
+    env: { ...process.env, ...environment },
+  });
   let said = "";
   program.stderr.setEncoding("utf8");
   program.stderr.on("data", (text: string) => (said += text));
   // A program that has gone takes no more: nothing is to be said of what was still on its way.
   program.stdin.on("error", () => {});
-  const pipe: Pipe & { ended: Promise<Ended>; close(): void } = {
+  const pipe: Pipe & { ended: Promise<Ended>; close(): void; pid: number; closeOutput(): void } = {
+    pid: program.pid ?? 0,
+    // Nobody reads the program's answers any more, though its input stays open.
+    closeOutput() {
+      program.stdout.destroy();
+    },
     onbytes: null,
     onend: null,
     send(bytes) {
@@ -84,8 +97,12 @@ export interface Held {
   said: Record<string, unknown>[];
   /** The next message of a type, waited for; the others stay in `said`. */
   next(type: string): Promise<Record<string, unknown>>;
-  /** What the program said of its own, in order: files not read, files not written. */
+  /** What the program said of the files it did not bring into the engine, in order. */
   left: LeftFiles[];
+  /** What the program said of the budget that stands for a run, in order. */
+  budgets: Budget[];
+  /** The program's own number in the system. */
+  pid: number;
   /** Resolves when the program has gone. */
   ended: Promise<Ended>;
   /** Close the program's input, as the app does when its window has gone. */
@@ -98,10 +115,11 @@ export interface Held {
 
 /** The engine program as a worker, started; ended by `worker.terminate()`. */
 export function engineWorker(start: Start = {}): Held {
-  const pipe = programPipe(wordsOf(start));
+  const pipe = programPipe(wordsOf(start), start.environment);
   const worker = new Carried(pipe);
   const said: Record<string, unknown>[] = [];
   const left: LeftFiles[] = [];
+  const budgets: Budget[] = [];
   let waiting: (() => void)[] = [];
   const wake = (): void => {
     const woken = waiting;
@@ -112,6 +130,8 @@ export function engineWorker(start: Start = {}): Held {
     worker,
     said,
     left,
+    budgets,
+    pid: pipe.pid,
     ended: pipe.ended,
     close: () => pipe.close(),
     failed: null,
@@ -134,6 +154,7 @@ export function engineWorker(start: Start = {}): Held {
     wake();
   };
   worker.onleft = (files) => left.push(files);
+  worker.onbudget = (budget) => budgets.push(budget);
   worker.onerror = (event) => {
     held.failed = event.message ?? "no reason given";
     wake();

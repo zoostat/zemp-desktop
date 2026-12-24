@@ -6,38 +6,73 @@
 //! message and whose body is the bytes it carries; each message out likewise. What the host
 //! answers is passed on as the host wrote it, character for character; where the worker's
 //! script takes an answer apart and puts it together again (the two indexes, a page, the
-//! outcome of an example), so does this, and every number in it stays the same number.
+//! outcome of an example), so does this.
 //!
-//! Four things differ from the worker's script, and no other:
+//! What differs from the worker's script, and nothing else:
 //!
 //! - Bytes travel in a frame's body. A message that carries bytes in a browser (`file` in;
 //!   `frame` and `read` out) says `"bytes": true` in its head here, and `"bytes": null` where
 //!   the worker's has `null`.
-//! - The cancel flag is no shared memory. `open` and `example` carry no flag here, and a
-//!   flag's value comes in frames of its own, with the number of the project or the example
-//!   it belongs to (see `flags`).
+//! - The cancel flag is no shared memory. `open` and `example` carry no flag here but the
+//!   number of one (`"flag": n`), and a flag's value comes in frames of its own, with that
+//!   number (see `flags`).
 //! - Where the program was started on a folder, a project is that folder: it is read from the
 //!   disk when the project is opened and looked at again before the project's code is run or
-//!   checked, and what a run wrote is written into it (see `folder`). The program then says
-//!   two things the worker never says: `unread`, the files it did not bring in, and
-//!   `unwritten`, the files a run wrote that it could not write into the folder.
-//! - The report of a failure names this machine, as `zeff report-bug` names it.
+//!   checked (see `folder`). The program then says two things the worker never says: `unread`,
+//!   the files it did not bring in, whenever that list is another than it last told; and
+//!   `budget`, which budget stands for a run, likewise. And it takes one message the worker
+//!   does not know: `keep`, with the paths of files a run wrote, which it writes into the
+//!   folder, and answers with `kept`: the paths written, and those that were not, each with
+//!   the reason. A run by itself writes nothing into the folder.
+//! - A filter of the last run's rows is refused where a look has changed the project's files
+//!   since that run: the host would answer it from the files as they are now, beside rows of
+//!   the files as they were.
+//! - An answer too long for a frame is answered by an `error` that says so.
+//! - The report of a failure names this machine, as `zeff report-bug` names it; so the hash
+//!   in a report's file name is another than a browser's.
+//! - Where an answer is put together again, its members are written in the order of their
+//!   names, and a number of more than fifteen digits may be written with its last digit one
+//!   up or down (a count, a line, a size in whole or in hundredths stays as it is).
+//! - `memory.own` of a statement is counted in the words of this machine, eight bytes, where
+//!   a browser's are four: the figure is the larger here.
 
 use serde_json::{Value, json};
 use zemp_worker::{Asked, EXAMPLES_SCRIPT, Host, Shown};
 
 use crate::flags;
-use crate::folder::{Folder, Left};
+use crate::folder::{self, Folder, Left, Stands};
+use crate::frames::TooLong;
 
 /// Where the answers go.
 pub trait Port {
-    /// One message out: its head, and the bytes it carries.
-    fn post(&self, head: &str, body: &[u8]);
+    /// One message out: its head, and the bytes it carries. Refused, and nothing sent, where
+    /// it is too long to be carried.
+    fn post(&self, head: &str, body: &[u8]) -> Result<(), TooLong>;
 }
 
+/// Post a message; where it is too long to be carried, an `error` that says so in its place,
+/// with the `id` of what it answered.
+fn say(port: &dyn Port, id: Option<&str>, head: &str, body: &[u8]) {
+    if let Err(long) = port.post(head, body) {
+        let refusal = json!({ "type": "error", "message": long.to_string() }).to_string();
+        let refusal = match id {
+            Some(id) => with(&refusal, "id", id),
+            None => refusal,
+        };
+        // Nothing more can be done for a refusal that cannot be carried.
+        let _ = port.post(&refusal, &[]);
+    }
+}
+
+/// The project's file, by its path.
+const MANIFEST: &str = "zeff.toml";
+
+/// What is said of a filter asked after the project's files have changed.
+const FILES_CHANGED: &str = "the project's files have changed since this run: run the script again";
+
 /// The messages that need a project, each with what the worker says of one that came before a
-/// project was opened.
-const OF_A_PROJECT: [(&str, &str); 15] = [
+/// project was opened. The last is the program's own.
+const OF_A_PROJECT: [(&str, &str); 16] = [
     ("file", "a file was sent"),
     ("remove", "a file was to be forgotten"),
     ("run", "a run was asked for"),
@@ -53,6 +88,7 @@ const OF_A_PROJECT: [(&str, &str); 15] = [
     ("filter", "a filter was asked for"),
     ("vars", "the bindings were asked for"),
     ("report", "a report was asked for"),
+    ("keep", "files were to be kept"),
 ];
 
 /// A value as the worker's script makes a text of it (`String(value)`).
@@ -134,15 +170,29 @@ fn with(object: &str, key: &str, value: &str) -> String {
     format!("{inner}{comma}{}: {value}}}", Value::from(key))
 }
 
-/// The files left, as a message of the program's own.
-fn left_message(kind: &str, left: &[Left]) -> String {
-    json!({
-        "type": kind,
-        "files": left
-            .iter()
-            .map(|one| json!({ "path": one.path, "why": one.why, "said": one.said }))
-            .collect::<Vec<_>>(),
-    })
+/// Files left, each with the reason, as a list of a message.
+fn left_list(left: &[Left]) -> Value {
+    left.iter()
+        .map(|one| json!({ "path": one.path, "why": one.why, "said": one.said }))
+        .collect()
+}
+
+/// Which budget stands for a run, as a message of the program's own.
+fn budget_message(stands: Option<&Stands>) -> String {
+    match stands {
+        Some(stands) => json!({
+            "type": "budget",
+            "whose": stands.whose,
+            "megabytes": stands.megabytes,
+            "said": stands.said,
+        }),
+        None => json!({
+            "type": "budget",
+            "whose": null,
+            "megabytes": null,
+            "said": "the project's `zeff.toml` could not be read",
+        }),
+    }
     .to_string()
 }
 
@@ -158,6 +208,9 @@ pub struct Served<'a> {
     project: Option<Host>,
     /// The session of the last example of Help, and the text it ran.
     example: Option<(Host, String)>,
+    /// What was last told of the files left out of the folder, and of the budget.
+    told_unread: Option<String>,
+    told_budget: Option<String>,
 }
 
 impl<'a> Served<'a> {
@@ -169,24 +222,50 @@ impl<'a> Served<'a> {
             folder,
             project: None,
             example: None,
+            told_unread: None,
+            told_budget: None,
         }
     }
 
     /// The worker says it is ready, with the engine's version.
     pub fn ready(&self) {
-        self.port.post(
+        say(
+            self.port,
+            None,
             &json!({ "type": "ready", "version": zemp_worker::engine_version() }).to_string(),
             &[],
         );
     }
 
-    /// Bring the host in step with the folder, where there is one, and tell what was left.
+    /// Bring the host in step with the folder, where there is one, and tell what was left
+    /// out, where that is another list than was last told: also that nothing is left out any
+    /// more.
     fn look(&mut self) {
-        if let (Some(folder), Some(project)) = (self.folder.as_mut(), self.project.as_ref()) {
-            let left = folder.bring(project);
-            if !left.is_empty() {
-                self.port.post(&left_message("unread", &left), &[]);
-            }
+        let (Some(folder), Some(project)) = (self.folder.as_mut(), self.project.as_ref()) else {
+            return;
+        };
+        let left = folder.bring(project);
+        let unread = json!({ "type": "unread", "files": left_list(&left) }).to_string();
+        let news = match &self.told_unread {
+            Some(told) => *told != unread,
+            None => !left.is_empty(),
+        };
+        if news {
+            say(self.port, None, &unread, &[]);
+        }
+        self.told_unread = Some(unread);
+        self.tell_budget();
+    }
+
+    /// Tell which budget stands for a run, where that is another than was last told.
+    fn tell_budget(&mut self) {
+        let Some(folder) = self.folder.as_ref() else {
+            return;
+        };
+        let budget = budget_message(folder.stands());
+        if self.told_budget.as_deref() != Some(budget.as_str()) {
+            say(self.port, None, &budget, &[]);
+            self.told_budget = Some(budget);
         }
     }
 
@@ -196,8 +275,8 @@ impl<'a> Served<'a> {
         let port = self.port;
         // An answer carries the `id` of what it answers, where that had one.
         let answer = |reply: &str, bytes: &[u8]| match &id {
-            Some(id) => port.post(&with(reply, "id", id), bytes),
-            None => port.post(reply, bytes),
+            Some(id) => say(port, Some(id), &with(reply, "id", id), bytes),
+            None => say(port, None, reply, bytes),
         };
         let refuse = |message: &str| {
             answer(
@@ -211,10 +290,12 @@ impl<'a> Served<'a> {
             "open" => {
                 let name = text(said.get("name"));
                 self.project = Some(Host::new(&name));
-                flags::project_opened();
+                flags::project_opened(said.get("flag").and_then(Value::as_u64));
                 if let Some(folder) = self.folder.as_mut() {
                     folder.forget();
                 }
+                self.told_unread = None;
+                self.told_budget = None;
                 self.look();
                 answer(
                     &json!({ "type": "opened", "name": echoed("name") }).to_string(),
@@ -284,8 +365,10 @@ impl<'a> Served<'a> {
                     Some(limit) if limit.is_finite() && limit > 0.0 => Some(limit as u64),
                     _ => None,
                 };
-                flags::example_begins(limit);
-                port.post(
+                flags::example_begins(said.get("flag").and_then(Value::as_u64), limit);
+                say(
+                    port,
+                    None,
                     &with(&ranges(EXAMPLES_SCRIPT, &ran), "example", "true"),
                     &[],
                 );
@@ -296,7 +379,7 @@ impl<'a> Served<'a> {
                     aside: false,
                 };
                 let done = host.run(EXAMPLES_SCRIPT, &ran, &asked, flags::cancelled, &|event| {
-                    port.post(&with(event, "example", "true"), &[]);
+                    say(port, None, &with(event, "example", "true"), &[]);
                 });
                 let stopped = flags::example_ends();
                 let done: Value = serde_json::from_str(&done).unwrap_or(Value::Null);
@@ -344,33 +427,56 @@ impl<'a> Served<'a> {
             refuse(&format!("{what} before a project was opened"));
             return;
         }
+        let script = text(said.get("script"));
+        let ran = text(said.get("text"));
+        let aside = said.get("aside") == Some(&Value::Bool(true));
+        // A run that is not made aside starts from what the disk has: what an earlier run
+        // wrote and nobody kept is let go first.
+        if kind == "run"
+            && let (Some(folder), Some(project)) = (self.folder.as_mut(), self.project.as_ref())
+        {
+            folder.run_begins(project, aside);
+        }
         // The project's code is run or read as the disk has it now. What only shows the last
-        // run again (its rows, its frames, its prints, its plots, a filter of its rows) looks
-        // at nothing: it is of that run.
+        // run again (its rows, its frames, its prints, its plots, a filter of its rows), and
+        // what reads a file from the engine (`read`), looks at nothing.
         if matches!(
             kind,
             "run" | "check" | "dependencies" | "language" | "help" | "vars" | "report"
         ) {
             self.look();
         }
+        if kind == "run"
+            && let Some(folder) = self.folder.as_mut()
+        {
+            folder.run_looked(&script, aside);
+        }
         let Some(project) = self.project.as_ref() else {
             return;
         };
-        let script = text(said.get("script"));
-        let ran = text(said.get("text"));
         match kind {
             "file" => {
                 let path = text(said.get("path"));
+                let its_manifest = folder::normal(&path).as_deref() == Some(MANIFEST);
                 let put = match self.folder.as_mut() {
                     // The project's own file is held with the budget of the desktop app, as
                     // it is when read from the disk.
-                    Some(folder) if path.trim_start_matches('/') == "zeff.toml" => {
+                    Some(folder) if its_manifest => {
                         project.add_file(&path, &folder.manifest(body.to_vec()))
                     }
                     _ => project.add_file(&path, body),
                 };
-                // What the interface puts in stands until the disk has another at that path:
-                // a text the reader has typed and the app has not yet written.
+                // What the interface puts in stands until the disk has something else at
+                // that path than it has now: a text the reader has typed, which the app has
+                // not yet written.
+                if put {
+                    if let Some(folder) = self.folder.as_mut() {
+                        folder.put_by_page(&path);
+                    }
+                    if its_manifest {
+                        self.tell_budget();
+                    }
+                }
                 if put {
                     answer(
                         &json!({ "type": "filed", "path": echoed("path") }).to_string(),
@@ -382,6 +488,13 @@ impl<'a> Served<'a> {
             }
             "remove" => {
                 let path = text(said.get("path"));
+                // The host keeps the bytes of a file it is told to forget: so a file is
+                // emptied first.
+                if self.folder.as_ref().is_some_and(|folder| {
+                    folder.holds_file(&path) && folder::normal(&path).as_deref() != Some(MANIFEST)
+                }) {
+                    project.add_file(&path, b"");
+                }
                 let was = project.remove(&path);
                 // What the disk still has at that path is read again at the next look.
                 if let Some(folder) = self.folder.as_mut() {
@@ -393,7 +506,7 @@ impl<'a> Served<'a> {
                 );
             }
             "run" => {
-                port.post(&ranges(&script, &ran), &[]);
+                say(port, None, &ranges(&script, &ran), &[]);
                 let only: Option<Vec<u32>> = said
                     .get("only")
                     .and_then(Value::as_array)
@@ -402,11 +515,13 @@ impl<'a> Served<'a> {
                     device_bytes: self.device,
                     width: width(said.get("width")),
                     only: only.as_deref(),
-                    aside: said.get("aside") == Some(&Value::Bool(true)),
+                    aside,
                 };
                 let done = project.run(&script, &ran, &asked, flags::cancelled, &|event| {
-                    port.post(event, &[]);
+                    say(port, None, event, &[]);
                 });
+                // What the run wrote is the run's, in the engine's memory, until the page
+                // asks for it to be kept.
                 if let Some(folder) = self.folder.as_mut() {
                     let written: Vec<String> = serde_json::from_str::<Value>(&done)
                         .ok()
@@ -419,12 +534,34 @@ impl<'a> Served<'a> {
                             })
                         })
                         .unwrap_or_default();
-                    let left = folder.write_back(project, &written);
-                    if !left.is_empty() {
-                        port.post(&left_message("unwritten", &left), &[]);
-                    }
+                    folder.ran(&written);
                 }
                 answer(&done, &[]);
+            }
+            "keep" => {
+                let Some(folder) = self.folder.as_mut() else {
+                    refuse("files were to be kept, and the program was started on no folder");
+                    return;
+                };
+                let Some(asked) = said.get("paths").and_then(Value::as_array) else {
+                    refuse("files were to be kept, and the message names no list of paths");
+                    return;
+                };
+                // What is no text is no path: it is told as not written, and the others are
+                // kept.
+                let paths: Vec<String> = asked
+                    .iter()
+                    .filter_map(|path| path.as_str().map(str::to_string))
+                    .collect();
+                let (written, mut left) = folder.keep(project, &paths);
+                for odd in asked.iter().filter(|path| !path.is_string()) {
+                    left.push(Left::new_of(&odd.to_string()));
+                }
+                answer(
+                    &json!({ "type": "kept", "written": written, "unwritten": left_list(&left) })
+                        .to_string(),
+                    &[],
+                );
             }
             "rows" => {
                 let sort = said.get("sort").and_then(Value::as_str).unwrap_or_default();
@@ -459,7 +596,17 @@ impl<'a> Served<'a> {
                     None | Some(Value::Null) => String::new(),
                     some => text(some),
                 };
-                answer(&project.filter(&text(said.get("name")), &condition), &[]);
+                if !condition.trim().is_empty() && self.folder.as_ref().is_some_and(Folder::changed)
+                {
+                    // As the host answers a filter that did not run.
+                    answer(
+                        &json!({ "type": "filter", "ok": false, "rows": 0, "said": FILES_CHANGED })
+                            .to_string(),
+                        &[],
+                    );
+                } else {
+                    answer(&project.filter(&text(said.get("name")), &condition), &[]);
+                }
             }
             "help" => answer(&project.help(&text(said.get("name"))), &[]),
             "language" => answer(
@@ -497,10 +644,24 @@ impl<'a> Served<'a> {
                 )),
             },
             "read" => match project.file(&text(said.get("path"))) {
-                Some(bytes) => answer(
-                    &json!({ "type": "read", "path": echoed("path"), "bytes": true }).to_string(),
-                    &bytes,
-                ),
+                Some(bytes) => {
+                    // The project's file as it was given, not the engine's copy of it with
+                    // the budget.
+                    let given = match self.folder.as_ref() {
+                        Some(folder)
+                            if folder::normal(&text(said.get("path"))).as_deref()
+                                == Some(MANIFEST) =>
+                        {
+                            folder.given(&bytes).map(<[u8]>::to_vec)
+                        }
+                        _ => None,
+                    };
+                    answer(
+                        &json!({ "type": "read", "path": echoed("path"), "bytes": true })
+                            .to_string(),
+                        given.as_deref().unwrap_or(&bytes),
+                    );
+                }
                 None => answer(
                     &json!({ "type": "read", "path": echoed("path"), "bytes": null }).to_string(),
                     &[],
@@ -523,6 +684,143 @@ fn ranges(script: &str, text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::RefCell;
+
+    /// A port that carries less than the program's does, and keeps what it carried.
+    struct Small {
+        head_most: u64,
+        body_most: u64,
+        posted: RefCell<Vec<(Value, usize)>>,
+    }
+
+    impl Port for Small {
+        fn post(&self, head: &str, body: &[u8]) -> Result<(), TooLong> {
+            crate::frames::carries(head.len(), body.len(), self.head_most, self.body_most)?;
+            self.posted
+                .borrow_mut()
+                .push((serde_json::from_str(head).unwrap(), body.len()));
+            Ok(())
+        }
+    }
+
+    /// On a thread with the stack the engine's has in the program, and with the program's
+    /// flags as they are when it starts: no other test that touches them runs meanwhile.
+    fn on_the_engines_stack(work: impl FnOnce() + Send + 'static) {
+        let _turn = crate::flags::ONE_AT_A_TIME
+            .lock()
+            .unwrap_or_else(|held| held.into_inner());
+        crate::flags::as_at_the_start();
+        crate::flags::begin();
+        std::thread::Builder::new()
+            .stack_size(zeff_engine::worker::STACK_SIZE)
+            .spawn(work)
+            .unwrap()
+            .join()
+            .unwrap();
+    }
+
+    #[test]
+    fn an_answer_too_long_to_be_carried_becomes_an_error_that_carries_its_id() {
+        on_the_engines_stack(|| {
+            let port = Small {
+                head_most: 3_000,
+                body_most: 100,
+                posted: RefCell::new(Vec::new()),
+            };
+            let mut served = Served::new(&port, None, None);
+            served.hear(&json!({"type": "open", "name": "demo", "id": 1}), &[]);
+            // A head that is too long: the outcome of a run that prints five thousand bytes.
+            let long = "for i in 1..50 {\n    print(\"".to_string() + &"x".repeat(99) + "\")\n}\n";
+            served.hear(
+                &json!({"type": "run", "script": "scripts/main.zeff", "text": long, "id": "two"}),
+                &[],
+            );
+            // A body that is too long: a file of two hundred bytes, asked for.
+            served.hear(
+                &json!({"type": "file", "path": "data/long.bin", "bytes": true, "id": 3}),
+                &[7; 200],
+            );
+            served.hear(
+                &json!({"type": "read", "path": "data/long.bin", "id": 4}),
+                &[],
+            );
+            // And one that is carried, after them: the program goes on.
+            served.hear(
+                &json!({"type": "run", "script": "scripts/main.zeff", "text": "print(1)\n", "id": 5}),
+                &[],
+            );
+            let posted = port.posted.borrow();
+            let answers: Vec<&Value> = posted
+                .iter()
+                .map(|(head, _)| head)
+                .filter(|head| head.get("id").is_some() && head["type"] != "output")
+                .filter(|head| head["type"] != "pass" && head["type"] != "statement")
+                .collect();
+            let of = |id: Value| -> &Value {
+                answers
+                    .iter()
+                    .copied()
+                    .find(|head| {
+                        head["id"] == id
+                            && (head["type"] == "error"
+                                || head["type"] == "done"
+                                || head["type"] == "read")
+                    })
+                    .unwrap_or_else(|| panic!("no answer to {id}: {answers:?}"))
+            };
+            let run = of(json!("two"));
+            assert_eq!(run["type"], "error", "{run}");
+            let message = run["message"].as_str().unwrap();
+            assert!(
+                message.starts_with("the head of the answer is ")
+                    && message.ends_with(" bytes, more than a frame can carry"),
+                "{message}"
+            );
+            assert_eq!(
+                *of(json!(4)),
+                json!({"type": "error", "id": 4, "message": "the body of the answer is 200 bytes, more than a frame can carry"})
+            );
+            let last = of(json!(5));
+            assert_eq!(
+                (&last["type"], &last["stdout"]),
+                (&json!("done"), &json!("1\n"))
+            );
+        });
+    }
+
+    #[test]
+    fn keeping_is_refused_before_a_project_is_opened_and_where_there_is_no_folder() {
+        on_the_engines_stack(|| {
+            let port = Small {
+                head_most: 1 << 20,
+                body_most: 1 << 20,
+                posted: RefCell::new(Vec::new()),
+            };
+            let mut served = Served::new(&port, None, None);
+            served.hear(
+                &json!({"type": "keep", "paths": ["output/a.svg"], "id": 1}),
+                &[],
+            );
+            served.hear(&json!({"type": "open", "name": "demo", "id": 2}), &[]);
+            served.hear(
+                &json!({"type": "keep", "paths": ["output/a.svg"], "id": 3}),
+                &[],
+            );
+            let posted = port.posted.borrow();
+            let said: Vec<String> = posted
+                .iter()
+                .filter(|(head, _)| head["type"] == "error")
+                .map(|(head, _)| format!("{}: {}", head["id"], head["message"].as_str().unwrap()))
+                .collect();
+            assert_eq!(
+                said,
+                [
+                    "1: files were to be kept before a project was opened",
+                    "3: files were to be kept, and the program was started on no folder",
+                ]
+            );
+        });
+    }
 
     #[test]
     fn a_member_is_added_at_the_end_of_an_object_and_the_rest_is_left_as_written() {
@@ -560,21 +858,21 @@ mod tests {
     }
 
     #[test]
-    fn a_number_read_and_written_again_is_the_same_number() {
+    fn a_whole_number_passes_through_as_it_is_and_a_long_decimal_may_move_in_its_last_place() {
         // Where a message of the host is taken apart and put together again, a number is
-        // read and written by the JSON library; what the page then reads is the same number,
-        // to the last bit.
+        // read and written by the JSON library. A whole number is kept as it is, as far as a
+        // page can hold one (below 2 to the 53), and so is a short decimal.
         for written in [
+            "0",
+            "-1",
+            "18412",
+            "4294967297",
+            "9007199254740991",
+            "-9007199254740991",
             "0.1",
             "24.5333",
             "2.5e-7",
-            "1e300",
             "-0.0",
-            "18412",
-            "9007199254740993",
-            "0.30000000000000004",
-            "5e-324",
-            "1.7976931348623157e308",
         ] {
             let read: Value = serde_json::from_str(written).unwrap();
             let again = read.to_string();
@@ -586,5 +884,19 @@ mod tests {
                 "{written} became {again}"
             );
         }
+        // A long decimal is not: the library, with the options the engine takes it with,
+        // reads some of them as the neighbouring value. Pinned here as it is, so that the
+        // record says no more than holds; the answers that are taken apart hold whole numbers
+        // only, which the program's own tests see to.
+        let moved = ["1.07156603914658259e-75", "8.15275738908035e-9"]
+            .iter()
+            .filter(|written| {
+                let read: Value = serde_json::from_str(written).unwrap();
+                let first: f64 = written.parse().unwrap();
+                let second: f64 = read.to_string().parse().unwrap();
+                first.to_bits() != second.to_bits()
+            })
+            .count();
+        assert_eq!(moved, 2);
     }
 }
