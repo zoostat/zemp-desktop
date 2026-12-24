@@ -171,7 +171,7 @@ tools, and the app's own check in six starts, the last of which runs Zemp Lite's
 through the real window and holds what it printed to what Lite keeps, byte for byte. Seventy faults were put in on purpose, one at a time; seven were not caught at
 first, and a test was sharpened for each until it was. Two faults of the checks themselves were found
 and mended (a browser test that failed now and then; a window that told the app's check what it showed
-before it had looked). GitHub's check is awaited, and the step is ticked when it is green.
+before it had looked). GitHub's check of the step is green in both its jobs, and the step is ticked.
 
 **For the owner to decide.** Each choice of the step can be overruled (`docs/decisions.md`): a check
 has thirty seconds before its program is started anew; a program is given two seconds to go; the
