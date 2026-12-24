@@ -1599,3 +1599,58 @@ the app quit while a run is in its middle, and a program that dies under the win
 tests hold both (a program that does not go is ended after its two seconds; one that ends of
 itself is told with what it said), and the page's tests hold the second through the bridge; the
 app as built is tried on both at step 5c, whose row names them.
+
+## 24 December 2026: three faults of the windows, found at the close of step 5b
+
+Found when the session was closed. GitHub's check of the commit that ticked step 5b failed, though
+that commit changed two documents and the commit before it, the step's own, had passed. The app's
+check of itself said of its start that opens a zip that the app "did not run to its end: stopped by
+SIGSEGV": the Mac had ended it for reading memory that is not there. The report of that start was
+whole and right, so the app fell as it quit.
+
+- **What was done to find it.** The reports GitHub's check had kept were fetched into the session's
+  temporary folder. The zip start was run on this Mac one start at a time, its window in front: 253
+  starts of the present build and 150 of the build before step 5b, made for the purpose in the
+  temporary folder from commit 3b28f45; and 240 starts of the present build four at once. The Mac's
+  own crash reports of the app were read, those of `zemp-desktop` and no others. Nothing in the
+  repository was changed for it.
+- **Fault 1: the Mac ends the app inside its own web view.** Three starts in 403 fell: two of the
+  present build, both just after the first project's window had opened and the start window had been
+  closed; one of the build before step 5b, as it quit, its report written. None of the 240 run four
+  at once fell, where the windows lie over one another. The three crash reports say the same: on the
+  main thread a refresh of the screen (`RemoteLayerTreeDisplayLinkClient::displayLinkFired`, then
+  `RemoteLayerTreeDrawingAreaProxy::didRefreshDisplay` and
+  `RemoteScrollingCoordinatorProxy::sendScrollingTreeNodeUpdate`) reads through a pointer that is
+  nought (`WebCore::ScrollingTree::takePendingScrollUpdates`, address 0x122), in WebKit
+  22625.2.8.11.9 of macOS 27.2.1, and nothing of the app's own code lies on that thread above the
+  Mac's event loop. So the fault is in the Mac's web view; it is met while a window of the app goes
+  or comes; **it is older than step 5b,** and the engine's work has no part in it. *Not known:*
+  which window's page was being refreshed; why windows that lie over one another did not meet it
+  (read as: a covered window is not refreshed, which was not tried); and whether GitHub's crash was
+  this one, since its crash report cannot be had: it fell at the same moment as the old build's
+  here, on another version of the web view (21624.5.1.11.3). A search of the web found no report
+  that names these functions together; WebKit's own list holds earlier faults of the same family (a
+  web view closed while it scrolls), by the search's summary, which was not read further.
+- **Fault 2: a new window that could not reach the app.** One start in 253: the second project's
+  window drew "This window could not reach Zemp Desktop", with the library's answer "failed to
+  acquire webview reference". *Read as,* from the library's source and not proved: a window made by
+  a command begins to load before the library has put it in its table, and a page quick enough asks
+  its first question too early. A reader would have to close the window and open the project again.
+- **Fault 3: the app's check asks for the start window too soon.** One start in 240 run four at
+  once: "the window start had not opened the form of a zip again", and no second loading of the
+  start window was noted. *Read as* the fault of step 4b: the check goes on as soon as it no longer
+  finds the start window, which is before the library has heard that it went, and has it made again
+  at once. A reader would have to choose from the menu within thousandths of a second of the window
+  closing.
+- **Not mended in the closing of a session: a step of its own, 4g, before 5c; the release is 42
+  steps.** *Reason:* fault 1 is the Mac's, so the app can only be found a way of closing and making
+  windows that does not meet it, and whether a way works is known only by counting: with three in
+  403, a thousand starts and no crash are needed before anything may be said. That is a step's work
+  with its own tests. Faults 2 and 3 have plain mends and go with it. It stands before 5c because
+  GitHub's check fails now and then until it is done.
+- **Step 5b stays ticked.** Its own commit passed the routine here and GitHub's check, and the fault
+  is in the build before it. The failed check of the commit that ticked it is left as it is: it is
+  the evidence. The app's check never starts the app a second time to pass: a start that crashes
+  fails the check, now and after step 4g.
+- **The owner's alone:** whether the crash is reported to Apple, which is done from the Mac with its
+  crash reports; nothing has been sent.
