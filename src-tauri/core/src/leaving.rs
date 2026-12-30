@@ -7,10 +7,17 @@
 //! quit is to close every project's window in this way, and then to go; a window that stays
 //! ends the quitting.
 //!
+//! Two more things are kept here, of every window and not of a project's alone (step 4g).
+//! Which windows are going: asked to go, and not yet known to have gone. No window is made
+//! while one is going (`none_going`), for the library that keeps the windows can take a
+//! window made in that moment for the one that went. And whether the start window is to come
+//! back as a project's window goes: it is, where every other project's window is going too,
+//! so that windows closed in one breath leave the start window and not an app with no window.
+//!
 //! This is the order of it, kept apart from the windows themselves: each step is taken once,
 //! whoever asks for it and however often.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// How far a closing window has got.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,12 +26,16 @@ enum Stage {
     Asked(u64),
     /// Its files are being written, or the reader is being asked about them.
     Settling,
+    /// Its files are written and it is to go: nothing can keep it now but the Mac.
+    Settled,
 }
 
 /// The windows that are closing, by their labels, and whether the app is quitting.
 #[derive(Debug, Default)]
 pub struct Leaving {
     stages: BTreeMap<String, Stage>,
+    /// The windows asked to go and not yet known to have gone: the start window among them.
+    going: BTreeSet<String>,
     asked: u64,
     quitting: bool,
 }
@@ -56,16 +67,47 @@ impl Leaving {
         true
     }
 
-    /// The reader chose that the window stay open. It may be asked to close again, and the
-    /// app is no longer quitting.
+    /// A window's files are written, or the reader chose to lose what could not be: it is to
+    /// go. Whether the start window is to come back first, `open` being the windows that hold
+    /// a project: it is where the app is not quitting and no other project's window is to
+    /// stay, each being as far as this one or gone. Of windows closed in one breath, then,
+    /// the one that comes here last brings the start window back, and one does.
+    pub fn settled(&mut self, window: &str, open: &[String]) -> bool {
+        self.stages.insert(window.to_string(), Stage::Settled);
+        !self.quitting
+            && open
+                .iter()
+                .all(|other| self.stages.get(other) == Some(&Stage::Settled))
+    }
+
+    /// A window is asked to go, now: a project's, or the start window. Until it is known to
+    /// have gone, no window is made.
+    pub fn goes(&mut self, window: &str) {
+        self.going.insert(window.to_string());
+    }
+
+    /// Whether no window is going, so that one may be made.
+    pub fn none_going(&self) -> bool {
+        self.going.is_empty()
+    }
+
+    /// The windows that are going, for a message about one that never went.
+    pub fn going(&self) -> Vec<String> {
+        self.going.iter().cloned().collect()
+    }
+
+    /// The reader chose that the window stay open, or it could not be made to go. It may be
+    /// asked to close again, and the app is no longer quitting.
     pub fn stays(&mut self, window: &str) {
         self.stages.remove(window);
+        self.going.remove(window);
         self.quitting = false;
     }
 
     /// The window has gone.
     pub fn gone(&mut self, window: &str) {
         self.stages.remove(window);
+        self.going.remove(window);
     }
 
     /// The app is to quit, once every project's window has closed.
@@ -146,5 +188,92 @@ mod tests {
         assert!(!leaving.quitting());
         // Each window is its own: one that has gone does not hold another back.
         assert!(leaving.begin("project-2").is_some());
+    }
+
+    fn open(labels: &[&str]) -> Vec<String> {
+        labels.iter().map(|label| label.to_string()).collect()
+    }
+
+    #[test]
+    fn the_start_window_comes_back_as_the_last_project_goes() {
+        let mut leaving = Leaving::default();
+        // The only project open.
+        leaving.begin("project-1");
+        assert!(leaving.given("project-1", None));
+        assert!(leaving.settled("project-1", &open(&["project-1"])));
+        // One of two: the other stays, and so nothing comes back.
+        let mut leaving = Leaving::default();
+        leaving.begin("project-1");
+        assert!(leaving.given("project-1", None));
+        assert!(!leaving.settled("project-1", &open(&["project-1", "project-2"])));
+        leaving.goes("project-1");
+        leaving.gone("project-1");
+        // Then the other, alone by now.
+        leaving.begin("project-2");
+        assert!(leaving.given("project-2", None));
+        assert!(leaving.settled("project-2", &open(&["project-2"])));
+    }
+
+    #[test]
+    fn windows_closed_in_one_breath_bring_the_start_window_back_once() {
+        let both = open(&["project-1", "project-2", "project-3"]);
+        let mut leaving = Leaving::default();
+        for window in &both {
+            leaving.begin(window);
+        }
+        for window in &both {
+            assert!(leaving.given(window, None));
+        }
+        // None has gone yet, and each is still on the desk as the next is settled: the first
+        // two see a window that is not as far, and the last sees none.
+        assert!(!leaving.settled("project-2", &both));
+        assert!(!leaving.settled("project-1", &both));
+        assert!(leaving.settled("project-3", &both));
+        // A window that is only asked, or whose files are being written, is to stay as far
+        // as anyone knows: the reader may yet keep it.
+        let mut leaving = Leaving::default();
+        leaving.begin("project-1");
+        leaving.begin("project-2");
+        assert!(leaving.given("project-1", None));
+        assert!(!leaving.settled("project-1", &open(&["project-1", "project-2"])));
+        assert!(leaving.given("project-2", None));
+        leaving.stays("project-2");
+        // It stayed, and is asked again later: it is the last now, the first having gone.
+        leaving.gone("project-1");
+        leaving.begin("project-2");
+        assert!(leaving.given("project-2", None));
+        assert!(leaving.settled("project-2", &open(&["project-2"])));
+    }
+
+    #[test]
+    fn nothing_comes_back_as_the_app_quits() {
+        let mut leaving = Leaving::default();
+        leaving.quit();
+        leaving.begin("project-1");
+        assert!(leaving.given("project-1", None));
+        assert!(!leaving.settled("project-1", &open(&["project-1"])));
+    }
+
+    #[test]
+    fn no_window_is_made_while_one_is_going() {
+        let mut leaving = Leaving::default();
+        assert!(leaving.none_going());
+        // The start window goes as a project opens, and a project's window as it closes.
+        leaving.goes("start");
+        leaving.goes("project-1");
+        leaving.goes("project-1");
+        assert!(!leaving.none_going());
+        assert_eq!(leaving.going(), ["project-1", "start"]);
+        leaving.gone("start");
+        assert!(!leaving.none_going());
+        leaving.gone("project-1");
+        assert!(leaving.none_going());
+        // A window that could not be made to go is not waited for.
+        leaving.goes("project-2");
+        leaving.stays("project-2");
+        assert!(leaving.none_going());
+        // News of a window that was never asked to go changes nothing.
+        leaving.gone("project-9");
+        assert!(leaving.none_going());
     }
 }

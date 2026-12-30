@@ -7,7 +7,10 @@
 //! it; started with `--check-zip`, it opens the zip it is given as a new folder, through the
 //! start window's own reader and form; started with `--check-run`, it opens the project it is
 //! given and runs the script its window shows, through the window's own **Run** and the
-//! window's own engine programs. The checks of the release and GitHub's read that file.
+//! window's own engine programs; started with `--check-windows`, it opens every project of
+//! the folder it is given, each in a window of its own, and closes them all in one breath,
+//! round after round (`--times`), so that a fault of the windows as they come and go, which
+//! one opening seldom meets, is met. The checks of the release and GitHub's read that file.
 //! A check keeps its settings in a folder of its own, so that it never touches the reader's
 //! list of projects; it makes its projects in a place of its own, never in the reader's
 //! documents; and it is not handed to a copy of the app that is already running.
@@ -36,7 +39,13 @@ pub enum What {
     /// It opens the project it is given and runs the script its window shows
     /// (`--check-run`).
     Run,
+    /// It opens every project of the folder it is given and closes them all, round after
+    /// round (`--check-windows`).
+    Windows,
 }
+
+/// How many rounds a check of the windows makes where it is not told (`--times`).
+pub const ROUNDS: u32 = 3;
 
 /// What a check is given.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,8 +54,10 @@ pub struct Check {
     pub what: What,
     /// What it does it with: the project's folder, to be opened, or opened and run; in a check
     /// of **New project**, the place a project is made in; in a check of **Open a zip**, the
-    /// zip.
+    /// zip; in a check of the windows, a folder that holds the projects' folders.
     pub given: PathBuf,
+    /// In a check of the windows, how many rounds it makes.
+    pub times: u32,
     /// The file the report is written to.
     pub report: PathBuf,
     /// The folder the check keeps its settings in.
@@ -55,7 +66,7 @@ pub struct Check {
 
 /// How to start a check, said when it is started wrongly.
 pub const USAGE: &str =
-    "usage: zemp-desktop --check <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-new <a place for a project> --report <file> [--settings <folder>]\n       zemp-desktop --check-zip <a zip> --report <file> [--settings <folder>]\n       zemp-desktop --check-run <project folder> --report <file> [--settings <folder>]";
+    "usage: zemp-desktop --check <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-new <a place for a project> --report <file> [--settings <folder>]\n       zemp-desktop --check-zip <a zip> --report <file> [--settings <folder>]\n       zemp-desktop --check-run <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-windows <a folder of projects> --report <file> [--settings <folder>] [--times <rounds>]";
 
 /// The mode the arguments ask for, the program's own name left out. Arguments the app does not
 /// know are passed over, since a system may add its own when it starts an app; a check that is
@@ -68,6 +79,7 @@ where
     let mut given = None;
     let mut report = None;
     let mut settings = None;
+    let mut times = None;
     let mut asked: Vec<What> = vec![];
     while let Some(argument) = arguments.next() {
         let slot = match argument.as_str() {
@@ -87,6 +99,21 @@ where
                 asked.push(What::Run);
                 &mut given
             }
+            "--check-windows" => {
+                asked.push(What::Windows);
+                &mut given
+            }
+            "--times" => {
+                match arguments.next().map(|count| count.parse::<u32>()) {
+                    Some(Ok(count)) if count >= 1 => times = Some(count),
+                    _ => {
+                        return Err(format!(
+                            "--times needs a whole number of at least 1 after it\n{USAGE}"
+                        ))
+                    }
+                }
+                continue;
+            }
             "--report" => &mut report,
             "--settings" => &mut settings,
             _ => continue,
@@ -101,7 +128,7 @@ where
         [what] => what,
         _ => {
             return Err(format!(
-                "--check, --check-new, --check-zip and --check-run are four checks, and one is run at a time\n{USAGE}"
+                "--check, --check-new, --check-zip, --check-run and --check-windows are five checks, and one is run at a time\n{USAGE}"
             ))
         }
     };
@@ -113,19 +140,26 @@ where
     Ok(Mode::Check(Check {
         what,
         given,
+        times: times.unwrap_or(ROUNDS),
         report,
         settings,
     }))
 }
 
 impl Check {
+    /// The file a check notes the comings and goings of its windows in, as they happen:
+    /// beside its report, and under its name.
+    pub fn noted(&self) -> PathBuf {
+        self.report.with_extension("windows.log")
+    }
+
     /// Where the app makes a project while it checks itself: the place it was given, in a
     /// check of **New project**, and otherwise a folder beside the check's settings, which is
     /// where the folder of a zip is made. Never the reader's documents.
     pub fn place(&self) -> PathBuf {
         match self.what {
             What::New => self.given.clone(),
-            What::Project | What::Zip | What::Run => self.settings.join("projects"),
+            What::Project | What::Zip | What::Run | What::Windows => self.settings.join("projects"),
         }
     }
 }
@@ -163,6 +197,7 @@ mod tests {
             Ok(Mode::Check(Check {
                 what: What::Project,
                 given: PathBuf::from("/tmp/p/wages"),
+                times: ROUNDS,
                 report: PathBuf::from("/tmp/p/report.json"),
                 settings: PathBuf::from("/tmp/p/settings"),
             }))
@@ -192,6 +227,7 @@ mod tests {
             Check {
                 what: What::New,
                 given: PathBuf::from("/tmp/p/made"),
+                times: ROUNDS,
                 report: PathBuf::from("/tmp/p/report.json"),
                 settings: PathBuf::from("/tmp/p/settings"),
             }
@@ -220,6 +256,7 @@ mod tests {
             Check {
                 what: What::Run,
                 given: PathBuf::from("/tmp/p/example"),
+                times: ROUNDS,
                 report: PathBuf::from("/tmp/p/report.json"),
                 settings: PathBuf::from("/tmp/p/settings"),
             }
@@ -228,7 +265,7 @@ mod tests {
         // One check at a time, and a check that names no project is none.
         let both = asked(&["--check", "wages", "--check-run", "wages", "--report", "r"]);
         let said = both.expect_err("two checks");
-        assert!(said.contains("four checks") && said.contains(USAGE));
+        assert!(said.contains("five checks") && said.contains(USAGE));
         assert!(asked(&["--check-run", "--report", "r"]).is_err());
         assert!(USAGE.contains("--check-run <project folder>"));
     }
@@ -250,6 +287,7 @@ mod tests {
             Check {
                 what: What::Zip,
                 given: PathBuf::from("/tmp/p/wages.zip"),
+                times: ROUNDS,
                 report: PathBuf::from("/tmp/p/report.json"),
                 settings: PathBuf::from("/tmp/p/settings"),
             }
@@ -279,6 +317,65 @@ mod tests {
             let said = asked(&two).expect_err("two checks");
             assert!(said.contains(USAGE), "{two:?}: {said}");
         }
+    }
+
+    #[test]
+    fn a_check_of_the_windows_is_given_a_folder_of_projects_and_its_rounds() {
+        let given = [
+            "--check-windows",
+            "/tmp/p/projects",
+            "--report",
+            "/tmp/p/report.json",
+            "--settings",
+            "/tmp/p/settings",
+        ];
+        let Ok(Mode::Check(check)) = asked(&given) else {
+            panic!("a check");
+        };
+        assert_eq!(
+            check,
+            Check {
+                what: What::Windows,
+                given: PathBuf::from("/tmp/p/projects"),
+                times: ROUNDS,
+                report: PathBuf::from("/tmp/p/report.json"),
+                settings: PathBuf::from("/tmp/p/settings"),
+            }
+        );
+        assert_eq!(check.place(), Path::new("/tmp/p/settings/projects"));
+        // Told how many rounds, it makes that many, wherever the word stands.
+        let told = |times: &[&str]| asked(&[times, &given[..]].concat());
+        assert!(matches!(
+            told(&["--times", "250"]),
+            Ok(Mode::Check(Check {
+                times: 250,
+                what: What::Windows,
+                ..
+            }))
+        ));
+        // A number of rounds that is none is an error, and so is the word alone.
+        for wrong in [
+            &["--times", "0"][..],
+            &["--times", "many"],
+            &["--times", "-3"],
+        ] {
+            let said = told(wrong).expect_err("no number of rounds");
+            assert!(said.contains("--times needs a whole number") && said.contains(USAGE));
+        }
+        assert!(asked(&["--check-windows", "p", "--report", "r", "--times"]).is_err());
+        // One check at a time.
+        let both = asked(&["--check-windows", "p", "--check", "wages", "--report", "r"]);
+        assert!(both.expect_err("two checks").contains("five checks"));
+        assert!(USAGE.contains("--check-windows <a folder of projects>"));
+    }
+
+    #[test]
+    fn a_check_notes_its_windows_beside_its_report() {
+        let Ok(Mode::Check(check)) = asked(&["--check", "wages", "--report", "/tmp/p/first.json"])
+        else {
+            panic!("a check");
+        };
+        assert_eq!(check.noted(), Path::new("/tmp/p/first.windows.log"));
     }
 
     #[test]

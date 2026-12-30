@@ -55,6 +55,10 @@ pub struct Shared {
     /// page asks and ended with the window. They are apart from the rest too: a page waits
     /// here for what its program writes while everything else goes on.
     pub engines: Arc<Engines>,
+    /// The thread the app was started on, which is the one its windows live on.
+    pub main: std::thread::ThreadId,
+    /// In a check, the file the comings and goings of the windows are noted in.
+    noted: Mutex<Option<std::fs::File>>,
     held: Mutex<Held>,
 }
 
@@ -69,9 +73,17 @@ fn engine_program() -> PathBuf {
 }
 
 impl Shared {
+    /// What the app holds as it starts. Called on the thread the app is started on.
     pub fn new(mode: Mode) -> Shared {
+        // A check that cannot keep its notes goes on without them.
+        let noted = match &mode {
+            Mode::Check(check) => std::fs::File::create(check.noted()).ok(),
+            Mode::App => None,
+        };
         Shared {
             mode,
+            main: std::thread::current().id(),
+            noted: Mutex::new(noted),
             saver: Arc::new(Saver::default()),
             engines: Arc::new(Engines::new(engine_program())),
             held: Mutex::new(Held::default()),
@@ -91,6 +103,25 @@ impl Shared {
     /// Whether the app was started to check itself.
     pub fn checking(&self) -> bool {
         matches!(self.mode, Mode::Check(_))
+    }
+
+    /// In a check, note what a window did, with the time to the thousandth of a second
+    /// since 1970: written to the disk at once, each note a line, so that the notes of an app
+    /// the Mac ended say what its windows were doing when it did. The Mac's own report of
+    /// such an end gives the time, and the two are read side by side. The app as a reader
+    /// has it notes nothing.
+    pub fn trace(&self, what: &str) {
+        use std::io::Write;
+        let mut noted = self
+            .noted
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(file) = noted.as_mut() {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default();
+            let _ = writeln!(file, "{}.{:03} {what}", now.as_secs(), now.subsec_millis());
+        }
     }
 
     /// Leave a note for a window, shown when it next asks.

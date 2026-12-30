@@ -948,9 +948,16 @@ mod tests {
         // Some fourteen megabytes of numbers, one to a line, and then whatever it is sent.
         let engines = shell("/usr/bin/seq -f %.0f 1 2000000; exec /bin/cat", GRACE);
         let number = engines.start(WINDOW, Which::Runs, project.path()).unwrap();
-        // Nobody takes: no more waits than the bound, and a piece.
-        thread::sleep(Duration::from_millis(600));
-        let waiting = lock(&engines.of(WINDOW, number).unwrap().output).held;
+        // Nobody takes: no more waits than the bound, and a piece. The program is waited for
+        // until that much waits, however busy the computer is, and is then given time to
+        // write more, which must not come to wait as well.
+        let held = || lock(&engines.of(WINDOW, number).unwrap().output).held;
+        let began = std::time::Instant::now();
+        while held() < HELD_MOST && began.elapsed() < Duration::from_secs(60) {
+            thread::sleep(Duration::from_millis(20));
+        }
+        thread::sleep(Duration::from_millis(400));
+        let waiting = held();
         assert!(
             (HELD_MOST..=HELD_MOST + (64 << 10)).contains(&waiting),
             "{waiting} bytes wait"

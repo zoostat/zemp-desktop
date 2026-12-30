@@ -184,8 +184,16 @@ async fn tell(app: &AppHandle, from: &Option<WebviewWindow>, said: Said) -> bool
 }
 
 /// The start window goes when a project's window is there: it is where a project is chosen.
+/// It is marked as going before it is asked to go, so that a start window asked for in the
+/// next moment is a new one, made once this one has gone, and not this one brought forward
+/// to go (`windows::make`).
 fn close_start(app: &AppHandle) {
     if let Some(start) = app.get_webview_window(START) {
-        let _ = start.close();
+        let shared = app.state::<Shared>();
+        shared.with(|held| held.leaving.goes(START));
+        shared.trace("start: let go");
+        if start.close().is_err() {
+            shared.with(|held| held.leaving.gone(START));
+        }
     }
 }

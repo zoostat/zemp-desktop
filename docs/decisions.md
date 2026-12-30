@@ -1654,3 +1654,93 @@ whole and right, so the app fell as it quit.
   fails the check, now and after step 4g.
 - **The owner's alone:** whether the crash is reported to Apple, which is done from the Mac with its
   crash reports; nothing has been sent.
+
+## 31 December 2026: step 4g, the windows that come and go: what was found and mended first
+
+- **A check of the windows, and a tool that counts.** The app checks its windows when started with
+  `--check-windows <a folder of projects> --times <rounds>`: every project of the folder is opened,
+  each in a window of its own, the start window going with the first; all are asked to close in one
+  breath; the start window comes back alone. That is a round. After the rounds the projects are
+  opened once more and the app quits with them open, a line typed in each. The report is written
+  after every round too, marked unfinished, so that a start the Mac ended says how far it came.
+  `tools/check-app.mjs` runs it once, three rounds, as its seventh start;
+  `tools/count-starts.mjs` runs it as often as asked and counts each end as one of four: well,
+  ended by the Mac (a signal), failed, did not end. An end with 0 and no finished report is a
+  failure. *Reason:* a fault that comes once in some hundreds of starts is not found by one start
+  and not shown to be gone by one start that ends well; and the zip check, which the count was
+  first to use, makes three windows go in a start where a round of this check makes three go
+  every half second.
+- **A fourth fault, found by the check at its first start: windows closed in one breath quit the
+  app.** Each closing window asked whether it was the only project on the desk; of two closing
+  together neither was, so both went, the start window never came, and the library ends an app
+  whose last window has gone: with 0, and nothing said. A reader meets it by closing all windows
+  at once, which the Mac offers (Option-Command-W). *Mended* in the core (`Leaving::settled`): a
+  window whose files are written is marked as one that is to go, and the start window comes back
+  where no other project's window is to stay; of windows closed together, the one settled last
+  brings it back. A window still being asked about, or whose reader may yet keep it, counts as
+  staying.
+- **Fault 2 mended at its root: every window is made on the main thread** (`windows::make`). The
+  library makes a window where it is asked to and only afterwards writes it in its list
+  (`tauri` 2.13.1, `window/mod.rs`, `build_internal`); asked from a command's thread, the Mac can
+  have the page loaded and asking before that, and the library refuses a question from a window it
+  does not hold (`ipc/protocol.rs`). Made on the main thread, the window is written down before
+  anything of its page can arrive, for that arrives on the main thread too. *So the page does not
+  ask its first question again,* as the row of 24 December had it: the cause is gone, and a second
+  asking would be a mechanism with nothing left to do.
+- **Fault 3: the reading of 24 December is withdrawn; it is fault 2 in the start window.** I had
+  read it as the check asking for the start window before the library had heard that it went. The
+  library's source says otherwise: it forgets a window only on the news that it has gone
+  (`manager/mod.rs`, `on_window_close`), so a check that waited until the window was no longer
+  found waited long enough. What was seen (no second loading of the start window noted, and its
+  form never opened) is what fault 2 does: the library tells the app that a page loaded only for a
+  window it holds (`manager/webview.rs`), and a start window made from a menu's thread under load
+  is as exposed as a project's. *Read as* the same fault, from the source and the one report, and
+  mended with it. An error in making the start window was passed over in silence; it is now said
+  where faults are looked for.
+- **No window is made while one is going,** which makes the rule of step 4b general. A window is
+  marked as going before it is asked to go (`Leaving::goes`: a project's window before it is
+  destroyed, the start window when it is asked to close), and the mark is taken off on the
+  library's news that it went. `windows::make` runs on the main thread only where no window bears
+  the mark, looked at there, where the news arrives, so that nothing changes between the look and
+  the making; away from the main thread it waits. A window not heard to have gone after ten
+  seconds is waited for no longer, and that is said: a reader is not left without the window they
+  asked for. What the main thread itself asks for (the Dock, a second start, the menu's Start
+  window and forms) is handed to a thread that may wait (`windows::start_soon`); the main thread
+  makes a window only as the app starts.
+- **Counted on this Mac before anything was tried against fault 1** (macOS 27.2.1, web view
+  22625.2.8.11.9; the mends above in, the closing as it was): 40 starts of 25 rounds, 1 ended by
+  the Mac; 300 starts of 2 rounds, 1 ended by the Mac; nothing else failed in the 340, some 3,700
+  project windows and 1,900 start windows made. The first of the two was ended 1.7 seconds after it
+  started, in `RemoteLayerTreeDrawingAreaProxyMac::didCommitLayerTree`, reading address 0x10:
+  another door into the same fault. The web view's own machine code, read with the debugger and
+  not run, says what the two have in common: the field found empty on 24 December is emptied only
+  where a page's scrolling coordinator is destroyed, so in both a page that is being taken down is
+  still handed work, a refresh of the screen or a drawing from its content process. *Not known:*
+  which window's page it is, and why.
+- **The long counts are made on GitHub's Macs: the owner's choice of 31 December.** On this Mac a
+  count puts the app's windows in front of his work for as long as it runs, and with a fault this
+  rare the counts run for hours. `.github/workflows/count.yml` builds the app and counts on four
+  Macs at once; it is asked for by hand and never by a push. GitHub's Macs carry another version of
+  the web view (21624.5.1.11.3 at the last look), on which the fault has been met once, so a last
+  count is made on this Mac at a time he chooses. *What follows for the work:* GitHub counts only
+  what is pushed, so a way round fault 1 is committed on its own, green, and counted; one that
+  does not help is taken back by a commit that says so. Nothing is tried on a branch, since a
+  branch may not be deleted afterwards.
+- **A check notes what its windows do, with the time, as they do it** (`Shared::trace`): made or
+  found, loading, drew, in front, asked to close, let go, gone, the app asked to quit and going.
+  Each note is a line written to the disk at once, in a file beside the report
+  (`<report>.windows.log`), and the app as a reader has it notes nothing. *Reason:* which window's
+  page the Mac's fault strikes, and at what moment of its coming or going, is not known, and a way
+  round it chosen without knowing is a guess that costs a count of a thousand starts to test. The
+  Mac's report of an app it ended gives the time to the ten-thousandth of a second; the notes say
+  what the windows were doing then. The counting job keeps both for every start that did not end
+  well.
+- **A test of step 5a that held a program to a speed is mended.** The test of what waits for a
+  page (`what_a_program_writes_waits_for_its_page_in_order_and_within_a_bound`) slept six tenths
+  of a second and then expected eight megabytes to be waiting; in this step's routine, with
+  another session's tests keeping every core of the Mac busy, three were. It now waits until the
+  bound is reached, then gives the program time to overrun it, and holds what waits to the bound
+  as before: the same assertion, without the assumption about speed.
+- **The row of step 4g is reworded** to say all this: four faults, the mends as they are, the count
+  made of the check of the windows and on GitHub's Macs. Its end is unchanged: the count holds, or
+  the rate that is left is measured and put to the owner.

@@ -1,4 +1,11 @@
 //! The windows: the start window, and one for each open project.
+//!
+//! Every window is made in one way (`make`): on the main thread, and never while another
+//! window is going. Both are rules learnt from faults (`docs/decisions.md`, steps 4b and 4g).
+
+use std::sync::mpsc;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use tauri::webview::PageLoadEvent;
 use tauri::{
@@ -39,34 +46,131 @@ fn builder<'a>(
             // A check notes what each window loads, to say so if a window does not draw.
             if checking {
                 let noted = format!("{}: {:?} {}", window.label(), load.event(), load.url());
+                window.state::<Shared>().trace(&noted);
                 window.state::<Shared>().with(|held| held.loads.push(noted));
             }
         })
 }
 
-/// Show the start window: bring it forward if it is open, and make it otherwise.
-pub fn show_start(app: &AppHandle) -> tauri::Result<()> {
-    if let Some(window) = app.get_webview_window(START) {
-        bring(&window);
-        return Ok(());
+/// How long a window that is going is waited for before another is made all the same. A
+/// window goes in a moment; one that has not been heard of after this long is not coming to
+/// be heard of, and the reader is not left without the window they asked for.
+const GOING_MOST: Duration = Duration::from_secs(10);
+
+/// Make a window, or find it: `build` is run on the main thread, at a moment when no window
+/// is going, and what it gives is given back. Called away from the main thread, this waits
+/// for that moment. It is the only way a window of the app is made.
+///
+/// *On the main thread.* The library makes a window where it is asked to, tells the Mac, and
+/// only then writes the window in its own list. Asked away from the main thread, the Mac can
+/// have the window's page loaded and asking its first question before the library has
+/// written the window down: the question is refused (`failed to acquire webview reference`),
+/// the page is never told it loaded, and the window stays without its project. Made on the
+/// main thread, the window is written down before the Mac can bring anything of its page,
+/// for that comes on the main thread too.
+///
+/// *Never while a window is going.* The library knows a Mac's window by where it lies in
+/// memory, and does not forget one that has gone. A window made in the moment between
+/// another being destroyed and the library hearing of it can be given that same place, and
+/// is then taken for the one that went: the new window is dropped as it appears, and the app
+/// is never told that the old one has gone. So a window is marked as going before it is
+/// asked to go (`Leaving::goes`), the mark is taken off when the library says it has gone,
+/// and `build` is run only where no window bears the mark: looked at on the main thread,
+/// where the library's news arrives, so that nothing changes between the look and the making.
+fn make<F>(app: &AppHandle, build: F) -> tauri::Result<WebviewWindow>
+where
+    F: Fn(&AppHandle) -> tauri::Result<WebviewWindow> + Send + Sync + 'static,
+{
+    let shared = app.state::<Shared>();
+    if std::thread::current().id() == shared.main {
+        // Here the news that a window has gone cannot come while this waits for it. The app
+        // makes a window on the main thread only as it starts, when none can be going.
+        if !shared.with(|held| held.leaving.none_going()) {
+            return Err(tauri::Error::Io(std::io::Error::other(
+                "a window was asked for on the main thread while another was going",
+            )));
+        }
+        return noting(app, build(app));
     }
-    builder(app, START, APP)
-        .inner_size(960.0, 640.0)
-        .min_inner_size(720.0, 480.0)
-        .center()
-        .build()?;
+    let build = Arc::new(build);
+    let began = Instant::now();
+    loop {
+        let regardless = began.elapsed() > GOING_MOST;
+        if regardless {
+            let going = shared.with(|held| held.leaving.going());
+            eprintln!("Zemp Desktop: a window is made though {going:?} was not heard to have gone");
+        } else if !shared.with(|held| held.leaving.none_going()) {
+            std::thread::sleep(Duration::from_millis(5));
+            continue;
+        }
+        let (tell, told) = mpsc::channel();
+        let (maker, build) = (app.clone(), Arc::clone(&build));
+        app.run_on_main_thread(move || {
+            let free = regardless
+                || maker
+                    .state::<Shared>()
+                    .with(|held| held.leaving.none_going());
+            let _ = tell.send(free.then(|| noting(&maker, build(&maker))));
+        })?;
+        match told.recv() {
+            Ok(Some(made)) => return made,
+            // A window began to go between the look from here and the look on the main thread.
+            Ok(None) => continue,
+            // The main thread let the work go undone: the app is ending.
+            Err(_) => return Err(tauri::Error::Io(std::io::Error::other("the app is ending"))),
+        }
+    }
+}
+
+/// A check notes each window as it is made or found, or why it was not.
+fn noting(app: &AppHandle, made: tauri::Result<WebviewWindow>) -> tauri::Result<WebviewWindow> {
+    let shared = app.state::<Shared>();
+    match &made {
+        Ok(window) => shared.trace(&format!("{}: made or found", window.label())),
+        Err(why) => shared.trace(&format!("a window was not made: {why}")),
+    }
+    made
+}
+
+/// Show the start window: bring it forward if it is open, and make it otherwise. Called away
+/// from the main thread, or as the app starts; from the main thread it is `start_soon`.
+pub fn show_start(app: &AppHandle) -> tauri::Result<()> {
+    make(app, |app| {
+        // Looked for where it is made: a start window that is going is not brought forward
+        // to go a moment later, since nothing is looked for while a window is going.
+        if let Some(window) = app.get_webview_window(START) {
+            bring(&window);
+            return Ok(window);
+        }
+        builder(app, START, APP)
+            .inner_size(960.0, 640.0)
+            .min_inner_size(720.0, 480.0)
+            .center()
+            .build()
+    })?;
     Ok(())
+}
+
+/// Show the start window soon, and tell it to ask what there is for it: from the main
+/// thread, which cannot wait for a window that is going. A start window that could not be
+/// shown is said so where a fault is looked for, and never passed over.
+pub fn start_soon(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || match show_start(&app) {
+        Ok(()) => {
+            if let Some(start) = app.get_webview_window(START) {
+                nudge(&start);
+            }
+        }
+        Err(why) => eprintln!("Zemp Desktop: the start window could not be shown: {why}"),
+    });
 }
 
 /// Show the start window, or bring it forward, and ask it to begin something: the form of a
 /// new project, or the choice of a zip. It learns what when it next asks what it is.
 pub fn show_start_to(app: &AppHandle, begin: &'static str) {
     app.state::<Shared>().with(|held| held.begin = Some(begin));
-    if show_start(app).is_ok() {
-        if let Some(start) = app.get_webview_window(START) {
-            nudge(&start);
-        }
-    }
+    start_soon(app);
 }
 
 /// What a project's window is asked to be: its size where the screen has the room, and the
@@ -86,13 +190,16 @@ pub fn make_project(
     name: &str,
     from: Option<&WebviewWindow>,
 ) -> tauri::Result<WebviewWindow> {
-    let window = builder(app, label, name).min_inner_size(PROJECT.least.0, PROJECT.least.1);
-    match placed(app, from) {
-        Some(at) => window.inner_size(at.width, at.height).position(at.x, at.y),
-        // The screen could not be asked about: the Mac places the window itself.
-        None => window.inner_size(PROJECT.wanted.0, PROJECT.wanted.1),
-    }
-    .build()
+    let (label, name, from) = (label.to_string(), name.to_string(), from.cloned());
+    make(app, move |app| {
+        let window = builder(app, &label, &name).min_inner_size(PROJECT.least.0, PROJECT.least.1);
+        match placed(app, from.as_ref()) {
+            Some(at) => window.inner_size(at.width, at.height).position(at.x, at.y),
+            // The screen could not be asked about: the Mac places the window itself.
+            None => window.inner_size(PROJECT.wanted.0, PROJECT.wanted.1),
+        }
+        .build()
+    })
 }
 
 /// Where the next project's window goes: a step from the project's window in front or, with
@@ -179,7 +286,7 @@ pub fn come_forward(app: &AppHandle) {
     } else if let Some(first) = windows.values().next() {
         bring(first);
     } else {
-        let _ = show_start(app);
+        start_soon(app);
     }
 }
 
@@ -190,25 +297,24 @@ pub fn in_front(app: &AppHandle) -> Option<WebviewWindow> {
         .find(|window| window.is_focused().unwrap_or(false))
 }
 
-/// A project's window is about to go, everything typed in it written. If it is the last, the
-/// start window comes back, so that the app is never left with a menu bar and nothing else;
-/// unless the app is quitting, when nothing comes back.
+/// A project's window is about to go, everything typed in it written. If no other project's
+/// window is to stay, the start window comes back, so that the app is never left with a menu
+/// bar and nothing else; unless the app is quitting, when nothing comes back. Of windows
+/// closed in one breath, the one that comes here last brings it back (`Leaving::settled`).
 ///
 /// The start window is made here and is there when this returns, and only then may the
-/// project's window be asked to go: made first, destroyed after, never the two in one breath.
-/// The library that keeps the windows knows a Mac's window by where it lies in memory, and
-/// does not forget one that has gone. A window made in the moment between another being
-/// destroyed and the library hearing of it can be given that same place, and is then taken
-/// for the one that went: the new window is dropped as it appears, and the app is never told
-/// that the old one has gone, so its project stays open with nothing to show it. The app's
-/// check of itself met this about one start in three (`docs/decisions.md`, step 4b). Called
-/// away from the main thread, this waits for the main thread to make the window.
+/// project's window be asked to go: made first, destroyed after. Called away from the main
+/// thread, this waits for the main thread to make the window, and for any window that is
+/// going to have gone (`make`).
 pub fn closing(app: &AppHandle, label: &str) {
     let last = app.state::<Shared>().with(|held| {
-        !held.leaving.quitting() && held.desk.labels().iter().all(|open| open == label)
+        let open = held.desk.labels();
+        held.leaving.settled(label, &open)
     });
     if last {
-        let _ = show_start(app);
+        if let Err(why) = show_start(app) {
+            eprintln!("Zemp Desktop: the start window could not be shown: {why}");
+        }
     }
 }
 
@@ -217,10 +323,25 @@ pub fn event(window: &Window, event: &WindowEvent) {
     let label = window.label();
     let app = window.app_handle();
     let shared = app.state::<Shared>();
-    if label == START && matches!(event, WindowEvent::Destroyed) {
-        // The start window has gone. What it was still to begin goes with it: a form asked
-        // for of a window that closed before it heard is not opened in the next one.
-        shared.with(|held| held.begin = None);
+    match event {
+        WindowEvent::CloseRequested { .. } => shared.trace(&format!("{label}: asked to close")),
+        WindowEvent::Destroyed => shared.trace(&format!("{label}: gone")),
+        WindowEvent::Focused(front) => shared.trace(&format!("{label}: in front {front}")),
+        _ => {}
+    }
+    if label == START {
+        match event {
+            // The start window is asked to close, by the reader or by the app, and nothing
+            // keeps it: it is going from here on.
+            WindowEvent::CloseRequested { .. } => shared.with(|held| held.leaving.goes(START)),
+            // The start window has gone. What it was still to begin goes with it: a form
+            // asked for of a window that closed before it heard is not opened in the next.
+            WindowEvent::Destroyed => shared.with(|held| {
+                held.begin = None;
+                held.leaving.gone(START);
+            }),
+            _ => {}
+        }
     }
     if !desk::is_project(label) {
         return;

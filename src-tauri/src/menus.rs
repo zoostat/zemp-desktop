@@ -157,11 +157,7 @@ pub fn chosen(app: &AppHandle, event: MenuEvent) {
                 zips::ask(&app);
             });
         }
-        menu::START_WINDOW => {
-            tauri::async_runtime::spawn(async move {
-                let _ = windows::show_start(&app);
-            });
-        }
+        menu::START_WINDOW => windows::start_soon(&app),
         menu::QUIT => leaving::quit(&app),
         _ => {}
     }

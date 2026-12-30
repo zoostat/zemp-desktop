@@ -1,0 +1,117 @@
+name: Count
+
+# The windows counted (release 0.1, step 4g; `tools/count-starts.mjs`). A fault of the windows
+# that comes once in some hundreds of starts is neither found nor shown to be gone by the one
+# start of the routine, so the built app is started on its check of the windows many times
+# and the ends are counted. It is asked for by hand, never by a push: it proves nothing about
+# a change that the routine does not, and it holds several Macs for the better part of an hour.
+on:
+  workflow_dispatch:
+    inputs:
+      starts:
+        description: How many times each Mac starts the app
+        required: true
+        default: "250"
+      times:
+        description: How many rounds of opening and closing each start makes
+        required: true
+        default: "2"
+
+permissions:
+  contents: read
+
+jobs:
+  count:
+    name: count (Mac ${{ matrix.mac }})
+    runs-on: macos-latest
+    # A count that hangs is ended, and fails.
+    timeout-minutes: 150
+    strategy:
+      # Each Mac counts to its end, whatever another found.
+      fail-fast: false
+      matrix:
+        mac: [1, 2, 3, 4]
+    steps:
+      - name: Check out the repository with its base
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Install the pinned Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install the pinned tools from the lock file
+        run: npm ci
+
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+
+      # What the routine kept of its builds is begun from; nothing is kept from here.
+      - name: Begin from the builds the routine kept
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+            engine/target
+          key: core-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src-tauri/Cargo.lock', 'engine/Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            core-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Build the engine program
+        run: npm run build:engine
+
+      - name: Build
+        run: npm run build
+
+      - name: Build the app
+        run: npm run build:app
+
+      - name: Say which Mac and which web view this is
+        run: |
+          sw_vers
+          defaults read /System/Library/Frameworks/WebKit.framework/Resources/Info.plist CFBundleVersion
+
+      # It ends with 1 where a start did not end well: the job then fails, and what each of
+      # those starts left is kept below.
+      - name: Count the windows
+        env:
+          STARTS: ${{ inputs.starts }}
+          TIMES: ${{ inputs.times }}
+        run: |
+          set -o pipefail
+          node tools/count-starts.mjs --starts "${STARTS}" --times "${TIMES}" 2>&1 | tee count.txt
+
+      - name: Say what was counted
+        if: always()
+        run: |
+          {
+            echo '```'
+            cat count.txt 2>/dev/null || echo "nothing was counted"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      # The Mac's own reports of an app it ended, where it wrote any.
+      - name: Gather the Mac's reports of the app it ended
+        if: always()
+        run: |
+          mkdir -p ended
+          cp ~/Library/Logs/DiagnosticReports/zemp-desktop-* ended/ 2>/dev/null || true
+          ls -la ended
+
+      - name: Keep what the starts that did not end well left
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: count-mac-${{ matrix.mac }}
+          path: |
+            count.txt
+            ended/
+            node_modules/.cache/zemp-desktop/count-starts/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14

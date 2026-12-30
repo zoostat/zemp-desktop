@@ -88,11 +88,14 @@ async fn settle(app: &AppHandle, label: &str) {
         }
     }
     // The start window first, where it is to come back; then this window goes, and not
-    // before the other is there (`windows::closing` says why the order matters).
+    // before the other is there (`windows::closing` says why the order matters). It is
+    // marked as going before it is asked to go: no window is made until it has gone.
     let (maker, going) = (app.clone(), label.to_string());
     let _ = tauri::async_runtime::spawn_blocking(move || windows::closing(&maker, &going)).await;
     match app.get_webview_window(label) {
         Some(window) => {
+            shared.with(|held| held.leaving.goes(label));
+            shared.trace(&format!("{label}: let go"));
             if window.destroy().is_err() {
                 shared.with(|held| held.leaving.stays(label));
             }
@@ -109,6 +112,7 @@ pub fn quit(app: &AppHandle) {
         held.leaving.quit();
         held.desk.labels()
     });
+    app.state::<Shared>().trace("the app is asked to quit");
     if open.is_empty() {
         app.exit(0);
         return;

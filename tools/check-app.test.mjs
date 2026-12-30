@@ -30,12 +30,14 @@ import {
   outsideIn,
   placedFaults,
   refusalFaults,
+  ROUNDS,
   runFaults,
   shown,
   thereAlready,
   typed,
   typedInAll,
   TYPED_NAME,
+  windowsFaults,
   zipFaults,
   ZIPPED,
 } from "./check-app.mjs";
@@ -1802,4 +1804,131 @@ test("an engine program left after the app has gone is found by its number or by
   // A number given again to another program is no engine program left.
   assert.deepEqual(enginesLeft(listing, [4102, 1], "/Users/reader/check/none"), []);
   assert.deepEqual(enginesLeft("", [4101], "/Users/reader/check/example"), []);
+});
+
+const windowsFacts = {
+  version: "0.1.0-dev",
+  projects: ["/Users/reader/check/several/wages", "/Users/reader/check/several/wages once more"],
+  times: ROUNDS,
+};
+const windowsReport = () => ({
+  app: "Zemp Desktop 0.1.0-dev",
+  webview: "22625.2.8",
+  failed: null,
+  start: { ...page },
+  projects: [...windowsFacts.projects],
+  rounds: ROUNDS,
+  engine_programs_left: [],
+  windows_after_the_rounds: ["start"],
+  open_after_the_rounds: [],
+  windows_at_the_end: ["project-7", "project-8"],
+  open_at_the_end: ["project-7", "project-8"],
+});
+const windowsBut = (change) => {
+  const report = windowsReport();
+  change(report);
+  return windowsFaults(report, windowsFacts);
+};
+
+test("a report of an app whose windows came and went as they should has no fault", () => {
+  assert.deepEqual(windowsFaults(windowsReport(), windowsFacts), []);
+  // The order in which the app lists what is open does not matter.
+  assert.deepEqual(
+    windowsBut((report) => {
+      report.open_at_the_end = ["project-8", "project-7"];
+    }),
+    [],
+  );
+});
+
+test("an app that wrote no report of its windows, says it failed, or stopped part of the way, is told so", () => {
+  assert.deepEqual(windowsFaults(null, windowsFacts), ["the app wrote no report"]);
+  assert.deepEqual(
+    windowsBut((report) => {
+      report.failed = "in round 2 of 3: the start window did not go";
+      report.rounds = 1;
+    }),
+    [
+      "the app says its check failed: in round 2 of 3: the start window did not go",
+      "the rounds made is 1, not 3",
+    ],
+  );
+  // The report of the last round finished, left by an app that went before its end.
+  assert.deepEqual(
+    windowsBut((report) => {
+      report.unfinished = true;
+    }),
+    ["the report is one written between two rounds, and not the one of the end"],
+  );
+  assert.deepEqual(
+    windowsBut((report) => {
+      report.projects = [windowsFacts.projects[0]];
+    }),
+    [
+      `the projects opened in each round is ${JSON.stringify([windowsFacts.projects[0]])}, not ${JSON.stringify(windowsFacts.projects)}`,
+    ],
+  );
+});
+
+test("windows that leave anything but the start window alone, or an engine program, are told so", () => {
+  assert.deepEqual(
+    windowsBut((report) => {
+      report.windows_after_the_rounds = [];
+    }),
+    ['the windows after the rounds is [], not ["start"]'],
+  );
+  assert.deepEqual(
+    windowsBut((report) => {
+      report.windows_after_the_rounds = ["project-6", "start"];
+      report.open_after_the_rounds = ["project-6"];
+    }),
+    [
+      'the windows after the rounds is ["project-6","start"], not ["start"]',
+      'the projects open after the rounds is ["project-6"], not []',
+    ],
+  );
+  assert.deepEqual(
+    windowsBut((report) => {
+      report.engine_programs_left = [4101];
+    }),
+    ["the engine programs left after the rounds is [4101], not []"],
+  );
+});
+
+test("an app that does not end with every project open, each in a window of its own, is told so", () => {
+  const not = (windows) =>
+    `the windows at the end are ${JSON.stringify(windows)}, not one for each of the 2 projects and no other`;
+  // The start window stayed beside them.
+  assert.deepEqual(
+    windowsBut((report) => {
+      report.windows_at_the_end = ["project-7", "project-8", "start"];
+    }),
+    [
+      not(["project-7", "project-8", "start"]),
+      'the projects open at the end is ["project-7","project-8"], not ["project-7","project-8","start"]',
+    ],
+  );
+  // One project only, or one counted twice, or none said.
+  for (const windows of [["project-7"], ["project-7", "project-7"]]) {
+    const said = windowsBut((report) => {
+      report.windows_at_the_end = windows;
+    });
+    assert.equal(said[0], not(windows), JSON.stringify(windows));
+  }
+  assert.deepEqual(
+    windowsBut((report) => {
+      delete report.windows_at_the_end;
+    }),
+    [
+      "the windows at the end are nothing, not one for each of the 2 projects and no other",
+      'the projects open at the end is ["project-7","project-8"], not nothing',
+    ],
+  );
+  // A window is there, and its project is not open in it.
+  assert.deepEqual(
+    windowsBut((report) => {
+      report.open_at_the_end = ["project-7"];
+    }),
+    ['the projects open at the end is ["project-7"], not ["project-7","project-8"]'],
+  );
 });

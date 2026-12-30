@@ -25,10 +25,17 @@
 //! engine programs the app started to a file, has a line typed in the script and quits as
 //! its menu quits it. Whoever started the check then sees that no engine program is left.
 //!
+//! Started with `--check-windows`, it opens and closes windows instead, round after round:
+//! every project of the folder it was given is opened in a window of its own, all are asked
+//! to close in one breath, and the start window comes back; it writes how many rounds it
+//! made to a file after each, opens every project once more, has a line typed in each and
+//! quits as its menu quits it. A fault of the windows that one opening seldom meets is met
+//! in a hundred rounds, and whoever started the check counts how it ended.
+//!
 //! Nothing here stands in for the app: the windows are the app's windows, the page is the
 //! app's page, the lock is the project's lock. The check only waits, reads and writes down.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -81,6 +88,7 @@ pub fn begin(app: AppHandle, check: Check) {
             What::New => run_new(&app, &mut report),
             What::Zip => run_zip(&app, &mut report),
             What::Run => run_script(&app, &check, &mut report),
+            What::Windows => run_windows(&app, &check, &mut report),
         }
         .err();
         report["failed"] = json!(failed);
@@ -413,6 +421,115 @@ fn run_script(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), 
     })?;
     report["engine_programs_after_the_run"] = json!(shared.engines.started());
     report["windows_at_the_end"] = json!(labels(app));
+    Ok(())
+}
+
+/// The check of the windows as they come and go. Every project of the folder given is opened,
+/// each in a window of its own, which draws; the start window goes with the first. Then all
+/// the windows are asked to close in one breath: each closes as a reader closes one, the
+/// start window comes back and says that no project is open, and every window that went is
+/// known to have gone. That is one round, and the check makes as many as it was told to.
+/// One opening seldom meets a fault of the windows; a hundred rounds meet it. After the
+/// rounds every project is opened once more, and the app quits with them open.
+///
+/// The report is written after each round too, marked unfinished: if the Mac ends the app,
+/// whoever started the check reads from it how far the app had come.
+fn run_windows(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String> {
+    let shared = app.state::<Shared>();
+    report["start"] = drawn(app, START)?;
+    let mut projects: Vec<PathBuf> = std::fs::read_dir(&check.given)
+        .map_err(|why| format!("the folder of projects could not be read: {why}"))?
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.is_dir())
+        .collect();
+    projects.sort();
+    if projects.is_empty() {
+        return Err("the folder given holds no project's folder".to_string());
+    }
+    report["projects"] = json!(projects
+        .iter()
+        .map(|folder| folder.display().to_string())
+        .collect::<Vec<_>>());
+    report["rounds"] = json!(0);
+    let none_open = words::open_said(0);
+    let mut programs: Vec<u32> = Vec::new();
+    // Every project opened, each in a window of its own that draws, and the start window
+    // gone: the labels of the windows.
+    let all_open = || -> Result<Vec<String>, String> {
+        let mut open = Vec::new();
+        for folder in &projects {
+            let opening = tauri::async_runtime::block_on(opening::open(app, folder, None, true));
+            let label = match (opening.outcome, opening.label, &opening.said) {
+                ("opened", Some(label), _) => label,
+                (_, _, Some(words)) => {
+                    return Err(format!(
+                        "{} was not opened: {} {}",
+                        folder.display(),
+                        words.title,
+                        words.body
+                    ))
+                }
+                (outcome, _, None) => {
+                    return Err(format!("{} was not opened: {outcome}", folder.display()))
+                }
+            };
+            drawn_where(app, &label, "shown its project's files", |seen| {
+                seen["files"]["chosen"].is_string()
+            })?;
+            open.push(label);
+        }
+        if !until(|| app.get_webview_window(START).is_none()) {
+            return Err("the start window did not go".to_string());
+        }
+        Ok(open)
+    };
+    for round in 1..=check.times {
+        let said = |what: String| format!("in round {round} of {}: {what}", check.times);
+        let open = all_open().map_err(said)?;
+        for program in shared.engines.started() {
+            if !programs.contains(&program) {
+                programs.push(program);
+            }
+        }
+        // All of them asked to close in one breath.
+        shared.with(|held| held.drawn.remove(START));
+        for label in &open {
+            app.get_webview_window(label)
+                .ok_or_else(|| said(format!("the window {label} has gone")))?
+                .close()
+                .map_err(|why| said(why.to_string()))?;
+        }
+        if !until(|| shared.with(|held| held.desk.is_empty())) {
+            return Err(said(
+                "the projects were not closed with their windows".to_string(),
+            ));
+        }
+        drawn_where(app, START, "said that no project is open", |seen| {
+            seen["status"][0] == none_open.as_str()
+        })
+        .map_err(said)?;
+        if !until(|| labels(app) == [START]) {
+            return Err(said(format!(
+                "the windows left are {:?}, not the start window alone",
+                labels(app)
+            )));
+        }
+        report["rounds"] = json!(round);
+        let mut so_far = report.clone();
+        so_far["unfinished"] = json!(true);
+        if let Ok(text) = serde_json::to_string_pretty(&so_far) {
+            let _ = std::fs::write(&check.report, text + "\n");
+        }
+    }
+    until(|| there(&programs).is_empty());
+    report["engine_programs_left"] = json!(there(&programs));
+    report["windows_after_the_rounds"] = json!(labels(app));
+    report["open_after_the_rounds"] = json!(shared.with(|held| held.desk.labels()));
+    // Opened once more, for the app to quit with every project open, as a reader quits it:
+    // a line is typed in each as it goes.
+    let open = all_open().map_err(|what| format!("after the rounds: {what}"))?;
+    report["windows_at_the_end"] = json!(labels(app));
+    report["open_at_the_end"] = json!(open);
     Ok(())
 }
 

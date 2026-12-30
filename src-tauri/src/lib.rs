@@ -106,6 +106,7 @@ pub fn run() {
         // up, so that none is left for the next program to find and clear.
         RunEvent::Exit => {
             let shared = app.state::<Shared>();
+            shared.trace("the app goes");
             let _ = shared.saver.flush(None, &|file, over, text| {
                 leaving::write(app, file, over, text)
             });

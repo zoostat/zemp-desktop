@@ -1,4 +1,4 @@
-// The built app checking itself (release 0.1, steps 3 to 5b). A Mac's own web view cannot be
+// The built app checking itself (release 0.1, steps 3 to 5b, and 4g). A Mac's own web view cannot be
 // driven by a test tool, so the app is started with `--check`: it shows the start window,
 // opens the project it is given through the real window, is asked for it a second time, has a
 // line typed in the script shown, writes a line in that script as another program would and
@@ -13,7 +13,7 @@
 // another name than the project's, as a reader who has renamed the folder has it, so that the
 // name a window shows is known to be the one `zeff.toml` gives.
 //
-// It starts the app six times, on folders of its own under `node_modules/.cache`:
+// It starts the app seven times, on folders of its own under `node_modules/.cache`:
 //   1. a first start: nothing has been opened yet; the project opens in a window of its own,
 //      in the middle of what its screen has free, and its lock is held, written as the engine
 //      writes one; the window lists the project's files and shows the script a run starts
@@ -69,7 +69,15 @@
 //      run; a line is typed in the script and the app quit, and once it has gone no engine
 //      program is left, and the folder holds the example as it was, the line typed, the
 //      lock, emptied, and nothing else. Before any start, the engine program that lies
-//      beside the app is held to the one that was built, byte for byte.
+//      beside the app is held to the one that was built, byte for byte;
+//   7. the windows, round after round (`--check-windows`): two projects are opened, each in a
+//      window of its own, and the start window goes; both windows are asked to close in one
+//      breath, and the start window comes back alone and says that no project is open; so
+//      three times over; then both are opened once more, a line is typed in each and the
+//      app quit, and once it has gone each folder holds what `zeff new` made, the line
+//      typed, the lock, emptied, and nothing else. One start seldom meets a fault of the
+//      windows that comes once in a hundred: `tools/count-starts.mjs` runs this start as
+//      often as it is asked to and counts how each ended.
 //
 // Usage: node tools/check-app.mjs [the app's program]
 //        (`npm run build:app` first; the program is `src-tauri/target/release/zemp-desktop`
@@ -82,6 +90,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { count, size } from "../lite/src/app/format.ts";
+import { FOLDERS, make } from "./count-starts.mjs";
 import { KEPT, holds, listingFaults } from "./zeff-new.mjs";
 
 /** The first line of a project's lock, as the engine writes it. */
@@ -480,6 +489,52 @@ export function runFaults(report, facts) {
     expect("what the window says of its engine after the run", ran.said, null);
   }
   expect("how the script stands after the run", report.ran?.saved, "saved");
+  return said;
+}
+
+/** How many rounds the check of the windows makes in the app's check of itself. */
+export const ROUNDS = 3;
+
+/**
+ * What is wrong with the report of a start in which the app opened and closed its windows
+ * round after round (`--check-windows`). `facts.projects` is the folders opened in each
+ * round, in the order of their names, and `facts.times` the rounds asked for.
+ */
+export function windowsFaults(report, facts) {
+  if (report === null || typeof report !== "object") return ["the app wrote no report"];
+  const said = [];
+  const expect = (what, got, wanted) => {
+    if (!same(got, wanted)) said.push(`${what} is ${quoted(got)}, not ${quoted(wanted)}`);
+  };
+  if (report.failed !== null) said.push(`the app says its check failed: ${report.failed}`);
+  expect("what the app calls itself", report.app, `Zemp Desktop ${facts.version}`);
+  expect("the projects opened in each round", report.projects, facts.projects);
+  expect("the rounds made", report.rounds, facts.times);
+  if (report.unfinished !== undefined) {
+    said.push("the report is one written between two rounds, and not the one of the end");
+  }
+  // After the rounds: the start window alone, no project open, no engine program left.
+  expect("the windows after the rounds", report.windows_after_the_rounds, ["start"]);
+  expect("the projects open after the rounds", report.open_after_the_rounds, []);
+  expect("the engine programs left after the rounds", report.engine_programs_left, []);
+  // At the end: every project open once more, each in a window of its own, and no other.
+  const windows = report.windows_at_the_end;
+  const each =
+    Array.isArray(windows) &&
+    windows.length === facts.projects.length &&
+    new Set(windows).size === windows.length &&
+    windows.every((label) => typeof label === "string" && /^project-\d+$/.test(label));
+  if (!each) {
+    said.push(
+      `the windows at the end are ${quoted(windows)}, not one for each of the ${facts.projects.length} projects and no other`,
+    );
+  }
+  const open = Array.isArray(report.open_at_the_end) ? [...report.open_at_the_end].sort() : null;
+  expect(
+    "the projects open at the end",
+    open,
+    Array.isArray(windows) ? [...windows].sort() : windows,
+  );
   return said;
 }
 
@@ -992,17 +1047,18 @@ export function filesIn(folder) {
  * check asked for: of a project that is there (`--check`), with the settings the starts
  * share; or of a project the app makes itself (`--check-new`) or of a zip it opens
  * (`--check-zip`, where `folder` is the zip), with settings of its own, in which nothing has
- * been opened yet.
+ * been opened yet. `more` is whatever else the check is told.
  */
-function start(program, folder, work, name, how = "--check") {
+function start(program, folder, work, name, how = "--check", more = []) {
   // Each check but the first kind keeps settings of its own.
   const report = path.join(work, `${name}.json`);
   fs.rmSync(report, { force: true });
   const settings = path.join(work, how === "--check" ? "settings" : `settings-${name}`);
-  const ran = spawnSync(program, [how, folder, "--report", report, "--settings", settings], {
-    encoding: "utf8",
-    timeout: 240_000,
-  });
+  const ran = spawnSync(
+    program,
+    [how, folder, "--report", report, "--settings", settings, ...more],
+    { encoding: "utf8", timeout: 240_000 },
+  );
   let read = null;
   try {
     read = JSON.parse(fs.readFileSync(report, "utf8"));
@@ -1409,6 +1465,37 @@ async function main() {
     }
   }
 
+  // 7. The windows, round after round: two projects opened and both closed in one breath,
+  // three times over, and the app quit with both open.
+  const several = path.join(at, "several");
+  make(several, kept);
+  const rounds = start(program, several, at, "windows", "--check-windows", [
+    "--times",
+    String(ROUNDS),
+  ]);
+  held(
+    "the windows, round after round",
+    rounds,
+    windowsFaults(rounds.report, {
+      ...built,
+      projects: [...FOLDERS].sort().map((name) => path.join(several, name)),
+      times: ROUNDS,
+    }),
+    0,
+  );
+  for (const name of FOLDERS) {
+    const wanted = {
+      folders: [".zeff", ...kept.folders],
+      files: { ...kept.files, [SHOWN]: kept.files[SHOWN] + typed(1), ".zeff/open.lock": "" },
+    };
+    const now = holds(path.join(several, name));
+    if (!same(now, wanted)) {
+      said.push(
+        `the windows, round after round: the folder ${name} holds ${quoted(now)}, not ${quoted(wanted)}`,
+      );
+    }
+  }
+
   if (said.length > 0) {
     console.error(`the app's check of itself: ${said.length} fault(s)`);
     for (const fault of said) console.error(`  ${fault}`);
@@ -1417,7 +1504,7 @@ async function main() {
   }
   fs.rmSync(at, { recursive: true, force: true });
   console.log(
-    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; wrote a line in the script on the disk as another program would, which the window showed within seconds of its own accord, leaving the file as it was written; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone, and its two engine programs gone with it; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with those lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed and the other program's, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; refused a folder that is no project, writing nothing in it; and, started anew, opened the form of a new project as its menu asks for it, typed ${TYPED_NAME} in it, which the field wrote as ${kept.name}, and made the project in a place that was not there, to the character what \`zeff new\` makes, opened it in a window of its own, refused a second of the same name in a sentence, typed a line in its script and quit, leaving the folder with that line, the lock emptied and nothing else; and, started once more, was asked for Open a zip as its menu asks for it, was given a zip of a project's folder made by the Mac's own tool, proved it in the window with Lite's reader, said what it holds and where its folder would lie, made the folder under the project's name and opened it in a window of its own, opened the same zip again in a folder with a number after its name, typed a line in each and quit, leaving in each folder the project of the zip to the byte, a file of ${size(NOISE)} that no zip makes smaller among them, without what the Finder and the engine had added, the lock emptied and nothing else, and the zip as it was; and, started a last time with the engine program beside it that was built, opened Zemp Lite's example project, started its window's two engine programs, named Zeff ${shown(built.engine)} and the memory a run may use at the window's foot, ran the script through the window's own Run, and showed what it printed and what the engine said, each to the byte what Zemp Lite keeps for that project; typed a line and quit, leaving no engine program behind, and the folder as it was but for that line and the lock, emptied`,
+    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; wrote a line in the script on the disk as another program would, which the window showed within seconds of its own accord, leaving the file as it was written; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone, and its two engine programs gone with it; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with those lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed and the other program's, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; refused a folder that is no project, writing nothing in it; and, started anew, opened the form of a new project as its menu asks for it, typed ${TYPED_NAME} in it, which the field wrote as ${kept.name}, and made the project in a place that was not there, to the character what \`zeff new\` makes, opened it in a window of its own, refused a second of the same name in a sentence, typed a line in its script and quit, leaving the folder with that line, the lock emptied and nothing else; and, started once more, was asked for Open a zip as its menu asks for it, was given a zip of a project's folder made by the Mac's own tool, proved it in the window with Lite's reader, said what it holds and where its folder would lie, made the folder under the project's name and opened it in a window of its own, opened the same zip again in a folder with a number after its name, typed a line in each and quit, leaving in each folder the project of the zip to the byte, a file of ${size(NOISE)} that no zip makes smaller among them, without what the Finder and the engine had added, the lock emptied and nothing else, and the zip as it was; and, started a last time with the engine program beside it that was built, opened Zemp Lite's example project, started its window's two engine programs, named Zeff ${shown(built.engine)} and the memory a run may use at the window's foot, ran the script through the window's own Run, and showed what it printed and what the engine said, each to the byte what Zemp Lite keeps for that project; typed a line and quit, leaving no engine program behind, and the folder as it was but for that line and the lock, emptied; and, started for its windows alone, opened two projects and closed both in one breath ${ROUNDS} times over, the start window going as they came and coming back alone as they went, then opened both once more, typed a line in each and quit, leaving each folder with that line, the lock emptied and nothing else`,
   );
 }
 

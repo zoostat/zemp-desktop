@@ -264,6 +264,7 @@ pub async fn check_drawn(
     if !(label == START || desk::is_project(&label)) {
         return Err(format!("the window {label} is not one of the app's"));
     }
+    shared.trace(&format!("{label}: drew"));
     shared.with(|held| held.drawn.insert(label, drawn));
     Ok(())
 }
