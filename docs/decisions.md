@@ -1789,7 +1789,8 @@ whole and right, so the app fell as it quit.
   as the app ends, is put back on the screen and may be asked again.
 - **Not tried on the screen: a window that fills the screen** (the green button). Hiding such a
   window leaves its own desktop empty for the 0.3 seconds. It is looked at on this Mac with the
-  confirming count, at a time the owner chooses, and before the row is ticked.
+  confirming count, at a time the owner chooses, and before the row is ticked (done the same
+  day; the last bullets of this section).
 - **Counted (commit `094828a`): 2 of 1,000 starts ended by the Mac,** both on one of the four
   Macs, both through `didCommitLayerTree`. Fewer than 7, and not none, so hiding is not the whole
   of it. The notes of the two say what hiding left: each was ended 0.06 seconds after a project's
@@ -1826,9 +1827,32 @@ whole and right, so the app fell as it quit.
   four files read the list once in this way; each now waits for the list to be what it expects
   (`expect.poll`), the same assertion without the assumption about speed. The four files passed
   eight times over in both browsers (1,168 tests) after the mend.
-- **What is left of step 4g needs the owner's screen, at a time he chooses,** and the row says
-  so: 300 starts on this Mac, whose web view is another version than GitHub's (some twenty
-  minutes of windows), and two looks that no check reaches: a project's window that fills the
-  screen, closed; and a window closed while a run is in its middle. The owner asked on 31 December
-  that the work stop after this step, so it is not split to let step 5c begin: it stays unticked
-  until he names the time.
+- **Counted on the owner's Mac, when he said to (31 December; macOS 27.2.1, commit `be1465d`,
+  whose code is that of `7400a17`): 300 of 300 starts ended well,** and the Mac wrote no report
+  of the app. Read as a statistician would, this count alone says little: at the 2 in 340 this
+  Mac showed before anything was tried, 300 clean starts would be seen about one time in six
+  (e^-1.77), and its upper 95% bound is 1 in 100. That the way round holds rests on GitHub's
+  3,000; this count shows nothing against it on the later web view. The row asked for none in
+  300 and has it.
+- **Looked at on this Mac's screen, the same hour.** *A window that fills the screen, closed:*
+  five times (File, Close window; once in the middle of a run). Each time the app stayed, the
+  start window came back on the ordinary desktop, the screen's own desktop of the window went
+  with it, no engine program was left and the Mac wrote no report. What the eye sees in the 0.3
+  seconds between the hiding and the destroying is not in a capture, and is the owner's to say
+  if it displeases him. *A window closed while a run is in its middle:* three times, two to six
+  seconds into a run of about a minute (3,000 regressions), by the menu, by the window's red
+  button, and once filling the screen. Each time the engine program that was busy was gone
+  within two seconds and the idle one within one, the app stayed, the start window came back,
+  the project's lock was emptied, and the project opened again and ran again.
+- **A window made wholly behind another app's window is not drawn until some of it can be
+  seen.** Met in the look: the start window that came back was captured blank, while another
+  app's window covered all of it; its page was alive (it answered a click) and it drew the
+  moment the app was brought forward. It was made to happen again without any full screen, and
+  it is the Mac's web view sparing itself work, not a fault: no reader sees a window that is
+  wholly covered. It is written here so that a blank capture of a covered window is not taken
+  for a fault again.
+- **How the look was made.** The app's bundle was built as `npm run app` builds it, without
+  opening it, and its program started with the home folder set to one in the session's temporary
+  folder, so that the settings were kept there and the owner's own settings folder was not made;
+  a check start will not do, since a check ends of itself. The two projects were copies of Zemp
+  Lite's example in that same folder.

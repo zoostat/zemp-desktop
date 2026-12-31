@@ -134,7 +134,7 @@ read, and the build before step 5b was made in the session's temporary folder.
 
 **Next,** as it stood then: step 4g (the entry below).
 
-## 31 December 2026: step 4g, windows that come and go; all but the count on this Mac
+## 31 December 2026: step 4g, windows that come and go
 
 **Done.** Four faults of the windows are mended or gone round (`docs/decisions.md`, 31 December;
 `docs/releases/0.1-built.md`, step 4g). Every window is made on the main thread; windows closed in one
@@ -153,14 +153,16 @@ of the rate.
 **Green.** The routine here, in one run, and GitHub's check. A browser test that read a list a moment
 too soon failed GitHub's check once; it and ten places like it now wait for what they expect.
 
-**Not done, and why the step is not ticked.** The row asks for 300 starts on this Mac, whose web view
-is another version than GitHub's, and two looks on the screen (a window that fills the screen, closed;
-a window closed in the middle of a run). They need the owner's screen for some twenty minutes, at a
-time he chooses.
+**Counted on this Mac,** when the owner said to: 300 of 300 starts ended well (macOS 27.2.1). Alone it
+says little (one time in six at the old rate); the weight is on GitHub's 3,000, and it shows nothing
+against them. **Looked at on the screen:** a window that fills the screen, closed five times, and a
+window closed in the middle of a run, three times: the app stays, the start window comes back, no engine
+program is left. Step 4g is ticked.
 
-**For the owner to decide.** When the count on this Mac may run. Whether the Mac's fault is reported to
-Apple, and the library's fault of step 4b to its authors; nothing has been sent. To know: the Mac keeps
-its reports of the app it ended, named `zemp-desktop-…`, among its diagnostic reports.
+**For the owner to decide.** Whether the Mac's fault is reported to Apple, and the library's fault of
+step 4b to its authors; nothing has been sent. Whether what the eye sees as a window that fills the
+screen closes (it is hidden 0.3 seconds before it is destroyed) displeases him; no capture shows it. To
+know: the Mac keeps its reports of the app it ended, named `zemp-desktop-…`, among its diagnostic reports.
 
-**Next.** The rest of step 4g, `[engine]` (model 1 · high), when the owner names a time; then step 5c,
-`[engine]` (model 1 · high): Progress, Cancel and Stop. The owner sets the model and the effort himself.
+**Next.** Step 5c, `[engine]` (model 1 · high): Progress, Cancel and Stop. Not begun: the owner asked on
+31 December that the work stop after step 4g. He sets the model and the effort himself.
