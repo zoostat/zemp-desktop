@@ -228,6 +228,17 @@ export function engineFaults(half, version, proof, facts) {
   return said;
 }
 
+/**
+ * Whether the engine's test of the program packed into the app ran, alone, and passed: read
+ * from what the test tool printed, which on some computers is written in colours.
+ */
+export function passedAlone(printed) {
+  // The marks that colour a line are no part of what it says.
+  // eslint-disable-next-line no-control-regex
+  const plain = printed.replace(/\u001b\[[0-9;]*m/g, "");
+  return /^\s*Tests\s+1 passed\b/m.test(plain) && !/\bfailed\b/.test(plain);
+}
+
 function failing(faults) {
   console.error(`the trial of the disk image: ${faults.length} fault(s)`);
   for (const fault of faults) console.error(`  ${fault}`);
@@ -367,13 +378,14 @@ function main() {
         timeout: 600_000,
         env: {
           ...process.env,
+          // The report is asked for without colours, and read without them where it has them.
+          NO_COLOR: "1",
           ZEMP_DESKTOP_TEST_PACKED: engine,
           ...(through.length === 0 ? {} : { ZEMP_DESKTOP_TEST_HALF: half }),
         },
       },
     );
-    const passed = /Tests\s+1 passed/.test(started.stdout ?? "");
-    if (started.status !== 0 || !passed) {
+    if (started.status !== 0 || !passedAlone(started.stdout ?? "")) {
       failing([
         `the half for ${half}: the engine program in the app, started as the system starts an app, did not do as it should: ${`${started.stdout ?? ""}${started.stderr ?? ""}`.trim()}`,
       ]);

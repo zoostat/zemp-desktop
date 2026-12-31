@@ -21,7 +21,7 @@ import {
   packedFiles,
   skeletonFaults,
 } from "./pack.mjs";
-import { engineFaults, halvesToTry, imageFaults, WHAT } from "./try-image.mjs";
+import { engineFaults, halvesToTry, imageFaults, passedAlone, WHAT } from "./try-image.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FACTS = {
@@ -411,4 +411,22 @@ test("the engine program in the app is held to its name and to the sentence of i
     engineFaults("arm64", version, { ...proof("ARM64"), err: "a warning\n" }, FACTS),
     ["asked to prove itself, the engine program in the app said beside: a warning\n"],
   );
+});
+
+test("the engine's test of the packed program is read through the colours of its report", () => {
+  const plain =
+    " ✓ src/engine/program.node.test.ts (75 tests | 74 skipped) 95ms\n\n Test Files  1 passed (1)\n      Tests  1 passed | 74 skipped (75)\n";
+  // As GitHub's Macs print it: every word between marks of colour.
+  const coloured =
+    "\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m74 skipped\u001b[39m\u001b[90m (75)\u001b[39m\n";
+  assert.equal(passedAlone(plain), true);
+  assert.equal(passedAlone(coloured), true);
+  // None ran, more than the one ran, or it failed.
+  assert.equal(passedAlone(" Test Files  1 skipped (1)\n      Tests  75 skipped (75)\n"), false);
+  assert.equal(passedAlone(" Test Files  1 passed (1)\n      Tests  75 passed (75)\n"), false);
+  assert.equal(
+    passedAlone(" Test Files  1 failed (1)\n      Tests  1 failed | 74 skipped (75)\n"),
+    false,
+  );
+  assert.equal(passedAlone(""), false);
 });
