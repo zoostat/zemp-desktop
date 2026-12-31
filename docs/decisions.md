@@ -2348,7 +2348,7 @@ below is the engineer's and can be overruled.
 - **A menu shows what is built.** The window offers what it can do under the names the table
   gives; an item nothing is offered for is not shown, nor a group with no item, nor a menu with
   no group. At this step the bar shows **Script** in Code, with **Run all** and **Stop**. Data,
-  Output and Paper have no menu yet. Share and View come at step 7b, Help at step 11. The bar
+  Output and Paper have no menu yet. Share comes at step 7b, View at step 7d, Help at step 11. The bar
   stays in every place, so that nothing under it moves from place to place.
 - **The menus are worked by the pointer and by the keys:** Return, Space or the down arrow
   opens one under its word; the arrows go round a menu and from one menu to the next; Home and
@@ -2401,8 +2401,8 @@ below is the engineer's and can be overruled.
 
 | Left by | What | Now |
 | --- | --- | --- |
-| Step 3 | A new window white for an instant before a dark page | Step 7b, in its row |
-| Step 4a | Whether the list of files is Lite's tree or the window's own | The window's own, which reads a folder when it is opened; View shows and hides it at step 7b |
+| Step 3 | A new window white for an instant before a dark page | Step 7d, in its row |
+| Step 4a | Whether the list of files is Lite's tree or the window's own | The window's own, which reads a folder when it is opened; View shows and hides it at step 7d |
 | Step 4b | A script grown past 1.0 MB by typing is not shown when next opened | Step 10, with the editor of Code |
 | Step 4d | How Lite's own writes of files meet a text that waits | Nothing uses them yet; settled at the step whose item first does |
 | Steps 5b and 5c | The seams asked of Lite for a run's files and for Cancel | Needed where Lite's own interface first runs a script; the window's shell is Desktop's own, so not yet |
@@ -2411,3 +2411,17 @@ below is the engineer's and can be overruled.
 | Steps 3 to 4f | The closing sheet, the system's dialogs and a menu of the Mac's bar, to be seen on the real screen | Step 7c, with its reading by eye |
 
 No dependency was added.
+
+
+## 31 December 2026: step 7b split in two
+
+**Choice.** Step 7b is two steps: **7b**, Share (**Export project** and **Open a zip**), and
+**7d**, View and the theme of the whole window, which follows 7c. Every sentence of the old
+row is in one of the two, and each keeps the old row's tag and level. The release is 48 steps.
+
+**Reason.** Share needs the app's core to save a file where the reader chooses, and its check
+exports a zip and opens it again to the byte. The theme needs the core to remember a choice, to
+colour the Mac's title bar, and to draw a new window dark from its first instant. Each is a
+session's work and leaves the routine green. 7d has a new letter after 7c, so that no step
+already named in these records changes its name; the pictures of 7c are taken again at 7d, as
+they are at every later step that changes what the window shows.

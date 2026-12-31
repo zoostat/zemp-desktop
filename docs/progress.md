@@ -158,5 +158,5 @@ the design places them. (4) The foot says **Starting** and **No engine** where i
 (5) The sentence about the lock is gone from the window, and waits for Help. (6) Data, Output and
 Paper show nothing until steps 8, 9 and 11, and have no menu yet.
 
-**Next.** Step 7b, `[engine]` (model 1 · high): Share, View and the theme. Step 6d whenever the owner
-has opened the app.
+**Next.** Step 7b, `[engine]` (model 1 · high): Share. Step 7b was split in two (Share; and 7d, View
+and the theme, after 7c). Step 6d whenever the owner has opened the app.
