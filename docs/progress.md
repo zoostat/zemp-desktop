@@ -94,7 +94,7 @@ and the library's fault of step 4b to its authors; nothing has been sent. Whethe
 seconds before it is destroyed displeases the eye. To try before the release: a project in a folder
 kept in iCloud, and one on a share. For the other sessions: parts 1 and 2 of `0.1-built.md`.
 
-## 31 December 2026: steps 5c and 5d, folded on 31 December
+## 31 December 2026: steps 5c to 5e, folded on 31 December
 
 **Step 5c, Progress, Cancel and Stop** (aac7ae1): a run tells where it is, and the window offers
 **Cancel**, which ends the run before its next step with the engine staying, and **Stop**, which ends
@@ -112,32 +112,14 @@ to the Mac's allocator ends; a test of timing now measures the speed of the Mac 
 is answered as it was taken: one installer for both kinds of Mac. Known and left: where a window's
 engine is started on a folder already gone, the window says the engine's ending too (step 7).
 
-## 31 December 2026: step 5e, writing where a disk refuses the full flush
-
-**Done.** A project on a share that refuses the Mac's full flush can be written to: the app's own writer
-saves a script there, and the engine program keeps what a run wrote. Where the full flush is refused as
-a thing the disk cannot do, the plain flush is asked in its place; any other failure refuses the file as
-before. The call is one line of unsafe code in each of the two crates, alone in one function of a module
-that is the same file in both, and a new check holds it there (`tools/unsafe-code.mjs`).
-
-**Tried by hand** on a WebDAV share mounted on this Mac (the Mac's own web server, reached from this
-Mac alone, stopped afterwards): a script saved and a figure kept, both read back through the share and
-from the server's folder, byte for byte what an ordinary disk gets (`docs/releases/0.1-built.md`).
-
-**Found by the trial and mended.** The share will not name a file that is held open for writing, as the
-engine program held it: there the file is now let go and named once more. And the Mac puts a companion
-file (`._name`) beside every file written on such a share; the list of a project's files leaves them out.
-
-**Green.** The routine here, in one run: 277 unit tests, 234 browser tests, the core's 209 and the
-bridge's 13, the engine program's 68, and the app's check in eight starts. Eight faults were put in on
-purpose, and each was caught. **Green on GitHub** in all three jobs (commit 85074ae), the Mac with
-Intel's processor among them. Step 5e is ticked.
-
-**For the owner to know.** Each choice can be overruled (`docs/decisions.md`), the leaving out of the
-Mac's companion files among them. Not tried: a share over SMB or NFS, and the real app in its window on
-a share; both stay on the list of trials before the release.
-
-**Next,** as it stood then: step 6, the installer, which was split in three when it was reached.
+**Step 5e, writing where a disk refuses the full flush** (85074ae): a project on a share that refuses
+the Mac's full flush can be written to, by the app's writer and by the engine program; the plain flush
+is asked where the full one is refused as a thing the disk cannot do. The call is one line of unsafe
+code in each of the two crates, held to its place by a check (`tools/unsafe-code.mjs`). Tried by hand on
+a WebDAV share on this Mac, which also showed that such a share will not name a file held open for
+writing (mended) and that the Mac lays a companion file (`._name`) beside each file (left out of the
+list of files). For the owner: not tried on SMB or NFS, nor the real app in its window on a share; both
+stay on the list of trials before the release.
 
 ## 31 December 2026: step 6a, the app's notices
 
@@ -175,4 +157,21 @@ GitHub's check of this step is green too, on both kinds of Mac (commit 3f4616b).
 in it, without a picture behind them. The app is not yet opened as a reader opens one, from a
 download: that is step 6c, and its first opening will need you at the screen.
 
-**Next.** Step 6c, `[engine]` (model 1 · high): the image built and tried on GitHub, and first opened.
+**Next,** as it stood then: step 6c (the entry below).
+
+## 31 December 2026: step 6c, the image built and tried on GitHub
+
+**Done.** GitHub's check now packs the disk image from the two halves its Macs built and tried, keeps
+it with the run for thirty days, and tries it as a reader would use it on each kind of Mac
+(`docs/decisions.md`; `docs/releases/0.1-built.md`, step 6c). The first run there found a fault of the
+trial tool itself (it did not read a report written in colours), which is mended and tested.
+
+**Green.** GitHub's check, all six jobs (commit 11c93f9): the image of 19.6 MB passed its full trial
+on GitHub's Mac with Apple's chip, in both halves, and on its Mac with Intel's. The same image passed
+the quiet form of the trial on this Mac in both halves.
+
+**Open: the first opening.** The step is done when an image downloaded as a reader downloads one has
+been opened on this Mac, and the words for readers are written from what is seen. That needs the owner
+at the screen: the Mac asks for his password at **Open Anyway**.
+
+**Next.** The first opening, with the owner; then step 7, `[engine]` (model 1 · high): the shell.

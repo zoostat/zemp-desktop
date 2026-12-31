@@ -2298,3 +2298,10 @@ Each choice is one the owner may overrule.
   own judge and nothing opened): of the image and of the app alike, "rejected", for the
   reason "no usable signature". That is what #443 expects of an app that is not signed, and
   what the first opening will meet.
+- **Found by the first run on GitHub, and mended:** the trial tool did not read the report of
+  the engine's test where it is written in colours, as GitHub's Macs write it, and so failed
+  both trials after the test itself had passed. The report is now asked for without colours and
+  read without them; a unit test holds the reading to a report as GitHub printed it.
+- **GitHub's Mac with Apple's chip has the system's translator,** so the half for Intel's
+  processor is tried twice at each push: there through the translator, and on GitHub's Mac
+  with Intel's on a real processor of the kind.
