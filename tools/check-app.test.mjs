@@ -32,6 +32,12 @@ import {
   refusalFaults,
   ROUNDS,
   runFaults,
+  goingFaults,
+  GOING,
+  LONG_SCRIPT,
+  CANCELLED_SAID,
+  ENDED_SAID,
+  STOPPED_SAID,
   shown,
   thereAlready,
   typed,
@@ -1640,8 +1646,12 @@ const engineOf = (over = {}) => ({
   left: [],
   run: "Run",
   running: false,
+  going: null,
+  ends: [],
   ran: null,
   ended: null,
+  how: null,
+  stopped: null,
   printed: null,
   told: null,
   failed: null,
@@ -1669,7 +1679,9 @@ const ranReport = () => ({
   folder: "/Users/reader/check/example",
   project: runWindow(engineOf()),
   engine_programs: [4101, 4102],
-  ran: runWindow(engineOf({ ran: "scripts/main.zeff", ended: "0", printed: PRINTED, told: TOLD })),
+  ran: runWindow(
+    engineOf({ ran: "scripts/main.zeff", ended: "0", how: "ran", printed: PRINTED, told: TOLD }),
+  ),
   engine_programs_after_the_run: [4101, 4102],
 });
 const ranBut = (change) => {
@@ -1760,14 +1772,22 @@ test("a run that printed or said another byte than is kept for the project is to
   );
   assert.deepEqual(
     ranBut((report) => {
+      report.ran.engine.how = "cancelled";
+    }),
+    ['how the run ended, in the window\'s word is "cancelled", not "ran"'],
+  );
+  assert.deepEqual(
+    ranBut((report) => {
       report.ran.engine = engineOf({
         ran: "scripts/main.zeff",
+        how: "not run",
         failed: "Zemp Desktop could not start the Zeff engine: no.",
       });
     }),
     [
       'why there was no run is "Zemp Desktop could not start the Zeff engine: no.", not null',
       'how the run ended is null, not "0"',
+      'how the run ended, in the window\'s word is "not run", not "ran"',
       `what the run printed is null, not ${JSON.stringify(PRINTED)}`,
       `what the engine said of the run is null, not ${JSON.stringify(TOLD)}`,
     ],
@@ -1780,6 +1800,229 @@ test("a run that printed or said another byte than is kept for the project is to
       "the window showed nothing of a run",
       'how the script stands after the run is nothing, not "saved"',
     ],
+  );
+});
+
+// The eighth start: a run ended in its middle, in each way one is ended.
+const goingFacts = {
+  ...facts,
+  folder: "/Users/reader/check/long",
+  name: "wages",
+  files: { listed: EXAMPLE, open: ["scripts"], chosen: "scripts/main.zeff" },
+};
+const longWindow = (engine) => ({ ...runWindow(engine), heading: "wages" });
+const inLoop = (pass) =>
+  longWindow(
+    engineOf({
+      run: "Running",
+      running: true,
+      going: `scripts/main.zeff: Statement 2 of 3, line 2, pass ${pass} of 200,000`,
+      ends: ["Cancel", "Stop"],
+    }),
+  );
+const wentReport = () => ({
+  app: "Zemp Desktop 0.1.0-dev",
+  webview: "22625.2.8",
+  failed: null,
+  opening: { outcome: "opened", label: "project-1", said: null },
+  folder: "/Users/reader/check/long",
+  project: longWindow(engineOf()),
+  engine_programs: [4101, 4102],
+  going: inLoop("1"),
+  cancelled: longWindow(
+    engineOf({
+      ran: "scripts/main.zeff",
+      ended: "1",
+      how: "cancelled",
+      printed: "started\n",
+      told: "error[Z0705]: the run was cancelled before pass 212 of this loop\n  --> scripts/main.zeff:2\n",
+    }),
+  ),
+  engine_programs_after_cancel: [4101, 4102],
+  going_again: inLoop("1,204"),
+  ended_by_the_system: 4101,
+  died: longWindow(
+    engineOf({ ran: "scripts/main.zeff", how: "not run", said: ENDED_SAID, failed: ENDED_SAID }),
+  ),
+  going_after_that: inLoop("3"),
+  engine_programs_after_that: [4101, 4102, 4110],
+  stopped: longWindow(
+    engineOf({
+      ran: "scripts/main.zeff",
+      ended: "none",
+      how: "stopped",
+      printed: "started\n",
+      stopped: STOPPED_SAID,
+    }),
+  ),
+  runs_program_after_stop: null,
+  going_at_the_end: inLoop("57"),
+  engine_programs_at_the_end: [4101, 4102, 4110, 4118],
+  windows_at_the_end: ["project-1"],
+});
+const wentBut = (change) => {
+  const report = wentReport();
+  change(report);
+  return goingFaults(report, goingFacts);
+};
+
+test("a report of an app that ended a run in each way as it should has no fault", () => {
+  assert.deepEqual(goingFaults(wentReport(), goingFacts), []);
+  assert.deepEqual(goingFaults(null, goingFacts), ["the app wrote no report"]);
+  // The script is one of three statements whose second is the loop, as the window says.
+  assert.equal(LONG_SCRIPT.split("\n")[1], "for i in 1..200000 {");
+  assert.ok(GOING.test("scripts/main.zeff: Statement 2 of 3, line 2, pass 1 of 200,000"));
+  assert.ok(!GOING.test("scripts/main.zeff: Statement 1 of 3, line 1"));
+  assert.ok(!GOING.test("scripts/main.zeff: Starting"));
+  assert.ok(
+    CANCELLED_SAID.test("error[Z0705]: the run was cancelled before pass 7 of this loop\n"),
+  );
+  assert.deepEqual(
+    wentBut((report) => {
+      report.failed = "the window project-1 had not cancelled within 30 seconds";
+    }),
+    ["the app says its check failed: the window project-1 had not cancelled within 30 seconds"],
+  );
+});
+
+test("a run that is not shown going, or with nothing to end it, is told so", () => {
+  assert.deepEqual(
+    wentBut((report) => {
+      delete report.going_again;
+    }),
+    ["the second run was not shown going"],
+  );
+  assert.deepEqual(
+    wentBut((report) => {
+      report.going.engine.going = "scripts/main.zeff: Starting";
+      report.going.engine.ends = ["Stop"];
+      report.going.engine.run = "Run";
+    }),
+    [
+      'the first run: what its button says is "Run", not "Running"',
+      'the first run: the window says "scripts/main.zeff: Starting" of where the run is',
+      'the first run: what is offered to end it is ["Stop"], not ["Cancel","Stop"]',
+    ],
+  );
+  // A run after the engine had ended is going by an engine that answers: no more is said of
+  // the one that ended.
+  assert.deepEqual(
+    wentBut((report) => {
+      report.going_after_that.engine.said = ENDED_SAID;
+    }),
+    [
+      `the third run: what the window says of its engine is ${JSON.stringify(ENDED_SAID)}, not null`,
+    ],
+  );
+});
+
+test("a Cancel that was a Stop, or that the engine said nothing of, is told so", () => {
+  assert.deepEqual(
+    wentBut((report) => {
+      report.cancelled.engine = report.stopped.engine;
+    }),
+    [
+      'how the cancelled run ended, in the window\'s word is "stopped", not "cancelled"',
+      'how the cancelled run ended is "none", not "1"',
+      "the engine said null of the run that was cancelled",
+      `what is said under the cancelled run is ${JSON.stringify(STOPPED_SAID)}, not null`,
+    ],
+  );
+  assert.deepEqual(
+    wentBut((report) => {
+      report.cancelled.engine.told = "error[Z0301]: no variable is called nope\n";
+      report.cancelled.engine.how = "stopped by an error";
+      report.cancelled.engine.ends = ["Cancel", "Stop"];
+    }),
+    [
+      'how the cancelled run ended, in the window\'s word is "stopped by an error", not "cancelled"',
+      'the engine said "error[Z0301]: no variable is called nope\\n" of the run that was cancelled',
+      'what is offered to end a run after Cancel is ["Cancel","Stop"], not []',
+    ],
+  );
+  // Cancel leaves the program that ran: one started for it is a Stop under another name.
+  assert.deepEqual(
+    wentBut((report) => {
+      report.engine_programs_after_cancel = [4101, 4102, 4103];
+    }),
+    ["the engine programs after Cancel is [4101,4102,4103], not [4101,4102]"],
+  );
+  assert.deepEqual(
+    wentBut((report) => {
+      delete report.cancelled;
+    }),
+    ["the window showed nothing of the run that was cancelled"],
+  );
+});
+
+test("an engine that ended and is not said to have, or is not started again, is told so", () => {
+  assert.deepEqual(
+    wentBut((report) => {
+      report.died.engine.said = null;
+      report.died.engine.failed =
+        "The Zeff engine ended. It is started again when it is next asked.";
+    }),
+    [
+      `what the window says of the engine the system ended is null, not ${JSON.stringify(ENDED_SAID)}`,
+      `why there was no run once the system had ended the engine is "The Zeff engine ended. It is started again when it is next asked.", not ${JSON.stringify(ENDED_SAID)}`,
+    ],
+  );
+  assert.deepEqual(
+    wentBut((report) => {
+      report.ended_by_the_system = 77;
+    }),
+    ["the program the system ended, 77, is not one of the window's two, [4101,4102]"],
+  );
+  assert.deepEqual(
+    wentBut((report) => {
+      report.engine_programs_after_that = [4101, 4102];
+    }),
+    [
+      "the engine programs once the system had ended one are [4101,4102], not [4101,4102] and one more",
+    ],
+  );
+  assert.deepEqual(
+    wentBut((report) => {
+      report.engine_programs = [4101];
+    }),
+    ["the window started the engine programs [4101], not two of them"],
+  );
+  assert.deepEqual(
+    wentBut((report) => {
+      delete report.died;
+    }),
+    ["the window showed nothing of the run whose engine program the system ended"],
+  );
+});
+
+test("a Stop that left the program, or that the window does not say, is told so", () => {
+  assert.deepEqual(
+    wentBut((report) => {
+      report.runs_program_after_stop = 4110;
+      report.engine_programs_at_the_end = [4101, 4102, 4110];
+    }),
+    [
+      "the engine programs at the end are [4101,4102,4110], not [4101,4102,4110] and one more",
+      "the window's program for runs after Stop is 4110, not null",
+    ],
+  );
+  assert.deepEqual(
+    wentBut((report) => {
+      report.stopped.engine.stopped = null;
+      report.stopped.engine.printed = "";
+      report.stopped.engine.said = ENDED_SAID;
+    }),
+    [
+      'what the stopped run printed is "", not "started\\n"',
+      `what is said under the stopped run is null, not ${JSON.stringify(STOPPED_SAID)}`,
+      `what the window says of its engine after Stop is ${JSON.stringify(ENDED_SAID)}, not null`,
+    ],
+  );
+  assert.deepEqual(
+    wentBut((report) => {
+      delete report.stopped;
+    }),
+    ["the window showed nothing of the run that was stopped"],
   );
 });
 

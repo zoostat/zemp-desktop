@@ -56,7 +56,9 @@ export interface Drawn {
    * The engine in a project's window: the version its foot names and the memory a run may
    * use, each as the foot says it; what the window says of the engine and of the files left
    * out of the folder; the last run, as its results show it (what was printed and said, each
-   * as it is); how many places of the editor are underlined as errors of the check, and why the
+   * as it is, and how it ended, in the window's word); of a run that is going, where it has
+   * come to and what is offered to end it; what is said under a run that was stopped;
+   * how many places of the editor are underlined as errors of the check, and why the
    * script is not checked, where it is not. `null` where the window is no project's.
    */
   engine: {
@@ -66,8 +68,12 @@ export interface Drawn {
     left: string[];
     run: string | null;
     running: boolean;
+    going: string | null;
+    ends: string[];
     ran: string | null;
     ended: string | null;
+    how: string | null;
+    stopped: string | null;
     printed: string | null;
     told: string | null;
     failed: string | null;
@@ -181,8 +187,12 @@ export async function drawn(): Promise<Drawn> {
             left: all("[data-left]").map(words),
             run: all("button[data-run]").map(words)[0] ?? null,
             running: all("button[data-run]").map(words)[0] === "Running",
+            going: all("[data-going]").map(words)[0] ?? null,
+            ends: all("button[data-cancel], button[data-stop]").map(words),
             ran: all("[data-ran]").map(words)[0] ?? null,
             ended: all("[data-ended]").map((one) => one.getAttribute("data-ended"))[0] ?? null,
+            how: all("[data-how]").map((one) => one.getAttribute("data-how"))[0] ?? null,
+            stopped: all("[data-stopped]").map(words)[0] ?? null,
             printed: all("[data-printed]").map(asItIs)[0] ?? null,
             told: all("[data-said]").map(asItIs)[0] ?? null,
             failed: all("[data-failed]").map(words)[0] ?? null,

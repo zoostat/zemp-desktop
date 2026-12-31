@@ -1818,6 +1818,59 @@ describe("the engine program itself", () => {
   );
 
   it(
+    "says what it is at before each look at the folder and each keeping, and nothing of the kind where it has no folder",
+    { timeout: LONG },
+    async () => {
+      const told = (heard: Frame[]): string[] =>
+        heard
+          .map((frame) => frame.head)
+          .filter((head) => ["at", "opened", "done", "kept", "checked"].includes(String(head.type)))
+          .map((head) =>
+            head.type === "at"
+              ? `at ${String(head.what)} ${String(head.files)}`
+              : String(head.type),
+          );
+      const disk = onDisk();
+      const { pipe, heard, next } = bare(["--folder", disk.root]);
+      pipe.send(framed({ type: "open", name: "wages", id: 1 }));
+      pipe.send(framed({ type: "run", script: SCRIPT, text: FIGURE, id: 2 }));
+      pipe.send(
+        framed({ type: "keep", paths: ["output/figure.svg", "output/none.svg", 7], id: 3 }),
+      );
+      pipe.send(framed({ type: "check", script: SCRIPT, text: "print(1)\n", id: 4 }));
+      await next((head) => head.id === 4);
+      pipe.close();
+      expect(await pipe.ended).toEqual({ code: 0, signal: null, said: "" });
+      // Before the folder is looked at for the opening, for the run and for the check; and
+      // before the keeping, with the number of paths it was asked to keep.
+      expect(told(heard)).toEqual([
+        "at folder 0",
+        "opened",
+        "at folder 0",
+        "done",
+        "at keep 2",
+        "kept",
+        "at folder 0",
+        "checked",
+      ]);
+      // The message is the program's own, of nobody's asking: it bears no number.
+      for (const frame of heard.filter((one) => one.head.type === "at")) {
+        expect(Object.keys(frame.head).sort()).toEqual(["files", "type", "what"]);
+        expect(frame.body.length).toBe(0);
+      }
+      // A program started on no folder looks at none, and keeps nothing.
+      const none = bare();
+      none.pipe.send(framed({ type: "open", name: "demo", id: 1 }));
+      none.pipe.send(framed({ type: "run", script: SCRIPT, text: "print(1)\n", id: 2 }));
+      none.pipe.send(framed({ type: "keep", paths: ["output/figure.svg"], id: 3 }));
+      await none.next((head) => head.id === 3);
+      none.pipe.close();
+      expect(await none.pipe.ended).toEqual({ code: 0, signal: null, said: "" });
+      expect(told(none.heard)).toEqual(["opened", "done"]);
+    },
+  );
+
+  it(
     "stops a run before its next step when the app closes its end, and ends",
     { timeout: LONG },
     async () => {

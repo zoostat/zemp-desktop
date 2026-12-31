@@ -1856,3 +1856,66 @@ whole and right, so the app fell as it quit.
   folder, so that the settings were kept there and the owner's own settings folder was not made;
   a check start will not do, since a check ends of itself. The two projects were copies of Zemp
   Lite's example in that same folder.
+
+## 31 December 2026: step 5c, Progress, Cancel and Stop
+
+Each choice is one the owner may overrule.
+
+- **The window was served isolated, as the row asks first, and the Mac's web view gave it no
+  shared memory.** With the two headers that isolate a page set for the app's own pages, the real
+  window (macOS 27.2.1) says that it is isolated and secure, and still has no `SharedArrayBuffer`
+  at all. The headers were taken out again. *Reason:* they bring nothing, and a rule that does
+  nothing is one more thing to keep right.
+- **Cancel needs no shared memory in Desktop, so Cancel is Cancel and not Stop.** The carrier of
+  the engine program's messages keeps a flag of its own for every project opened: Cancel raises
+  it and tells the program at once, and every new run lowers it first. *Reason:* memory is shared
+  where a worker computes and cannot hear a message meanwhile; the engine program hears its
+  messages on a thread of its own while it computes (step 5a), and the carrier lives in the page
+  beside Lite's engine class, so a call reaches it. The row's "until one of the two holds, Cancel
+  is Stop" therefore does not arise in Desktop's own window, and nothing is said of it there. The
+  app's check cancels a run in the real window, which is the proof that it holds on this web view.
+- **What is still asked of Lite.** Lite's own class answers that it cannot cancel where the page
+  has no shared memory, and Lite's interface then stops instead. Desktop's window asks the class
+  first and its own carrier second. From step 7 Lite's interface runs the scripts, and needs the
+  class itself to take a flag it is given (point 18 of the points for the Zemp Lite session,
+  rewritten). The examples of Help (step 11) have Lite's flag alone until then.
+- **Cancel ends a run before its next step,** which is the next statement or the next pass of a
+  loop, in the engine's own message (`error[Z0705]`), and the engine program stays as it is: the
+  next run is answered by the same program. The window's word for such a run is **cancelled**
+  where the reader asked and the run did not end well; a run that ended well before the asking
+  reached it **ran**.
+- **Stop ends the engine program for runs, whatever it is at.** The window is answered at once:
+  the run ends as **stopped**, what it had printed stays on the screen, nothing it wrote is kept
+  in the folder, and a sentence under it says so. The program itself is ended as a window's is
+  when it closes (step 5b): its input is closed, which ends a run before its next step, and after
+  two seconds the system ends it. It is started again at the next run, on the project as the disk
+  has it. The program for checks is another and is not touched. *Reason:* one way of ending a
+  program, already counted and looked at; and a reader who stops wants the window back, not the
+  two seconds.
+- **Five words for how a run ended:** ran, stopped by an error, cancelled, stopped, not run.
+  *Reason:* "stopped by an error" was said of every run that did not end well, and is wrong of a
+  run the reader ended.
+- **Progress is the engine's own.** The window says which statement of how many the run is at,
+  its line, and the pass of a loop of how many, from what the engine tells as it goes; the
+  interface works nothing out. Cancel and Stop are offered while a run goes and at no other time.
+- **The program says what it is at before work that may be long,** by a message of its own
+  (`at`): before each look at the folder and each keeping, with the number of files to be kept.
+  Whatever it says next means that work is over. The window then says "Looking at the project's
+  folder" or "Keeping the 3 files the run wrote in the project's folder" in the place of the
+  statement. Like the program's two other messages of its own, it never reaches Lite's class.
+- **An engine program that ends of itself is said at the window's head,** in a sentence that
+  says how it ended and that it is started again when it is next asked; a run in hand ends as
+  not run with the same sentence. It is said no more once the engine answers again.
+- **The window answers during a run:** in the browser tests, while the loop runs, the page's
+  turn comes round and a click on the list of files is answered within a tenth of a second, by
+  the middle one of several, so that one slow moment of a busy computer is no finding.
+- **The app's check has an eighth start** (`--check-going`): in the real window a run is
+  cancelled, the engine program is ended under the next as the system ends one, the next is
+  stopped, and the app is quit with a fourth going; no engine program is left. This is what step
+  5b left to this step. For it the core can name a window's program by its task, and a window in
+  a check tells the app once when a run has come into a loop.
+- **What Cancel cannot reach in 0.1** (a filter, a report, a search of the rows, the drawing of
+  a plot) is not in the window yet. Stop is built so that it ends whatever the program for runs
+  is at, and rows 8 and 9 of the checklist now say that each of these is offered Stop where it
+  is first shown.
+- **No crate and no package was added.**

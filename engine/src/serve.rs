@@ -18,9 +18,10 @@
 //!   number (see `flags`).
 //! - Where the program was started on a folder, a project is that folder: it is read from the
 //!   disk when the project is opened and looked at again before the project's code is run or
-//!   checked (see `folder`). The program then says two things the worker never says: `unread`,
-//!   the files it did not bring in, whenever that list is another than it last told; and
-//!   `budget`, which budget stands for a run, likewise. And it takes one message the worker
+//!   checked (see `folder`). The program then says three things the worker never says:
+//!   `unread`, the files it did not bring in, whenever that list is another than it last told;
+//!   `budget`, which budget stands for a run, likewise; and `at`, what it is at, before each
+//!   look at the folder and each keeping, which may be long. And it takes one message the worker
 //!   does not know: `keep`, with the paths of files a run wrote, which it writes into the
 //!   folder, and answers with `kept`: the paths written, and those that were not, each with
 //!   the reason. A run by itself writes nothing into the folder.
@@ -178,6 +179,14 @@ fn left_list(left: &[Left]) -> Value {
 }
 
 /// Which budget stands for a run, as a message of the program's own.
+/// What the program is at, said before work that may be long and is no step of a run: a look
+/// at the project's folder (`folder`), or the keeping of `files` files a run wrote (`keep`).
+/// It is the program's own message, which Zemp Lite's worker does not have; whatever the
+/// program says next tells that the work is over.
+fn at(what: &str, files: usize) -> String {
+    json!({ "type": "at", "what": what, "files": files }).to_string()
+}
+
 fn budget_message(stands: Option<&Stands>) -> String {
     match stands {
         Some(stands) => json!({
@@ -244,6 +253,9 @@ impl<'a> Served<'a> {
         let (Some(folder), Some(project)) = (self.folder.as_mut(), self.project.as_ref()) else {
             return;
         };
+        // A folder on a share that does not answer may hold the program for a long time: the
+        // page is told what the program is at before it begins, and shows it if it lasts.
+        say(self.port, None, &at("folder", 0), &[]);
         let left = folder.bring(project);
         let unread = json!({ "type": "unread", "files": left_list(&left) }).to_string();
         let news = match &self.told_unread {
@@ -553,6 +565,8 @@ impl<'a> Served<'a> {
                     .iter()
                     .filter_map(|path| path.as_str().map(str::to_string))
                     .collect();
+                // A keeping may be long, as a look may: the page is told before it begins.
+                say(port, None, &at("keep", paths.len()), &[]);
                 let (written, mut left) = folder.keep(project, &paths);
                 for odd in asked.iter().filter(|path| !path.is_string()) {
                     left.push(Left::new_of(&odd.to_string()));
@@ -820,6 +834,17 @@ mod tests {
                 ]
             );
         });
+    }
+
+    #[test]
+    fn what_the_program_is_at_is_a_message_of_its_own_with_the_work_and_its_files() {
+        let folder: Value = serde_json::from_str(&at("folder", 0)).unwrap();
+        assert_eq!(
+            folder,
+            json!({ "type": "at", "what": "folder", "files": 0 })
+        );
+        let keep: Value = serde_json::from_str(&at("keep", 1234)).unwrap();
+        assert_eq!(keep, json!({ "type": "at", "what": "keep", "files": 1234 }));
     }
 
     #[test]

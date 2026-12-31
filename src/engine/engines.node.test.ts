@@ -1,11 +1,12 @@
-// The engine as a window has it (release 0.1, step 5b), over the real engine program: the two
+// The engine as a window has it (release 0.1, steps 5b and 5c), over the real engine program: the two
 // programs started by the core's own code behind the bridge of the tests, on a project in a
 // temporary folder of this computer, and spoken to through the pipe, the carrier and Zemp
 // Lite's engine class, as the page speaks to them in the app. What a run kept is held to the
 // disk itself.
+import { execFileSync } from "node:child_process";
 import { afterEach, describe, expect, it } from "vitest";
 import { engineOver, OnDisk, type Given } from "../../tests/bridge";
-import type { Budget, Left } from "./carried";
+import type { At, Budget, Left } from "./carried";
 import { besideNoFile, budgetSaid, WindowEngines, type Hears } from "./engines";
 import type { EngineCommands, Taken, Which } from "./piped";
 
@@ -16,6 +17,9 @@ const COUNT = 'let pay = import("data/pay.csv")\nprint(pay.n_rows())\n';
 const figure = (path: string): string =>
   "let pay = frame(educ = [10.0, 12, 14, 16], wage = [11.0, 14, 19, 26])\n" +
   `pay.plot(x: educ, y: wage).points().export("${path}", size: [120, 80])\n`;
+/** A run that goes on until it is stopped: Lite's own, of its test of the cancel flag. */
+const SLOW =
+  'print("started")\nfor i in 1..200000 {\n    let rows = dataset(wages).where(year == 2015).n_rows()\n}\nprint("never")\n';
 
 let open: OnDisk[] = [];
 let windows: WindowEngines[] = [];
@@ -79,10 +83,60 @@ async function windowOn(files: Given = {}, limit?: number) {
   const watch = watched(engineOver(disk.bridge));
   const lefts: Left[][] = [];
   const budgets: Budget[] = [];
-  const hears: Hears = { left: (files) => lefts.push(files), budget: (now) => budgets.push(now) };
+  const ats: (At | null)[] = [];
+  const gone: string[] = [];
+  const hears: Hears = {
+    left: (files) => lefts.push(files),
+    budget: (now) => budgets.push(now),
+    at: (now) => ats.push(now),
+    gone: (said) => gone.push(said),
+  };
   const engines = new WindowEngines(watch.commands, disk.bridge.name, hears, limit);
   windows.push(engines);
-  return { disk, engines, lefts, budgets, ...watch };
+  return { disk, engines, lefts, budgets, ats, gone, ...watch };
+}
+
+/** A slow run of the window's engines, begun, and a promise of its first pass of the loop. */
+function slowRun(engines: WindowEngines) {
+  let passed = (): void => undefined;
+  const pass = new Promise<void>((resolve) => (passed = resolve));
+  const run = engines.run(SCRIPT, SLOW, (event) => {
+    if (event.type === "pass") passed();
+  });
+  return { run, pass };
+}
+
+/** The engine programs the bridge holds now, by their numbers in this computer. */
+const programsOf = (bridge: number): number[] => {
+  try {
+    return execFileSync("pgrep", ["-P", String(bridge)], { encoding: "utf8" })
+      .split("\n")
+      .filter((line) => line !== "")
+      .map(Number);
+  } catch {
+    // `pgrep` finds none, and says so by its exit code.
+    return [];
+  }
+};
+
+/** The system ends every engine program the bridge holds, as it ends one that will not go. */
+function killed(bridge: number): number {
+  const programs = programsOf(bridge);
+  for (const pid of programs) process.kill(pid, "SIGKILL");
+  return programs.length;
+}
+
+/** As in a Mac's web view, which gives a page no memory to share: Lite's class brings no flag. */
+async function withNoSharedMemory(work: () => Promise<void>): Promise<void> {
+  const page = globalThis as { crossOriginIsolated?: boolean };
+  const before = page.crossOriginIsolated;
+  page.crossOriginIsolated = false;
+  try {
+    await work();
+  } finally {
+    if (before === undefined) delete page.crossOriginIsolated;
+    else page.crossOriginIsolated = before;
+  }
 }
 
 describe("the two engine programs of a window", () => {
@@ -349,4 +403,115 @@ describe("what the foot of a window says of the memory a run may use", () => {
       budgetSaid(budget(null, null, "the project's `zeff.toml` could not be read")),
     ).toBeNull();
   });
+});
+
+describe("Cancel and Stop (step 5c)", () => {
+  it(
+    "cancel a run between two steps where the page has no memory to share, in the engine's own words, and run again in the same program",
+    () =>
+      withNoSharedMemory(async () => {
+        const { engines, started } = await windowOn();
+        await engines.open();
+        // Nothing is going: there is nothing to cancel.
+        expect(engines.cancel()).toBe(false);
+        const { run, pass } = slowRun(engines);
+        await pass;
+        expect(engines.running).toBe(true);
+        expect(engines.cancel()).toBe(true);
+        const ran = await run;
+        expect(ran.outcome.stopped).toBe(false);
+        expect(ran.outcome.exitCode).not.toBe(0);
+        expect(ran.outcome.stdout).toBe("started\n");
+        expect(ran.outcome.stderr).toMatch(
+          /^error\[Z0705\]: the run was cancelled before pass \d+ of this loop\n/,
+        );
+        // The project is in the program as it was: the next run is not asked to end, and is
+        // answered by the same program.
+        expect(engines.cancel()).toBe(false);
+        expect((await engines.run(SCRIPT, COUNT)).outcome.stdout).toBe("3\n");
+        expect(started.filter((one) => one.which === "runs")).toHaveLength(1);
+      }),
+    LONG,
+  );
+
+  it(
+    "stop a run in its middle: it ends as stopped with what it printed, and the next run has a program started anew",
+    async () => {
+      const { engines, started, ended, numberOf, gone } = await windowOn();
+      await engines.open();
+      const first = numberOf("runs");
+      const { run, pass } = slowRun(engines);
+      await pass;
+      engines.stop();
+      const ran = await run;
+      expect([ran.outcome.stopped, ran.outcome.exitCode, ran.outcome.stdout]).toEqual([
+        true,
+        null,
+        "started\n",
+      ]);
+      expect([ran.kept, ran.unkept]).toEqual([null, null]);
+      expect(ended).toContain(first);
+      expect(engines.running).toBe(false);
+      // A program the window ended has not gone of itself: nothing is said of it.
+      expect(gone).toEqual([]);
+      // The next run starts the program again, on the project as the disk has it.
+      expect((await engines.run(SCRIPT, COUNT)).outcome.stdout).toBe("3\n");
+      expect(started.filter((one) => one.which === "runs")).toHaveLength(2);
+      expect(numberOf("runs")).not.toBe(first);
+      // The checks were another program's all along.
+      expect(started.filter((one) => one.which === "checks")).toHaveLength(1);
+      // Stop with nothing going ends the program all the same, and the next run starts it.
+      engines.stop();
+      expect((await engines.run(SCRIPT, COUNT)).outcome.stdout).toBe("3\n");
+      expect(started.filter((one) => one.which === "runs")).toHaveLength(3);
+    },
+    LONG,
+  );
+
+  it(
+    "hear from the program what it is at before each look at the folder and each keeping",
+    async () => {
+      const { engines, ats } = await windowOn();
+      await engines.open();
+      // The project was opened: the folder was looked at, and that is over.
+      expect(ats).toEqual([{ what: "folder", files: 0 }, null]);
+      ats.length = 0;
+      const ran = await engines.run(SCRIPT, figure("output/figure.svg"));
+      expect(ran.kept?.written).toEqual(["output/figure.svg"]);
+      expect(ats).toEqual([{ what: "folder", files: 0 }, null, { what: "keep", files: 1 }, null]);
+    },
+    LONG,
+  );
+
+  it(
+    "say of each program the system ends that it ended, and start it again when it is next asked",
+    async () => {
+      const { disk, engines, started, gone } = await windowOn();
+      await engines.open();
+      const said =
+        "The Zeff engine ended: the system ended it (signal 9). It is started again when it is next asked.";
+      // Both programs are ended behind the window's back, while nothing is asked of them.
+      expect(killed(disk.bridge.pid)).toBe(2);
+      await expect.poll(() => gone, { timeout: 10_000 }).toEqual([said, said]);
+      expect((await engines.run(SCRIPT, COUNT)).outcome.stdout).toBe("3\n");
+      expect("checked" in (await engines.check(SCRIPT, COUNT))).toBe(true);
+      expect(started.map((one) => one.which).sort()).toEqual(["checks", "checks", "runs", "runs"]);
+      // And in the middle of a run: the run fails in the same words.
+      const { run, pass } = slowRun(engines);
+      const failed = run.then(
+        () => "the run ended",
+        (why: unknown) => (why instanceof Error ? why.message : String(why)),
+      );
+      await pass;
+      expect(killed(disk.bridge.pid)).toBe(2);
+      expect(await failed).toBe(said);
+      await expect.poll(() => gone.length, { timeout: 10_000 }).toBe(4);
+      expect(engines.running).toBe(false);
+      expect((await engines.run(SCRIPT, COUNT)).outcome.stdout).toBe("3\n");
+      expect(started.filter((one) => one.which === "runs")).toHaveLength(3);
+      // Nothing of the three programs for runs is left behind but the one that answers now.
+      await expect.poll(() => programsOf(disk.bridge.pid).length, { timeout: 10_000 }).toBe(1);
+    },
+    LONG,
+  );
 });

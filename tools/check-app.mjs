@@ -1,4 +1,4 @@
-// The built app checking itself (release 0.1, steps 3 to 5b, and 4g). A Mac's own web view cannot be
+// The built app checking itself (release 0.1, steps 3 to 5c, and 4g). A Mac's own web view cannot be
 // driven by a test tool, so the app is started with `--check`: it shows the start window,
 // opens the project it is given through the real window, is asked for it a second time, has a
 // line typed in the script shown, writes a line in that script as another program would and
@@ -13,7 +13,7 @@
 // another name than the project's, as a reader who has renamed the folder has it, so that the
 // name a window shows is known to be the one `zeff.toml` gives.
 //
-// It starts the app seven times, on folders of its own under `node_modules/.cache`:
+// It starts the app eight times, on folders of its own under `node_modules/.cache`:
 //   1. a first start: nothing has been opened yet; the project opens in a window of its own,
 //      in the middle of what its screen has free, and its lock is held, written as the engine
 //      writes one; the window lists the project's files and shows the script a run starts
@@ -77,7 +77,21 @@
 //      app quit, and once it has gone each folder holds what `zeff new` made, the line
 //      typed, the lock, emptied, and nothing else. One start seldom meets a fault of the
 //      windows that comes once in a hundred: `tools/count-starts.mjs` runs this start as
-//      often as it is asked to and counts how each ended.
+//      often as it is asked to and counts how each ended;
+//   8. a run ended in its middle, in each way one is ended (`--check-going`): a project whose
+//      script runs until it is stopped is opened, and the window is asked to run it, as its
+//      own **Run** does; the window says which statement and which pass of its loop the run
+//      is at, and offers **Cancel** and **Stop**; Cancel, asked for as the button asks,
+//      ends the run before its next step, in the engine's own words, the program that ran
+//      it staying as it was, though this web view gives a page no memory to share with it;
+//      the script is run again and the engine program ended under it, as the system ends
+//      one, and the window says that the engine ended and that it is started again when it
+//      is next asked; it is run again, by a program started anew, and Stop, asked for as
+//      the button asks, ends the run and the program with it, which the window says; it is
+//      run a last time, a line is typed in the script and the app quit with the run going,
+//      and once it has gone no engine program is left, of the four that ran, and the folder
+//      holds the project as it was made, the line typed, the lock, emptied, and nothing
+//      else.
 //
 // Usage: node tools/check-app.mjs [the app's program]
 //        (`npm run build:app` first; the program is `src-tauri/target/release/zemp-desktop`
@@ -480,6 +494,7 @@ export function runFaults(report, facts) {
     expect("the script that ran", ran.ran, facts.files.chosen);
     expect("why there was no run", ran.failed, null);
     expect("how the run ended", ran.ended, "0");
+    expect("how the run ended, in the window's word", ran.how, "ran");
     expect("whether a run is still going", ran.running, false);
     expect("what the run printed", ran.printed, facts.printed);
     expect("what the engine said of the run", ran.told, facts.told);
@@ -489,6 +504,158 @@ export function runFaults(report, facts) {
     expect("what the window says of its engine after the run", ran.said, null);
   }
   expect("how the script stands after the run", report.ran?.saved, "saved");
+  return said;
+}
+
+/**
+ * The script of the eighth start, which runs until it is stopped: a line printed, then a loop
+ * of 200,000 passes over a data set the engine carries, each a step a run can be cancelled
+ * before. It is Zemp Lite's own, of its test of Cancel.
+ */
+export const LONG_SCRIPT =
+  'print("started")\nfor i in 1..200000 {\n    let rows = dataset(wages).where(year == 2015).n_rows()\n}\nprint("never")\n';
+
+/** What the window says of that run while it is in its loop. */
+export const GOING = /^scripts\/main\.zeff: Statement 2 of 3, line 2, pass [\d,]+ of 200,000$/;
+
+/** What the engine says of a run that was cancelled, as the window shows it. */
+export const CANCELLED_SAID =
+  /^error\[Z0705\]: the run was cancelled before pass \d+ of this loop\n/;
+
+/** What the window says of an engine program the system ended. */
+export const ENDED_SAID =
+  "The Zeff engine ended: the system ended it (signal 9). It is started again when it is next asked.";
+
+/** What the window says under a run that was stopped. */
+export const STOPPED_SAID =
+  "The engine was ended in the middle of the run. Nothing the run wrote is kept, and the engine is started again at the next run.";
+
+/**
+ * What is wrong with the report of a start in which the app ended a run in its middle in each
+ * way one is ended (`--check-going`). `facts` is as for `runFaults`, of the project whose
+ * script is `LONG_SCRIPT`.
+ */
+export function goingFaults(report, facts) {
+  if (report === null || typeof report !== "object") return ["the app wrote no report"];
+  const said = [];
+  const expect = (what, got, wanted) => {
+    if (!same(got, wanted)) said.push(`${what} is ${quoted(got)}, not ${quoted(wanted)}`);
+  };
+  if (report.failed !== null) said.push(`the app says its check failed: ${report.failed}`);
+  expect("what the app calls itself", report.app, `Zemp Desktop ${facts.version}`);
+  expect("how the project was opened", report.opening?.outcome, "opened");
+  expect("the folder the window holds", report.folder, facts.folder);
+
+  const window = report.project;
+  said.push(...windowFaults("the project's window", window, facts));
+  if (window !== null && typeof window === "object") {
+    expect("the heading", window.heading, facts.name);
+    expect("the files listed", window.files, facts.files);
+    expect("what can be pressed", window.buttons, ["Run"]);
+    const engine = window.engine ?? {};
+    expect("the engine named at the foot", engine.version, `Zeff ${shown(facts.engine)}`);
+    expect("what the window says of its engine", engine.said, null);
+    expect("the run before any was asked for", engine.ran, null);
+    expect("what is offered to end a run before any was asked for", engine.ends, []);
+  }
+
+  // The engine programs: the window's two; the same two after Cancel; a third for the runs
+  // once the system had ended theirs; none for the runs after Stop; and a fourth at the end.
+  const numbers = (list) =>
+    Array.isArray(list) &&
+    list.every((pid) => Number.isInteger(pid) && pid > 0) &&
+    new Set(list).size === list.length;
+  const grown = (list, from) =>
+    numbers(list) && list.length === from.length + 1 && same(list.slice(0, -1), from);
+  const first = report.engine_programs;
+  if (!numbers(first) || first.length !== 2) {
+    said.push(`the window started the engine programs ${quoted(first)}, not two of them`);
+  } else {
+    expect("the engine programs after Cancel", report.engine_programs_after_cancel, first);
+    if (!first.includes(report.ended_by_the_system)) {
+      said.push(
+        `the program the system ended, ${quoted(report.ended_by_the_system)}, is not one of the window's two, ${quoted(first)}`,
+      );
+    }
+    const third = report.engine_programs_after_that;
+    if (!grown(third, first)) {
+      said.push(
+        `the engine programs once the system had ended one are ${quoted(third)}, not ${quoted(first)} and one more`,
+      );
+    } else if (!grown(report.engine_programs_at_the_end, third)) {
+      said.push(
+        `the engine programs at the end are ${quoted(report.engine_programs_at_the_end)}, not ${quoted(third)} and one more`,
+      );
+    }
+  }
+  expect("the window's program for runs after Stop", report.runs_program_after_stop, null);
+
+  // Each of the four runs, while it is going.
+  for (const [which, key] of [
+    ["the first run", "going"],
+    ["the second run", "going_again"],
+    ["the third run", "going_after_that"],
+    ["the last run", "going_at_the_end"],
+  ]) {
+    const engine = report[key]?.engine;
+    if (engine === null || typeof engine !== "object") {
+      said.push(`${which} was not shown going`);
+      continue;
+    }
+    expect(`${which}: what its button says`, engine.run, "Running");
+    if (typeof engine.going !== "string" || !GOING.test(engine.going)) {
+      said.push(`${which}: the window says ${quoted(engine.going)} of where the run is`);
+    }
+    expect(`${which}: what is offered to end it`, engine.ends, ["Cancel", "Stop"]);
+    expect(`${which}: what the window says of its engine`, engine.said, null);
+  }
+
+  // Cancel: the engine's own code and message, what the run had printed, and nothing more.
+  const cancelled = report.cancelled?.engine;
+  if (cancelled === null || typeof cancelled !== "object") {
+    said.push("the window showed nothing of the run that was cancelled");
+  } else {
+    expect("the script that was cancelled", cancelled.ran, facts.files.chosen);
+    expect("how the cancelled run ended, in the window's word", cancelled.how, "cancelled");
+    expect("how the cancelled run ended", cancelled.ended, "1");
+    expect("what the cancelled run printed", cancelled.printed, "started\n");
+    if (typeof cancelled.told !== "string" || !CANCELLED_SAID.test(cancelled.told)) {
+      said.push(`the engine said ${quoted(cancelled.told)} of the run that was cancelled`);
+    }
+    expect("why the cancelled run was no run", cancelled.failed, null);
+    expect("what is said under the cancelled run", cancelled.stopped, null);
+    expect("what the window says of its engine after Cancel", cancelled.said, null);
+    expect("what is offered to end a run after Cancel", cancelled.ends, []);
+    expect("where a run is after Cancel", cancelled.going, null);
+  }
+
+  // The program ended by the system: said at the window's head, and as why there was no run.
+  const died = report.died?.engine;
+  if (died === null || typeof died !== "object") {
+    said.push("the window showed nothing of the run whose engine program the system ended");
+  } else {
+    expect("how the run ended whose program the system ended", died.how, "not run");
+    expect("what the window says of the engine the system ended", died.said, ENDED_SAID);
+    expect("why there was no run once the system had ended the engine", died.failed, ENDED_SAID);
+    expect("what is offered to end a run once the engine has ended", died.ends, []);
+    expect("where a run is once the engine has ended", died.going, null);
+  }
+
+  // Stop: no code of the engine's, what the run had printed, and what the window says of it.
+  const stopped = report.stopped?.engine;
+  if (stopped === null || typeof stopped !== "object") {
+    said.push("the window showed nothing of the run that was stopped");
+  } else {
+    expect("the script that was stopped", stopped.ran, facts.files.chosen);
+    expect("how the stopped run ended, in the window's word", stopped.how, "stopped");
+    expect("how the stopped run ended", stopped.ended, "none");
+    expect("what the stopped run printed", stopped.printed, "started\n");
+    expect("what is said under the stopped run", stopped.stopped, STOPPED_SAID);
+    expect("why the stopped run was no run", stopped.failed, null);
+    expect("what the window says of its engine after Stop", stopped.said, null);
+    expect("what is offered to end a run after Stop", stopped.ends, []);
+    expect("where a run is after Stop", stopped.going, null);
+  }
   return said;
 }
 
@@ -1496,6 +1663,57 @@ async function main() {
     }
   }
 
+  // 8. A run ended in its middle, in each way one is ended: Cancel, the engine program ended
+  // by the system, Stop, and the app quit with a run going.
+  const long = path.join(at, "long");
+  fs.mkdirSync(long, { recursive: true });
+  for (const folder of kept.folders) fs.mkdirSync(path.join(long, folder), { recursive: true });
+  for (const [file, text] of Object.entries(kept.files)) {
+    fs.writeFileSync(path.join(long, file), file === SHOWN ? LONG_SCRIPT : text);
+  }
+  const going = start(program, long, at, "going", "--check-going");
+  held(
+    "a run ended in its middle",
+    going,
+    goingFaults(going.report, {
+      ...built,
+      folder: long,
+      name: kept.name,
+      files: { listed: listedOf(kept, OPEN), open: OPEN, chosen: SHOWN },
+    }),
+    0,
+  );
+  {
+    // The app has gone with a run going: none of the four engine programs is left.
+    const programs = spawnSync("/bin/ps", ["-axo", "pid=,command="], { encoding: "utf8" });
+    const left = enginesLeft(
+      programs.stdout ?? "",
+      Array.isArray(going.report?.engine_programs_at_the_end)
+        ? going.report.engine_programs_at_the_end
+        : [],
+      long,
+    );
+    if (programs.status !== 0) {
+      said.push("a run ended in its middle: the programs of this computer could not be listed");
+    } else if (left.length > 0) {
+      said.push(
+        `a run ended in its middle: engine programs were left after the app quit: ${left.join("; ")}`,
+      );
+    }
+    // The folder is the project as it was made, with the line typed in its script as the app
+    // was quit, and the lock, emptied: no run that was ended wrote anything in it.
+    const wanted = {
+      folders: [".zeff", ...kept.folders],
+      files: { ...kept.files, [SHOWN]: LONG_SCRIPT + typed(1), ".zeff/open.lock": "" },
+    };
+    const now = holds(long);
+    if (!same(now, wanted)) {
+      said.push(
+        `a run ended in its middle: the project's folder holds ${quoted(now)}, not ${quoted(wanted)}`,
+      );
+    }
+  }
+
   if (said.length > 0) {
     console.error(`the app's check of itself: ${said.length} fault(s)`);
     for (const fault of said) console.error(`  ${fault}`);
@@ -1504,7 +1722,7 @@ async function main() {
   }
   fs.rmSync(at, { recursive: true, force: true });
   console.log(
-    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; wrote a line in the script on the disk as another program would, which the window showed within seconds of its own accord, leaving the file as it was written; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone, and its two engine programs gone with it; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with those lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed and the other program's, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; refused a folder that is no project, writing nothing in it; and, started anew, opened the form of a new project as its menu asks for it, typed ${TYPED_NAME} in it, which the field wrote as ${kept.name}, and made the project in a place that was not there, to the character what \`zeff new\` makes, opened it in a window of its own, refused a second of the same name in a sentence, typed a line in its script and quit, leaving the folder with that line, the lock emptied and nothing else; and, started once more, was asked for Open a zip as its menu asks for it, was given a zip of a project's folder made by the Mac's own tool, proved it in the window with Lite's reader, said what it holds and where its folder would lie, made the folder under the project's name and opened it in a window of its own, opened the same zip again in a folder with a number after its name, typed a line in each and quit, leaving in each folder the project of the zip to the byte, a file of ${size(NOISE)} that no zip makes smaller among them, without what the Finder and the engine had added, the lock emptied and nothing else, and the zip as it was; and, started a last time with the engine program beside it that was built, opened Zemp Lite's example project, started its window's two engine programs, named Zeff ${shown(built.engine)} and the memory a run may use at the window's foot, ran the script through the window's own Run, and showed what it printed and what the engine said, each to the byte what Zemp Lite keeps for that project; typed a line and quit, leaving no engine program behind, and the folder as it was but for that line and the lock, emptied; and, started for its windows alone, opened two projects and closed both in one breath ${ROUNDS} times over, the start window going as they came and coming back alone as they went, then opened both once more, typed a line in each and quit, leaving each folder with that line, the lock emptied and nothing else`,
+    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; wrote a line in the script on the disk as another program would, which the window showed within seconds of its own accord, leaving the file as it was written; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone, and its two engine programs gone with it; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with those lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed and the other program's, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; refused a folder that is no project, writing nothing in it; and, started anew, opened the form of a new project as its menu asks for it, typed ${TYPED_NAME} in it, which the field wrote as ${kept.name}, and made the project in a place that was not there, to the character what \`zeff new\` makes, opened it in a window of its own, refused a second of the same name in a sentence, typed a line in its script and quit, leaving the folder with that line, the lock emptied and nothing else; and, started once more, was asked for Open a zip as its menu asks for it, was given a zip of a project's folder made by the Mac's own tool, proved it in the window with Lite's reader, said what it holds and where its folder would lie, made the folder under the project's name and opened it in a window of its own, opened the same zip again in a folder with a number after its name, typed a line in each and quit, leaving in each folder the project of the zip to the byte, a file of ${size(NOISE)} that no zip makes smaller among them, without what the Finder and the engine had added, the lock emptied and nothing else, and the zip as it was; and, started a last time with the engine program beside it that was built, opened Zemp Lite's example project, started its window's two engine programs, named Zeff ${shown(built.engine)} and the memory a run may use at the window's foot, ran the script through the window's own Run, and showed what it printed and what the engine said, each to the byte what Zemp Lite keeps for that project; typed a line and quit, leaving no engine program behind, and the folder as it was but for that line and the lock, emptied; and, started for its windows alone, opened two projects and closed both in one breath ${ROUNDS} times over, the start window going as they came and coming back alone as they went, then opened both once more, typed a line in each and quit, leaving each folder with that line, the lock emptied and nothing else; and, started to end a run in its middle, ran a script that runs until it is stopped, said which statement and which pass of its loop the run was at, and offered Cancel and Stop; ended it by Cancel in the engine's own words, the engine program staying, though this web view gives a page no memory to share; said that the engine had ended when the system ended the program under the next run, and started it again for the run after; ended that run and its program by Stop, and said so; and quit with a fourth run going, leaving no engine program behind, and the folder as it was made but for a line typed and the lock, emptied`,
   );
 }
 

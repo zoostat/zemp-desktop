@@ -210,6 +210,48 @@ describe("a message crosses as a frame", () => {
   });
 });
 
+describe("what the program is at, before work that may be long", () => {
+  it("is told to its own listener and not to Lite, and is over when the program says anything else", () => {
+    const { pipe, worker, heard, left } = carried();
+    const at: unknown[] = [];
+    worker.onat = (now) => at.push(now);
+    pipe.says({ type: "at", what: "folder", files: 0 });
+    expect(at).toEqual([{ what: "folder", files: 0 }]);
+    pipe.says({ type: "unread", files: [] });
+    expect(at).toEqual([{ what: "folder", files: 0 }, null]);
+    expect(left).toEqual([{ type: "unread", files: [] }]);
+    // What follows says nothing more of it.
+    pipe.says({ type: "opened", id: 1, name: "wages" });
+    expect(at.length).toBe(2);
+    pipe.says({ type: "at", what: "keep", files: 3 });
+    pipe.says({ type: "kept", id: "zemp-keep-9", written: [], unwritten: [] });
+    expect(at.slice(2)).toEqual([{ what: "keep", files: 3 }, null]);
+    expect(heard).toEqual([{ type: "opened", id: 1, name: "wages" }]);
+  });
+
+  it("is over when the worker is ended, and when the program ends of itself", () => {
+    const first = carried();
+    const at: unknown[] = [];
+    first.worker.onat = (now) => at.push(now);
+    first.pipe.says({ type: "at", what: "folder", files: 0 });
+    first.worker.terminate();
+    expect(at).toEqual([{ what: "folder", files: 0 }, null]);
+
+    const second = carried();
+    const gone: string[] = [];
+    second.worker.onat = (now) => at.push(now);
+    second.worker.ongone = (said) => gone.push(said);
+    second.pipe.says({ type: "at", what: "keep", files: 1 });
+    second.pipe.onend?.("killed by signal 9");
+    expect(at.slice(2)).toEqual([{ what: "keep", files: 1 }, null]);
+    // That the program has gone is told once, in the words Lite is told.
+    expect(gone).toEqual(["the engine program ended: killed by signal 9"]);
+    expect(second.failed).toEqual(["the engine program ended: killed by signal 9"]);
+    // A worker that was ended by its window has not gone of itself.
+    expect(first.pipe.ended).toBe(1);
+  });
+});
+
 describe("what the program says before anyone listens", () => {
   /** A pipe that gives what the program has said already at the moment a listener is set. */
   class Early extends Kept {
@@ -488,12 +530,68 @@ describe("the cancel flag crosses as its value, with the number of what it belon
     expect(LOOK_EVERY).toBeLessThanOrEqual(50);
   });
 
-  it("a project opened with no flag sends none, and its runs are not watched for one", () => {
+  it("a project opened with no shared memory has a flag of the carrier's own, which nothing watches", () => {
+    const { pipe, worker } = carried();
+    worker.postMessage({ type: "open", id: 1, name: "wages", cancel: null });
+    expect(pipe.heads()).toEqual([{ type: "open", id: 1, name: "wages", flag: 1 }]);
+    // Nothing is going: there is nothing to cancel.
+    expect(worker.cancel()).toBe(false);
+    worker.postMessage({ type: "run", id: 2, script: "s", text: "t" });
+    expect(pipe.heads()).toEqual([
+      { type: "flag", of: "run", number: 1, value: 0 },
+      { type: "run", id: 2, script: "s", text: "t" },
+    ]);
+    // No memory is shared, so no timer looks at any.
+    expect(vi.getTimerCount()).toBe(0);
+    // Cancel is told at once, and once.
+    expect(worker.cancel()).toBe(true);
+    expect(pipe.heads()).toEqual([{ type: "flag", of: "run", number: 1, value: 1 }]);
+    expect(worker.cancel()).toBe(true);
+    expect(pipe.heads()).toEqual([]);
+    // The run has the engine's answer: nothing is going, and nothing is cancelled.
+    pipe.says({ type: "done", id: 2, exit_code: 1 });
+    expect(worker.cancel()).toBe(false);
+    // The flag is lowered for the run after it, which was not asked to end.
+    worker.postMessage({ type: "run", id: 3, script: "s", text: "t" });
+    expect(pipe.heads()).toEqual([
+      { type: "flag", of: "run", number: 1, value: 0 },
+      { type: "run", id: 3, script: "s", text: "t" },
+    ]);
+    // A project opened after it has the next number, and its own flag.
+    pipe.says({ type: "done", id: 3, exit_code: 0 });
+    worker.postMessage({ type: "open", id: 4, name: "wages", cancel: null });
+    worker.postMessage({ type: "run", id: 5, script: "s", text: "t" });
+    expect(worker.cancel()).toBe(true);
+    expect(pipe.heads().map((head) => [head.type, head.number, head.value])).toEqual([
+      ["open", undefined, undefined],
+      ["flag", 2, 0],
+      ["run", undefined, undefined],
+      ["flag", 2, 1],
+    ]);
+  });
+
+  it("the carrier's own Cancel also ends a run whose project brought shared memory", () => {
+    const { pipe, worker } = carried();
+    const { shared, view } = flag();
+    worker.postMessage({ type: "open", id: 1, name: "wages", cancel: shared });
+    worker.postMessage({ type: "run", id: 2, script: "s", text: "t" });
+    pipe.heads();
+    expect(worker.cancel()).toBe(true);
+    expect(pipe.heads()).toEqual([{ type: "flag", of: "run", number: 1, value: 1 }]);
+    // Lite's own memory was not written: the flag is up by the carrier's asking alone.
+    expect(Atomics.load(view, 0)).toBe(0);
+    vi.advanceTimersByTime(LOOK_EVERY * 5);
+    expect(pipe.heads()).toEqual([]);
+  });
+
+  it("a worker that was ended cancels nothing", () => {
     const { pipe, worker } = carried();
     worker.postMessage({ type: "open", id: 1, name: "wages", cancel: null });
     worker.postMessage({ type: "run", id: 2, script: "s", text: "t" });
-    vi.advanceTimersByTime(LOOK_EVERY * 5);
-    expect(pipe.heads().map((head) => head.type)).toEqual(["open", "run"]);
+    worker.terminate();
+    pipe.heads();
+    expect(worker.cancel()).toBe(false);
+    expect(pipe.heads()).toEqual([]);
   });
 
   it("each example has its own, sent before it and while it goes", () => {

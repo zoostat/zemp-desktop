@@ -1,9 +1,19 @@
-// What a project's window says of a run and of the engine's notes (release 0.1, step 5b).
+// What a project's window says of a run and of the engine's notes (release 0.1, steps 5b and 5c).
 import { describe, expect, it } from "vitest";
 import type { Outcome } from "$lite/engine/messages";
 import type { Left } from "../engine/carried";
 import type { Ran } from "../engine/engines";
-import { LEFT_NAMED, leftSaid, notRun, resultsOf, runs, underlined } from "./running";
+import {
+  BEGUN,
+  goingSaid,
+  LEFT_NAMED,
+  leftSaid,
+  notRun,
+  resultsOf,
+  runs,
+  stepped,
+  underlined,
+} from "./running";
 
 const outcome = (over: Partial<Outcome> = {}): Outcome => ({
   exitCode: 0,
@@ -42,6 +52,7 @@ describe("what the window shows of a run", () => {
       said: "note: 2 rows\n",
       exit: 0,
       failed: null,
+      how: "ran",
       kept: [],
       unkept: [],
       beside: [],
@@ -109,10 +120,81 @@ describe("what the window shows of a run", () => {
       said: "",
       exit: null,
       failed: "Zemp Desktop could not start the Zeff engine.",
+      how: "not run",
       kept: [],
       unkept: [],
       beside: [],
     });
+  });
+});
+
+describe("how a run ended, in the window's word", () => {
+  it("is that it ran, or was stopped by an error, by the engine's own code", () => {
+    expect(resultsOf("s", ran(), []).how).toBe("ran");
+    expect(resultsOf("s", ran({ exitCode: 1 }), []).how).toBe("stopped by an error");
+    expect(notRun("s", "no engine").how).toBe("not run");
+  });
+
+  it("is that it was cancelled, where the reader asked and the run did not end well", () => {
+    const said = "error[Z0705]: the run was cancelled before pass 12 of this loop\n";
+    const cancelled = resultsOf("s", ran({ exitCode: 1, stderr: said }), [], true);
+    expect(cancelled.how).toBe("cancelled");
+    // Where it stopped is the engine's own sentence, shown as it is.
+    expect(cancelled.said).toBe(said);
+    // A run that ended well before the asking reached it ran.
+    expect(resultsOf("s", ran(), [], true).how).toBe("ran");
+  });
+
+  it("is that it was stopped, where the engine was ended under it: what it printed stays", () => {
+    const stopped = resultsOf(
+      "s",
+      ran({ exitCode: null, stdout: "started\n", stopped: true }),
+      [],
+      true,
+    );
+    expect([stopped.how, stopped.exit, stopped.printed, stopped.failed]).toEqual([
+      "stopped",
+      null,
+      "started\n",
+      null,
+    ]);
+  });
+});
+
+describe("where a run that is going has come to", () => {
+  it("is nothing yet, then the statement it is at, then the pass of a loop in it", () => {
+    let going = BEGUN;
+    expect(goingSaid(going, null)).toBe("Starting");
+    going = stepped(going, { type: "ranges", statements: [] });
+    expect(going).toBe(BEGUN);
+    going = stepped(going, { type: "started", statement: 2, of: 3, line: 14 });
+    expect(goingSaid(going, null)).toBe("Statement 2 of 3, line 14");
+    going = stepped(going, { type: "output", stdout: "x\n", stderr: "" });
+    going = stepped(going, { type: "pass", pass: 1200, of: 200000, line: 15 });
+    expect(goingSaid(going, null)).toBe("Statement 2 of 3, line 14, pass 1,200 of 200,000");
+    going = stepped(going, { type: "pass", pass: 1201, of: null, line: 15 });
+    expect(goingSaid(going, null)).toBe("Statement 2 of 3, line 14, pass 1,201");
+    going = stepped(going, {
+      type: "finished",
+      statement: 2,
+      of: 3,
+      line: 14,
+      failed: false,
+    });
+    // The next statement begins with no pass.
+    going = stepped(going, { type: "started", statement: 3, of: 3, line: 20 });
+    expect(goingSaid(going, null)).toBe("Statement 3 of 3, line 20");
+  });
+
+  it("is what the engine program says it is at, while it says so", () => {
+    const going = stepped(BEGUN, { type: "started", statement: 1, of: 1, line: 1 });
+    expect(goingSaid(BEGUN, { what: "folder", files: 0 })).toBe("Looking at the project's folder");
+    expect(goingSaid(going, { what: "keep", files: 1 })).toBe(
+      "Keeping the file the run wrote in the project's folder",
+    );
+    expect(goingSaid(going, { what: "keep", files: 1234 })).toBe(
+      "Keeping the 1,234 files the run wrote in the project's folder",
+    );
   });
 });
 

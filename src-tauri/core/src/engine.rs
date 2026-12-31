@@ -544,6 +544,16 @@ impl Engines {
         self.held().started.clone()
     }
 
+    /// The system's own number of the program a window has now for a task; none where it has
+    /// none. A check of the app by itself ends a program by it, as the system ends one.
+    pub fn running_of(&self, label: &str, which: Which) -> Option<u32> {
+        self.held()
+            .running
+            .values()
+            .find(|program| program.label == label && program.which == which)
+            .map(|program| lock(&program.child).id())
+    }
+
     fn end_where(&self, which: impl Fn(&Program) -> bool) {
         let ended: Vec<Arc<Program>> = {
             let mut held = self.held();
@@ -897,6 +907,11 @@ mod tests {
             .unwrap();
         let first = engines.started();
         assert_eq!(first.len(), 3);
+        // Each is known by its window and its task.
+        assert_eq!(engines.running_of(WINDOW, Which::Runs), Some(first[0]));
+        assert_eq!(engines.running_of(WINDOW, Which::Checks), Some(first[1]));
+        assert_eq!(engines.running_of("project-2", Which::Runs), Some(first[2]));
+        assert_eq!(engines.running_of("project-2", Which::Checks), None);
 
         // The page asks for its runs' program again, as a page loaded anew does: it is given
         // another, and the older goes. Whoever still waited on the older is told it ended.
@@ -919,6 +934,10 @@ mod tests {
         );
         assert_ne!(again, runs);
         assert!(all_gone(&first[..1], Duration::from_secs(10)));
+        assert_eq!(
+            engines.running_of(WINDOW, Which::Runs),
+            engines.started().last().copied()
+        );
         assert!(there(first[1]) && there(first[2]));
 
         // The window goes: its two programs go with it, and the other window's stays.
@@ -927,6 +946,9 @@ mod tests {
         assert_eq!(now.len(), 4);
         assert!(all_gone(&[now[1], now[3]], Duration::from_secs(10)));
         assert!(there(now[2]));
+        assert_eq!(engines.running_of(WINDOW, Which::Runs), None);
+        assert_eq!(engines.running_of(WINDOW, Which::Checks), None);
+        assert_eq!(engines.running_of("project-2", Which::Runs), Some(now[2]));
         assert_eq!(
             engines.take(WINDOW, checks).unwrap_err().code,
             "no-engine-here"

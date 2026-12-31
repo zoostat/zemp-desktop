@@ -7,7 +7,10 @@
 //! it; started with `--check-zip`, it opens the zip it is given as a new folder, through the
 //! start window's own reader and form; started with `--check-run`, it opens the project it is
 //! given and runs the script its window shows, through the window's own **Run** and the
-//! window's own engine programs; started with `--check-windows`, it opens every project of
+//! window's own engine programs; started with `--check-going`, it opens the project it is
+//! given, runs the long script its window shows and ends the run in each way a run is ended
+//! in its middle (**Cancel**, **Stop**, the engine program ended by the system, the app
+//! quit); started with `--check-windows`, it opens every project of
 //! the folder it is given, each in a window of its own, and closes them all in one breath,
 //! round after round (`--times`), so that a fault of the windows as they come and go, which
 //! one opening seldom meets, is met. The checks of the release and GitHub's read that file.
@@ -39,6 +42,9 @@ pub enum What {
     /// It opens the project it is given and runs the script its window shows
     /// (`--check-run`).
     Run,
+    /// It opens the project it is given, runs the long script its window shows, and ends the
+    /// run in its middle in each way one is ended (`--check-going`).
+    Going,
     /// It opens every project of the folder it is given and closes them all, round after
     /// round (`--check-windows`).
     Windows,
@@ -66,7 +72,7 @@ pub struct Check {
 
 /// How to start a check, said when it is started wrongly.
 pub const USAGE: &str =
-    "usage: zemp-desktop --check <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-new <a place for a project> --report <file> [--settings <folder>]\n       zemp-desktop --check-zip <a zip> --report <file> [--settings <folder>]\n       zemp-desktop --check-run <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-windows <a folder of projects> --report <file> [--settings <folder>] [--times <rounds>]";
+    "usage: zemp-desktop --check <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-new <a place for a project> --report <file> [--settings <folder>]\n       zemp-desktop --check-zip <a zip> --report <file> [--settings <folder>]\n       zemp-desktop --check-run <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-going <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-windows <a folder of projects> --report <file> [--settings <folder>] [--times <rounds>]";
 
 /// The mode the arguments ask for, the program's own name left out. Arguments the app does not
 /// know are passed over, since a system may add its own when it starts an app; a check that is
@@ -99,6 +105,10 @@ where
                 asked.push(What::Run);
                 &mut given
             }
+            "--check-going" => {
+                asked.push(What::Going);
+                &mut given
+            }
             "--check-windows" => {
                 asked.push(What::Windows);
                 &mut given
@@ -128,7 +138,7 @@ where
         [what] => what,
         _ => {
             return Err(format!(
-                "--check, --check-new, --check-zip, --check-run and --check-windows are five checks, and one is run at a time\n{USAGE}"
+                "--check, --check-new, --check-zip, --check-run, --check-going and --check-windows are six checks, and one is run at a time\n{USAGE}"
             ))
         }
     };
@@ -159,7 +169,9 @@ impl Check {
     pub fn place(&self) -> PathBuf {
         match self.what {
             What::New => self.given.clone(),
-            What::Project | What::Zip | What::Run | What::Windows => self.settings.join("projects"),
+            What::Project | What::Zip | What::Run | What::Going | What::Windows => {
+                self.settings.join("projects")
+            }
         }
     }
 }
@@ -265,9 +277,45 @@ mod tests {
         // One check at a time, and a check that names no project is none.
         let both = asked(&["--check", "wages", "--check-run", "wages", "--report", "r"]);
         let said = both.expect_err("two checks");
-        assert!(said.contains("five checks") && said.contains(USAGE));
+        assert!(said.contains("six checks") && said.contains(USAGE));
         assert!(asked(&["--check-run", "--report", "r"]).is_err());
         assert!(USAGE.contains("--check-run <project folder>"));
+    }
+
+    #[test]
+    fn a_check_of_a_run_that_is_ended_is_given_the_project_whose_long_script_is_run() {
+        let Ok(Mode::Check(check)) = asked(&[
+            "--check-going",
+            "/tmp/p/long",
+            "--report",
+            "/tmp/p/report.json",
+            "--settings",
+            "/tmp/p/settings",
+        ]) else {
+            panic!("a check");
+        };
+        assert_eq!(
+            check,
+            Check {
+                what: What::Going,
+                given: PathBuf::from("/tmp/p/long"),
+                times: ROUNDS,
+                report: PathBuf::from("/tmp/p/report.json"),
+                settings: PathBuf::from("/tmp/p/settings"),
+            }
+        );
+        assert_eq!(check.place(), Path::new("/tmp/p/settings/projects"));
+        let both = asked(&[
+            "--check-going",
+            "long",
+            "--check-run",
+            "long",
+            "--report",
+            "r",
+        ]);
+        assert!(both.expect_err("two checks").contains("six checks"));
+        assert!(asked(&["--check-going", "--report", "r"]).is_err());
+        assert!(USAGE.contains("--check-going <project folder>"));
     }
 
     #[test]
@@ -365,7 +413,7 @@ mod tests {
         assert!(asked(&["--check-windows", "p", "--report", "r", "--times"]).is_err());
         // One check at a time.
         let both = asked(&["--check-windows", "p", "--check", "wages", "--report", "r"]);
-        assert!(both.expect_err("two checks").contains("five checks"));
+        assert!(both.expect_err("two checks").contains("six checks"));
         assert!(USAGE.contains("--check-windows <a folder of projects>"));
     }
 

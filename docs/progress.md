@@ -164,5 +164,23 @@ step 4b to its authors; nothing has been sent. Whether what the eye sees as a wi
 screen closes (it is hidden 0.3 seconds before it is destroyed) displeases him; no capture shows it. To
 know: the Mac keeps its reports of the app it ended, named `zemp-desktop-…`, among its diagnostic reports.
 
-**Next.** Step 5c, `[engine]` (model 1 · high): Progress, Cancel and Stop. Not begun: the owner asked on
-31 December that the work stop after step 4g. He sets the model and the effort himself.
+## 31 December 2026: step 5c, Progress, Cancel and Stop
+
+**Done.** A run tells where it is (statement, line, pass of a loop), and the window offers **Cancel**
+and **Stop** while it goes. Cancel ends the run before its next step in the engine's own words, the
+engine staying; Stop ends the engine at once, and it is started again at the next run. An engine the
+system ends is said at the window's head and started again. The window answers a click within a tenth
+of a second during a run (`docs/decisions.md`, 31 December; `docs/releases/0.1-built.md`, step 5c).
+
+**Found.** The Mac's web view gives a page no shared memory even when the page is served isolated, so
+the row's first way to Cancel does not exist. Cancel was built without it and works in the real window.
+
+**Green.** The routine here and GitHub's check. The app's check has an eighth start, which cancels,
+kills, stops and quits in the middle of runs in the real window and finds no engine program left.
+
+**For the owner to know.** While a run goes, the results of the run before it stay on the screen
+until the new ones come; step 9 sets the results as a report. Stop for a filter, a search, a report
+and a plot is said in rows 8 and 9, where each is first shown.
+
+**Next.** Step 5d, `[engine]` (model 1 · xhigh): the identity checks inside the app. It needs a
+higher effort than this session runs on, which the owner sets himself.

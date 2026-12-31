@@ -25,6 +25,15 @@
 //! engine programs the app started to a file, has a line typed in the script and quits as
 //! its menu quits it. Whoever started the check then sees that no engine program is left.
 //!
+//! Started with `--check-going`, it ends a run in its middle instead, in each way one is
+//! ended: it opens the project it was given, whose script runs until it is stopped, has the
+//! window run it and waits for the window to say which pass of its loop the run is at; has
+//! the window's own **Cancel** end it, and the engine say where; runs it again and ends the
+//! engine program under it, as the system ends one, and waits for the window to say so; runs
+//! it again, by a program started anew, and has the window's own **Stop** end it; runs it a
+//! last time, has a line typed in the script and quits as its menu quits it, the run still
+//! going. Whoever started the check then sees that no engine program is left.
+//!
 //! Started with `--check-windows`, it opens and closes windows instead, round after round:
 //! every project of the folder it was given is opened in a window of its own, all are asked
 //! to close in one breath, and the start window comes back; it writes how many rounds it
@@ -42,6 +51,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 use zemp_desktop_core::check::{Check, What};
 use zemp_desktop_core::desk::START;
+use zemp_desktop_core::engine::Which;
 use zemp_desktop_core::lock;
 use zemp_desktop_core::words;
 
@@ -67,6 +77,11 @@ const CHECK_ZIP: &str = "zemp-desktop:check-zip";
 /// it shows, as its own Run does (`src/app/check-running.ts`).
 const CHECK_RUN: &str = "zemp-desktop:check-run";
 
+/// The names of the events by which a project's window is asked, in a check, to end the run
+/// that is going, as its own Cancel and its own Stop do (`src/app/check-running.ts`).
+const CHECK_CANCEL: &str = "zemp-desktop:check-cancel";
+const CHECK_STOP: &str = "zemp-desktop:check-stop";
+
 /// The line the check writes in the script the window shows, on the disk itself, as another
 /// program would (`tools/check-app.mjs` holds the script to it).
 const OUTSIDE: &str = "// written by another program";
@@ -88,6 +103,7 @@ pub fn begin(app: AppHandle, check: Check) {
             What::New => run_new(&app, &mut report),
             What::Zip => run_zip(&app, &mut report),
             What::Run => run_script(&app, &check, &mut report),
+            What::Going => run_going(&app, &check, &mut report),
             What::Windows => run_windows(&app, &check, &mut report),
         }
         .err();
@@ -420,6 +436,103 @@ fn run_script(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), 
         seen["engine"]["ran"].is_string() && seen["engine"]["running"] == false
     })?;
     report["engine_programs_after_the_run"] = json!(shared.engines.started());
+    report["windows_at_the_end"] = json!(labels(app));
+    Ok(())
+}
+
+/// The check of a run that is ended in its middle, in each way one is ended. The project's
+/// script runs until it is stopped. The window runs it and says which pass of its loop it is
+/// at; the window's own Cancel ends it, and the engine says where, the program staying as it
+/// was; it is run again and the system ends the program under it, which the window says, the
+/// next run starting another; the window's own Stop ends that one, and the program with it;
+/// and it is run a last time, so that the app is quit with a run in its middle.
+fn run_going(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String> {
+    let shared = app.state::<Shared>();
+    report["start"] = drawn(app, START)?;
+    let opening = tauri::async_runtime::block_on(opening::open(app, &check.given, None, true));
+    report["opening"] = json!(opening);
+    let label = match (opening.outcome, &opening.label) {
+        ("opened", Some(label)) => label.clone(),
+        _ => {
+            return Err(match &opening.said {
+                Some(said) => format!("the project was not opened: {} {}", said.title, said.body),
+                None => format!("the project was not opened: {}", opening.outcome),
+            })
+        }
+    };
+    let root = shared
+        .with(|held| held.desk.root_of(&label).map(Path::to_path_buf))
+        .ok_or("the project's window holds no project")?;
+    report["folder"] = json!(root.display().to_string());
+    report["project"] = drawn_where(
+        app,
+        &label,
+        "named the engine at its foot, or said why it has none",
+        |seen| {
+            seen["actions"].is_object()
+                && (seen["engine"]["version"].is_string() || seen["engine"]["said"].is_string())
+        },
+    )?;
+    if let Some(said) = report["project"]["engine"]["said"].as_str() {
+        return Err(format!("the window's engine did not start: {said}"));
+    }
+    report["engine_programs"] = json!(shared.engines.started());
+
+    // The window is asked to run the script, as its own Run asks, and tells the app what it
+    // shows once the run is in the script's loop: which pass it is at, and what ends it.
+    let begin = || -> Result<Value, String> {
+        shared.with(|held| held.drawn.remove(&label));
+        ask(app, &label, CHECK_RUN)?;
+        drawn_where(app, &label, "shown a run in its loop", |seen| {
+            seen["engine"]["running"] == true
+                && seen["engine"]["going"]
+                    .as_str()
+                    .is_some_and(|said| said.contains(", pass "))
+        })
+    };
+    // What the window shows once the run is over, and says that it ended so.
+    let ended = |how: &'static str| -> Result<Value, String> {
+        drawn_where(app, &label, how, |seen| {
+            seen["engine"]["running"] == false && seen["engine"]["how"] == how
+        })
+    };
+    let runs = || shared.engines.running_of(&label, Which::Runs);
+
+    // Cancel, as the window's own button asks: the run ends before its next step, in the
+    // engine's own words, and the program that ran it stays.
+    report["going"] = begin()?;
+    shared.with(|held| held.drawn.remove(&label));
+    ask(app, &label, CHECK_CANCEL)?;
+    report["cancelled"] = ended("cancelled")?;
+    report["engine_programs_after_cancel"] = json!(shared.engines.started());
+
+    // The system ends the program in the middle of a run, as it ends one that has taken too
+    // much: the window says that the engine ended, and that there was no run.
+    report["going_again"] = begin()?;
+    let doomed = runs().ok_or("the window has no engine program for its runs")?;
+    report["ended_by_the_system"] = json!(doomed);
+    shared.with(|held| held.drawn.remove(&label));
+    let killed = std::process::Command::new("/bin/kill")
+        .args(["-KILL", &doomed.to_string()])
+        .status()
+        .map_err(|why| format!("the engine program could not be ended: {why}"))?;
+    if !killed.success() {
+        return Err(format!("the engine program {doomed} could not be ended"));
+    }
+    report["died"] = ended("not run")?;
+
+    // The next run starts the program again. Stop, as the window's own button asks, ends
+    // that run and the program with it, at once.
+    report["going_after_that"] = begin()?;
+    report["engine_programs_after_that"] = json!(shared.engines.started());
+    shared.with(|held| held.drawn.remove(&label));
+    ask(app, &label, CHECK_STOP)?;
+    report["stopped"] = ended("stopped")?;
+    report["runs_program_after_stop"] = json!(runs());
+
+    // A last run, by a program started once more: the app is quit with it going.
+    report["going_at_the_end"] = begin()?;
+    report["engine_programs_at_the_end"] = json!(shared.engines.started());
     report["windows_at_the_end"] = json!(labels(app));
     Ok(())
 }

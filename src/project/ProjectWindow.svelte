@@ -23,20 +23,33 @@
   import type { Entry } from "$lite/project/folder";
   import { readOnlyWords } from "$lite/project/text";
   import { fileActions, type FileActions } from "../app/check-files";
-  import { CHECK_ASIDE, CHECK_RUN, type Aside } from "../app/check-running";
+  import {
+    CHECK_ASIDE,
+    CHECK_CANCEL,
+    CHECK_RUN,
+    CHECK_STOP,
+    type Aside,
+  } from "../app/check-running";
   import { CHECK_TYPE, typeAtEnd } from "../app/check-typing";
   import { drawn } from "../app/drawn";
   import StatusBar from "../app/StatusBar.svelte";
   import { core, LEAVING, TOLD, type ProjectWindow } from "../core/core";
-  import type { Budget, Left } from "../engine/carried";
+  import type { At, Budget, Left } from "../engine/carried";
   import { budgetSaid, WindowEngines } from "../engine/engines";
   import {
+    BEGUN,
+    CANCEL_DOES,
     CHECK_AFTER,
+    goingSaid,
     leftSaid,
     notRun,
     resultsOf,
     runs,
+    STOP_DOES,
+    STOPPED_SAID,
+    stepped,
     underlined,
+    type Going,
     type Results,
   } from "./running";
   import { showAnew } from "./anew";
@@ -109,6 +122,10 @@
   const engines = new WindowEngines(core.engine, first.name, {
     left: (files) => (left = files),
     budget: (now) => (budget = now),
+    at: (now) => (at = now),
+    // A program that ends of itself is said at the head of the window until the engine next
+    // answers; it is started again when it is next asked.
+    gone: (how) => (engineSaid = how),
   });
   /** The version of Zeff the engine program reports; and why there is no engine, where there is none. */
   let engine = $state<string | null>(null);
@@ -116,6 +133,11 @@
   /** The script a run is going of, and what the last run came to. */
   let running = $state<string | null>(null);
   let results = $state<Results | null>(null);
+  /** Where the run that is going has come to, and what the engine program says it is at. */
+  let going = $state<Going>(BEGUN);
+  let at = $state<At | null>(null);
+  /** Whether the reader has asked for the run that is going to be cancelled. */
+  let cancelling = $state(false);
   /** What the last check found in a script, each error and warning at its place. */
   let found = $state<{ path: string; marks: Diagnostic[] } | null>(null);
   /** Why the script shown is not checked, where it is not. */
@@ -243,14 +265,31 @@
     if (script === null || reading?.kind !== "text" || !runs(script) || running !== null) return;
     const text = reading.text;
     running = script;
+    going = BEGUN;
+    cancelling = false;
+    // In a check of the app by itself, the app is told once what the window shows of a run
+    // that has come into a loop: a run that is going asks nothing of the app by itself.
+    let told = !first.checking;
     try {
       await saving.idle();
-      results = resultsOf(script, await engines.run(script, text), left);
-      engineSaid = null;
+      const ran = await engines.run(script, text, (event) => {
+        going = stepped(going, event);
+        // The engine answers: what was said of one that had ended is over.
+        engineSaid = null;
+        if (told || event.type !== "pass") return;
+        told = true;
+        void tick()
+          .then(report)
+          .catch(() => undefined);
+      });
+      results = resultsOf(script, ran, left, cancelling);
+      // A run that was stopped leaves no engine; what is said of that is said under it.
+      if (!ran.outcome.stopped) engineSaid = null;
     } catch (why) {
       results = notRun(script, said(why));
     } finally {
       running = null;
+      at = null;
     }
     try {
       await again();
@@ -258,6 +297,18 @@
       // The next look shows what the run wrote.
     }
     if (first.checking && actions !== null) await report();
+  }
+
+  /** Cancel: the run that is going is asked to end before its next step. */
+  function cancel(): void {
+    if (running === null || cancelling) return;
+    cancelling = engines.cancel();
+  }
+
+  /** Stop: the engine program for runs is ended at once, whatever it is at. */
+  function stop(): void {
+    if (running === null) return;
+    engines.stop();
   }
 
   /** The text that waits to be checked, and whether a check is going. */
@@ -490,6 +541,8 @@
     if (first.checking) {
       window.addEventListener(CHECK_TYPE, checkTypes);
       window.addEventListener(CHECK_RUN, checkRuns);
+      window.addEventListener(CHECK_CANCEL, cancel);
+      window.addEventListener(CHECK_STOP, stop);
       window.addEventListener(CHECK_ASIDE, checkAside);
     }
     // The window's two engine programs are started as it opens: the foot says which Zeff
@@ -514,6 +567,8 @@
       window.removeEventListener(LEAVING, leaving);
       window.removeEventListener(CHECK_TYPE, checkTypes);
       window.removeEventListener(CHECK_RUN, checkRuns);
+      window.removeEventListener(CHECK_CANCEL, cancel);
+      window.removeEventListener(CHECK_STOP, stop);
       window.removeEventListener(CHECK_ASIDE, checkAside);
       window.clearTimeout(checkLater);
       engines.close();
@@ -612,8 +667,27 @@
                 disabled={running !== null}
                 onclick={() => void run()}>{running === chosen ? "Running" : "Run"}</button
               >
+              {#if running !== null}
+                <button
+                  type="button"
+                  data-kind="tool"
+                  data-cancel
+                  title={CANCEL_DOES}
+                  disabled={cancelling}
+                  onclick={cancel}>{cancelling ? "Cancelling" : "Cancel"}</button
+                >
+                <button type="button" data-kind="tool" data-stop title={STOP_DOES} onclick={stop}
+                  >Stop</button
+                >
+              {/if}
             {/if}
           </header>
+          {#if running !== null}
+            <!-- Where the run has come to, told by the engine as it goes. -->
+            <p class="read going" role="status" data-going>
+              <span class="mono">{running}</span>: {goingSaid(going, at)}
+            </p>
+          {/if}
           {#if unchecked !== null && unchecked.path === chosen && engineSaid === null}
             <p class="unsaved" data-unchecked>{unchecked.said}</p>
           {/if}
@@ -668,14 +742,17 @@
             <section class="results" aria-label="Results" aria-busy={running !== null}>
               <header class="bar">
                 <h2>Results of <span class="mono" data-ran>{results.script}</span></h2>
-                <p class="read" data-ended={results.exit === null ? "none" : results.exit}>
-                  {results.failed !== null
-                    ? "not run"
-                    : results.exit === 0
-                      ? "ran"
-                      : "stopped by an error"}
+                <p
+                  class="read"
+                  data-ended={results.exit === null ? "none" : results.exit}
+                  data-how={results.how}
+                >
+                  {results.how}
                 </p>
               </header>
+              {#if results.how === "stopped"}
+                <p class="unsaved" data-stopped>{STOPPED_SAID}</p>
+              {/if}
               {#if results.failed !== null}
                 <p class="unsaved" role="alert" data-failed>{results.failed}</p>
               {/if}
@@ -683,7 +760,7 @@
                   class="mono"
                   data-printed>{results.printed}</pre>{/if}
               {#if results.said !== ""}<pre class="mono told" data-said>{results.said}</pre>{/if}
-              {#if results.failed === null && results.printed === "" && results.said === ""}
+              {#if results.how === "ran" && results.printed === "" && results.said === ""}
                 <p class="read nothing">The script ran, and printed nothing.</p>
               {/if}
               {#each results.beside as one (one)}<p class="unsaved" data-beside>{one}</p>{/each}
@@ -783,6 +860,11 @@
   .results .nothing,
   .results .kept {
     padding: 8px 20px;
+  }
+  .going {
+    padding: 6px 20px;
+    border-bottom: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
   }
   .page {
     display: flex;

@@ -14,11 +14,16 @@
 //   whenever it changes while one is going. Each project that is opened brings a flag of its
 //   own, and each example another; so a value is sent with the number of what it belongs to,
 //   the project or the example, and that number is written into the `open` and the `example`
-//   message itself (`flag`), so that the two sides never count apart.
+//   message itself (`flag`), so that the two sides never count apart. A Mac's web view gives
+//   a page no memory to share, set apart or not, and Lite's class then brings no flag: the
+//   project has one of the carrier's own all the same, which `cancel()` raises and each new
+//   run lowers, so that a run is cancelled between two steps without any shared memory.
 // - What the program says and takes of its own, which Lite's worker does not know and Lite
 //   is not given: the files of the project's folder it did not bring into the engine
 //   (`unread`, given to `onleft`); which budget stands for a run (`budget`, given to
-//   `onbudget`); and the keeping of files a run wrote (`keep`, asked through `keep()`).
+//   `onbudget`); what the program is at before work that may be long (`at`, given to `onat`,
+//   which is given `null` once the program says anything else); and the keeping of files a
+//   run wrote (`keep`, asked through `keep()`).
 //
 // A text that is no sound text (half of a pair of code units, which a page can hold and no
 // file can) crosses with U+FFFD in the place of each half, as a browser gives it to Lite's
@@ -263,11 +268,23 @@ export interface Kept {
 /** How often a flag is looked at while a run or an example is going, in milliseconds. */
 export const LOOK_EVERY = 15;
 
-/** A flag, the number of the project or example it belongs to, and its value as last sent. */
+/** What the program is at, before work that may be long: a look at the folder, or a keeping. */
+export interface At {
+  what: "folder" | "keep";
+  /** How many files are being kept; 0 for a look. */
+  files: number;
+}
+
+/**
+ * A flag, the number of the project or example it belongs to, and its value as last sent.
+ * `shared` is the memory Lite's class brought, where it brought any; `raised` is whether the
+ * carrier itself was asked to cancel, which stands until the next run is asked for.
+ */
 interface Flag {
   of: "run" | "example";
   number: number;
-  shared: Int32Array;
+  shared: Int32Array | null;
+  raised: boolean;
   sent: number | null;
 }
 
@@ -277,13 +294,20 @@ interface Asked {
   flag: Flag | null;
 }
 
-const flagOf = (of: Flag["of"], number: number, cancel: unknown): Flag | null =>
+const sharedOf = (cancel: unknown): Int32Array | null =>
   typeof SharedArrayBuffer !== "undefined" && cancel instanceof SharedArrayBuffer
-    ? { of, number, shared: new Int32Array(cancel), sent: null }
+    ? new Int32Array(cancel)
     : null;
 
+/** The flag of an example: Lite's own, where its class brought one. */
+const flagOf = (of: Flag["of"], number: number, cancel: unknown): Flag | null => {
+  const shared = sharedOf(cancel);
+  return shared === null ? null : { of, number, shared, raised: false, sent: null };
+};
+
 /** The value a flag stands at: 0, or 1 for anything else. */
-const valueOf = (flag: Flag): number => (Atomics.load(flag.shared, 0) === 0 ? 0 : 1);
+const valueOf = (flag: Flag): number =>
+  flag.raised || (flag.shared !== null && Atomics.load(flag.shared, 0) !== 0) ? 1 : 0;
 
 /** The bytes a `file` message carries, however the page holds them. */
 function bytesOf(given: unknown): Uint8Array {
@@ -332,6 +356,10 @@ export class Carried implements WorkerLike {
   onleft: ((left: LeftFiles) => void) | null = null;
   /** Hears which budget stands for a run. */
   onbudget: ((budget: Budget) => void) | null = null;
+  /** Hears what the program is at before work that may be long, and `null` once that is over. */
+  onat: ((at: At | null) => void) | null = null;
+  /** Hears, once, that the program has ended of itself, or cannot be read on: how, in words. */
+  ongone: ((said: string) => void) | null = null;
 
   readonly #pipe: Pipe;
   readonly #frames = new Frames();
@@ -342,6 +370,8 @@ export class Carried implements WorkerLike {
   #exampled = 0;
   /** The flag of the project last opened: a run belongs to the project opened before it. */
   #project: Flag | null = null;
+  /** Whether the program last said what it is at, and has said nothing since. */
+  #at = false;
   /** The runs and the examples asked for and not yet answered. */
   #runs: Asked[] = [];
   #examples: Asked[] = [];
@@ -375,7 +405,14 @@ export class Carried implements WorkerLike {
       said.bytes = true;
     }
     if (said.type === "open") {
-      flag = flagOf("run", this.#projects + 1, said.cancel);
+      // A project has a flag whether or not Lite's class brought memory for one.
+      flag = {
+        of: "run",
+        number: this.#projects + 1,
+        shared: sharedOf(said.cancel),
+        raised: false,
+        sent: null,
+      };
       delete said.cancel;
       said.flag = this.#projects + 1;
     }
@@ -387,6 +424,8 @@ export class Carried implements WorkerLike {
     // The flag as it stands now, before the run: the page clears it before it asks.
     if (said.type === "run") flag = this.#project;
     const frame = framed(said, body);
+    // What the carrier was asked to cancel was the run before this one.
+    if (said.type === "run" && flag !== null) flag.raised = false;
     if (said.type === "open") {
       this.#projects += 1;
       this.#project = flag;
@@ -418,6 +457,19 @@ export class Carried implements WorkerLike {
     });
   }
 
+  /**
+   * Ask the run that is going to end before its next step, as Lite's class asks through
+   * shared memory where it has some: the engine answers the run with its own message, and
+   * the project stays as it is. `false` where no run is going.
+   */
+  cancel(): boolean {
+    const [going] = this.#runs;
+    if (this.#ended || going === undefined || going.flag === null) return false;
+    going.flag.raised = true;
+    this.#tell(going.flag);
+    return true;
+  }
+
   terminate(): void {
     if (this.#ended) return;
     this.#ended = true;
@@ -427,6 +479,10 @@ export class Carried implements WorkerLike {
     // What was held for a listener that never came is let go: an ended worker says no more.
     this.#unheard = [];
     this.#untold = null;
+    if (this.#at) {
+      this.#at = false;
+      this.#unfailing(() => this.onat?.(null));
+    }
     try {
       this.#pipe.end();
     } finally {
@@ -445,7 +501,11 @@ export class Carried implements WorkerLike {
 
   /** Look at the flags from time to time while a run or an example is going. */
   #look(): void {
-    const going = this.#runs.length > 0 || this.#examples.length > 0;
+    // Only memory that Lite's class writes needs looking at: the carrier's own flag is told
+    // the moment it is raised.
+    const going = [...this.#runs, ...this.#examples].some(
+      (asked) => asked.flag !== null && asked.flag.shared !== null,
+    );
     if (!going) {
       this.#still();
       return;
@@ -504,6 +564,17 @@ export class Carried implements WorkerLike {
   /** Give one message of the program to whoever hears it. */
   #given(frame: Frame): void {
     const said = frame.head;
+    if (said.type === "at") {
+      this.#at = true;
+      const what = said.what === "keep" ? "keep" : "folder";
+      this.onat?.({ what, files: typeof said.files === "number" ? said.files : 0 });
+      return;
+    }
+    // Whatever the program says next, the work it named is over.
+    if (this.#at) {
+      this.#at = false;
+      this.onat?.(null);
+    }
     if (said.type === "unread") {
       this.onleft?.(said as unknown as LeftFiles);
       return;
@@ -569,6 +640,11 @@ export class Carried implements WorkerLike {
       this.#pipe.end();
     } finally {
       this.#unkept(message);
+      if (this.#at) {
+        this.#at = false;
+        this.#unfailing(() => this.onat?.(null));
+      }
+      this.#unfailing(() => this.ongone?.(message));
       if (this.#onerror === null) this.#untold = message;
       else this.#onerror({ message });
     }

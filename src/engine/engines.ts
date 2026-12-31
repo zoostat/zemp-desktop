@@ -20,10 +20,16 @@
 // - A check that has not been answered within a stated time has its program ended, which is
 //   started again at the next question; and that text is not asked again by itself. The same
 //   holds for a text at whose check the program ended of itself.
+// - Cancel and Stop (step 5c). Cancel asks the run to end before its next step: through
+//   Lite's class where it has memory to share, and through the carrier's own flag where it
+//   has none, as in a Mac's web view; the engine answers with its own message and the project
+//   stays in the program. Stop ends the program for runs, whatever it is at: a run inside one
+//   long step, a look at the folder, a keeping. The program is started again when it is next
+//   asked, on the project as the disk has it.
 import { count } from "$lite/app/format";
 import { Engine } from "$lite/engine/engine";
 import type { Checked, Outcome, RunEvent } from "$lite/engine/messages";
-import { Carried, type Budget, type Kept, type Left } from "./carried";
+import { Carried, type At, type Budget, type Kept, type Left } from "./carried";
 import { pipeTo, saidOf, type EngineCommands, type Piped, type Which } from "./piped";
 
 /** How long a check may take, in milliseconds, before its program is ended. */
@@ -51,6 +57,10 @@ export interface Hears {
   left?: (files: Left[]) => void;
   /** Which budget stands for a run. */
   budget?: (budget: Budget) => void;
+  /** What the program for runs is at before work that may be long, and `null` once it is over. */
+  at?: (at: At | null) => void;
+  /** One of the two programs has ended of itself: what is said of it. */
+  gone?: (said: string) => void;
 }
 
 /** A sentence's end: what is quoted ends as it ends, and gets no second full stop. */
@@ -68,6 +78,8 @@ class One {
       const carried = new Carried(pipe);
       carried.onleft = (left) => hears.left?.(left.files);
       carried.onbudget = (budget) => hears.budget?.(budget);
+      carried.onat = (at) => hears.at?.(at);
+      carried.ongone = (how) => hears.gone?.(goneSaid(how));
       this.pipe = pipe;
       this.carried = carried;
       return carried;
@@ -91,11 +103,17 @@ class One {
   said(thrown: unknown): string {
     const how = this.pipe?.ended ?? null;
     if (how === null) return saidOf(thrown);
-    // The core's refusals are whole sentences; what a program said as it went is not.
-    if (/^(Zemp Desktop|This window) /.test(how)) return how;
-    const went = how === "" ? "The Zeff engine ended" : `The Zeff engine ended: ${how}`;
-    return `${ended(went)} It is started again when it is next asked.`;
+    return goneSaid(how);
   }
+}
+
+/** What is said of a program that has gone: how it went, and that it is started again. */
+function goneSaid(how: string): string {
+  // The core's refusals are whole sentences; what a program said as it went is not.
+  if (/^(Zemp Desktop|This window) /.test(how)) return how;
+  const said = how.replace(/^the engine program ended(: )?/, "");
+  const went = said === "" ? "The Zeff engine ended" : `The Zeff engine ended: ${said}`;
+  return `${ended(went)} It is started again when it is next asked.`;
 }
 
 export class WindowEngines {
@@ -116,8 +134,9 @@ export class WindowEngines {
     this.#name = name;
     this.#limit = limit;
     this.#runs = new One(commands, "runs", hears);
-    // What the second program leaves out and which budget it has is the first's to tell.
-    this.#checks = new One(commands, "checks", {});
+    // What the second program leaves out, which budget it has and what it is at is the
+    // first's to tell; that it has gone is told of either.
+    this.#checks = new One(commands, "checks", hears.gone ? { gone: hears.gone } : {});
   }
 
   /**
@@ -226,6 +245,27 @@ export class WindowEngines {
     } finally {
       if (late !== null) clearTimeout(late);
     }
+  }
+
+  /**
+   * Ask the run that is going to end before its next step. The engine answers the run with
+   * its own message, and the project stays in the program as it is. `false` where no run is
+   * going.
+   */
+  cancel(): boolean {
+    const one = this.#runs;
+    if (!one.engine.running) return false;
+    return one.engine.cancel() || (one.carried?.cancel() ?? false);
+  }
+
+  /**
+   * End the program for runs at once, whatever it is at: a run inside one long step, a look
+   * at the folder, a keeping. A run that was going ends as stopped, with what it had
+   * printed, and nothing it wrote is kept; the program is started again when it is next
+   * asked, on the project as the disk has it.
+   */
+  stop(): void {
+    this.#runs.engine.stop();
   }
 
   /** Resolves when no keeping of a run's files is in hand. */

@@ -1,9 +1,10 @@
-// The engine in a project's window (release 0.1, step 5b). The page is the built one, in
+// The engine in a project's window (release 0.1, steps 5b and 5c). The page is the built one, in
 // WebKit and in Chromium. In front of it stands the stand-in for the app's core (`core.ts`);
 // behind that, the bridge of the tests holds a real project in a temporary folder and keeps
 // the window's two engine programs by the core's own code: so a script run here is run by the
 // real engine program, on the folder as the disk has it, and what a run kept is read from the
 // disk itself.
+import { execFileSync } from "node:child_process";
 import type { Page } from "@playwright/test";
 import { CHECK_ASIDE } from "../../src/app/check-running";
 import { asked, BUDGET, ZEFF, engineAsked, given } from "./core";
@@ -18,7 +19,52 @@ const FIGURE =
 const REFUSED =
   "Zemp Desktop could not start the Zeff engine: No such file or directory (os error 2). Nothing can be run or checked in this window until it starts; the project's files are as they were, and can be edited.";
 
+/** A run that goes on until it is stopped: Lite's own, of its test of the cancel flag. */
+const SLOW =
+  'print("started")\nfor i in 1..200000 {\n    let rows = dataset(wages).where(year == 2015).n_rows()\n}\nprint("never")\n';
+const STOPPED =
+  "The engine was ended in the middle of the run. Nothing the run wrote is kept, and the engine is started again at the next run.";
+
 const foot = (page: Page) => page.getByRole("contentinfo", { name: "Status" });
+const going = (page: Page) => page.locator("[data-going]");
+const cancel = (page: Page) => page.locator("button[data-cancel]");
+const stop = (page: Page) => page.locator("button[data-stop]");
+/** The middle one of some times, so that one slow moment of a busy computer is no finding. */
+const middle = (times: number[]): number =>
+  [...times].sort((a, b) => a - b)[Math.floor(times.length / 2)] ?? Infinity;
+/** How often the program for runs was started. */
+const runsStarted = async (page: Page): Promise<number> =>
+  (await engineAsked(page)).filter((one) => one.command === "engine_start" && one.which === "runs")
+    .length;
+
+const ENDED =
+  "The Zeff engine ended: the system ended it (signal 9). It is started again when it is next asked.";
+
+/** The system ends every engine program the bridge holds, as it ends one that will not go. */
+function killed(bridge: number): number {
+  const programs = execFileSync("pgrep", ["-P", String(bridge)], { encoding: "utf8" })
+    .split("\n")
+    .filter((line) => line !== "")
+    .map(Number);
+  for (const pid of programs) process.kill(pid, "SIGKILL");
+  return programs.length;
+}
+
+/** The slow script, run, and well into its loop. */
+async function slowRun(page: Page): Promise<void> {
+  await run(page).click();
+  await expect(run(page)).toHaveText("Running");
+  await expect(going(page)).toHaveText(
+    /^scripts\/main\.zeff: Statement 2 of 3, line 2, pass [\d,]+ of 200,000$/,
+  );
+}
+
+/** Another program writes the quick script over the slow one, and the window shows it. */
+async function quickScript(page: Page, disk: { put: (path: string, text: string) => void }) {
+  disk.put(SCRIPT, COUNT);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.locator(".cm-line")).toHaveText(COUNT.split("\n"));
+}
 const results = (page: Page) => page.getByRole("region", { name: "Results" });
 const run = (page: Page) => page.locator("button[data-run]");
 const standing = (page: Page) =>
@@ -312,5 +358,146 @@ test.describe("the engine in a project's window", () => {
     await expect(results(page).locator("[data-beside]")).toHaveText(
       /^data\/out\.csv is in the project's folder, and the engine was not given it: .+\.$/,
     );
+  });
+});
+
+test.describe("a run that is going", () => {
+  test("tells where it has come to, and the window answers a click within a tenth of a second", async ({
+    page,
+    project,
+  }) => {
+    await opened(page, await project({ [SCRIPT]: SLOW, "data/pay.csv": PAY }));
+    // Cancel and Stop are offered while a run goes, and not before.
+    await expect(page.locator("button[data-cancel], button[data-stop], [data-going]")).toHaveCount(
+      0,
+    );
+    await slowRun(page);
+    await expect(cancel(page)).toHaveText("Cancel");
+    await expect(stop(page)).toHaveText("Stop");
+    // The page's own turn comes round at once while the engine computes: what a click
+    // would wait before the page hears it.
+    const turns = await page.evaluate(async () => {
+      const waited: number[] = [];
+      for (let at = 0; at < 41; at += 1) {
+        const asked = performance.now();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        waited.push(performance.now() - asked);
+        await new Promise((resolve) => setTimeout(resolve, 15));
+      }
+      return waited;
+    });
+    expect(middle(turns)).toBeLessThan(100);
+    // And a click itself, on the list of files: the folder is closed, and opened again.
+    const clicks = await page.evaluate(async () => {
+      const row = document.querySelector<HTMLElement>(
+        "nav[aria-label='Files'] [data-path='scripts']",
+      );
+      if (row === null) throw new Error("the folder of the script is listed");
+      const answered: number[] = [];
+      for (let at = 0; at < 6; at += 1) {
+        const before = row.getAttribute("aria-expanded");
+        const asked = performance.now();
+        row.click();
+        while (row.getAttribute("aria-expanded") === before) {
+          await new Promise((resolve) => setTimeout(resolve, 1));
+        }
+        answered.push(performance.now() - asked);
+      }
+      return answered;
+    });
+    expect(middle(clicks)).toBeLessThan(100);
+    // The run went on all the while, and has moved on.
+    await expect(run(page)).toHaveText("Running");
+    await stop(page).click();
+    await expect(results(page).locator("[data-how]")).toHaveText("stopped");
+  });
+
+  test("Cancel ends it before its next step, in the engine's own words, and the same engine answers the next run", async ({
+    page,
+    project,
+  }) => {
+    const disk = await project({ [SCRIPT]: SLOW, "data/pay.csv": PAY });
+    await opened(page, disk);
+    await slowRun(page);
+    await cancel(page).click();
+    await expect(results(page).locator("[data-how]")).toHaveText("cancelled");
+    await expect(results(page).locator("[data-ended]")).not.toHaveAttribute("data-ended", "0");
+    expect(await results(page).locator("[data-printed]").textContent()).toBe("started\n");
+    expect(await results(page).locator("[data-said]").textContent()).toMatch(
+      /^error\[Z0705\]: the run was cancelled before pass \d+ of this loop\n/,
+    );
+    // The run is over: nothing is offered to end it, and nothing is said to be going.
+    await expect(run(page)).toHaveText("Run");
+    await expect(page.locator("button[data-cancel], button[data-stop], [data-going]")).toHaveCount(
+      0,
+    );
+    await expect(page.locator("[data-engine-said], [data-stopped]")).toHaveCount(0);
+    // A run after it, by the program that was there: nothing was started again.
+    await quickScript(page, disk);
+    await run(page).click();
+    await expect(results(page).locator("[data-how]")).toHaveText("ran");
+    expect(await results(page).locator("[data-printed]").textContent()).toBe("3\n");
+    expect(await runsStarted(page)).toBe(1);
+  });
+
+  test("Stop ends the engine in the middle of it and says so, and the next run starts it again", async ({
+    page,
+    project,
+  }) => {
+    const disk = await project({ [SCRIPT]: SLOW, "data/pay.csv": PAY });
+    await opened(page, disk);
+    await slowRun(page);
+    await stop(page).click();
+    await expect(results(page).locator("[data-how]")).toHaveText("stopped");
+    await expect(results(page).locator("[data-ended]")).toHaveAttribute("data-ended", "none");
+    await expect(results(page).locator("[data-stopped]")).toHaveText(STOPPED);
+    expect(await results(page).locator("[data-printed]").textContent()).toBe("started\n");
+    await expect(run(page)).toHaveText("Run");
+    await expect(page.locator("button[data-cancel], button[data-stop], [data-going]")).toHaveCount(
+      0,
+    );
+    // An engine the reader stopped has not failed: nothing is said of it at the window's head.
+    await expect(page.locator("[data-engine-said]")).toHaveCount(0);
+    // The next run starts the engine again, on the project as the disk has it.
+    await quickScript(page, disk);
+    await run(page).click();
+    await expect(results(page).locator("[data-how]")).toHaveText("ran");
+    expect(await results(page).locator("[data-printed]").textContent()).toBe("3\n");
+    await expect(page.locator("[data-stopped]")).toHaveCount(0);
+    expect(await runsStarted(page)).toBe(2);
+    // A run after that is cancelled as any other: Cancel reaches the engine started anew.
+    disk.put(SCRIPT, SLOW);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page.locator(".cm-line").first()).toHaveText('print("started")');
+    await slowRun(page);
+    await cancel(page).click();
+    await expect(results(page).locator("[data-how]")).toHaveText("cancelled");
+    expect(await runsStarted(page)).toBe(2);
+  });
+
+  test("says that the engine ended where the system ends it under a run, and starts it again for the next", async ({
+    page,
+    project,
+  }) => {
+    const disk = await project({ [SCRIPT]: SLOW, "data/pay.csv": PAY });
+    await opened(page, disk);
+    await slowRun(page);
+    expect(killed(disk.bridge.pid)).toBe(2);
+    // Said at the window's head, and as why the run did not end; nothing is left going.
+    await expect(page.locator("[data-engine-said]")).toHaveText(ENDED);
+    await expect(results(page).locator("[data-how]")).toHaveText("not run");
+    await expect(results(page).locator("[data-failed]")).toHaveText(ENDED);
+    await expect(run(page)).toHaveText("Run");
+    await expect(page.locator("button[data-cancel], button[data-stop], [data-going]")).toHaveCount(
+      0,
+    );
+    // The next run starts the engine again; once it answers, no more is said of the one
+    // that ended, and the run is ended as any other.
+    await slowRun(page);
+    await expect(page.locator("[data-engine-said]")).toHaveCount(0);
+    expect(await runsStarted(page)).toBe(2);
+    await cancel(page).click();
+    await expect(results(page).locator("[data-how]")).toHaveText("cancelled");
+    expect(await runsStarted(page)).toBe(2);
   });
 });

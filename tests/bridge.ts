@@ -80,6 +80,13 @@ export class Bridge {
     this.#ended = ended;
   }
 
+  /** The bridge's number in this computer: the engine programs it started are its children. */
+  get pid(): number {
+    const pid = this.#program.pid;
+    if (pid === undefined) throw new Error("the bridge was not started");
+    return pid;
+  }
+
   /** Start the bridge on a project's folder. It fails, with the app's words, where the app would not open it. */
   static open(folder: string): Promise<Bridge> {
     return Bridge.#begin([folder]);
