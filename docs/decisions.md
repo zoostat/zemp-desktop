@@ -2305,3 +2305,16 @@ Each choice is one the owner may overrule.
 - **GitHub's Mac with Apple's chip has the system's translator,** so the half for Intel's
   processor is tried twice at each push: there through the translator, and on GitHub's Mac
   with Intel's on a real processor of the kind.
+
+
+## 31 December 2026: step 6c split in two
+
+**Choice.** Step 6c is two steps: **6c**, the image built and tried on GitHub, which is done and
+ticked (GitHub's check green, commit 11c93f9); and **6d**, the first opening of an image
+downloaded as a reader downloads one, with the words for readers written from what is seen.
+Every sentence of the old row is in one of the two. The release is 45 steps.
+
+**Reason.** The first opening needs the owner at the screen: the Mac asks for his password at
+**Open Anyway**, and a change to what the Mac trusts is his to make. Nothing after it needs it,
+so it waits for him and the work goes on to step 7 meanwhile. It is done before the release
+is closed, and the words it gives go on the release's page (question 3).

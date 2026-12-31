@@ -170,8 +170,10 @@ trial tool itself (it did not read a report written in colours), which is mended
 on GitHub's Mac with Apple's chip, in both halves, and on its Mac with Intel's. The same image passed
 the quiet form of the trial on this Mac in both halves.
 
-**Open: the first opening.** The step is done when an image downloaded as a reader downloads one has
-been opened on this Mac, and the words for readers are written from what is seen. That needs the owner
-at the screen: the Mac asks for his password at **Open Anyway**.
+**Step 6c is ticked, and the first opening is a step of its own, 6d,** which waits for the owner: an
+image downloaded as a reader downloads one, opened on this Mac, where the Mac asks for his password at
+**Open Anyway**; the words for readers are then written from what is seen. It holds up no other step.
 
-**Next.** The first opening, with the owner; then step 7, `[engine]` (model 1 · high): the shell.
+**For the owner to do.** The six steps of the first opening, given in the session of 31 December.
+
+**Next.** Step 7, `[engine]` (model 1 · high): the shell. Step 6d whenever the owner has opened the app.
