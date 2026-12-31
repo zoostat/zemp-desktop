@@ -76,6 +76,10 @@ const CHECK_NEW: &str = "zemp-desktop:check-new";
 /// the form of a zip (`src/app/check-making.ts`).
 const CHECK_ZIP: &str = "zemp-desktop:check-zip";
 
+/// The name of the event by which a project's window is asked, in a check, to export its
+/// project as a zip, as Export project of its Share menu does (`src/app/check-sharing.ts`).
+const CHECK_EXPORT: &str = "zemp-desktop:check-export";
+
 /// The name of the event by which a project's window is asked, in a check, to run the script
 /// it shows, as its own Run does (`src/app/check-running.ts`).
 const CHECK_RUN: &str = "zemp-desktop:check-run";
@@ -363,8 +367,22 @@ fn run_zip(app: &AppHandle, report: &mut Value) -> Result<(), String> {
     press(app, CHECK_ZIP)?;
     let first = the_one_made(app, report)?;
 
-    // Asked for once more, beside the project: the same zip is proved again, and its folder
-    // is given a number, since one of its name is there. The first is as it was.
+    // Share, Export project, asked of the project's window as its own menu asks it: the
+    // window writes the zip of its project, and the core saves it, in a check beside the
+    // check's settings. What the window says of it is written down.
+    shared.with(|held| held.drawn.remove(&first));
+    ask(app, &first, CHECK_EXPORT)?;
+    let after = drawn_where(app, &first, "exported its project", |seen| {
+        seen["exported"].is_object()
+    })?;
+    report["exported"] = after["exported"].clone();
+    report["exported_said"] = after["notes"].clone();
+    report["exported_to"] =
+        json!(shared.with(|held| { held.exported.as_ref().map(|zip| zip.display().to_string()) }));
+
+    // Open a zip, asked for once more, beside the project: this time the zip is the one the
+    // project was exported as. It is proved as the first was, and its folder is given a
+    // number, since one of its name is there. The first is as it was.
     shared.with(|held| held.drawn.remove(START));
     crate::menus::choose(app, "File", "Open a zip")?;
     report["form_again"] = drawn_where(app, START, "opened the form of a zip again", |seen| {

@@ -36,6 +36,9 @@ pub struct Held {
     /// The folder being made from a zip, between the first of its files and the last: one at
     /// a time, as there is one start window.
     pub unpacking: Option<Unpacking>,
+    /// In a check of **Open a zip**: the zip the project's window exported, which the check
+    /// opens the second time.
+    pub exported: Option<PathBuf>,
     /// The windows that are closing, and whether the app is quitting.
     pub leaving: Leaving,
     /// In a check: each page a window began or finished loading, in order.

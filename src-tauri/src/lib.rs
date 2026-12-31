@@ -12,6 +12,7 @@ mod leaving;
 mod making;
 mod menus;
 mod opening;
+mod sharing;
 mod state;
 mod windows;
 mod zips;
@@ -60,6 +61,8 @@ pub fn run() {
             commands::zip_file,
             commands::zip_folder,
             commands::zip_finish,
+            commands::export_project,
+            commands::ask_for_zip,
             commands::check_drawn,
             commands::files_list,
             commands::files_kind,

@@ -119,7 +119,7 @@ const projectWindow = (notes) => ({
   heading: "wages-panel",
   where: "~/Documents/Zeff/wages",
   place: "code",
-  menus: ["Script"],
+  menus: ["Script", "Share"],
   buttons: notes.length > 0 ? ["Close", "Run"] : ["Run"],
   columns: [],
   rows: [],
@@ -546,9 +546,9 @@ test("a project's window that shows another file, or an editor without its style
   );
   assert.equal(
     fault((report) => {
-      report.project.menus = [];
+      report.project.menus = ["Script"];
     }),
-    'the project\'s window: the menus is [], not ["Script"]',
+    'the project\'s window: the menus is ["Script"], not ["Script","Share"]',
   );
   assert.equal(
     fault((report) => {
@@ -1292,6 +1292,12 @@ const UNZIPPED = {
   place: "~/Documents/Zeff",
   zip: "wages for sharing.zip",
   held: "6 files, 3.0 MB",
+  exported: {
+    file: "/Users/reader/check/settings-zip/exported.zip",
+    shown: "~/check/settings-zip/exported.zip",
+    zip: "exported.zip",
+    bytes: 3001234,
+  },
   files: { listed: ZIP_LISTED, open: ["scripts"], chosen: "scripts/main.zeff" },
 };
 const ZIP_FORM = {
@@ -1345,7 +1351,13 @@ const goodZip = () => ({
   start_closed_on_making: true,
   windows_after_making: ["project-1"],
   recent: [{ folder: "/Users/reader/Documents/Zeff/wages-panel", opened: 1798040000000 }],
-  form_again: zipWindow(true, "1 project open"),
+  exported: { shown: "~/check/settings-zip/exported.zip", bytes: 3001234, name: "wages-panel.zip" },
+  exported_said: ["Exported as `~/check/settings-zip/exported.zip` (3.0 MB)."],
+  exported_to: "/Users/reader/check/settings-zip/exported.zip",
+  form_again: {
+    ...zipWindow(true, "1 project open"),
+    unzipping: { ...ZIP_FORM, zip: "exported.zip" },
+  },
   second_label: "project-2",
   second: unzippedWindow("wages-panel 2"),
   second_title: "wages-panel",
@@ -1367,6 +1379,56 @@ test("a report of an app that opened a zip as it should has no fault", () => {
   // The folder the check zips is called otherwise than the project in it.
   assert.notEqual(ZIPPED, facts.name);
   assert.equal(UNZIPPED.zip, `${ZIPPED}.zip`);
+});
+
+test("a project that is not exported as it should be, or a zip that is not the one opened again, is told so", () => {
+  assert.equal(
+    zipFault((report) => {
+      report.exported = null;
+    }),
+    'the zip the project was exported as is null, not {"shown":"~/check/settings-zip/exported.zip","bytes":3001234,"name":"wages-panel.zip"}',
+  );
+  // The size the window was told is not the size of the file on the disk.
+  assert.match(
+    zipFault((report) => {
+      report.exported.bytes = 3001233;
+    }),
+    /^the zip the project was exported as is \{.*"bytes":3001233.*\}, not \{.*"bytes":3001234.*\}$/,
+  );
+  // Offered under another name than the project's.
+  assert.match(
+    zipFault((report) => {
+      report.exported.name = "project.zip";
+    }),
+    /^the zip the project was exported as is \{.*"name":"project.zip"\}, not /,
+  );
+  assert.equal(
+    zipFault((report) => {
+      report.exported_to = "/Users/reader/Downloads/wages-panel.zip";
+    }),
+    'where the zip was saved is "/Users/reader/Downloads/wages-panel.zip", not "/Users/reader/check/settings-zip/exported.zip"',
+  );
+  for (const told of [
+    [],
+    ["Exported."],
+    ["Exported as `~/Downloads/wages-panel.zip` (3.0 MB)."],
+    ["Exported as `~/check/settings-zip/exported.zip` (3001234)."],
+    ["Exported as `~/check/settings-zip/exported.zip` (3.0 MB).", "A second sentence."],
+  ]) {
+    assert.equal(
+      zipFault((report) => {
+        report.exported_said = told;
+      }),
+      `the window says ${JSON.stringify(told)} of the export`,
+    );
+  }
+  // The zip opened the second time is the first again, and not the one exported.
+  assert.match(
+    zipFault((report) => {
+      report.form_again.unzipping.zip = "wages for sharing.zip";
+    }),
+    /^the form of a zip, asked for a second time: the form of a zip is \{"zip":"wages for sharing.zip".*\}, not \{"zip":"exported.zip".*\}$/,
+  );
 });
 
 test("an app that wrote no report of a zip, or says it failed, is told so", () => {
@@ -1563,7 +1625,10 @@ test("a zip opened a second time over the first folder, or not in a window of it
   assert.deepEqual(
     zipFaults(
       but((report) => {
-        report.form_again = zipWindow(false, "1 project open");
+        report.form_again = {
+          ...zipWindow(false, "1 project open"),
+          unzipping: { ...ZIP_FORM, zip: "exported.zip" },
+        };
       }, goodZip()),
       UNZIPPED,
     ),
@@ -1690,7 +1755,7 @@ const runWindow = (engine, over = {}) => ({
   ...page,
   heading: "scratch",
   place: "code",
-  menus: ["Script"],
+  menus: ["Script", "Share"],
   status: ["0 results"],
   buttons: ["Run"],
   files: { listed: [...EXAMPLE], open: ["scripts"], chosen: "scripts/main.zeff" },
@@ -1700,7 +1765,7 @@ const runWindow = (engine, over = {}) => ({
   ...over,
 });
 /** The window after a run: Output in front, which has no menu yet, and one result counted. */
-const AFTER = { place: "output", menus: [], status: ["1 result"] };
+const AFTER = { place: "output", menus: ["Share"], status: ["1 result"] };
 const ranReport = () => ({
   app: "Zemp Desktop 0.1.0-dev",
   webview: "22625.2.8",
@@ -1769,11 +1834,11 @@ test("a window that does not name its engine, or the memory a run may use, is to
   assert.deepEqual(
     ranBut((report) => {
       report.ran.place = "code";
-      report.ran.menus = ["Script"];
+      report.ran.menus = ["Script", "Share"];
     }),
     [
       'the place in front after the run is "code", not "output"',
-      'the menus after the run is ["Script"], not []',
+      'the menus after the run is ["Script","Share"], not ["Share"]',
     ],
   );
   assert.deepEqual(

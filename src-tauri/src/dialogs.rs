@@ -97,6 +97,41 @@ pub async fn choose_file(
     .map(|chosen| chosen.path().to_path_buf())
 }
 
+/// What a choice of where a file is saved is for.
+#[derive(Debug, Clone)]
+pub struct Saving {
+    /// What the system's dialog is called.
+    pub title: &'static str,
+    /// What the file is called unless the reader names it otherwise.
+    pub name: String,
+    /// What a file of its kind is called, and how its name ends, without the dot.
+    pub called: &'static str,
+    pub endings: &'static [&'static str],
+}
+
+/// Ask the reader where a file is to be saved. `None` if no place was chosen. Where a file
+/// of the name is there already, the system's dialog asks before it gives the place.
+pub async fn choose_to_save(
+    app: &AppHandle,
+    on: Option<WebviewWindow>,
+    saving: Saving,
+) -> Option<PathBuf> {
+    asked(app, move || {
+        let mut dialog = rfd::AsyncFileDialog::new()
+            .set_title(saving.title)
+            .set_file_name(saving.name)
+            .add_filter(saving.called, saving.endings)
+            .set_can_create_directories(true);
+        if let Some(window) = &on {
+            dialog = dialog.set_parent(window);
+        }
+        dialog.save_file()
+    })
+    .await
+    .flatten()
+    .map(|chosen| chosen.path().to_path_buf())
+}
+
 /// Say something to the reader. `true` if the message offered to do something and the reader
 /// chose that it be done. The first button is the one the Return key presses: what is
 /// offered, unless it loses something that cannot be brought back, and then **Cancel**.

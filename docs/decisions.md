@@ -2425,3 +2425,50 @@ colour the Mac's title bar, and to draw a new window dark from its first instant
 session's work and leaves the routine green. 7d has a new letter after 7c, so that no step
 already named in these records changes its name; the pictures of 7c are taken again at 7d, as
 they are at every later step that changes what the window shows.
+
+
+## 31 December 2026: step 7b, Share
+
+The design is `docs/design/window.md`, "Share, View and Help". Each choice below is the
+engineer's and can be overruled.
+
+- **Share is in every place,** after the thin line, with **Export project** and **Open a
+  zip**.
+- **The window writes the zip, through Zemp Lite's own writer** (`lite/src/project/export.ts`),
+  from the files of the project's folder as the disk has them at that moment; what was typed
+  a moment before is on the disk first. The zip is `<the project's name>.zip` with one folder
+  of that name in it, as Lite makes one. *Reason:* the design asks for Lite's writer, and a zip
+  made by it is one Lite and **Open a zip** read.
+- **The zip holds what the window's list of files shows.** Lite's writer leaves out the
+  engine's own folder and the interface's; the folder is given to it as the list reads one, so
+  Git's records at the top of the project, the Finder's notes and the Mac's companion files
+  stay out too. *Reason:* they are the computer's, not the project's, and Git's records can be
+  many times the project.
+- **The core saves the zip where the reader chooses:** the Mac's own dialog for saving, on the
+  window that asked, offering the zip's name; the Mac asks there before a file of that name
+  is replaced. The zip is written beside its place under a hidden name, made safe, and given
+  its name only when whole, so a file that was there is as it was until then
+  (`src-tauri/core/src/exported.rs`). A choice given up says nothing.
+- **What came of it is said in the window,** where its notes are, to be closed: "Exported as
+  `~/Downloads/wages-panel.zip` (12 kB)." or the reason it was not saved, with the system's
+  own words for it. A sentence said before is not said twice.
+- **A project that holds more than 1.0 GB is not exported,** and is told to be zipped in the
+  Finder: it is what **Open a zip** takes, and the zip is built in the window's memory. The
+  two numbers are held alike by a test. A file larger than the core reads (250 MB) stops the
+  export with the core's sentence; nothing is saved then.
+- **The command is a project's window's alone,** and takes nothing but a zip: bytes that do
+  not begin as a zip begins are refused before the reader is asked anything.
+- **Open a zip, in Share,** shows the start window and begins the choice of a zip there, as
+  File, Open a zip of the Mac's menu bar does. The project's window stays as it is.
+- **Lite's reminder to export** (how long since a project was last exported) is not kept: it
+  is for projects that live in a browser.
+- **The app's check of itself** (`--check-zip`) now exports the project it made of the zip,
+  from that project's window, and the zip it opens the second time is the exported one. The
+  tool holds the second folder to the project, byte for byte, as before; has the Mac's own
+  `unzip` test the exported zip and count what it holds; and holds what the window said of it.
+  In a check nobody is there to choose, so the core saves beside the check's settings.
+  Seven faults were planted in its tests.
+- **Not seen on the real screen:** the Mac's dialog for saving, which needs a person. It joins
+  the reading by eye of step 7c.
+
+No dependency was added: the dialog is of the crate the other dialogs use.

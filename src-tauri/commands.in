@@ -14,6 +14,8 @@
     "zip_file",
     "zip_folder",
     "zip_finish",
+    "export_project",
+    "ask_for_zip",
     "check_drawn",
     "files_list",
     "files_kind",

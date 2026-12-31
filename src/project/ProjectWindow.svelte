@@ -37,7 +37,7 @@
   } from "../app/check-running";
   import { CHECK_TYPE, typeAtEnd } from "../app/check-typing";
   import { drawn } from "../app/drawn";
-  import { core, LEAVING, TOLD, type ProjectWindow } from "../core/core";
+  import { core, isRefusal, LEAVING, TOLD, type ProjectWindow } from "../core/core";
   import type { At, Budget, Left } from "../engine/carried";
   import { budgetSaid, WindowEngines } from "../engine/engines";
   import {
@@ -60,8 +60,10 @@
   import { COMMON, placeOf, placeOfKey, shownOf, type Deed, type PlaceName } from "../shell/menus";
   import Places from "../shell/Places.svelte";
   import StatusParts from "../shell/StatusParts.svelte";
+  import { CHECK_EXPORT } from "../app/check-sharing";
   import { showAnew } from "./anew";
   import { DiskFolder } from "./disk";
+  import { exportedSaid, zipOf } from "./sharing";
   import { entryAt, FIRST, foldersAbove, liesIn, rowsOf, without } from "./listing";
   import {
     editable,
@@ -323,6 +325,49 @@
     if (first.checking && actions !== null) await report();
   }
 
+  /** The project is being written as a zip, or its place chosen: one export at a time. */
+  let exporting = $state(false);
+  /** In a check of the app by itself: what came of the export it asked for. */
+  let exported = $state<{ shown: string; bytes: number; name: string } | null>(null);
+
+  /** Say something in the window's notes, once: a sentence said before is said anew. */
+  function note(sentence: string): void {
+    notes = [...notes.filter((one) => one !== sentence), sentence];
+  }
+
+  /**
+   * Share, Export project: the whole project as one zip, saved where the reader chooses.
+   * What was typed is on the disk before the folder is read. What came of it is said in the
+   * window: where the zip was saved, or why it was not.
+   */
+  async function exportProject(): Promise<void> {
+    if (exporting) return;
+    exporting = true;
+    try {
+      await saving.idle();
+      const zip = await zipOf(folder, here.name, Date.now());
+      const saved = await core.sharing.exportProject(zip.name, zip.bytes);
+      if (saved !== null) {
+        exported = { ...saved, name: zip.name };
+        note(exportedSaid(saved.shown, saved.bytes));
+      }
+    } catch (why) {
+      note(isRefusal(why) ? why.said : said(why));
+    } finally {
+      exporting = false;
+    }
+    if (first.checking) await report();
+  }
+
+  /** Share, Open a zip: asked of the start window, which the core shows. */
+  async function openZip(): Promise<void> {
+    try {
+      await core.sharing.askForZip();
+    } catch (why) {
+      note(isRefusal(why) ? why.said : said(why));
+    }
+  }
+
   /**
    * What is said of an engine that is not there. Where the project's folder is gone, nothing:
    * the window's one sentence is of the folder, which says what to do, and the foot says
@@ -353,6 +398,15 @@
       run: stop,
       unable: running === null ? "No run is going." : null,
       does: STOP_DOES,
+    },
+    "export-project": {
+      run: () => void exportProject(),
+      unable: exporting ? "The project is being exported." : null,
+      does: "Saves the whole project as one zip, where you choose.",
+    },
+    "open-zip": {
+      run: () => void openZip(),
+      does: "Shows the start window, to choose a zip there.",
     },
   });
   const inFront = $derived(placeOf(place));
@@ -542,7 +596,7 @@
 
   /** In a check of the app by itself: tell the app what this window shows. */
   async function report(): Promise<void> {
-    await core.checkDrawn({ ...(await drawn()), actions, aside });
+    await core.checkDrawn({ ...(await drawn()), actions, aside, exported });
   }
 
   /** Ask the core again: anything new to say, and the files as they stand now. */
@@ -606,12 +660,14 @@
     window.addEventListener(LEAVING, leaving);
     const checkRuns = (): void => void run().catch(() => undefined);
     const checkAside = (): void => void runAside().catch(() => undefined);
+    const checkExports = (): void => void exportProject();
     if (first.checking) {
       window.addEventListener(CHECK_TYPE, checkTypes);
       window.addEventListener(CHECK_RUN, checkRuns);
       window.addEventListener(CHECK_CANCEL, cancel);
       window.addEventListener(CHECK_STOP, stop);
       window.addEventListener(CHECK_ASIDE, checkAside);
+      window.addEventListener(CHECK_EXPORT, checkExports);
     }
     // The window's two engine programs are started as it opens: the foot says which Zeff
     // they are, and a window whose engine does not start says why.
@@ -639,6 +695,7 @@
       window.removeEventListener(CHECK_CANCEL, cancel);
       window.removeEventListener(CHECK_STOP, stop);
       window.removeEventListener(CHECK_ASIDE, checkAside);
+      window.removeEventListener(CHECK_EXPORT, checkExports);
       window.clearTimeout(checkLater);
       engines.close();
     };

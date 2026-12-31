@@ -234,6 +234,37 @@ const zips: Zips = {
   finish: (zip) => invoke<Opening>("zip_finish", { zip }),
 };
 
+/** A zip that was saved: where, as a window shows a place, and how many bytes. */
+export interface Saved {
+  shown: string;
+  bytes: number;
+}
+
+/**
+ * Share, as the core does its part of it (`src-tauri/src/sharing.rs`): a project's window
+ * writes the zip of its project, and the core saves it where the reader chooses.
+ */
+export interface Sharing {
+  /**
+   * Export project: the system's own choice of where a file is saved, offered under `name`,
+   * and the zip put there, whole or not at all. What was saved, or `null` where no place was
+   * chosen. A zip that is not saved fails with a `Refusal`.
+   */
+  exportProject(name: string, zip: Uint8Array): Promise<Saved | null>;
+  /** Open a zip: the start window is shown, and asked to begin the choice of a zip. */
+  askForZip(): Promise<void>;
+}
+
+const sharing: Sharing = {
+  exportProject: async (name, zip) =>
+    (await invoke<Saved | null>("export_project", zip, {
+      headers: { [PATH_HEADER]: hex(name) },
+    })) ?? null,
+  askForZip: async () => {
+    await invoke<null>("ask_for_zip");
+  },
+};
+
 /**
  * Beside the bytes for an engine program: which program they are for, by the number it was
  * started under, and which piece they are, counted from 0 (`src-tauri/core/src/engine.rs`).
@@ -316,6 +347,8 @@ export const core = {
   keeping,
   /** The window's two engine programs. */
   engine,
+  /** Share: a project's zip saved where the reader chooses, and the way to open one. */
+  sharing,
   /** The answer to `LEAVING`: the core holds everything typed in this window. */
   leavingGiven: async (): Promise<void> => {
     await invoke<null>("leaving_given");

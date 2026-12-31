@@ -455,11 +455,17 @@ function projectFaults(which, window, facts, notes) {
 export const BUDGET = /^A run may use [\d,]+ MB$/;
 
 /**
- * The menus a project's window shows in each place, as far as they are built (the table is
- * `src/shell/menus.ts`; a menu with nothing in it is not shown). A step that builds a menu's
- * first item adds the menu here.
+ * The menus a project's window shows in each place, as far as they are built: the place's
+ * own, and then those that are the same in every place (the table is `src/shell/menus.ts`; a
+ * menu with nothing in it is not shown). A step that builds a menu's first item adds the menu
+ * here.
  */
-export const PLACE_MENUS = { data: [], output: [], code: ["Script"], paper: [] };
+export const PLACE_MENUS = {
+  data: ["Share"],
+  output: ["Share"],
+  code: ["Script", "Share"],
+  paper: ["Share"],
+};
 
 /**
  * What is wrong with the report of a start in which the app ran a script (`--check-run`).
@@ -1134,11 +1140,49 @@ export function noise(size) {
 }
 
 /**
+ * What is wrong with the zip a project was exported as, read by the Mac's own tool and not
+ * by the app's reader: that it is a zip any computer opens, whole; that it holds `entries`
+ * things, each under the one folder `top`; and that nothing of the saving is left beside
+ * it. That it holds the project to the byte is held by the folder the app makes of it.
+ */
+export function exportedZipFaults(zip, { entries, top }) {
+  if (!fs.existsSync(zip)) return [`the exported zip is not at ${zip}`];
+  const said = [];
+  const tested = spawnSync("unzip", ["-tqq", zip], { encoding: "utf8" });
+  if (tested.status !== 0) {
+    said.push(
+      `the Mac's own tool does not read the exported zip: ${`${tested.stdout ?? ""}${tested.stderr ?? ""}`.trim() || "nothing was said"}`,
+    );
+  }
+  const names = (spawnSync("unzip", ["-Z1", zip], { encoding: "utf8" }).stdout ?? "")
+    .split("\n")
+    .filter((name) => name !== "");
+  if (names.length !== entries) {
+    said.push(`the exported zip holds ${names.length} things, not ${entries}: ${quoted(names)}`);
+  }
+  const outside = names.filter((name) => !name.startsWith(`${top}/`));
+  if (outside.length > 0) {
+    said.push(`the exported zip holds ${quoted(outside)} outside its one folder, ${top}`);
+  }
+  const own = names.filter((name) =>
+    /(^|\/)(\.zeff|\.zemp|\.git|\.DS_Store|__MACOSX)(\/|$)/.test(name),
+  );
+  if (own.length > 0) said.push(`the exported zip holds ${quoted(own)}, which is not the project`);
+  const beside = fs
+    .readdirSync(path.dirname(zip))
+    .filter((name) => name.includes(path.basename(zip)) && name !== path.basename(zip));
+  if (beside.length > 0) said.push(`beside the exported zip lies ${quoted(beside)}`);
+  return said;
+}
+
+/**
  * What is wrong with the report of a start in which the app opened a zip (`--check-zip`).
  * `facts` is as for `faults`, of the project in the zip: `folder` is where its folder must
  * lie and `second` where the folder of the second opening must, each also as a window shows
  * it; `place` is the place they are made in, as a window shows it; `zip` is what the zip is
- * called and `held` what the form says it holds.
+ * called and `held` what the form says it holds; `exported` is the zip the first project is
+ * exported as, which is the one opened the second time: the `file` it is saved in, the same
+ * as a window `shown` it, what that `zip` is called, and its `bytes` on the disk.
  */
 export function zipFaults(report, facts) {
   if (report === null || typeof report !== "object") return ["the app wrote no report"];
@@ -1174,14 +1218,33 @@ export function zipFaults(report, facts) {
     [facts.folder],
   );
 
-  // Asked for a second time, beside the project: the form again, and a second folder, with
-  // a number after its name, in a window of its own.
+  // Export project, in the window of the zip's project: the zip saved where the check
+  // saves one, under the project's name, and said in the window.
+  const exported = facts.exported;
+  expect("the zip the project was exported as", report.exported, {
+    shown: exported.shown,
+    bytes: exported.bytes,
+    name: `${facts.name}.zip`,
+  });
+  expect("where the zip was saved", report.exported_to, exported.file);
+  const told = Array.isArray(report.exported_said) ? report.exported_said : [];
+  if (
+    told.length !== 1 ||
+    !String(told[0]).startsWith(`Exported as \`${exported.shown}\` (`) ||
+    !/^[^()]*\([\d.]+ (B|kB|MB|GB)\)\.$/.test(String(told[0]))
+  ) {
+    said.push(`the window says ${quoted(report.exported_said)} of the export`);
+  }
+
+  // Open a zip, asked for a second time, beside the project: the form again, of the zip the
+  // project was exported as, which holds what the first held; and a second folder, with a
+  // number after its name, in a window of its own.
   said.push(
     ...zipFormFaults(
       "the form of a zip, asked for a second time",
       report.form_again,
       facts,
-      form,
+      { ...form, zip: exported.zip },
       true,
       "1 project open",
     ),
@@ -1610,6 +1673,9 @@ async function main() {
     ];
     const files = Object.fromEntries(Object.keys(inZip).map((file) => [file, null]));
     const unzipping = start(program, zip, at, "zip", "--check-zip");
+    // The zip the first project is exported as, which the app opens the second time.
+    const exportedAt = path.join(at, "settings-zip", "exported.zip");
+    const exportedBytes = fs.existsSync(exportedAt) ? fs.statSync(exportedAt).size : null;
     held(
       "a zip opened by the app",
       unzipping,
@@ -1618,6 +1684,12 @@ async function main() {
         folder: firstAt,
         shown: fromHome(firstAt, os.homedir()),
         second: { folder: secondAt, shown: fromHome(secondAt, os.homedir()) },
+        exported: {
+          file: exportedAt,
+          shown: fromHome(exportedAt, os.homedir()),
+          zip: "exported.zip",
+          bytes: exportedBytes,
+        },
         place: fromHome(projects, os.homedir()),
         zip: `${ZIPPED}.zip`,
         held: heldSaid(Object.values(inZip).map((bytes) => bytes.length)),
@@ -1628,6 +1700,17 @@ async function main() {
         },
       }),
       0,
+    );
+    said.push(
+      ...exportedZipFaults(exportedAt, {
+        // What Lite's writer puts in a zip: each file, and each folder that holds nothing.
+        entries:
+          Object.keys(inZip).length +
+          foldersInZip.filter(
+            (folder) => !Object.keys(inZip).some((file) => file.startsWith(`${folder}/`)),
+          ).length,
+        top: kept.name,
+      }).map((fault) => `a zip opened by the app: ${fault}`),
     );
     const lies = fs.existsSync(projects) ? fs.readdirSync(projects).sort() : null;
     if (!same(lies, [kept.name, `${kept.name} 2`])) {

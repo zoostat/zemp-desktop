@@ -478,6 +478,32 @@ pub fn zip_not_read(why: &NotRead, home: Option<&Path>) -> Refusal {
     Refusal { code, said }
 }
 
+/// What is said when a project's zip is not saved where the reader chose.
+pub fn not_exported(why: &crate::exported::NotSaved, home: Option<&Path>) -> Refusal {
+    use crate::exported::NotSaved;
+    let shown = |path: &Path| project::shown(path, home);
+    match why {
+        NotSaved::NotAZip => Refusal {
+            code: "ill-asked",
+            said: "Zemp Desktop asked for a zip to be saved that is no zip, so nothing was saved. This is a fault of the app, not of the project.".to_string(),
+        },
+        NotSaved::NoPlace(to) => Refusal {
+            code: "bad-path",
+            said: format!(
+                "`{}` is not a place for a file, so the project was not exported.",
+                shown(to)
+            ),
+        },
+        NotSaved::Failed(to, why) => Refusal {
+            code: "system",
+            said: format!(
+                "The project was not exported: `{}` could not be written ({why}). Nothing was saved, and what was there before is as it was.",
+                shown(to)
+            ),
+        },
+    }
+}
+
 /// What is said when a zip's project is not made a folder. Nothing of it is left then, and
 /// the sentence begins by saying so.
 pub fn not_unpacked(why: &NotUnpacked, home: Option<&Path>) -> Refusal {
@@ -747,6 +773,32 @@ mod tests {
             root: PathBuf::from("/Users/reader/Documents/Zeff/wages-panel"),
             held: Box::new(held),
         }
+    }
+
+    #[test]
+    fn a_zip_that_is_not_saved_says_where_and_why_from_the_reader_s_own_folder() {
+        use crate::exported::NotSaved;
+        let home = Path::new("/Users/reader");
+        let to = home.join("Downloads/Wages panel.zip");
+        let full = std::io::Error::from_raw_os_error(libc::ENOSPC);
+        let said = not_exported(&NotSaved::Failed(to.clone(), full), Some(home));
+        assert_eq!(said.code, "system");
+        assert_eq!(
+            said.said,
+            "The project was not exported: `~/Downloads/Wages panel.zip` could not be written (No space left on device (os error 28)). Nothing was saved, and what was there before is as it was."
+        );
+        let nowhere = not_exported(&NotSaved::NoPlace(PathBuf::from("/")), Some(home));
+        assert_eq!(nowhere.code, "bad-path");
+        assert_eq!(
+            nowhere.said,
+            "`/` is not a place for a file, so the project was not exported."
+        );
+        // A fault of the app is said as one, and not as the reader's.
+        let fault = not_exported(&NotSaved::NotAZip, Some(home));
+        assert_eq!(fault.code, "ill-asked");
+        assert!(fault
+            .said
+            .ends_with("This is a fault of the app, not of the project."));
     }
 
     #[test]

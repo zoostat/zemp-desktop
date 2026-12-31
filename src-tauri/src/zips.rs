@@ -34,7 +34,13 @@ pub async fn choose(app: &AppHandle, window: WebviewWindow) -> Result<Option<Vec
     let shared = app.state::<Shared>();
     if let Mode::Check(check) = &shared.mode {
         return match check.what {
-            What::Zip => given(app, check.given.clone()).await.map(Some),
+            // The second time, the zip that the first project's window exported.
+            What::Zip => {
+                let zip = shared.with(|held| held.exported.clone());
+                given(app, zip.unwrap_or_else(|| check.given.clone()))
+                    .await
+                    .map(Some)
+            }
             What::Project | What::New | What::Run | What::Going | What::Windows => Ok(None),
         };
     }

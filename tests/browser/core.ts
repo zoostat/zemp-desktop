@@ -66,6 +66,13 @@ export interface Script {
    */
   zipChosen?: string | null;
   /**
+   * Where the reader chooses to save the zip in the system's dialog when **Export project**
+   * is chosen, as a window shows a place; the choice given up, by default.
+   */
+  exportPlace?: string | null;
+  /** What `export_project` is refused with, where the zip cannot be written there. */
+  exportRefused?: Refusal;
+  /**
    * Where no bridge stands behind the start window: what `new_project` answers, by the name
    * asked for, an opening or the core's refusal. Made and opened, by default.
    */
@@ -106,6 +113,8 @@ interface Held extends Script {
   made: string[];
   /** What the page asked of its engine programs, in order: the command, and what went with it. */
   engineAsked: { command: string; which?: string; number?: number; piece?: number }[];
+  /** The zips the page gave to be saved, in order: the name each was offered under, and its bytes. */
+  exported: { name: string; hex: string }[];
   /** The bytes given to the page, counted by the command that gave them. */
   given: Record<string, number>;
   /** The most bytes one answer gave the page. */
@@ -154,6 +163,7 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       keeping: {},
       mostKeeping: 0,
       made: [],
+      exported: [],
       engineAsked: [],
       given: {},
       mostGiven: 0,
@@ -359,11 +369,33 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       "files_forget",
     ];
     const ENGINE = ["engine_start", "engine_send", "engine_take", "engine_end"];
+    /**
+     * Export project, as the core answers it: the zip is the message itself, and the name it
+     * is offered under travels beside it. Nothing is written here: the zip is kept for the
+     * test to read, and the answer says where the reader chose, or that none was chosen.
+     */
+    const exporting = (args: unknown, options?: { headers?: Record<string, string> }): unknown => {
+      if (!(args instanceof Uint8Array)) throw "export_project was not given a zip's bytes";
+      const sent = options?.headers?.["zemp-path"];
+      if (sent === undefined || !/^([0-9a-f]{2})+$/.test(sent)) {
+        throw "export_project was not given its name as hexadecimal digits";
+      }
+      const name = new TextDecoder().decode(bytesOf(sent));
+      held.asked.push({ command: "export_project", args: { name, bytes: args.length } });
+      if (held.exportRefused !== undefined) throw held.exportRefused;
+      const place = held.exportPlace ?? null;
+      if (place === null) return null;
+      held.exported.push({ name, hex: hexOf(args) });
+      return { shown: place, bytes: args.length };
+    };
     const invoke = (
       command: string,
       args: Record<string, unknown> = {},
       options?: { headers?: Record<string, string> },
     ): Promise<unknown> => {
+      if (command === "export_project") {
+        return new Promise((answer) => answer(exporting(args, options)));
+      }
       if (FILES.includes(command)) return files(command, args, options);
       if (ENGINE.includes(command)) return engine(command, args, options);
       if (STARTING.includes(command)) return starting(command, args, options);
@@ -403,6 +435,8 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
           );
         case "check_drawn":
           return Promise.resolve(undefined);
+        case "ask_for_zip":
+          return Promise.resolve(null);
         case "leaving_given":
           // The page's word that the core holds everything typed. No window closes here: it
           // is noted among the commands on files, in its order.
@@ -429,6 +463,13 @@ export const filesAnswered = (page: Page): Promise<string[]> =>
 
 /** The folders of the projects the bridge behind the start window made, in the order made. */
 export const made = (page: Page): Promise<string[]> => page.evaluate(() => window.__core.made);
+
+/** The zips the page gave to be saved, in order: the name each was offered under, and its bytes. */
+export const exported = async (page: Page): Promise<{ name: string; bytes: Uint8Array }[]> =>
+  (await page.evaluate(() => window.__core.exported)).map((one) => ({
+    name: one.name,
+    bytes: Uint8Array.from(one.hex.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16)),
+  }));
 
 /** What the page asked of its engine programs, in order. */
 export const engineAsked = (page: Page): Promise<Held["engineAsked"]> =>

@@ -17,6 +17,7 @@ use zemp_desktop_core::{files, project, words};
 use crate::leaving;
 use crate::making;
 use crate::opening::{self, Opening};
+use crate::sharing;
 use crate::state::Shared;
 use crate::zips;
 
@@ -223,6 +224,30 @@ pub async fn zip_file(
     from_the_start(&window)?;
     let (path, bytes) = sent(&request)?;
     zips::file(&app, path, bytes).await
+}
+
+/// Share, Export project: the zip a project's window wrote of its project, saved where the
+/// reader chooses. The message is the zip's bytes themselves, and the name it is offered
+/// under travels beside them, as a file's path does (`files::PATH_HEADER`). What was saved,
+/// or nothing where no place was chosen. A project's window alone exports.
+#[tauri::command]
+pub async fn export_project(
+    app: AppHandle,
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    request: Request<'_>,
+) -> Result<Option<sharing::Saved>, Refusal> {
+    let (name, bytes) = sent(&request)?;
+    folder_of(&window, &shared)?;
+    sharing::export(&app, window, name, bytes).await
+}
+
+/// Share, Open a zip: the start window is shown, or brought forward, and asked to begin the
+/// choice of a zip, as File, Open a zip of the Mac's menu bar does.
+#[tauri::command]
+pub async fn ask_for_zip(app: AppHandle) -> Result<(), Refusal> {
+    zips::ask(&app);
+    Ok(())
 }
 
 /// A folder of the zip that holds nothing, by its path in the project.

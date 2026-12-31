@@ -163,6 +163,12 @@ impl Check {
         self.report.with_extension("windows.log")
     }
 
+    /// Where a check of **Open a zip** saves the zip it exports of the project it made, since
+    /// nobody is there to choose a place: beside the check's settings.
+    pub fn exported(&self) -> PathBuf {
+        self.settings.join("exported.zip")
+    }
+
     /// Where the app makes a project while it checks itself: the place it was given, in a
     /// check of **New project**, and otherwise a folder beside the check's settings, which is
     /// where the folder of a zip is made. Never the reader's documents.
