@@ -7,7 +7,7 @@ use std::future::Future;
 use std::path::PathBuf;
 
 use tauri::{AppHandle, WebviewWindow};
-use zemp_desktop_core::words::{Said, CANCEL};
+use zemp_desktop_core::words::Said;
 
 /// Make a dialog on the main thread and give back what the reader chose, or `None` if the
 /// dialog could not be shown.
@@ -133,18 +133,17 @@ pub async fn choose_to_save(
 }
 
 /// Say something to the reader. `true` if the message offered to do something and the reader
-/// chose that it be done. The first button is the one the Return key presses: what is
-/// offered, unless it loses something that cannot be brought back, and then **Cancel**.
+/// chose that it be done. The buttons go to the Mac in the order the core gives them, which
+/// settles what the Return key presses: what is offered, or nothing at all where what is
+/// offered loses something that cannot be brought back. Escape presses **Cancel**.
 pub async fn say(app: &AppHandle, on: Option<WebviewWindow>, said: Said) -> bool {
     let loses = said.offer.is_some_and(|offer| offer.loses());
+    let order = said.offer.map(|offer| offer.buttons());
     let offer = said.offer.map(|offer| offer.button());
     let chosen = asked(app, move || {
-        let buttons = match offer {
-            Some(button) if loses => {
-                rfd::MessageButtons::OkCancelCustom(CANCEL.to_string(), button.to_string())
-            }
-            Some(button) => {
-                rfd::MessageButtons::OkCancelCustom(button.to_string(), CANCEL.to_string())
+        let buttons = match order {
+            Some([first, second]) => {
+                rfd::MessageButtons::OkCancelCustom(first.to_string(), second.to_string())
             }
             None => rfd::MessageButtons::Ok,
         };

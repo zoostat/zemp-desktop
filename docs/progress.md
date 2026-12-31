@@ -140,60 +140,56 @@ in all six jobs. **Step 6d, the first opening, waits for the owner:** an image d
 downloads one, opened on this Mac, where the Mac asks for his password at **Open Anyway**; the words
 for readers are then written from what is seen. The six steps were given on 31 December.
 
-## 31 December 2026: steps 7a to 7c, folded on 31 December
+## 31 December 2026 to 1 January 2027: steps 7a to 7d and 6d, folded on 1 January
 
-**Step 7a, the four places and the menu bar** (64b86f1): a project's window has Data, Output, Code and
-Paper at its top and one menu bar under them, built from one table that holds every menu of the
-design; the files and the script are in Code, what a run came to in Output; the foot is parts (Ready,
-the count of results, the engine's version). **Step 7b, Share** (b8bb2e5): **Export project** saves
-the whole project as one zip where the reader chooses, written by Zemp Lite's own writer and saved
-whole or not at all; **Open a zip** shows the start window with the choice of a zip. The app's check
-of itself exports the project it made of a zip and opens the exported zip: byte for byte the project.
+**Step 7a** (64b86f1): a project's window has Data, Output, Code and Paper at its top and one menu
+bar under them, built from one table that holds every menu of the design. **Step 7b, Share**
+(b8bb2e5): **Export project** saves the whole project as one zip, written by Zemp Lite's own writer;
+**Open a zip** shows the start window with the choice of a zip. **Step 7c** (4667783): `npm run
+check:style` holds the rules of the plain style that a tool can read; pictures of the window are kept
+and held in the browser tests. **Step 7d, View** (f6700ec): **Files** shows or hides the side pane;
+**Standard**, **Large**, **Larger** set the size of the text; **As the computer**, **Light**, **Dark**
+set the theme, kept in the app's settings and worn by every window and its title bar. **Step 6d**
+(f4f7061): the owner opened the downloaded image on this Mac; the words for readers are
+`docs/first-opening.md`.
 
-**Step 7c, the plain style held by a tool, and the pictures** (4667783): `npm run check:style` holds
-the rules of the plain style that a tool can read, in the app's own style sheets and words; pictures
-of the window are kept and held in the browser tests, in both themes and both browsers, and were read
-by eye against the rules a tool cannot read. One breach was found and mended (the start window's help
-sentence).
+**Two faults found by GitHub's trials of the disk image, both mended** (dcb42e8). (1) *The check's
+own:* it took an older report of a window for the one after a line was typed. (2) *The app's, rare,
+from step 5b:* where the system ended a window's engine program in mid-run, about one window in a
+hundred went on showing the run, because its other engine program, started in the same instant, held
+the first one's pipe open. Every program the app starts is now started in one place, one at a time;
+two tests fail without that, and a tool holds it. The pictures' allowance is 300 dots of 900,000.
 
 **For the owner to know, and to overrule if he wishes.** A run that ends brings Output to the front; a
-window opens on Code; **Cancel** is at the foot and **Stop** in the Script menu; the foot says
-**Starting** and **No engine** where it cannot say Ready; the sentence about the lock waits for Help;
-Data, Output and Paper show nothing until steps 8, 9 and 11. The zip leaves out what the list of files
-leaves out (the engine's folder, Git's records, the Finder's notes); a project of more than 1.0 GB is
-not exported, and is told to be zipped in the Finder. The start window's sentence "Projects are folders
-on this computer." is gone, and its three buttons have tooltips.
+window opens on Code; **Cancel** is at the foot and **Stop** in the Script menu; Data, Output and
+Paper show nothing until steps 8, 9 and 11. The zip leaves out what the list of files leaves out; a
+project of more than 1.0 GB is not exported. The words of the View menu; the side pane's being shown
+is not remembered from one opening to the next; the size of the code is not in View at 0.1. The app
+dragged to Applications is a new copy, and the Mac may ask once more at its first opening.
 
-## 31 December 2026: step 7d, View and the theme
+## 1 January 2027: step 7e, the shell read on the real screen
 
-**Done, and ticked with 7a, 7b and 7c:** GitHub's check of this step's commit (f6700ec) was green in
-all six jobs. The menu bar has **View** after Share: **Files** shows or hides the side pane of the
-project's files; **Standard**, **Large** and **Larger** set the size of the text; **As the computer**,
-**Light** and **Dark** set the theme. The item chosen is ticked. The size and the theme are the whole
-app's: they are kept in the app's settings, every window wears them (the start window too), and the
-Mac's title bars follow. A window is its theme's colour from its first instant
-(`docs/decisions.md`; `docs/releases/0.1-built.md`, step 7d).
+**Done and ticked.** The real app was started with a home of its own (the owner's settings folder was
+not touched: it holds what his own opening left, and no more) and read on the Mac's screen, macOS
+27.2, the computer light. Each thing, as seen:
 
-**Two faults found by GitHub's trials of the disk image, both mended.** (1) *The check's own:* it took
-an older report of a window for the one after a line was typed (the trials of 7a and 7b). (2) *The
-app's, rare, from step 5b:* where the system ended a window's engine program in mid-run, about one
-window in a hundred went on showing the run, because its other engine program, started in the same
-instant, held the first one's pipe open (the trial of 7c). Every program the app starts is now
-started in one place, one at a time; two tests fail without that, and a tool holds it.
+- **The sheet that asks before a window closes.** Seen, light and dark: "Not saved:
+  scripts/main.zeff", the reason, what would be lost; **Close without saving** above **Cancel**.
+  Escape cancels and the typed line stays; **Close without saving** closes. *Found:* Return presses
+  neither button, where the design said it presses **Cancel**. That is the Mac's rule for a button
+  called Cancel, and it is safe; the words are corrected and the order of the buttons is now held by
+  a test in the core.
+- **The system's dialogs.** Seen, each a sheet on its window: **Open folder** (a project opened by
+  it), **Choose a zip to open** (**Open** grey until a zip is chosen), **Export project** (the name
+  filled in; the zip saved, 644 B, and said in the window).
+- **A menu of the Mac's bar.** Seen: **File** opens at one press and closes at the next.
+- **The title bar in each theme.** Seen: dark with Dark, light with Light and As the computer, in
+  the project's window and the start window alike; the sheets follow.
+- **The first instant of a dark window.** Caught three times (the start window shown, a project
+  opened, the app started with Dark kept): dark all over, never white.
 
-**The pictures' allowance** is now 300 dots of 900,000, from the figures of GitHub's Macs (91 at most).
+**One small thing seen and left:** after **Save** in the export sheet, the tooltip of **Export
+project** shows where the pointer rests until the pointer moves (`docs/decisions.md`).
 
-**For the owner to know, and to overrule if he wishes.** The words of the View menu; that the side
-pane's being shown is not remembered from one opening to the next; that the size of the code is not
-in View at 0.1.
-
-## 1 January 2027: step 6d, the first opening
-
-**Done and ticked.** The owner opened the downloaded image on this Mac: the Mac gave its message
-about malware, and the app then started properly. The words for readers are `docs/first-opening.md`,
-with the Mac's own sentences (`docs/decisions.md`). **For the owner:** the app was opened from the
-image's window; dragged to Applications it is a new copy, and the Mac may ask once more.
-
-**Next.** Step 7e, `[engine]` (model 1 · high): the shell read on the real screen, which needs the
-owner's screen for about ten minutes at a time he gives. After it, step 8, `[function]` (model 2 ·
-high).
+**Next.** Step 8, `[function]` (model 2 · high): Data. It needs another model than this session's,
+so the owner sets it.

@@ -145,7 +145,10 @@ Built at step 4b.
   >
   > **Cancel** · **Close without saving**
 
-  Return presses **Cancel**, and the window stays.
+  Escape presses **Cancel**, and the window stays. Return presses neither button: the Mac gives
+  Return to the first button of a sheet unless that button is called Cancel, and **Cancel** is
+  first here so that what loses work is never what a stray Return does. The Mac sets the two
+  buttons one above the other, **Cancel** below (seen on the real screen, step 7e).
 - **Quit closes each project's window in that way,** and the app ends when the last has gone. A
   window that stays ends the quitting.
 - **A file keeps the form it came in:** line endings as a Windows computer writes them, and a

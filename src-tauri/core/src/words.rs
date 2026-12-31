@@ -47,9 +47,24 @@ impl Offer {
     }
 
     /// Whether what is offered loses something that cannot be brought back. Such a button is
-    /// not the one the Return key presses: **Cancel** is.
+    /// never the one the Return key presses.
     pub fn loses(self) -> bool {
         matches!(self, Offer::CloseWithoutSaving)
+    }
+
+    /// The two buttons of the message that offers it, in the order they are given to the
+    /// Mac. The Mac lets Return press the first button it is given, unless that button is
+    /// called Cancel: a button of that name is pressed by Escape, and by Escape alone. So
+    /// what is offered is given first, and Return presses it; but where it loses something
+    /// **Cancel** is given first, and then Return presses neither button, Escape presses
+    /// **Cancel**, and what loses is pressed only by pointing at it. That is how the sheet
+    /// behaved on the real screen (macOS 27.2, 1 January 2027).
+    pub fn buttons(self) -> [&'static str; 2] {
+        if self.loses() {
+            [CANCEL, self.button()]
+        } else {
+            [self.button(), CANCEL]
+        }
     }
 }
 
@@ -1028,6 +1043,22 @@ mod tests {
         assert!(Offer::CloseWithoutSaving.loses());
         assert!(!Offer::ClearTheLock.loses());
         assert!(!Offer::RemoveFromTheList.loses());
+        // The button the Mac is given first is the one Return could press: never the one
+        // that loses what was typed.
+        assert_eq!(
+            Offer::CloseWithoutSaving.buttons(),
+            ["Cancel", "Close without saving"]
+        );
+        for offer in [Offer::ClearTheLock, Offer::RemoveFromTheList] {
+            assert_eq!(offer.buttons(), [offer.button(), "Cancel"]);
+        }
+        for offer in [
+            Offer::ClearTheLock,
+            Offer::RemoveFromTheList,
+            Offer::CloseWithoutSaving,
+        ] {
+            assert_eq!(offer.loses(), offer.buttons()[0] == CANCEL);
+        }
 
         let gone = Refusal::from(&folder::Refused::Gone);
         let said = not_saved(&[

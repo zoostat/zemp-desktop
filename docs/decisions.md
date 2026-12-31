@@ -558,7 +558,8 @@ Share.
   often the close button is pressed.
 - **Where a file cannot be written as its window closes, the reader is asked,** on a sheet on that
   window: "Not saved: scripts/main.zeff", the reason, and "If the window is closed now, what was typed
-  in this file since it was last saved is lost." The buttons are **Cancel**, which Return presses, and
+  in this file since it was last saved is lost." The buttons are **Cancel**, which Return presses (it does
+  not: corrected on 1 January 2027, step 7e, below), and
   **Close without saving**. With several such files the sheet names their number and gives each
   reason. **Cancel** keeps the window, and ends a quit that was under way. *Reason for the order:* the
   choice that loses work is never the one a stray Return makes.
@@ -2616,3 +2617,40 @@ Each choice below is the engineer's and can be overruled.
   0.1.
 - **Left untried, and said so in the words:** the app dragged to Applications first (the owner
   opened it from the image's window), and other versions of macOS.
+
+## 1 January 2027: step 7e, the shell read on the real screen
+
+- **How it was read.** The app as the routine builds it (the bundle, with the engine program put
+  beside it) was copied to a scratch folder and started with `HOME` set to a folder there, so that
+  its settings, its list of projects and its Documents were that folder's. The owner's own settings
+  folder was looked at before and after: unchanged. The Mac was macOS 27.2 on Apple silicon, its
+  appearance light. *Reason:* the reader's settings are never touched by a reading.
+- **Return presses neither button of the sheet that asks before a window closes; Escape presses
+  Cancel.** The entry of step 4b said that Return presses **Cancel**. On the real screen it does
+  not: the Mac gives Return to the first button a sheet is given unless that button is called
+  Cancel, and a button of that name is pressed by Escape alone. *Choice:* the behaviour stays and the
+  words are corrected (`docs/design/window.md`, the comments in the code). *Reason:* what the design
+  wanted holds as it is (what loses work is never what a stray Return does), and to give Return to
+  **Cancel** would need code of the app's own against the Mac's interface, outside the dialogs'
+  crate, for no gain to the reader. The order in which the buttons are given is now in one place in
+  the core (`Offer::buttons`), with a test: the button given first is **Cancel** exactly where what
+  is offered loses something.
+- **The Mac sets the sheet's two buttons one above the other,** **Close without saving** above
+  **Cancel**, where the design writes them side by side. It is the system's own layout on macOS 27
+  and is left to it.
+- **The first instant of a window.** Caught three times with Dark chosen on a light computer: the
+  start window shown again, a project's window opened, and the app's first window at its start. Each
+  was dark all over before anything was drawn, the title bar too. At the app's start the window is
+  for that instant the Mac's own dark grey, a shade lighter than the page's; it is not white. So the
+  remedy held in reserve at step 7d (windows kept hidden until drawn) is not needed and is not built.
+- **Seen and left: a tooltip after the export sheet.** After **Save** is pressed in the sheet of
+  **Export project**, the tooltip of that menu item ("Saves the whole project as one zip, where you
+  choose.") shows where the pointer rests, and goes when the pointer moves. The web view keeps the
+  tooltip of what the pointer was last over and learns that the menu has gone only at the pointer's
+  next move, which the sheet holds back. *Choice:* left at 0.1. *Reason:* it harms nothing and goes
+  at the first move; a mend would be code against the Mac's interface that no test of ours could
+  hold. It is listed for the owner.
+- **Not read, and why.** The dialog of **New project** for a place: it is the folder dialog seen
+  under **Open folder**, with the making of a folder allowed. The sheets that offer **Clear the
+  lock** and **Remove from the list**: their buttons go to the Mac by the same rule, the offer first,
+  so that Return presses it; that Return does so was not tried on the screen.
