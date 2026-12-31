@@ -3,13 +3,15 @@
 // or of which the engine said something, in the order of the script, each with the text of
 // its statement. Every word of a result is the engine's, as the run told it: nothing here
 // writes, cuts or joins a message of its own, and what the results hold, put end to end, is
-// what the run printed and what the engine said, to the byte.
+// what the run printed and what the engine said, to the byte. A statement that drew a plot
+// is a result too, though it printed nothing (step 9b; `plots.ts`).
 import { endOf, linesOf } from "$lite/output/place";
 import { said as messagesIn, type Run } from "$lite/output/run";
 
-/** One thing the engine said, as it wrote it, and which kind of thing it is. */
+/** One thing the engine said, as it wrote it; which kind of thing it is, and its code where it has one. */
 export interface Told {
   kind: "error" | "warning" | "note";
+  code: string | null;
   raw: string;
 }
 
@@ -47,9 +49,9 @@ export function toldOf(raw: string, failed: boolean): Told[] {
   if (raw === "") return [];
   const messages = messagesIn(raw);
   if (messages.length > 0 && messages.map((one) => one.raw).join("") === raw) {
-    return messages.map(({ kind, raw: text }) => ({ kind, raw: text }));
+    return messages.map(({ kind, code, raw: text }) => ({ kind, code, raw: text }));
   }
-  return [{ kind: failed ? "error" : "note", raw }];
+  return [{ kind: failed ? "error" : "note", code: null, raw }];
 }
 
 /** What a run printed and what the engine said of it, each whole, as its outcome gives them. */
@@ -63,9 +65,16 @@ export interface Whole {
  * against its `outcome`: where they do not hold what the run printed and what the engine
  * said, to the byte, the run is one result, which holds exactly that. Nothing of the engine's
  * is ever shown cut or out of its order.
+ *
+ * `drew` holds the lines of the statements whose plots Output shows: each is a result, also
+ * where it printed nothing and nothing was said of it.
  */
-export function resultsIn(run: Run, outcome: Whole | null = null): Result[] {
-  const found = byStatement(run);
+export function resultsIn(
+  run: Run,
+  outcome: Whole | null = null,
+  drew: ReadonlySet<number> = NONE,
+): Result[] {
+  const found = byStatement(run, drew);
   if (outcome === null) return found;
   const held = wholeOf(found);
   if (held.printed === outcome.stdout && held.said === outcome.stderr) return found;
@@ -88,7 +97,9 @@ export function resultsIn(run: Run, outcome: Whole | null = null): Result[] {
   ];
 }
 
-function byStatement(run: Run): Result[] {
+const NONE: ReadonlySet<number> = new Set();
+
+function byStatement(run: Run, drew: ReadonlySet<number>): Result[] {
   const lines = linesOf(run);
   const last = Math.max(lines.length, 1);
   const found: Result[] = [];
@@ -106,7 +117,7 @@ function byStatement(run: Run): Result[] {
     result({ ...outside, id: "check", of: "check", failed }, "", run.beforeRaw);
   }
   for (const one of run.statements) {
-    if (one.printed === "" && one.saidRaw === "") continue;
+    if (one.printed === "" && one.saidRaw === "" && !drew.has(one.line)) continue;
     const end = Math.min(endOf(run.ranges, one.line), last);
     result(
       {
@@ -166,17 +177,59 @@ export function copiedSaid(result: Pick<Result, "line" | "end" | "of" | "printed
 /** What is said once a result is exported: where it was saved. */
 export const exportedSaid = (shown: string): string => `Exported as \`${shown}\``;
 
+/**
+ * Whether a problem can be reported of a result: the engine named an error of its own making,
+ * whose code begins with Z9, as an error no script should be able to cause.
+ */
+export const reportable = (result: Pick<Result, "told">): boolean =>
+  result.told.some((one) => one.kind === "error" && one.code !== null && one.code.startsWith("Z9"));
+
+/**
+ * The report of a problem, as Output shows it under the result it is of: being built; built,
+ * with the engine's text of it; or not built, with the engine's words for why.
+ */
+export interface Problem {
+  /** The result it is of, and the script that ran. */
+  id: string;
+  script: string;
+  building: boolean;
+  /** The report's text and the name it is saved under, once built. */
+  text: string | null;
+  name: string | null;
+  /** What is said of it: what it keeps, or why there is none. */
+  said: string;
+}
+
+/**
+ * What is said of a report that was built: how much of the script it keeps, and that it
+ * stays here. The report says the rest of itself, in the engine's words.
+ */
+export const reportSaid = (kept: number, of: number): string =>
+  `The report keeps ${kept} of the script's ${of} ${of === 1 ? "statement" : "statements"}. Nothing is sent.`;
+
+/** The name a report is saved under: the engine's own, as a Markdown file. */
+export const reportName = (name: string): string => {
+  const plain = name.split(/[/\\]/).at(-1) ?? "";
+  const safe = plain.replace(/^\.+/, "");
+  if (safe === "") return "zeff-bug-report.md";
+  return /\.md$/.test(safe) ? safe : `${safe}.md`;
+};
+
 /** What is said of the chosen result's menu while no result is chosen. */
 export const NONE_CHOSEN = "No result is chosen.";
 
 /**
  * The name a result is offered under when it is exported: its script's name and where it
- * stands, as `main-line-3.txt`.
+ * stands, as `main-line-3.txt`; a plot's ends in `.svg`.
  */
-export function exportName(script: string, result: Pick<Result, "line" | "of">): string {
+export function exportName(
+  script: string,
+  result: Pick<Result, "line" | "of">,
+  ending: "txt" | "svg" = "txt",
+): string {
   const name = (script.split("/").at(-1) ?? script).replace(/\.zeff$/, "");
   const where = result.line === null ? result.of : `line-${result.line}`;
-  return `${name}-${where}.txt`;
+  return `${name}-${where}.${ending}`;
 }
 
 /**

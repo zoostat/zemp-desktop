@@ -310,6 +310,17 @@ a result shows its first eight digits, and the whole of it on being rested on. *
 statement printed, and what the engine said where it printed nothing; **Export** saves the same text
 as a file, where the reader chooses. The count at the foot is the count of these results.
 
+From step 9b. A statement that ends in a plot has the plot under what it printed, drawn by the engine
+on a page 183 by 110 millimetres (the two columns of a journal, as `export` has them) and shown smaller
+where the window is narrower. A plot whose script names no theme is drawn in the theme `screen`, in the
+window's light or dark; one whose script names a theme is shown in that theme. A plot bound to a name
+and printed nowhere is a result too. **Export** on a result with a plot saves the plot as an SVG, as the
+engine's `export` writes it at that size. The plots are drawn when the run ends; while that lasts, the
+status bar says "Drawing plot 2 of 5" with **Stop**. Of a result in which the engine names an error of
+its own making (a code that begins with Z9), **Report a problem** builds the engine's report, shows it
+whole under the result and offers **Save the report**; nothing is sent. While it is built the status
+bar says so, with **Stop**.
+
 **Code.** Lite's editor with the language server. Every action elsewhere writes its statement here.
 **Run all**, **Run from cursor**, **Check**.
 

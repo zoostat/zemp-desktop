@@ -11,6 +11,9 @@ import {
   digestShown,
   exportedSaid,
   exportName,
+  reportable,
+  reportName,
+  reportSaid,
   resultsIn,
   toldOf,
   whereSaid,
@@ -101,8 +104,8 @@ describe("the results of a run", () => {
     expect(results[0]?.printed).toBe(TABLE);
     expect(results[0]?.said).toBe(WARNING + NOTE);
     expect(results[0]?.told).toEqual([
-      { kind: "warning", raw: WARNING },
-      { kind: "note", raw: NOTE },
+      { kind: "warning", code: "Z0412", raw: WARNING },
+      { kind: "note", code: null, raw: NOTE },
     ]);
     expect(results.map((one) => [one.running, one.failed, one.stopped])).toEqual([
       [false, false, false],
@@ -140,7 +143,7 @@ describe("the results of a run", () => {
     const results = resultsIn(run, whole);
     expect(results).toHaveLength(1);
     expect([results[0]?.failed, results[0]?.said, results[0]?.printed]).toEqual([true, error, ""]);
-    expect(results[0]?.told).toEqual([{ kind: "error", raw: error }]);
+    expect(results[0]?.told).toEqual([{ kind: "error", code: "Z0301", raw: error }]);
   });
 
   it("show what the engine's check found before the run as a result of no statement", () => {
@@ -175,6 +178,20 @@ describe("the results of a run", () => {
     expect(whereSaid(results[0]!)).toBe("the whole run");
     // And none, where the run printed and was told nothing at all.
     expect(resultsIn(run, { stdout: "", stderr: "" })).toEqual([]);
+  });
+
+  it("count a statement that drew a plot, though it printed nothing and nothing was said of it", () => {
+    const { run, whole } = heard(
+      [ranges, started(1, 1), finished(1, 1), started(2, 2), finished(2, 2)],
+      {},
+    );
+    expect(resultsIn(run, whole)).toEqual([]);
+    const results = resultsIn(run, whole, new Set([2]));
+    expect(results.map((one) => [one.id, one.line, one.end, one.printed, one.said])).toEqual([
+      ["2", 2, 4, "", ""],
+    ]);
+    // It holds nothing of the engine's text, so the whole is as it was.
+    expect(wholeOf(results)).toEqual({ printed: "", said: "" });
   });
 
   it("is no result for a run that printed nothing", () => {
@@ -224,6 +241,35 @@ describe("what is said of a result", () => {
     );
     expect(exportName("main.zeff", { line: null, of: "check" })).toBe("main-check.txt");
     expect(exportName("main.zeff", { line: null, of: "run" })).toBe("main-run.txt");
+    // A plot is exported as the engine writes it.
+    expect(exportName("main.zeff", { line: 17, of: "statement" }, "svg")).toBe("main-line-17.svg");
+  });
+});
+
+describe("the report of a problem", () => {
+  it("is offered of a result in which the engine names an error of its own making", () => {
+    const internal = "error[Z9001]: the engine met a state it should never reach\n";
+    expect(reportable({ told: toldOf(internal, true) })).toBe(true);
+    expect(reportable({ told: toldOf("error[Z0301]: `x` is not defined\n", true) })).toBe(false);
+    expect(reportable({ told: toldOf(WARNING + NOTE, false) })).toBe(false);
+    expect(reportable({ told: [] })).toBe(false);
+  });
+
+  it("says what it keeps, and that nothing is sent", () => {
+    expect(reportSaid(1, 3)).toBe(
+      "The report keeps 1 of the script's 3 statements. Nothing is sent.",
+    );
+    expect(reportSaid(1, 1)).toBe(
+      "The report keeps 1 of the script's 1 statement. Nothing is sent.",
+    );
+  });
+
+  it("is saved under the engine's own name for it, as a Markdown file in no folder", () => {
+    expect(reportName("zeff-bug-Z9001-1a2b3c.md")).toBe("zeff-bug-Z9001-1a2b3c.md");
+    expect(reportName("zeff-bug-Z9001")).toBe("zeff-bug-Z9001.md");
+    expect(reportName("../../etc/report.md")).toBe("report.md");
+    expect(reportName(".hidden")).toBe("hidden.md");
+    expect(reportName("")).toBe("zeff-bug-report.md");
   });
 });
 

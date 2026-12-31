@@ -5,8 +5,22 @@
   // what it said, to the byte; the chosen one marked by a bar at its left. On a result: Show
   // in Code, Copy and Export. What the results are is `results.ts`; what the run came to as a
   // whole, and what became of its files, is `../project/running.ts`.
+  //
+  // A plot stands under its statement as the engine drew it, in the window's light or dark
+  // (step 9b; `plots.ts`). And of a result in which the engine names an error of its own
+  // making, a problem can be reported: the engine's report is shown whole under the result,
+  // to be saved, and nothing is sent.
+  import { groundOf, imageOf, pixels } from "$lite/plots/figures";
   import { STOPPED_SAID, type Results } from "../project/running";
-  import { digestOf, digestShown, whereSaid, type Result } from "./results";
+  import { PAGE, type Drawn } from "./plots";
+  import {
+    digestOf,
+    digestShown,
+    reportable,
+    whereSaid,
+    type Problem,
+    type Result,
+  } from "./results";
 
   let {
     head,
@@ -14,10 +28,16 @@
     running,
     chosen,
     said,
+    plots,
+    form,
+    problem,
     onchoose,
     onshow,
     oncopy,
     onexport,
+    onreport,
+    onsavereport,
+    onclosereport,
   }: {
     /** What the run came to as a whole; `null` until a run has ended. */
     head: Results | null;
@@ -29,10 +49,19 @@
     chosen: string | null;
     /** What was last done with a result, in words. */
     said: string;
+    /** The plots of the run, each by the line its statement begins on. */
+    plots: Record<number, Drawn>;
+    /** The form the window wears: a plot is shown in it. */
+    form: "light" | "dark";
+    /** The report of a problem that is shown, where one is. */
+    problem: Problem | null;
     onchoose: (id: string) => void;
     onshow: (result: Result) => void;
     oncopy: (result: Result) => void;
     onexport: (result: Result) => void;
+    onreport: (result: Result) => void;
+    onsavereport: () => void;
+    onclosereport: () => void;
   } = $props();
 
   /** How many lines of a statement stand over its result; the rest are counted. */
@@ -86,6 +115,7 @@
       {@const where = whereSaid(result)}
       {@const over = shownOf(result.statement)}
       {@const digest = running === null ? digests[result.printed] : undefined}
+      {@const plot = result.line === null ? undefined : plots[result.line]}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -125,9 +155,21 @@
               type="button"
               data-kind="tool"
               data-act="export"
-              title="Saves this result as a file, where you choose."
+              title={plot?.file != null
+                ? "Saves this plot as an SVG file, where you choose."
+                : "Saves this result as a file, where you choose."}
               onclick={() => onexport(result)}>Export</button
             >
+            {#if reportable(result)}
+              <button
+                type="button"
+                data-kind="tool"
+                data-act="report"
+                disabled={running !== null || problem?.building === true}
+                title="Builds a report of this problem, for you to save. Nothing is sent."
+                onclick={() => onreport(result)}>Report a problem</button
+              >
+            {/if}
           </p>
         </header>
         <p class="where">
@@ -154,6 +196,50 @@
         {#if result.printed !== ""}<pre
             class="mono printed"
             data-printed>{result.printed}</pre>{/if}
+        {#if plot !== undefined}
+          {@const svg = plot[form]}
+          {#if svg !== null}
+            <figure class="plot" style:background={groundOf(svg) ?? undefined} data-plot={form}>
+              <img
+                src={imageOf(svg)}
+                alt="Plot: {plot.title}"
+                width={Math.round(pixels(PAGE.width))}
+                height={Math.round(pixels(PAGE.height))}
+              />
+            </figure>
+          {:else}
+            <p class="undrawn" data-plot-said>{plot.said}</p>
+          {/if}
+        {/if}
+        {#if problem !== null && problem.id === result.id}
+          <section class="problem" aria-label="Report of the problem" data-problem>
+            {#if problem.building}
+              <p class="read" role="status" data-report-building>Building the report</p>
+            {:else}
+              <p class="read" data-report-said>{problem.said}</p>
+              {#if problem.text !== null}
+                <pre class="mono" data-report>{problem.text}</pre>
+              {/if}
+              <p class="acts">
+                {#if problem.text !== null}
+                  <button
+                    type="button"
+                    data-kind="form"
+                    data-act="save-report"
+                    title="Saves the report as a file, where you choose."
+                    onclick={onsavereport}>Save the report</button
+                  >
+                {/if}
+                <button
+                  type="button"
+                  data-kind="tool"
+                  data-act="close-report"
+                  onclick={onclosereport}>Close</button
+                >
+              </p>
+            {/if}
+          </section>
+        {/if}
       </article>
     {/each}
     {#if running === null && head !== null}
@@ -278,6 +364,38 @@
     background: var(--warning-soft);
     color: var(--ink);
     padding: 6px 10px;
+  }
+  /* A plot as the engine drew it, on the ground it painted itself: no frame about it. */
+  .plot {
+    display: inline-block;
+    line-height: 0;
+    margin: 10px 0 0;
+    max-width: 100%;
+  }
+  .plot img {
+    display: block;
+    height: auto;
+    max-width: 100%;
+  }
+  .undrawn {
+    background: var(--warning-soft);
+    margin: 10px 0 0;
+    padding: 6px 10px;
+  }
+  /* The report of a problem, under the result it is of: set off by a rule, as a result is. */
+  .problem {
+    border-top: 1px solid var(--line);
+    margin-top: 12px;
+    padding-top: 8px;
+  }
+  .problem pre {
+    margin-top: 8px;
+    max-height: 22em;
+    overflow: auto;
+  }
+  .problem .acts {
+    gap: 8px;
+    margin: 10px 0 0;
   }
   .nothing,
   .kept {

@@ -41,17 +41,35 @@
   import { drawn } from "../app/drawn";
   import { core, isRefusal, LEAVING, TOLD, type ProjectWindow, type View } from "../core/core";
   import DataPlace from "../data/DataPlace.svelte";
-  import { CANCEL_FIGURES_DOES, Frames, STOP_ROWS_DOES } from "../data/frames.svelte";
+  import {
+    CANCEL_FIGURES_DOES,
+    Frames,
+    SAID_AFTER,
+    STOP_ROWS_DOES,
+    type Doing,
+  } from "../data/frames.svelte";
   import type { At, Budget, Left } from "../engine/carried";
-  import { budgetSaid, WindowEngines } from "../engine/engines";
+  import { budgetSaid, WindowEngines, type Ran } from "../engine/engines";
   import OutputPlace from "../output/OutputPlace.svelte";
+  import {
+    drawAll,
+    drawingSaid,
+    linesOf as plotLines,
+    plotsIn,
+    STOP_DRAWING_DOES,
+    STOP_REPORT_DOES,
+    type Drawn,
+  } from "../output/plots";
   import {
     copiedSaid,
     copyOf,
     exportedSaid as resultExportedSaid,
     exportName,
     NONE_CHOSEN,
+    reportName,
+    reportSaid,
     resultsIn,
+    type Problem,
     type Result,
     type Whole,
   } from "../output/results";
@@ -201,9 +219,41 @@
    */
   let heard = $state<Run | null>(null);
   let whole = $state<Whole | null>(null);
+  /**
+   * The plots of that run, each by the line its statement begins on, as the engine drew them
+   * when the run ended; and which of them is being drawn now, while they are.
+   */
+  let plots = $state<Record<number, Drawn>>({});
+  let drawing = $state<{ at: number; of: number } | null>(null);
+  /** The report of a problem that Output shows, where one was asked for. */
+  let problem = $state<Problem | null>(null);
   const reported = $derived(
-    heard === null ? [] : resultsIn(heard, running === null ? whole : null),
+    heard === null ? [] : resultsIn(heard, running === null ? whole : null, plotLines(plots)),
   );
+  /**
+   * What the engine is at for Output once a run is over: the plots of the run, or the report
+   * of a problem. It is said at the foot once it has lasted, as Data's work is, and is ended
+   * by Stop alone.
+   */
+  let lasted = $state(false);
+  let lasting: number | undefined;
+  function busy(on: boolean): void {
+    window.clearTimeout(lasting);
+    lasted = false;
+    if (on) lasting = window.setTimeout(() => (lasted = true), SAID_AFTER);
+  }
+  const outputDoing = $derived.by((): Doing | null => {
+    if (!lasted || heard === null) return null;
+    if (drawing !== null) {
+      return { frame: heard.script, said: drawingSaid(drawing.at, drawing.of), ends: "stop" };
+    }
+    if (problem?.building === true) {
+      return { frame: problem.script, said: "Building the report of a problem", ends: "stop" };
+    }
+    return null;
+  });
+  /** Whether Output has the engine at something that Stop ends. */
+  const outputBusy = $derived(drawing !== null || problem?.building === true);
   /** The chosen result, by what it is known by in its run; and what was last done with one. */
   let chosenResult = $state<string | null>(null);
   let did = $state("");
@@ -381,7 +431,8 @@
    */
   async function run(): Promise<void> {
     const script = chosen;
-    if (script === null || reading?.kind !== "text" || !runs(script) || running !== null) return;
+    if (script === null || reading?.kind !== "text" || !runs(script)) return;
+    if (running !== null || outputBusy) return;
     const text = reading.text;
     running = script;
     going = BEGUN;
@@ -396,36 +447,71 @@
     whole = null;
     chosenResult = null;
     did = "";
-    try {
-      await saving.idle();
-      const ran = await engines.run(script, text, (event) => {
-        going = stepped(going, event);
-        hear(live, event, Date.now());
-        // The engine answers: what was said of one that had ended is over.
-        engineSaid = null;
-        if (told || event.type !== "pass") return;
-        told = true;
-        void tick()
-          .then(report)
-          .catch(() => undefined);
-      });
+    plots = {};
+    problem = null;
+    /** The run is over: what it came to is Output's, which comes to the front with it. */
+    let over = false;
+    const end = (ran: Ran): void => {
+      if (over) return;
+      over = true;
       ended(live, ran.outcome, Date.now());
       whole = { stdout: ran.outcome.stdout, stderr: ran.outcome.stderr };
       results = resultsOf(script, ran, left, cancelling);
       data.ran(script, text, ran.outcome);
       // A run that was stopped leaves no engine; what is said of that is said under it.
       if (!ran.outcome.stopped) engineSaid = null;
+      running = null;
+      at = null;
+      front("output");
+    };
+    try {
+      await saving.idle();
+      const ran = await engines.run(
+        script,
+        text,
+        (event) => {
+          going = stepped(going, event);
+          hear(live, event, Date.now());
+          // The engine answers: what was said of one that had ended is over.
+          engineSaid = null;
+          if (told || event.type !== "pass") return;
+          told = true;
+          void tick()
+            .then(report)
+            .catch(() => undefined);
+        },
+        // The plots of the run are drawn while the run is still the engine's last: a figure
+        // read for Data is a run of the same script, and the engine then holds its plots.
+        async (ran, of) => {
+          end(ran);
+          const found = plotsIn(live);
+          if (found.length === 0) return;
+          drawing = { at: 0, of: found.length };
+          busy(true);
+          try {
+            await drawAll(found, of.plot, theme.name, (drawn, nth) => {
+              plots[drawn.line] = drawn;
+              drawing = { at: Math.min(nth + 1, found.length - 1), of: found.length };
+            });
+          } finally {
+            drawing = null;
+            busy(false);
+          }
+        },
+      );
+      end(ran);
     } catch (why) {
-      results = notRun(script, said(why));
-      // What was heard of a run that could not be asked for is no run's: nothing is shown of it.
-      heard = null;
-      data.none();
+      if (!over) {
+        results = notRun(script, said(why));
+        // What was heard of a run that could not be asked for is no run's: nothing is shown of it.
+        heard = null;
+        data.none();
+        front("output");
+      }
     } finally {
       running = null;
       at = null;
     }
-    // What the run came to is Output's, which comes to the front with it.
-    front("output");
     try {
       await again();
     } catch {
@@ -451,14 +537,73 @@
     }
   }
 
-  /** Export: the same text as a file, saved where the reader chooses. */
+  /**
+   * Export: the same text as a file, saved where the reader chooses; of a result with a plot,
+   * the plot as the engine's `export` writes it at the size shown.
+   */
   async function exportResult(result: Result): Promise<void> {
     const script = heard?.script;
     if (script === undefined || exporting) return;
     exporting = true;
     try {
-      const bytes = new TextEncoder().encode(copyOf(result));
-      const saved = await core.sharing.exportResult(exportName(script, result), bytes);
+      const file = result.line === null ? null : (plots[result.line]?.file ?? null);
+      const saved = await core.sharing.exportResult(
+        exportName(script, result, file === null ? "txt" : "svg"),
+        new TextEncoder().encode(file ?? copyOf(result)),
+      );
+      if (saved !== null) did = resultExportedSaid(saved.shown);
+    } catch (why) {
+      note(isRefusal(why) ? why.said : said(why));
+    } finally {
+      exporting = false;
+    }
+  }
+
+  /**
+   * Report a problem: the engine's report of the failure, built from the text that ran and
+   * shown whole under the result. Nothing is sent anywhere.
+   */
+  async function reportProblem(result: Result): Promise<void> {
+    const ran = heard;
+    if (ran === null || running !== null || outputBusy) return;
+    const asked: Problem = {
+      id: result.id,
+      script: ran.script,
+      building: true,
+      text: null,
+      name: null,
+      said: "",
+    };
+    problem = asked;
+    busy(true);
+    // A report that was closed, or stopped, while it was built is not shown when it comes.
+    const wanted = (): boolean => problem?.id === asked.id && problem.building;
+    try {
+      const built = await engines.report(ran.script, ran.text);
+      if (!wanted()) return;
+      problem = built.ok
+        ? {
+            ...asked,
+            building: false,
+            text: built.text,
+            name: reportName(built.name),
+            said: reportSaid(built.kept, built.of),
+          }
+        : { ...asked, building: false, said: built.message };
+    } catch (why) {
+      if (wanted()) problem = { ...asked, building: false, said: said(why) };
+    } finally {
+      busy(false);
+    }
+  }
+
+  /** Save the report that is shown, where the reader chooses. */
+  async function saveReport(): Promise<void> {
+    if (problem === null || problem.text === null || problem.name === null || exporting) return;
+    exporting = true;
+    try {
+      const bytes = new TextEncoder().encode(problem.text);
+      const saved = await core.sharing.exportResult(problem.name, bytes);
       if (saved !== null) did = resultExportedSaid(saved.shown);
     } catch (why) {
       note(isRefusal(why) ? why.said : said(why));
@@ -520,6 +665,8 @@
   /** Whether the script shown can be run now, and why not, where it cannot. */
   const unableToRun = $derived.by((): string | null => {
     if (running !== null) return "A run is going.";
+    if (drawing !== null) return "The plots of the last run are being drawn.";
+    if (problem?.building === true) return "A report of a problem is being built.";
     if (chosen === null || reading?.kind !== "text" || !runs(chosen)) {
       return "The file shown is not a script.";
     }
@@ -541,8 +688,16 @@
     },
     stop: {
       run: stop,
-      unable: running === null && data.doing?.ends !== "stop" ? "No run is going." : null,
-      does: running === null ? STOP_ROWS_DOES : STOP_DOES,
+      unable:
+        running === null && !outputBusy && data.doing?.ends !== "stop" ? "No run is going." : null,
+      does:
+        running !== null
+          ? STOP_DOES
+          : drawing !== null
+            ? STOP_DRAWING_DOES
+            : problem?.building === true
+              ? STOP_REPORT_DOES
+              : STOP_ROWS_DOES,
     },
     "show-in-code": {
       run: () => void (theChosen !== null && showResult(theChosen)),
@@ -617,9 +772,12 @@
 
   /** Stop: the engine program for runs is ended at once, whatever it is at. */
   function stop(): void {
-    if (running === null && data.doing?.ends !== "stop") return;
+    if (running === null && !outputBusy && data.doing?.ends !== "stop") return;
+    // A report that was being built is given up: nothing is shown of it.
+    if (problem?.building === true) problem = null;
     engines.stop();
-    // Rows were being kept, sorted or searched: the frames went with the engine.
+    // Rows were being kept, sorted or searched, plots drawn or a report built: the frames
+    // went with the engine.
     if (running === null) data.ended();
   }
 
@@ -956,10 +1114,16 @@
           {running}
           chosen={chosenResult}
           said={did}
+          {plots}
+          form={theme.name}
+          {problem}
           onchoose={(id) => (chosenResult = id)}
           onshow={(result) => void showResult(result)}
           oncopy={(result) => void copyResult(result)}
           onexport={(result) => void exportResult(result)}
+          onreport={(result) => void reportProblem(result)}
+          onsavereport={() => void saveReport()}
+          onclosereport={() => (problem = null)}
         />
       </section>
       <div class="place code" data-place="code" hidden={place !== "code"}>
@@ -1022,8 +1186,10 @@
                   type="button"
                   data-kind="tool"
                   data-run
-                  title="Runs this script as it stands here, and shows what it prints."
-                  disabled={running !== null}
+                  title={outputBusy
+                    ? (unableToRun ?? undefined)
+                    : "Runs this script as it stands here, and shows what it prints."}
+                  disabled={running !== null || outputBusy}
                   onclick={() => void run()}>{running === chosen ? "Running" : "Run"}</button
                 >
               {/if}
@@ -1102,9 +1268,15 @@
     {cancelling}
     cancelDoes={CANCEL_DOES}
     oncancel={cancel}
-    doing={running === null ? data.doing : null}
-    doingEnds={data.doing?.ends === "stop" ? STOP_ROWS_DOES : CANCEL_FIGURES_DOES}
-    ondoing={() => (data.doing?.ends === "stop" ? stop() : void engines.cancel())}
+    doing={running === null ? (outputDoing ?? data.doing) : null}
+    doingEnds={drawing !== null
+      ? STOP_DRAWING_DOES
+      : problem?.building === true
+        ? STOP_REPORT_DOES
+        : data.doing?.ends === "stop"
+          ? STOP_ROWS_DOES
+          : CANCEL_FIGURES_DOES}
+    ondoing={() => (outputBusy || data.doing?.ends === "stop" ? stop() : void engines.cancel())}
   />
 </div>
 

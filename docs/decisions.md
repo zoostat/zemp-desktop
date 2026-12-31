@@ -2724,3 +2724,33 @@ Each choice below is the engineer's and can be overruled.
   it as failed (part 2, point 25, of `0.1-built.md`).
 - **A long statement is shown by its first four lines,** with the count of the rest; **Show in Code**
   shows all of it.
+
+## 1 January 2027: step 9b, the plots of a run, and what lasts
+
+- **The plots are drawn as the run ends, and kept by the window.** The engine program keeps the
+  plots of a script's latest run, and a run aside of the same script, which Data makes for each
+  figure, takes their place (`lite/worker`, `plot_shown`). So the window asks for every plot of a run
+  before any run aside may begin (`WindowEngines.run`, its `ended`), and holds the answers. *Reason:*
+  a plot asked for later could be another run's; and the plots then also stay at Stop and where the
+  engine ends. Asked of Lite: part 2, point 26, of `0.1-built.md`.
+- **Each plot is laid out up to three times:** for the window's light, for its dark, and as `export`
+  writes it. *Reason:* the window turns from light to dark with nothing asked, and **Export** saves
+  the engine's own file. A plot whose script names a theme is laid out once. *Cost:* a plot of some
+  eighteen thousand points takes about a second in all on this Mac; a new run waits for it.
+- **One size: 183 by 110 millimetres,** the two columns of a journal as `export` names them, shown
+  smaller where the window is narrower. *Reason:* a report has one measure, and the file exported is
+  then what `export(..., size: [183, 110])` writes, byte for byte (held by a test over the real
+  engine). A choice of size joins with the Export box (step 17).
+- **The run is over before its plots are drawn:** Output comes to the front with the results, and the
+  plots follow. Run is off until they are drawn; Stop ends the engine, and each plot not yet drawn is
+  said not to be. What lasts is said at the foot after 0.4 seconds, as Data's work is.
+- **A statement the engine holds no plot of its own for** (a list of plots) shows its print and no
+  figure. Lite draws such a one by a run with an `export` added; that waits for a need.
+- **Export on a result with a plot saves the plot,** and Copy still takes what was printed.
+- **Report a problem is offered where the engine names an error of its own making** (a code that
+  begins with Z9), as in Lite. The report is the engine's (`zeff report-bug`), built by the program
+  for runs after whatever it is at, from the text that ran. It is shown whole under the result and
+  saved where the reader chooses, under the engine's own name for it. Nothing is sent, and the window
+  has no way to send it. It is not cancelled; Stop ends it, and nothing is then shown of it.
+- **The engine's text in Output is not joined into signs** (`font-variant-ligatures: none`), from
+  step 9a; it holds for the report too.

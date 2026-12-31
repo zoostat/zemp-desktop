@@ -1,8 +1,10 @@
 // The Output place (release 0.1, step 9a; `docs/design/window.md`, "The four places"): the
 // results of a run in order, set as a report, each under the statement that made it; what
 // the engine printed and said, to the byte; the chosen result marked by a bar at its left;
-// and on a result Show in Code, Copy and Export. The page is the built one, and behind it is
-// the real engine program on a real project (`running.spec.ts`).
+// and on a result Show in Code, Copy and Export. From step 9b: a plot as the engine draws it,
+// its export, Stop for what lasts once a run is over, and the report of a problem. The page
+// is the built one, and behind it is the real engine program on a real project
+// (`running.spec.ts`).
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
@@ -25,16 +27,44 @@ const REFUSED = 'print("a")\nprint("b"\n';
 const SLOW =
   'print("started")\nfor i in 1..200000 {\n    let rows = dataset(wages).where(year == 2015).n_rows()\n}\nprint("never")\n';
 
+/** A plot bound to a name and printed nowhere. */
+const BOUND =
+  "let pay = frame(educ = [10.0, 12, 14, 16], wage = [11.0, 14, 19, 26])\n" +
+  "let shape = pay.plot(x: educ, y: wage).points()\n";
+/** A plot printed, which the script also writes itself at the size Output shows it. */
+const EXPORTED =
+  "let pay = frame(educ = [10.0, 12, 14, 16], wage = [11.0, 14, 19, 26])\n" +
+  "let shape = pay.plot(x: educ, y: wage).points()\nshape\n" +
+  'shape.export("output/figure.svg", size: [183, 110])\n';
+/** Twelve plots of some eighteen thousand points each: drawing them all takes seconds. */
+const MANY =
+  "let wages = dataset(wages)\n" +
+  Array.from({ length: 12 }, () => "wages.scatter(educ, log(wage))\n").join("");
+/** A failure the engine names as its own: a run of a project has no clock at Zeff 0.10.0. */
+const INTERNAL = 'let pay = import("data/pay.csv")\nprint(pay.n_rows())\nprint(today())\n';
+/** The same failure after some seconds of work, so that the report of it takes as long. */
+const SLOW_INTERNAL =
+  "let counts = [for i in 1..6000 {\n    dataset(wages).where(year == 2015).n_rows()\n}]\n" +
+  "print(today())\n";
+
 const place = (page: Page, name: string) =>
   page.getByRole("navigation", { name: "Places" }).locator(`[data-place="${name}"]`);
 const foot = (page: Page) => page.getByRole("contentinfo", { name: "Status" });
 const report = (page: Page) => page.getByRole("region", { name: "Results" });
 const results = (page: Page) => report(page).locator("[data-result]");
 const result = (page: Page, id: string) => report(page).locator(`[data-result="${id}"]`);
-const act = (page: Page, id: string, which: "show" | "copy" | "export") =>
+const act = (page: Page, id: string, which: "show" | "copy" | "export" | "report") =>
   result(page, id).locator(`[data-act="${which}"]`);
 const menus = (page: Page) => page.getByRole("menubar", { name: "Menus" });
 const item = (page: Page, id: string) => menus(page).locator(`[role="menu"] [data-item="${id}"]`);
+const plot = (page: Page) => report(page).locator("[data-plot]");
+/** The figure of a result, as the engine's SVG: what the picture shown is drawn from. */
+const svgOf = async (page: Page, id: string): Promise<string> => {
+  const src = (await result(page, id).locator("[data-plot] img").getAttribute("src")) ?? "";
+  const head = "data:image/svg+xml;charset=utf-8,";
+  expect(src.startsWith(head)).toBe(true);
+  return decodeURIComponent(src.slice(head.length));
+};
 const sha256 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
 
 /** The window, opened with its engine there, and its script run to the end: Output is in front. */
@@ -345,6 +375,225 @@ test.describe("Output", () => {
       "data-digest",
       sha256("started\n"),
     );
+  });
+
+  test("shows a plot under its statement as the engine drew it, in the window's light and in its dark", async ({
+    page,
+    project,
+  }) => {
+    const faults: string[] = [];
+    page.on("pageerror", (error) => faults.push(error.message));
+    await ran(page, await project({ [SCRIPT]: example("scripts/main.zeff") }));
+    // The two plots of Lite's example, each where it is printed: under the name alone on
+    // its line, and not also where the name is bound.
+    await expect(plot(page)).toHaveCount(2);
+    await expect(results(page)).toHaveCount(7);
+    await expect(result(page, "17").locator("[data-plot] img")).toHaveAttribute(
+      "alt",
+      "Plot: w2010 · log(wage) against educ",
+    );
+    await expect(result(page, "16").locator("[data-plot]")).toHaveCount(0);
+    await expect(result(page, "21").locator("[data-plot]")).toHaveCount(1);
+    // The figure is the engine's own SVG, shown as a picture and drawn in full.
+    const figure = result(page, "17").locator("[data-plot]");
+    await expect(figure).toHaveAttribute("data-plot", "light");
+    const light = await svgOf(page, "17");
+    expect(light.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns=')).toBe(true);
+    expect(light).toContain('width="518.74pt" height="311.811pt"');
+    await expect
+      .poll(() => figure.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+    // It stands under what the statement printed, and has the ground it painted itself.
+    const [print, drawn] = [
+      await result(page, "17").locator("[data-printed]").boundingBox(),
+      await figure.boundingBox(),
+    ];
+    expect(drawn?.y).toBeGreaterThanOrEqual((print?.y ?? 0) + (print?.height ?? 0));
+    await expect(figure).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    for (const side of ["border-top-left-radius", "border-top-width"]) {
+      await expect(figure).toHaveCSS(side, "0px");
+    }
+
+    // A figure read for Data is a run of the same script: the plots stay as they were.
+    await place(page, "data").click();
+    await page
+      .getByRole("columnheader", { name: "wage", exact: true })
+      .getByRole("button")
+      .first()
+      .click();
+    await expect(page.getByRole("region", { name: "Summary" }).locator("dl")).toBeVisible();
+    await place(page, "output").click();
+    expect(await svgOf(page, "17")).toBe(light);
+
+    // In the dark the same plot is the engine's drawing for the dark, with nothing asked.
+    await menus(page).locator('[data-menu="View"]').click();
+    await item(page, "theme-dark").click();
+    await expect(figure).toHaveAttribute("data-plot", "dark");
+    const dark = await svgOf(page, "17");
+    expect(dark).not.toBe(light);
+    expect(dark).toContain('width="518.74pt" height="311.811pt"');
+    await expect(figure).toHaveCSS("background-color", "rgb(21, 23, 29)");
+    expect(faults).toEqual([]);
+  });
+
+  test("counts a plot that is bound to a name and printed nowhere as a result, with its figure", async ({
+    page,
+    project,
+  }) => {
+    await ran(page, await project({ [SCRIPT]: BOUND }));
+    await expect(plot(page)).toHaveCount(1);
+    await expect(report(page).locator("[data-where]")).toHaveText(["line 2"]);
+    expect(await result(page, "2").locator("[data-statement]").textContent()).toBe(
+      "let shape = pay.plot(x: educ, y: wage).points()",
+    );
+    await expect(
+      result(page, "2").locator("[data-printed], [data-said], [data-digest]"),
+    ).toHaveCount(0);
+    await expect(result(page, "2").locator("[data-plot] img")).toHaveAttribute(
+      "alt",
+      "Plot: shape",
+    );
+    await expect(foot(page).locator("[data-results]")).toHaveText("1 result");
+  });
+
+  test("Export of a plot saves it as the engine's own `export` writes it, byte for byte", async ({
+    page,
+    project,
+  }) => {
+    const disk = await project({ [SCRIPT]: EXPORTED });
+    await ran(page, disk, { resultPlace: "~/Downloads/shape.svg" });
+    await expect(plot(page)).toHaveCount(1);
+    await expect(act(page, "3", "export")).toHaveAttribute(
+      "title",
+      "Saves this plot as an SVG file, where you choose.",
+    );
+    await act(page, "3", "export").click();
+    await expect(report(page).locator("[data-did]")).toHaveText(
+      "Exported as `~/Downloads/shape.svg`",
+    );
+    const saved = await exportedResults(page);
+    expect(saved.map((one) => one.name)).toEqual(["main-line-3.svg"]);
+    // The script wrote the same plot itself, at the size Output shows it.
+    const own = disk.text("output/figure.svg");
+    expect(own?.startsWith("<?xml")).toBe(true);
+    expect(saved[0]?.text).toBe(own);
+    // What is shown is another drawing of it, for the screen.
+    expect(await svgOf(page, "3")).not.toBe(own);
+  });
+
+  test("offers Stop at the foot while plots are drawn, and says of each plot not drawn that it was not", async ({
+    page,
+    project,
+  }) => {
+    await open(page, await project({ [SCRIPT]: MANY }));
+    await expect(foot(page).locator("[data-engine]")).toHaveText(ZEFF);
+    await page.locator("button[data-run]").click();
+    // The run is over and Output in front while its plots are still being drawn.
+    await expect(foot(page).locator("[data-doing]")).toHaveText(
+      /^scripts\/main\.zeff: Drawing plot \d+ of 12$/,
+      { timeout: 60_000 },
+    );
+    await expect(place(page, "output")).toHaveAttribute("aria-current", "page");
+    await expect(report(page).locator("[data-how]")).toHaveText("ran");
+    await expect(page.locator("button[data-run]")).toBeDisabled();
+    const stop = foot(page).locator('button[data-ends="stop"]');
+    await expect(stop).toHaveText("Stop");
+    await expect(stop).toHaveAttribute(
+      "title",
+      "Ends the engine at once. The plots not yet drawn are not shown, and the frames of the run go with the engine.",
+    );
+    await stop.click();
+    await expect(foot(page).locator("[data-doing]")).toHaveCount(0);
+    // Every plot is accounted for: drawn, or said not to be; and the run stands as it ended.
+    const [drawn, undrawn] = [
+      await plot(page).count(),
+      await report(page).locator("[data-plot-said]").count(),
+    ];
+    expect(drawn + undrawn).toBe(12);
+    expect(undrawn).toBeGreaterThan(0);
+    await expect(report(page).locator("[data-plot-said]").first()).toHaveText(
+      "The engine was ended before this plot was drawn. Run the script again to see it.",
+    );
+    await expect(report(page).locator("[data-how]")).toHaveText("ran");
+    await expect(report(page).locator("[data-stopped]")).toHaveCount(0);
+    await expect(page.locator("button[data-run]")).toBeEnabled();
+  });
+
+  test("builds the report of a problem the engine names as its own, shows it whole, and saves it where the reader chooses", async ({
+    page,
+    project,
+  }) => {
+    await ran(page, await project({ [SCRIPT]: INTERNAL, "data/pay.csv": PAY }), {
+      resultPlace: "~/Downloads/report.md",
+    });
+    // The failure is the engine's own: its code begins with Z9.
+    const failed = result(page, "3");
+    expect(await failed.locator("[data-said]").textContent()).toMatch(/^error\[Z9001\]: /);
+    await expect(failed.getByRole("button")).toHaveText([
+      "Show in Code",
+      "Copy",
+      "Export",
+      "Report a problem",
+    ]);
+    // No other result has it.
+    await expect(report(page).locator('[data-act="report"]')).toHaveCount(1);
+    await expect(report(page).locator("[data-problem]")).toHaveCount(0);
+    await act(page, "3", "report").click();
+    const problem = failed.getByRole("region", { name: "Report of the problem" });
+    await expect(problem.locator("[data-report-said]")).toHaveText(
+      "The report keeps 1 of the script's 3 statements. Nothing is sent.",
+    );
+    const text = (await problem.locator("[data-report]").textContent()) ?? "";
+    expect(text.startsWith("# Zeff bug report: an internal error\n")).toBe(true);
+    expect(text).toContain("    print(today())\n");
+    expect(text).not.toContain("1,10");
+    // Nothing was saved or asked of the core by building it.
+    expect((await asked(page)).filter((one) => one.command === "export_result")).toEqual([]);
+    await problem.getByRole("button", { name: "Save the report" }).click();
+    await expect(report(page).locator("[data-did]")).toHaveText(
+      "Exported as `~/Downloads/report.md`",
+    );
+    const saved = await exportedResults(page);
+    expect(saved.map((one) => one.name)).toEqual([
+      expect.stringMatching(/^main-Z9001-[0-9a-f]{8}\.md$/),
+    ]);
+    expect(saved[0]?.text).toBe(text);
+    await problem.getByRole("button", { name: "Close" }).click();
+    await expect(report(page).locator("[data-problem]")).toHaveCount(0);
+  });
+
+  test("offers no report of a failure that is the script's own", async ({ page, project }) => {
+    await ran(page, await project({ [SCRIPT]: FAILS }));
+    await expect(result(page, "2").locator("[data-failed-here]")).toHaveText("failed");
+    await expect(report(page).locator('[data-act="report"]')).toHaveCount(0);
+  });
+
+  test("offers Stop at the foot while a report is built, and shows nothing of a report that was stopped", async ({
+    page,
+    project,
+  }) => {
+    await ran(page, await project({ [SCRIPT]: SLOW_INTERNAL }));
+    await expect(report(page).locator("[data-how]")).toHaveText("stopped by an error");
+    await act(page, "4", "report").click();
+    await expect(result(page, "4").locator("[data-report-building]")).toHaveText(
+      "Building the report",
+    );
+    await expect(act(page, "4", "report")).toBeDisabled();
+    await expect(foot(page).locator("[data-doing]")).toHaveText(
+      "scripts/main.zeff: Building the report of a problem",
+    );
+    const stop = foot(page).locator('button[data-ends="stop"]');
+    await expect(stop).toHaveAttribute(
+      "title",
+      "Ends the engine at once. No report is built, and the frames of the run go with the engine.",
+    );
+    await stop.click();
+    await expect(foot(page).locator("[data-doing]")).toHaveCount(0);
+    await expect(report(page).locator("[data-problem]")).toHaveCount(0);
+    // The results of the run stay, and a report can be asked for again.
+    await expect(result(page, "4").locator("[data-failed-here]")).toHaveText("failed");
+    await expect(act(page, "4", "report")).toBeEnabled();
+    await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
   });
 
   test("names every button of a result, and none ends in an ellipsis", async ({

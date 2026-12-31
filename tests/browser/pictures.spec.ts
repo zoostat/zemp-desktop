@@ -52,6 +52,10 @@ const SUMMARY = 'let pay = import("data/pay.csv")\npay.summary([wage])\nprint(pa
 const FAILS =
   'let pay = import("data/pay.csv")\npay.summary([wage])\nlet gone = import("data/none.csv")\n';
 
+/** A summary and a plot of the same four rows. */
+const PLOTTED =
+  'let pay = import("data/pay.csv")\npay.summary([wage])\npay.plot(x: id, y: wage).points()\n';
+
 const FRAMES = 'let staff = dataset(staff)\nlet pay = import("data/pay.csv")\n';
 
 const foot = (page: Page) => page.getByRole("contentinfo", { name: "Status" });
@@ -147,6 +151,24 @@ const SCENES: Record<
     await expect(page.locator("[data-how]")).toHaveText("stopped by an error");
     await expect(page.locator("[data-failed-here]")).toHaveText("failed");
     await expect(page.locator("[data-digest]")).toHaveCount(1);
+    await page.mouse.move(0, 0);
+    return [];
+  },
+  // Output with a plot: under its statement and what it printed, as the engine drew it for
+  // the ground the window has.
+  "project-output-plot": async (page, project) => {
+    await opened(page, await project({ [SCRIPT]: PLOTTED, "data/pay.csv": PAY }));
+    await page.locator("button[data-run]").click();
+    await expect(places(page).locator('[aria-current="page"]')).toHaveAttribute(
+      "data-place",
+      "output",
+    );
+    const drawn = page.locator('[data-result="3"] [data-plot] img');
+    await expect
+      .poll(() => drawn.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+      .toBeGreaterThan(0);
+    await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
+    await drawn.scrollIntoViewIfNeeded();
     await page.mouse.move(0, 0);
     return [];
   },

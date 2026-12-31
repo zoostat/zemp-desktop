@@ -8,7 +8,8 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { begin, end, hear } from "$lite/output/run";
 import { engineOver, OnDisk, type Given } from "../../tests/bridge";
-import { resultsIn, wholeOf, type Result } from "../output/results";
+import { drawAll, ENDED_BEFORE, plotsIn, type Drawn } from "../output/plots";
+import { reportable, resultsIn, wholeOf, type Result } from "../output/results";
 import type { At, Budget, Left } from "./carried";
 import {
   besideNoFile,
@@ -626,6 +627,171 @@ describe("what Output shows of a run (step 9a)", () => {
       expect(outcome.stdout).toBe("");
       expect(where(results)).toEqual([["check", null, null]]);
       expect([results[0]?.failed, results[0]?.said]).toEqual([true, outcome.stderr]);
+    },
+    LONG,
+  );
+});
+
+describe("the plots of a run, and the report of a problem (step 9b)", () => {
+  /** Two plots: one bound and then printed, whose script names no theme; one in a theme of print. */
+  const PLOTS =
+    "let pay = frame(educ = [10.0, 12, 14, 16], wage = [11.0, 14, 19, 26])\n" +
+    "let shape = pay.plot(x: educ, y: wage).points()\n" +
+    "shape\n" +
+    'shape.export("output/figure.svg", size: [183, 110])\n' +
+    "pay.plot(x: educ, y: wage).points().theme(journal)\n";
+  /** How a figure of the engine's begins, on a page 183 by 110 millimetres. */
+  const SVG =
+    '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="518.74pt" height="311.811pt"';
+
+  /** A run of a text, with its plots drawn as it ends, as the window draws them. */
+  async function drawn(engines: WindowEngines, text: string, form: "light" | "dark" = "light") {
+    const run = begin(SCRIPT, text, 0, "9:05");
+    const plots: Record<number, Drawn> = {};
+    const ran = await engines.run(
+      SCRIPT,
+      text,
+      (event) => hear(run, event, 1),
+      async (over, of) => {
+        end(run, over.outcome, 2);
+        await drawAll(plotsIn(run), of.plot, form, (one) => (plots[one.line] = one));
+      },
+    );
+    return { run, ran, plots };
+  }
+
+  it(
+    "are drawn by the engine as the run ends: in light and in dark, and as `export` writes each, byte for byte",
+    async () => {
+      const { disk, engines } = await windowOn();
+      await engines.open();
+      const { ran, plots } = await drawn(engines, PLOTS);
+      expect(ran.outcome.exitCode).toBe(0);
+      // The plot printed on line 3 and the one on line 5; the name bound on line 2 is drawn
+      // where it is printed.
+      expect(Object.keys(plots)).toEqual(["3", "5"]);
+      const [shape, themed] = [plots[3], plots[5]];
+      expect(shape?.said).toBe("");
+      for (const svg of [shape?.light, shape?.dark, shape?.file, themed?.file]) {
+        expect(svg?.startsWith(SVG)).toBe(true);
+      }
+      // A plot whose script names no theme has a form for each ground of the window, and the
+      // file is a third drawing: the very bytes the run's own `export` wrote at this size.
+      expect(shape?.light).not.toBe(shape?.dark);
+      expect(shape?.file).not.toBe(shape?.light);
+      expect(shape?.file).toBe(disk.text("output/figure.svg"));
+      // One whose script names a theme is the same in every form.
+      expect([themed?.light, themed?.dark]).toEqual([themed?.file, themed?.file]);
+      // `journal` is the theme `export` writes a plot in whose script names none: of the same
+      // marks the two files are one, and the themed plot is shown as that file in either form.
+      expect(themed?.file).toBe(shape?.file);
+      expect(themed?.light).not.toBe(shape?.light);
+    },
+    LONG,
+  );
+
+  it(
+    "are drawn before any run aside begins, so that the figures read for Data never take their place",
+    async () => {
+      const { engines } = await windowOn();
+      await engines.open();
+      const run = begin(SCRIPT, PLOTS, 0, "9:05");
+      let asideBegan = false;
+      let aside: Promise<unknown> = Promise.resolve();
+      const order: string[] = [];
+      const plots: Record<number, Drawn> = {};
+      await engines.run(
+        SCRIPT,
+        PLOTS,
+        (event) => hear(run, event, 1),
+        async (over, of) => {
+          end(run, over.outcome, 2);
+          // Data asks for a figure the moment the run is over: a run of the same script.
+          aside = engines.aside(SCRIPT, `${PLOTS}pay.summary([wage])\n`, () => {
+            asideBegan = true;
+          });
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          order.push(asideBegan ? "the run aside began" : "the run aside waits");
+          await drawAll(plotsIn(run), of.plot, "dark", (one) => (plots[one.line] = one));
+          order.push(asideBegan ? "the run aside began" : "the run aside waits");
+        },
+      );
+      expect(order).toEqual(["the run aside waits", "the run aside waits"]);
+      expect(Object.keys(plots)).toEqual(["3", "5"]);
+      expect(plots[3]?.dark?.startsWith(SVG)).toBe(true);
+      await aside;
+      expect(asideBegan).toBe(true);
+    },
+    LONG,
+  );
+
+  it(
+    "are said not to be drawn where Stop ended the engine first, and the run stands as it ended",
+    async () => {
+      const { engines, started } = await windowOn();
+      await engines.open();
+      const run = begin(SCRIPT, PLOTS, 0, "9:05");
+      const plots: Record<number, Drawn> = {};
+      const ran = await engines.run(
+        SCRIPT,
+        PLOTS,
+        (event) => hear(run, event, 1),
+        async (over, of) => {
+          end(run, over.outcome, 2);
+          await drawAll(plotsIn(run), of.plot, "light", (one) => {
+            plots[one.line] = one;
+            // Stop, pressed once the first plot is there.
+            if (one.line === 3) engines.stop();
+          });
+        },
+      );
+      expect([ran.outcome.exitCode, ran.outcome.stopped]).toEqual([0, false]);
+      expect(ran.kept?.written).toEqual(["output/figure.svg"]);
+      expect(plots[3]?.light?.startsWith(SVG)).toBe(true);
+      expect([plots[5]?.light, plots[5]?.said]).toEqual([null, ENDED_BEFORE]);
+      // The next run starts the engine again, and has its plots.
+      const again = await drawn(engines, PLOTS);
+      expect(Object.keys(again.plots)).toEqual(["3", "5"]);
+      expect(started.filter((one) => one.which === "runs")).toHaveLength(2);
+    },
+    LONG,
+  );
+
+  it(
+    "builds the report of a failure of the engine's own, as `zeff report-bug` does, and sends it nowhere",
+    async () => {
+      const { engines } = await windowOn();
+      await engines.open();
+      // The engine of 0.10.0 gives a project's run no clock, and names that as an error of
+      // its own making (Z9001).
+      const text = 'let pay = import("data/pay.csv")\nprint(pay.n_rows())\nprint(today())\n';
+      const run = begin(SCRIPT, text, 0, "9:05");
+      const { outcome } = await engines.run(SCRIPT, text, (event) => hear(run, event, 1));
+      end(run, outcome, 2);
+      const failed = resultsIn(run, outcome).at(-1);
+      expect([failed?.line, failed?.failed]).toEqual([3, true]);
+      expect(failed !== undefined && reportable(failed)).toBe(true);
+      const report = await engines.report(SCRIPT, text);
+      if (!report.ok) throw new Error(report.message);
+      expect(report.code).toMatch(/^Z9/);
+      expect(report.name).toMatch(/\.md$/);
+      expect(report.of).toBe(3);
+      expect(report.kept).toBeLessThanOrEqual(3);
+      expect(report.text).toContain("today()");
+      // The report says of itself that it was sent nowhere.
+      expect(report.text).toContain("Nothing has been sent\nanywhere.");
+      // No row of the data is in it.
+      expect(report.text).not.toMatch(/\b1,10\b|\b2,20\b/);
+      // The frames of the reader's run are still held: the report was no run of the reader's.
+      expect(engines.holding).toBe(true);
+      expect(
+        (await engines.rows("pay", 0, 10, { where: "", sort: null, search: "" })).rows,
+      ).toHaveLength(3);
+      // A script that ran has nothing to report, in the engine's own words.
+      expect(await engines.report(SCRIPT, "print(1)\n")).toEqual({
+        ok: false,
+        message: "the script ran without an error: there is nothing to report",
+      });
     },
     LONG,
   );

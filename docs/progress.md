@@ -178,20 +178,22 @@ summary cut from the engine's own print; **Stop** for rows being kept, sorted or
 for figures being read. *For the owner to overrule if he wishes:* Stop ends the engine and the frames
 with it; Data shows the last run's frames only. *Asked of Lite:* `0.1-built.md`, part 2, points 22 to 24.
 
-## 1 January 2027: step 9a, Output as a report
+## 1 January 2027: step 9, Output (9a and 9b)
 
-**Step 9 was split in two,** and 9a is done and ticked. Output now shows the results of a run one
-under another, each under the statement that made it, with the engine's print and messages byte for
-byte. A result is chosen by a press and marked by a bar at its left; each printed text shows its
-digest. On a result: **Show in Code**, **Copy** and **Export**, which saves its text where the reader
-chooses. A statement that failed has the engine's own message under it.
+**Step 9 was split in two, and both parts are done and ticked.** *9a* (d2e73fa): Output shows the
+results of a run one under another, each under its statement, with the engine's print and messages
+byte for byte; the chosen result has a bar at its left, and each printed text its digest. On a result:
+**Show in Code**, **Copy**, **Export**. *9b:* a plot stands under its statement as the engine drew it,
+for a light or a dark window, and **Export** saves the engine's own SVG. The plots are drawn as the
+run ends, with **Stop** at the foot while that lasts. **Report a problem**, where the engine names an
+error as its own, shows the engine's report to be saved; nothing is sent.
 
 **For the owner to know, and to overrule if he wishes.** A note of a statement that printed nothing is
 a result too, so Lite's example counts 7 results. The digest is SHA-256 of the printed text, since the
-engine gives none (a question for the register, `0.1-built.md`, part 1.12). Copy and Export take the
-print, and the engine's message only where nothing was printed. No result is chosen until one is
-pressed. Output shows the last run only.
+engine gives none (a question for the register, `0.1-built.md`, part 1.12). Copy takes the print;
+Export saves the plot where there is one. No result is chosen until one is pressed. Output shows the
+last run only. A plot is 183 by 110 millimetres; in a dark window it has the engine's own dark ground.
 
-**Next.** Step 9b, `[engine]` (model 1 · high): the plots, drawn and kept as a run ends; Export of a
-plot; Stop for what lasts. Then step 10, `[function]` (model 2 · high), for which the owner sets the
-model.
+**Asked of Lite:** `0.1-built.md`, part 2, points 25 and 26 (stopped statements; plots and runs aside).
+
+**Next.** Step 10, `[function]` (model 2 · high): Code. The owner sets the model.

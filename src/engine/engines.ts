@@ -33,9 +33,25 @@
 //   begins after it. Neither is answered once the program that made the frames has ended, and
 //   a run aside is not answered once the project's files have changed since the run: its
 //   figures would be of other files than the rows shown.
+// - What the Output place asks (step 9b). The plots of a reader's run are laid out by the
+//   program that holds them, with nothing run (`OfRun.plot`), and they are asked for as the
+//   run ends, before any run aside may begin: the program keeps the plots of a script's
+//   latest run, and a run aside of the same script, which Data makes for its figures, takes
+//   their place. And the report of a failure, as `zeff report-bug` builds it (`report`), by
+//   the program for runs, after whatever it is at. Neither is cancelled; Stop ends either.
 import { count } from "$lite/app/format";
 import { Engine } from "$lite/engine/engine";
-import type { Checked, Outcome, Ranged, Rows, RunEvent, View } from "$lite/engine/messages";
+import type {
+  Checked,
+  LaidOut,
+  Outcome,
+  Ranged,
+  Report,
+  Rows,
+  RunEvent,
+  ScreenForm,
+  View,
+} from "$lite/engine/messages";
 import { NOT_BEGUN } from "$lite/project/session";
 import { Carried, type At, type Budget, type Kept, type Left } from "./carried";
 import { pipeTo, saidOf, type EngineCommands, type Piped, type Which } from "./piped";
@@ -136,6 +152,16 @@ function goneSaid(how: string): string {
   return `${ended(went)} It is started again when it is next asked.`;
 }
 
+/**
+ * What may be asked about a run of the reader's while it is still the program's last: the
+ * plot the statement on `line` made, laid out on a page `width` by `height` millimetres. With
+ * `screen`, a plot whose script names no theme is laid out in the theme `screen` in that
+ * form; without it, every plot as `export` writes it, byte for byte.
+ */
+export interface OfRun {
+  plot(line: number, width: number, height: number, screen?: ScreenForm): Promise<LaidOut>;
+}
+
 export class WindowEngines {
   readonly #name: string;
   readonly #limit: number;
@@ -194,12 +220,34 @@ export class WindowEngines {
    * folder first, runs the text, and what the run wrote is then kept in the folder. It
    * resolves once that is done, so the next run begins after it. A failure is the engine's
    * own, or how its program went, in words for the reader.
+   *
+   * `ended` is called with a run that was not stopped, once its files are kept, and the run
+   * is not over until it has answered: what it asks of the run (`OfRun`) is answered of this
+   * run and of no other, since no run aside begins before it is done.
    */
-  async run(script: string, text: string, listener?: (event: RunEvent) => void): Promise<Ran> {
+  async run(
+    script: string,
+    text: string,
+    listener?: (event: RunEvent) => void,
+    ended?: (ran: Ran, of: OfRun) => Promise<void>,
+  ): Promise<Ran> {
     let over = (): void => undefined;
     this.#reader = new Promise<void>((resolve) => (over = resolve));
     try {
-      return await this.#run(script, text, listener);
+      const ran = await this.#run(script, text, listener);
+      if (ended !== undefined && !ran.outcome.stopped) {
+        const one = this.#runs;
+        await ended(ran, {
+          plot: async (line, width, height, screen) => {
+            try {
+              return await one.engine.plotSvg(script, text, line, width, height, screen);
+            } catch (why) {
+              throw new Error(one.said(why), { cause: why });
+            }
+          },
+        });
+      }
+      return ran;
     } finally {
       this.#reader = null;
       over();
@@ -269,6 +317,29 @@ export class WindowEngines {
         throw new Error(one.said(why), { cause: why });
       } finally {
         this.#aside = false;
+      }
+    });
+    this.#asides = work.catch(() => undefined);
+    return work;
+  }
+
+  /**
+   * The report of a script's failure, as `zeff report-bug` builds it: the engine runs the
+   * text, keeps the failing statement and what it needs, and writes what went wrong. It is
+   * built by the program for runs, after whatever that is at, and sent nowhere. It is not
+   * cancelled: Stop ends it, with the program.
+   */
+  report(script: string, text: string): Promise<Report> {
+    const one = this.#runs;
+    const work = this.#asides.then(async () => {
+      try {
+        do {
+          while (this.#reader !== null) await this.#reader;
+          await one.ready(this.#name);
+        } while (this.#reader !== null);
+        return await one.engine.report(script, text);
+      } catch (why) {
+        throw new Error(one.said(why), { cause: why });
       }
     });
     this.#asides = work.catch(() => undefined);

@@ -52,6 +52,8 @@ export const PANES = [
   "datasets",
   "summary",
   "result",
+  "plot",
+  "problem",
 ];
 
 /** What nothing of the interface is, or is named as (rules 2, 3, 5 and 6). */
