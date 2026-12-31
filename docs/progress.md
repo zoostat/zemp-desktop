@@ -169,7 +169,8 @@ file (`._name`) beside every file written on such a share; the list of a project
 
 **Green.** The routine here, in one run: 277 unit tests, 234 browser tests, the core's 209 and the
 bridge's 13, the engine program's 68, and the app's check in eight starts. Eight faults were put in on
-purpose, and each was caught.
+purpose, and each was caught. **Green on GitHub** in all three jobs (commit 85074ae), the Mac with
+Intel's processor among them. Step 5e is ticked.
 
 **For the owner to know.** Each choice can be overruled (`docs/decisions.md`), the leaving out of the
 Mac's companion files among them. Not tried: a share over SMB or NFS, and the real app in its window on
