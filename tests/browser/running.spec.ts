@@ -527,6 +527,21 @@ test.describe("a run that is going", () => {
     await expect(results(page).locator("[data-failed]")).toHaveText(ENDED);
     await expect(run(page)).toHaveText("Run");
     await expect(page.locator("button[data-cancel], [data-going]")).toHaveCount(0);
+    // A check of the script is answered by the other program, started again: that is no
+    // answer of the program for runs, and what is said of that one stands.
+    disk.put(SCRIPT, `print(nothing)\n${SLOW}`);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page.locator(".cm-lintRange-error")).toHaveCount(1);
+    expect(
+      (await engineAsked(page)).filter(
+        (one) => one.command === "engine_start" && one.which === "checks",
+      ),
+    ).toHaveLength(2);
+    await expect(page.locator("[data-engine-said]")).toHaveText(ENDED);
+    disk.put(SCRIPT, SLOW);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page.locator(".cm-lintRange-error")).toHaveCount(0);
+    await expect(page.locator("[data-engine-said]")).toHaveText(ENDED);
     // The next run starts the engine again; once it answers, no more is said of the one
     // that ended, and the run is ended as any other.
     await slowRun(page);

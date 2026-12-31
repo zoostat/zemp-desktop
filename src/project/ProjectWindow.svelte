@@ -180,8 +180,9 @@
     at: (now) => (at = now),
     // A program that ends of itself is said at the head of the window until the engine next
     // answers; it is started again when it is next asked.
-    gone: (how) => {
+    gone: (how, which) => {
       engineSaid = how;
+      if (which === "runs") runsGone = true;
       // Where it was the one that held the frames of the run, they went with it.
       void tick().then(() => data.ended());
     },
@@ -210,6 +211,16 @@
   /** The version of Zeff the engine program reports; and why there is no engine, where there is none. */
   let engine = $state<string | null>(null);
   let engineSaid = $state<string | null>(null);
+  /**
+   * Whether what is said is said of the program for runs, which ended of itself: it stands
+   * until a run is answered, whatever the program for checks answers meanwhile.
+   */
+  let runsGone = false;
+  /** A run is answered: nothing more is said of an engine that had ended. */
+  function answered(): void {
+    engineSaid = null;
+    runsGone = false;
+  }
   /** The script a run is going of, and what the last run came to. */
   let running = $state<string | null>(null);
   let results = $state<Results | null>(null);
@@ -459,7 +470,7 @@
       results = resultsOf(script, ran, left, cancelling);
       data.ran(script, text, ran.outcome);
       // A run that was stopped leaves no engine; what is said of that is said under it.
-      if (!ran.outcome.stopped) engineSaid = null;
+      if (!ran.outcome.stopped) answered();
       running = null;
       at = null;
       front("output");
@@ -473,7 +484,7 @@
           going = stepped(going, event);
           hear(live, event, Date.now());
           // The engine answers: what was said of one that had ended is over.
-          engineSaid = null;
+          answered();
           if (told || event.type !== "pass") return;
           told = true;
           void tick()
@@ -799,8 +810,10 @@
         if ("checked" in answer) {
           found = { path, marks: underlined(answer.checked.findings, path, text) };
           unchecked = null;
-          // The engine answers: what was said of its not starting no longer holds.
-          engineSaid = null;
+          // The engine answers: what was said of its not starting no longer holds. What is
+          // said of the program for runs, which is another program, is not this answer's to
+          // take away: that one is started again by the next run.
+          if (!runsGone) engineSaid = null;
         } else {
           found = null;
           unchecked = { path, said: answer.unchecked };

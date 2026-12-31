@@ -2754,3 +2754,18 @@ Each choice below is the engineer's and can be overruled.
   has no way to send it. It is not cancelled; Stop ends it, and nothing is then shown of it.
 - **The engine's text in Output is not joined into signs** (`font-variant-ligatures: none`), from
   step 9a; it holds for the report too.
+
+## 1 January 2027: what is said of the program for runs stands until a run is answered
+
+- **Found by GitHub's check of step 9a** (the app's check of itself, the run ended in its middle):
+  the window said nothing at its head of the engine the system had ended, though it said so under
+  the run. The cause is older than step 9: the answer to a check of the script, which comes from
+  the other of the window's two programs, took away what was said of the one for runs. On GitHub
+  the first check of the script was answered a moment after the program was ended; on this Mac it
+  had always been answered before.
+- **The choice:** a program that ends tells the window which of the two it was. What is said of the
+  program for runs stands until a run is answered; a check's answer takes away only what was said
+  of the engine's not starting, or of the program for checks. *Reason:* "It is started again when it
+  is next asked" is true of the program for runs until a run asks it.
+- **Held by:** a browser test in which a check is answered between the ending and the next run (it
+  fails on the old behaviour), and a test over the real engine program of which program is named.

@@ -186,14 +186,14 @@ byte for byte; the chosen result has a bar at its left, and each printed text it
 **Show in Code**, **Copy**, **Export**. *9b:* a plot stands under its statement as the engine drew it,
 for a light or a dark window, and **Export** saves the engine's own SVG. The plots are drawn as the
 run ends, with **Stop** at the foot while that lasts. **Report a problem**, where the engine names an
-error as its own, shows the engine's report to be saved; nothing is sent.
+error as its own, shows the engine's report to be saved; nothing is sent. GitHub's check of 9a met
+an older fault, mended after 9b: a check's answer took away what was said of an engine the system ended.
 
 **For the owner to know, and to overrule if he wishes.** A note of a statement that printed nothing is
 a result too, so Lite's example counts 7 results. The digest is SHA-256 of the printed text, since the
 engine gives none (a question for the register, `0.1-built.md`, part 1.12). Copy takes the print;
 Export saves the plot where there is one. No result is chosen until one is pressed. Output shows the
 last run only. A plot is 183 by 110 millimetres; in a dark window it has the engine's own dark ground.
-
 **Asked of Lite:** `0.1-built.md`, part 2, points 25 and 26 (stopped statements; plots and runs aside).
 
 **Next.** Step 10, `[function]` (model 2 · high): Code. The owner sets the model.

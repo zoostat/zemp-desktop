@@ -96,15 +96,19 @@ async function windowOn(files: Given = {}, limit?: number) {
   const budgets: Budget[] = [];
   const ats: (At | null)[] = [];
   const gone: string[] = [];
+  const went: Which[] = [];
   const hears: Hears = {
     left: (files) => lefts.push(files),
     budget: (now) => budgets.push(now),
     at: (now) => ats.push(now),
-    gone: (said) => gone.push(said),
+    gone: (said, which) => {
+      gone.push(said);
+      went.push(which);
+    },
   };
   const engines = new WindowEngines(watch.commands, disk.bridge.name, hears, limit);
   windows.push(engines);
-  return { disk, engines, lefts, budgets, ats, gone, ...watch };
+  return { disk, engines, lefts, budgets, ats, gone, went, ...watch };
 }
 
 /** A slow run of the window's engines, begun, and a promise of its first pass of the loop. */
@@ -900,13 +904,16 @@ describe("Cancel and Stop (step 5c)", () => {
   it(
     "say of each program the system ends that it ended, and start it again when it is next asked",
     async () => {
-      const { disk, engines, started, gone } = await windowOn();
+      const { disk, engines, started, gone, went } = await windowOn();
       await engines.open();
       const said =
         "The Zeff engine ended: the system ended it (signal 9). It is started again when it is next asked.";
       // Both programs are ended behind the window's back, while nothing is asked of them.
       expect(killed(disk.bridge.pid)).toBe(2);
       await expect.poll(() => gone, { timeout: 10_000 }).toEqual([said, said]);
+      // The window is told which program each was: what is said of the one for runs is not
+      // for the other's answers to take away.
+      expect([...went].sort()).toEqual(["checks", "runs"]);
       expect((await engines.run(SCRIPT, COUNT)).outcome.stdout).toBe("3\n");
       expect("checked" in (await engines.check(SCRIPT, COUNT))).toBe(true);
       expect(started.map((one) => one.which).sort()).toEqual(["checks", "checks", "runs", "runs"]);

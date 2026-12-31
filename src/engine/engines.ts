@@ -83,8 +83,8 @@ export interface Hears {
   budget?: (budget: Budget) => void;
   /** What the program for runs is at before work that may be long, and `null` once it is over. */
   at?: (at: At | null) => void;
-  /** One of the two programs has ended of itself: what is said of it. */
-  gone?: (said: string) => void;
+  /** One of the two programs has ended of itself: what is said of it, and which it was. */
+  gone?: (said: string, which: Which) => void;
 }
 
 /** What is said where the frames of the last run are held no longer. */
@@ -114,7 +114,7 @@ class One {
       carried.onbudget = (budget) => hears.budget?.(budget);
       carried.onat = (at) => hears.at?.(at);
       carried.onchanged = (changed) => (this.changed = changed);
-      carried.ongone = (how) => hears.gone?.(goneSaid(how));
+      carried.ongone = (how) => hears.gone?.(goneSaid(how), which);
       this.pipe = pipe;
       this.carried = carried;
       this.changed = false;
