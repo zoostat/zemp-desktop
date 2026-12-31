@@ -2318,3 +2318,17 @@ Every sentence of the old row is in one of the two. The release is 45 steps.
 **Open Anyway**, and a change to what the Mac trusts is his to make. Nothing after it needs it,
 so it waits for him and the work goes on to step 7 meanwhile. It is done before the release
 is closed, and the words it gives go on the release's page (question 3).
+
+
+## 31 December 2026: step 7 split into three
+
+**Choice.** Step 7, the shell, is three steps: **7a**, the four places and the menu bar, with
+the status bar of parts, and what the window has today moved to its place; **7b**, Share, View
+and the theme of the whole window; **7c**, the plain style held by a tool (`check:style`), and
+the pictures of the window kept with the browser tests. Every sentence of the old row is in one
+of the three, and each keeps the old row's tag and level. The release is 47 steps.
+
+**Reason.** The row is more than one session finishes and commits. The first part changes what
+every test of a project's window and the app's check of itself look at; the second needs the
+app's core (a file saved where the reader chooses, the Mac's title bar); the third is a tool
+of its own. Each leaves the window whole and the routine green.
