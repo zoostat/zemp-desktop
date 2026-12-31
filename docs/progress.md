@@ -174,10 +174,6 @@ app's: they are kept in the app's settings, every window wears them (the start w
 Mac's title bars follow. A window is its theme's colour from its first instant
 (`docs/decisions.md`; `docs/releases/0.1-built.md`, step 7d).
 
-**How it is held.** The core's keeping of the view; each item of View in both themes and both
-browsers (36 browser tests); twenty pictures, read by eye; and the app's check of itself, which starts
-dark with the largest text, chooses three views in turn and holds both windows and their title bars.
-
 **Two faults found by GitHub's trials of the disk image, both mended.** (1) *The check's own:* it took
 an older report of a window for the one after a line was typed (the trials of 7a and 7b). (2) *The
 app's, rare, from step 5b:* where the system ended a window's engine program in mid-run, about one
@@ -185,14 +181,19 @@ window in a hundred went on showing the run, because its other engine program, s
 instant, held the first one's pipe open (the trial of 7c). Every program the app starts is now
 started in one place, one at a time; two tests fail without that, and a tool holds it.
 
-**The pictures' allowance** is now 300 dots of 900,000: GitHub's Macs differed by 91 at most; a word
-added to the menu bar (about 900) and a hairline in another colour (about 1,200) are caught.
+**The pictures' allowance** is now 300 dots of 900,000, from the figures of GitHub's Macs (91 at most).
 
 **For the owner to know, and to overrule if he wishes.** The words of the View menu; that the side
 pane's being shown is not remembered from one opening to the next; that the size of the code is not
-in View at 0.1. **Still to see with the eye:** the first instant of a dark window and the title bar,
-at step 7e, which needs your screen for about ten minutes at a time you give. Step 6d waits for the
-first opening.
+in View at 0.1.
 
-**Next.** Step 7e, `[engine]` (model 1 · high): the shell read on the real screen. After it, step 8,
-`[function]` (model 2 · high).
+## 1 January 2027: step 6d, the first opening
+
+**Done and ticked.** The owner opened the downloaded image on this Mac: the Mac gave its message
+about malware, and the app then started properly. The words for readers are `docs/first-opening.md`,
+with the Mac's own sentences (`docs/decisions.md`). **For the owner:** the app was opened from the
+image's window; dragged to Applications it is a new copy, and the Mac may ask once more.
+
+**Next.** Step 7e, `[engine]` (model 1 · high): the shell read on the real screen, which needs the
+owner's screen for about ten minutes at a time he gives. After it, step 8, `[function]` (model 2 ·
+high).

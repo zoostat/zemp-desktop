@@ -2599,3 +2599,20 @@ Each choice below is the engineer's and can be overruled.
   for each export to be over (the item can be chosen again) before it reads the notes. The
   alert about the engine in that failure's snapshot was the tests' bridge being stopped before
   the snapshot is taken, which a test failed on purpose showed.
+
+## 1 January 2027: step 6d, the first opening
+
+- **Opened by the owner** on this Mac (macOS 27.2): the image of GitHub's run 52989564148,
+  downloaded with a browser as a reader downloads one, so that the Mac marks it as downloaded.
+  He reported that the Mac gave its message about malware and that the app then started
+  properly. The Mac bears it out: the image is marked as a download, and the app left its
+  settings at half past midnight. Nothing of his settings was read.
+- **The words for readers are `docs/first-opening.md`,** six steps, each sentence of the Mac's
+  quoted from the Mac's own tables on this version and not from memory. *Reason:* the owner
+  told the gist of the message, and words for readers must be the ones they will see.
+- **What the message is,** said to readers in one sentence: the Mac says it of every app that
+  was not sent to Apple to be checked, and it is no finding. It goes only when the app is
+  signed with a developer's name from Apple and checked by Apple, which #443 leaves out of
+  0.1.
+- **Left untried, and said so in the words:** the app dragged to Applications first (the owner
+  opened it from the image's window), and other versions of macOS.
