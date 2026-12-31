@@ -1790,3 +1790,23 @@ whole and right, so the app fell as it quit.
 - **Not tried on the screen: a window that fills the screen** (the green button). Hiding such a
   window leaves its own desktop empty for the 0.3 seconds. It is looked at on this Mac with the
   confirming count, at a time the owner chooses, and before the row is ticked.
+- **Counted (commit `094828a`): 2 of 1,000 starts ended by the Mac,** both on one of the four
+  Macs, both through `didCommitLayerTree`. Fewer than 7, and not none, so hiding is not the whole
+  of it. The notes of the two say what hiding left: each was ended 0.06 seconds after a project's
+  window was destroyed that had been off the screen for 0.44 seconds, so no drawing of its own
+  was on its way. And of some 6,000 start windows destroyed in the two counts not one was struck,
+  against 9 of 12,000 project windows. *What a project's window has that the start window has
+  not:* its page is always waiting on two questions, one to each of its engine programs
+  (`engine_take`), and the core ended the programs when it heard that the window was destroyed.
+  Both questions were answered in that moment, the page drew what it heard (that its engine had
+  ended), and the drawing reached a page that was being taken down.
+- **The second way round, added to the first: a window's engine programs are ended as it leaves
+  the screen, not as it is destroyed** (`windows::let_go`). Its page hears at once that they
+  ended (an ended program's waiting question is answered without waiting for the program to have
+  gone), and has 0.3 seconds to be quiet again. A window that is going is given no new program
+  (`engine_start` refuses it in the words for a program that did not start, "its window is
+  closing"), so nothing is in hand for its page when it is destroyed. What a run still had to
+  keep is kept as before: a closing window waits for a keeping in hand before it says it may
+  go, and a program asked to go finishes one. A window that could not be destroyed and is put
+  back on the screen says that its engine ended and starts it again when next asked, as a window
+  does whose program ended of itself.

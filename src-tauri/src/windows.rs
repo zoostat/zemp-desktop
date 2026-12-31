@@ -139,6 +139,13 @@ const QUIET: Duration = Duration::from_millis(300);
 /// which the reader sees as its closing, and destroyed once its page has been quiet for a
 /// moment. Until it has gone it is marked as going: no window is made (`make`), it is not
 /// brought forward (`come_forward`), and its project is not opened again (`settled`).
+///
+/// A project's page is also waiting, always, for what its two engine programs write. Hiding
+/// alone left 2 of the next 1,000 starts ended: the programs were ended as the window was
+/// destroyed, so the page was answered, and drew what it heard, in the moment it was taken
+/// down. So the window's programs are ended here, as it leaves the screen: its page hears
+/// of it and is quiet again before it is destroyed, and is given no new program while it is
+/// going (`commands::engine_start`).
 pub fn let_go(app: &AppHandle, window: &WebviewWindow) {
     let shared = app.state::<Shared>();
     let label = window.label().to_string();
@@ -155,6 +162,7 @@ pub fn let_go(app: &AppHandle, window: &WebviewWindow) {
             .state::<Shared>()
             .trace(&format!("{}: off the screen", hidden.label()));
         std::thread::spawn(move || {
+            hider.state::<Shared>().engines.end_of(hidden.label());
             std::thread::sleep(QUIET);
             if hidden.destroy().is_err() {
                 stay(&hider, &hidden);
@@ -433,8 +441,9 @@ pub fn event(window: &Window, event: &WindowEvent) {
             shared.saver.finish(label, &|file, over, text| {
                 leaving::write(app, file, over, text)
             });
-            // Its engine programs go with it: each has its input closed, finishes a keeping
-            // in hand, and ends; one that lingers is ended.
+            // Its engine programs went as it left the screen (`let_go`): each had its input
+            // closed, finished a keeping in hand, and ended; one that lingered was ended.
+            // Should it have any still, they go now.
             shared.engines.end_of(label);
             let quit = shared.with(|held| {
                 held.desk.leave(label);

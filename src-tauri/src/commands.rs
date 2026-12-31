@@ -441,6 +441,11 @@ pub async fn engine_start(
     let which = Which::named(&which)
         .ok_or_else(|| words::engine_ill_spoken("it named neither of a window's two programs"))?;
     let label = window.label().to_string();
+    // A window that is going had its programs ended as it left the screen, and is given no
+    // new one: nothing is to be answered to its page as it is destroyed (`windows::let_go`).
+    if shared.with(|held| held.leaving.is_going(&label)) {
+        return Err(words::engine_not_started("its window is closing"));
+    }
     let root = shared
         .with(|held| held.desk.held_root(&label).map(|root| root.to_path_buf()))
         .map_err(Refusal::from)?;
