@@ -2156,3 +2156,18 @@ Each choice is one the owner may overrule.
   taken after any failure; never taken; its own failure passed over; a WebDAV share's word no
   longer read; the app's writer going on though the file is not safe; the engine program's
   writer the same; its second naming left out; a second refusal passed over.
+
+
+## 31 December 2026: step 6 split into three
+
+**Choice.** Step 6, the installer, is three steps: **6a**, the app's notices (every licence of
+what the app carries, gathered by a tool, with `docs/DEPENDENCIES.md`); **6b**, the app for both
+kinds of Mac and its disk image, packed and tried on this Mac; **6c**, the image built and tried
+on GitHub's two Macs, and first opened as a reader would open it. Every sentence of the old row
+is in one of the three, and each keeps the old row's tag and level. The release is 44 steps.
+
+**Reason.** Read when it was reached, the step is three pieces of work of different kinds: a
+reading of some three hundred licences; the packing of two programs for two processors into one
+app; and a change to GitHub's check, followed by an opening that only the owner's own Mac can
+show. Each can be finished, checked and committed by itself, and none needs the next to leave
+the routine green. Nothing is dropped or moved to another release.
