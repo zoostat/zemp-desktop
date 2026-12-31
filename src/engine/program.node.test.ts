@@ -2009,7 +2009,18 @@ describe("the engine program itself", () => {
       const { pipe, next } = bare();
       pipe.send(framed({ type: "open", name: "demo", id: 1 }));
       pipe.send(framed({ type: "run", script: SCRIPT, text: SLOW, id: 2 }));
-      await next((head) => head.type === "pass");
+      // The program learns that nobody reads only when it next writes, and a run writes at
+      // the passes of its loop that it tells: about a hundred of the 200,000, so one in two
+      // thousand. How long that takes is the computer's speed and not the program's, so it
+      // is measured here, between two passes told one after the other, and not guessed: a
+      // bound of five seconds was passed on a slower Mac, where it took nearly seven.
+      const toldAfter = async (pass: number): Promise<number> =>
+        Number((await next((head) => head.type === "pass" && Number(head.pass) > pass)).head.pass);
+      const second = await toldAfter(1);
+      const from = Date.now();
+      const third = await toldAfter(second);
+      const stride = Date.now() - from;
+      expect(third - second).toBeGreaterThan(1_000);
       const closed = Date.now();
       pipe.closeOutput();
       const ended = await pipe.ended;
@@ -2018,7 +2029,9 @@ describe("the engine program itself", () => {
         signal: null,
         said: "zemp-engine: the answers could not be written, and the program ends\n",
       });
-      expect(Date.now() - closed).toBeLessThan(5_000);
+      // At the next pass it tells, which is one stride away at most, and not at the end of
+      // the run, a hundred strides away.
+      expect(Date.now() - closed).toBeLessThan(2 * stride + 2_000);
     },
   );
 

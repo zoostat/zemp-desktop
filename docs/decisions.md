@@ -2031,3 +2031,19 @@ Each choice is one the owner may overrule.
   left unsaid there belongs to the window's words at step 7, where Lite's layout joins.
 - **The ending code of the proof is worked out in one place** (0 where every case matches, 1
   otherwise) and held by a unit test, since nothing outside the program can make a case differ.
+- **A test of the engine program had the computer's speed in its bound, and failed on GitHub's
+  Intel Mac at that Mac's second run.** The program learns that nobody reads its answers when it
+  next writes one, and a run writes at the passes of its loop that it tells, which the engine
+  keeps to about a hundred for a loop: one pass in two thousand of the test's script. The test
+  gave that five seconds; the Intel Mac took 6.8. The test now measures the time between two
+  passes told one after the other and allows twice that and two seconds: on this Mac the same
+  five or six seconds as before, on a slower Mac more, and everywhere a small part of the
+  hundred such strides the run would last. *Reason:* what is held is that the program ends at
+  its next answer and not at the end of the run; how long a stride takes is not the program's.
+  The identity stage of that run had passed again, 765 of 765.
+- **Apple's translator stopped on this Mac during the afternoon:** from about four o'clock no
+  program built for Intel would start here, not the engine program, which had run through it
+  twice before, nor a new program of three lines. Each waits in the system before its first
+  instruction and cannot be ended; three such are left, of no size and using no time, until the
+  Mac is next started. It is the system's fault and not the app's, and it leaves GitHub's real
+  Intel Mac untouched; `npm run identity:intel` waits without end here while it lasts.
