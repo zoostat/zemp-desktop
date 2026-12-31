@@ -101,6 +101,11 @@ pub async fn open(
     let holder = Holder::this_app();
     let mut cleared_already = false;
     loop {
+        // A window that is going holds its project until it has gone. Asked for in that
+        // moment, the project is opened anew once it has; its going window is not brought
+        // forward to go.
+        let waiter = app.clone();
+        let _ = tauri::async_runtime::spawn_blocking(move || windows::settled(&waiter)).await;
         let refused = match shared.with(|held| held.desk.arrive(folder, &holder)) {
             Ok(Arrival::Forward(label)) => {
                 shared.note(&label, words::ALREADY_OPEN.to_string());
@@ -184,16 +189,11 @@ async fn tell(app: &AppHandle, from: &Option<WebviewWindow>, said: Said) -> bool
 }
 
 /// The start window goes when a project's window is there: it is where a project is chosen.
-/// It is marked as going before it is asked to go, so that a start window asked for in the
-/// next moment is a new one, made once this one has gone, and not this one brought forward
-/// to go (`windows::make`).
+/// It goes as every window does (`windows::let_go`), marked as going from this moment, so
+/// that a start window asked for in the next is a new one, made once this one has gone, and
+/// not this one brought forward to go (`windows::make`).
 fn close_start(app: &AppHandle) {
     if let Some(start) = app.get_webview_window(START) {
-        let shared = app.state::<Shared>();
-        shared.with(|held| held.leaving.goes(START));
-        shared.trace("start: let go");
-        if start.close().is_err() {
-            shared.with(|held| held.leaving.gone(START));
-        }
+        windows::let_go(app, &start);
     }
 }

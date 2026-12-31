@@ -81,9 +81,16 @@ impl Leaving {
     }
 
     /// A window is asked to go, now: a project's, or the start window. Until it is known to
-    /// have gone, no window is made.
-    pub fn goes(&mut self, window: &str) {
-        self.going.insert(window.to_string());
+    /// have gone, no window is made, and it is not brought forward. Whether it was not going
+    /// already: a window is taken off the screen and destroyed once, however often it is
+    /// asked to go.
+    pub fn goes(&mut self, window: &str) -> bool {
+        self.going.insert(window.to_string())
+    }
+
+    /// Whether this window is going: off the screen already, and soon destroyed.
+    pub fn is_going(&self, window: &str) -> bool {
+        self.going.contains(window)
     }
 
     /// Whether no window is going, so that one may be made.
@@ -259,19 +266,25 @@ mod tests {
         let mut leaving = Leaving::default();
         assert!(leaving.none_going());
         // The start window goes as a project opens, and a project's window as it closes.
-        leaving.goes("start");
-        leaving.goes("project-1");
-        leaving.goes("project-1");
+        // A window asked to go twice goes once: the second asking says it is going already.
+        assert!(leaving.goes("start"));
+        assert!(leaving.goes("project-1"));
+        assert!(!leaving.goes("project-1"));
         assert!(!leaving.none_going());
         assert_eq!(leaving.going(), ["project-1", "start"]);
+        assert!(leaving.is_going("start") && leaving.is_going("project-1"));
+        assert!(!leaving.is_going("project-2"));
         leaving.gone("start");
         assert!(!leaving.none_going());
+        assert!(!leaving.is_going("start"));
         leaving.gone("project-1");
         assert!(leaving.none_going());
-        // A window that could not be made to go is not waited for.
-        leaving.goes("project-2");
+        // A window that could not be made to go is not waited for, and may be asked again.
+        assert!(leaving.goes("project-2"));
         leaving.stays("project-2");
         assert!(leaving.none_going());
+        assert!(leaving.goes("project-2"));
+        leaving.gone("project-2");
         // News of a window that was never asked to go changes nothing.
         leaving.gone("project-9");
         assert!(leaving.none_going());

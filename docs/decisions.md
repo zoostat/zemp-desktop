@@ -1744,3 +1744,49 @@ whole and right, so the app fell as it quit.
 - **The row of step 4g is reworded** to say all this: four faults, the mends as they are, the count
   made of the check of the windows and on GitHub's Macs. Its end is unchanged: the count holds, or
   the rate that is left is measured and put to the owner.
+
+## 31 December 2026: step 4g, fault 1: what GitHub's Macs counted, and the first way round it
+
+- **The count before anything was tried** (commit `eee76b2`; four of GitHub's Macs, macOS 26.7.3,
+  250 starts of 2 rounds each): **7 of 1,000 starts ended by the Mac**, 3, 1, 0 and 3 on the four,
+  and nothing else failed. Both doors into the fault were met, four times
+  `RemoteLayerTreeDrawingAreaProxyMac::didCommitLayerTree` at address 0x10 and three times
+  `ScrollingTree::takePendingScrollUpdates` at 0x122. So the fault is not this Mac's alone, nor
+  one version of the web view's, and GitHub's Macs can count it: at 7 in 1,000, a way round it
+  that leaves none in 1,000 has not done so by chance (the chance of none, were the rate
+  unchanged, is under one in a thousand).
+- **What the notes say.** Each of the seven reports was set beside its start's notes
+  (`<report>.windows.log`). In every one the Mac ended the app 0.05 to 0.08 seconds after the
+  last note, and the last notes are of a project's window being destroyed: three times as the app
+  quit (both windows let go within three thousandths of a second), four times as two windows were
+  closed in one breath. In one the second window had only just come to the front and had not yet
+  been let go. No start window was struck, in some 3,000 of them made and closed, and no window
+  that was only being made. In all seven the window destroyed had drawn within the quarter of a
+  second before, or had just come to the front as the window over it went, which makes a page draw
+  again. *The reading:* the Mac's web view ends the app where a window is destroyed while its
+  page is still drawing. The page's last picture, or the screen's call for the next, is already
+  on its way to a page that is then taken down, and is handed to what is left of it. That agrees
+  with the machine code read on 31 December: the page's scrolling coordinator is empty, which it
+  is only once the page is closed.
+- **The first way round: a window goes off the screen at once and is destroyed a moment later**
+  (`windows::let_go`, `QUIET` of 0.3 seconds). A page whose window is not on the screen stops
+  drawing; 0.3 seconds later nothing of it is on its way any more, and it is destroyed. To the
+  reader the window closes when it is hidden, so nothing seems slower: where the start window is
+  to come back it is made first and the project's window hidden after, as before. *Every* window
+  goes this way, the start window too (as a project opens, and at its own red button, which is
+  now held as a project's is), and each once however often it is asked (`Leaving::goes` says
+  whether it was going already). At quitting the windows are hidden as their files are written
+  and the app goes 0.3 seconds after the last, unseen. *Not chosen:* to quit without destroying
+  the windows at all (two ways of going where one will do, and the fault struck outside quitting
+  as often as in it); a longer or a shorter moment (0.3 seconds is some forty refreshes of the
+  screen, and costs the reader nothing they see; it is counted before it is changed).
+- **What follows from a window that is going being there for 0.3 seconds and not a moment.**
+  Three things that were true by luck of timing are now held to. Its project is not opened again
+  until it has gone: `opening::open` waits for the windows that are going (`windows::settled`),
+  so the folder is opened anew, and its going window is not brought forward to go. The Dock and a
+  second start do not bring a going window forward (`come_forward`). No window is made until it
+  has gone, as before (`make`). A window that cannot be destroyed, which the library says only
+  as the app ends, is put back on the screen and may be asked again.
+- **Not tried on the screen: a window that fills the screen** (the green button). Hiding such a
+  window leaves its own desktop empty for the 0.3 seconds. It is looked at on this Mac with the
+  confirming count, at a time the owner chooses, and before the row is ticked.

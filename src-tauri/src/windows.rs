@@ -1,7 +1,9 @@
 //! The windows: the start window, and one for each open project.
 //!
 //! Every window is made in one way (`make`): on the main thread, and never while another
-//! window is going. Both are rules learnt from faults (`docs/decisions.md`, steps 4b and 4g).
+//! window is going. And every window goes in one way (`let_go`): off the screen at once, and
+//! destroyed a moment later. All three are rules learnt from faults (`docs/decisions.md`,
+//! steps 4b and 4g).
 
 use std::sync::mpsc;
 use std::sync::Arc;
@@ -119,6 +121,67 @@ where
             // The main thread let the work go undone: the app is ending.
             Err(_) => return Err(tauri::Error::Io(std::io::Error::other("the app is ending"))),
         }
+    }
+}
+
+/// How long a window is left off the screen before it is destroyed: long enough for its page
+/// to have stopped drawing and for what it had still sent to have arrived.
+const QUIET: Duration = Duration::from_millis(300);
+
+/// Let a window go: off the screen at once, and destroyed a moment later. It is the only way
+/// a window of the app goes, and a window goes this way once.
+///
+/// The Mac's web view can end the whole app where a window is destroyed while its page is
+/// still drawing: the page's last pictures, and the screen's call to draw the next, arrive
+/// for a page that is no longer there (step 4g; 7 of 1,000 starts of the check of the
+/// windows ended so on GitHub's Macs, each within a tenth of a second of a window being
+/// destroyed). A page whose window is off the screen stops drawing. So the window is hidden,
+/// which the reader sees as its closing, and destroyed once its page has been quiet for a
+/// moment. Until it has gone it is marked as going: no window is made (`make`), it is not
+/// brought forward (`come_forward`), and its project is not opened again (`settled`).
+pub fn let_go(app: &AppHandle, window: &WebviewWindow) {
+    let shared = app.state::<Shared>();
+    let label = window.label().to_string();
+    if !shared.with(|held| held.leaving.goes(&label)) {
+        return;
+    }
+    shared.trace(&format!("{label}: let go"));
+    let (hider, hidden) = (app.clone(), window.clone());
+    // Hidden on the main thread, and the moment counted from there: asked from elsewhere,
+    // the window is hidden when the main thread comes to it, which may be later than now.
+    let asked = app.run_on_main_thread(move || {
+        let _ = hidden.hide();
+        hider
+            .state::<Shared>()
+            .trace(&format!("{}: off the screen", hidden.label()));
+        std::thread::spawn(move || {
+            std::thread::sleep(QUIET);
+            if hidden.destroy().is_err() {
+                stay(&hider, &hidden);
+            }
+        });
+    });
+    if asked.is_err() {
+        stay(app, window);
+    }
+}
+
+/// A window could not be made to go: it is on the screen again, and may be asked again.
+fn stay(app: &AppHandle, window: &WebviewWindow) {
+    app.state::<Shared>()
+        .with(|held| held.leaving.stays(window.label()));
+    let _ = window.show();
+}
+
+/// Wait until no window is going, away from the main thread: before a folder is opened, so
+/// that a project whose window is going is opened anew once that window has gone, and its
+/// going window is not brought forward to go a moment later. Not for longer than `make`
+/// waits.
+pub fn settled(app: &AppHandle) {
+    let shared = app.state::<Shared>();
+    let began = Instant::now();
+    while began.elapsed() < GOING_MOST && !shared.with(|held| held.leaving.none_going()) {
+        std::thread::sleep(Duration::from_millis(5));
     }
 }
 
@@ -278,9 +341,12 @@ pub const TOLD: &str = "zemp-desktop:told";
 
 /// The app was asked for again, by a second start or from the Dock: bring it forward. The
 /// window in front stays in front; with none in front the first is brought, and with none at
-/// all the start window is shown.
+/// all the start window is shown. A window that is going is none of these: it is off the
+/// screen, and is not brought back to go a moment later.
 pub fn come_forward(app: &AppHandle) {
-    let windows = app.webview_windows();
+    let going = app.state::<Shared>().with(|held| held.leaving.going());
+    let mut windows = app.webview_windows();
+    windows.retain(|label, _| !going.contains(label));
     if let Some(front) = windows.values().find(|w| w.is_focused().unwrap_or(false)) {
         bring(front);
     } else if let Some(first) = windows.values().next() {
@@ -303,7 +369,7 @@ pub fn in_front(app: &AppHandle) -> Option<WebviewWindow> {
 /// closed in one breath, the one that comes here last brings it back (`Leaving::settled`).
 ///
 /// The start window is made here and is there when this returns, and only then may the
-/// project's window be asked to go: made first, destroyed after. Called away from the main
+/// project's window be asked to go: made first, taken off the screen after. Called away from the main
 /// thread, this waits for the main thread to make the window, and for any window that is
 /// going to have gone (`make`).
 pub fn closing(app: &AppHandle, label: &str) {
@@ -331,9 +397,14 @@ pub fn event(window: &Window, event: &WindowEvent) {
     }
     if label == START {
         match event {
-            // The start window is asked to close, by the reader or by the app, and nothing
-            // keeps it: it is going from here on.
-            WindowEvent::CloseRequested { .. } => shared.with(|held| held.leaving.goes(START)),
+            // The start window is asked to close, by the reader or by a check, and nothing
+            // keeps it: it goes as every window does, and not at once (`let_go`).
+            WindowEvent::CloseRequested { api, .. } => {
+                api.prevent_close();
+                if let Some(start) = app.get_webview_window(START) {
+                    let_go(app, &start);
+                }
+            }
             // The start window has gone. What it was still to begin goes with it: a form
             // asked for of a window that closed before it heard is not opened in the next.
             WindowEvent::Destroyed => shared.with(|held| {
