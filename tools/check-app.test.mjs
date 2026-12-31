@@ -238,6 +238,7 @@ const good = (listed = false, noted = []) => ({
   windows_after_closing: ["start"],
   opening_to_quit: { label: "project-2", outcome: "opened", said: null },
   project_to_quit: typedWindow([], [1, THEIRS, 2]),
+  start_closed_to_quit: true,
 });
 
 /** A copy of a report with one thing changed. */
@@ -770,6 +771,13 @@ test("a project that does not open once more, for the app to quit with it open, 
       facts,
     )[0],
     "the project's window, opened once more drew nothing",
+  );
+  // The start window goes with that opening too, before the check ends.
+  assert.equal(
+    fault((report) => {
+      report.start_closed_to_quit = false;
+    }),
+    "whether the start window closed when the project was opened once more is false, not true",
   );
 });
 

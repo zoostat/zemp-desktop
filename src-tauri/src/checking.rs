@@ -329,6 +329,10 @@ fn run(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String>
         _ => return Err("the project was not opened once more".to_string()),
     };
     report["project_to_quit"] = drawn(app, &label)?;
+    // The start window goes with this opening as with the first, a moment after the project's
+    // window is drawn: the check waits for it, so that it ends with the windows settled and
+    // asks no window that is going whether it is light or dark.
+    report["start_closed_to_quit"] = json!(until(|| app.get_webview_window(START).is_none()));
     Ok(())
 }
 

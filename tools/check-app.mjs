@@ -1084,6 +1084,11 @@ export function faults(report, facts) {
       [],
     ),
   );
+  expect(
+    "whether the start window closed when the project was opened once more",
+    report.start_closed_to_quit,
+    true,
+  );
   said.push(...nativeFaults(report, report.start));
   return said;
 }

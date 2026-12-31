@@ -2769,3 +2769,13 @@ Each choice below is the engineer's and can be overruled.
   is next asked" is true of the program for runs until a run asks it.
 - **Held by:** a browser test in which a check is answered between the ending and the next run (it
   fails on the old behaviour), and a test over the real engine program of which program is named.
+
+## 1 January 2027: the app's check waits for the start window to go at its last opening
+
+- **Found by GitHub's check of the commit before:** the check of a later start ended in the very
+  moment the start window was going, and that window could not say whether its own parts were light
+  or dark. The fault was the check's, not the app's: at the first opening it waits for the start
+  window to have gone, and at the last it did not.
+- **The choice:** it waits at the last opening too, and holds as a fact that the start window went
+  (`start_closed_to_quit`). *Reason:* the check then ends with the windows settled, and holds one
+  thing more than it did.
