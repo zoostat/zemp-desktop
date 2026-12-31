@@ -63,6 +63,7 @@ pub fn run() {
             commands::zip_folder,
             commands::zip_finish,
             commands::export_project,
+            commands::export_result,
             commands::ask_for_zip,
             commands::set_view,
             commands::copy_text,

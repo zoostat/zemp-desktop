@@ -1953,6 +1953,7 @@ const runFacts = {
   files: { listed: EXAMPLE, open: ["scripts"], chosen: "scripts/main.zeff" },
   printed: PRINTED,
   told: TOLD,
+  results: 3,
   proved: PROVED,
 };
 const engineOf = (over = {}) => ({
@@ -1992,8 +1993,8 @@ const runWindow = (engine, over = {}) => ({
   engine,
   ...over,
 });
-/** The window after a run: Output in front, which has no menu yet, and one result counted. */
-const AFTER = { place: "output", menus: ["Share", "View"], status: ["1 result"] };
+/** The window after a run: Output in front, with its Results menu, and its results counted. */
+const AFTER = { place: "output", menus: ["Results", "Share", "View"], status: ["3 results"] };
 const ranReport = () => ({
   native: { "project-1": "light" },
   app: "Zemp Desktop 0.1.0-dev",
@@ -2067,14 +2068,14 @@ test("a window that does not name its engine, or the memory a run may use, is to
     }),
     [
       'the place in front after the run is "code", not "output"',
-      'the menus after the run is ["Script","Share","View"], not ["Share","View"]',
+      'the menus after the run is ["Script","Share","View"], not ["Results","Share","View"]',
     ],
   );
   assert.deepEqual(
     ranBut((report) => {
       report.ran.status = ["0 results"];
     }),
-    ['the count of results after the run is ["0 results"], not ["1 result"]'],
+    ['the count of results after the run is ["0 results"], not ["3 results"]'],
   );
   assert.deepEqual(
     ranBut((report) => {

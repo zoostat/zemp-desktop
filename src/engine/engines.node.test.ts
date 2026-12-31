@@ -4,8 +4,11 @@
 // Lite's engine class, as the page speaks to them in the app. What a run kept is held to the
 // disk itself.
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
+import { begin, end, hear } from "$lite/output/run";
 import { engineOver, OnDisk, type Given } from "../../tests/bridge";
+import { resultsIn, wholeOf, type Result } from "../output/results";
 import type { At, Budget, Left } from "./carried";
 import {
   besideNoFile,
@@ -528,6 +531,101 @@ describe("what the Data place asks (step 8)", () => {
       expect(started.length).toBe(before);
       await engines.run(SCRIPT, FRAME);
       expect((await engines.rows("pay", 0, 10, PLAIN)).total).toBe(3);
+    },
+    LONG,
+  );
+});
+
+describe("what Output shows of a run (step 9a)", () => {
+  /** A run as the window hears it, and the results Output sets of it. */
+  async function resultsOfRun(text: string) {
+    const { engines } = await windowOn();
+    await engines.open();
+    const run = begin(SCRIPT, text, 0, "9:05");
+    const { outcome } = await engines.run(SCRIPT, text, (event) => hear(run, event, 1));
+    end(run, outcome, 2);
+    return { run, outcome, results: resultsIn(run, outcome) };
+  }
+  const where = (results: Result[]) => results.map((one) => [one.of, one.line, one.end]);
+
+  it(
+    "is each statement's print and what the engine said of it, in order, and together the run's whole, to the byte",
+    async () => {
+      // Zemp Lite's example, with what the engine prints and says of it as Lite holds them.
+      const example = (file: string): string =>
+        readFileSync(`lite/tests/scripts/example/${file}`, "utf8");
+      const text = example("scripts/main.zeff");
+      const { run, outcome, results } = await resultsOfRun(text);
+      expect(outcome.exitCode).toBe(0);
+      expect(outcome.stdout).toBe(example("expected/stdout.txt"));
+      expect(outcome.stderr).toBe(example("expected/stderr.txt"));
+      // The statements were heard one by one: the results are theirs, not the run as one.
+      expect(wholeOf(resultsIn(run))).toEqual({ printed: outcome.stdout, said: outcome.stderr });
+      expect(wholeOf(results)).toEqual({ printed: outcome.stdout, said: outcome.stderr });
+      // The summary with its warning; each model and plot under the name alone on its line,
+      // and what the engine noted of the statement that made it under that statement.
+      expect(where(results)).toEqual([
+        ["statement", 8, 8],
+        ["statement", 12, 12],
+        ["statement", 13, 13],
+        ["statement", 16, 16],
+        ["statement", 17, 17],
+        ["statement", 20, 20],
+        ["statement", 21, 21],
+      ]);
+      expect(results.map((one) => one.statement)).toEqual(
+        [8, 12, 13, 16, 17, 20, 21].map((line) => text.split("\n")[line - 1]),
+      );
+      expect(results.map((one) => [one.printed !== "", one.told.map((said) => said.kind)])).toEqual(
+        [
+          [true, ["warning"]],
+          [false, ["note"]],
+          [true, []],
+          [false, ["note"]],
+          [true, []],
+          [false, ["note"]],
+          [true, []],
+        ],
+      );
+      expect(results[0]?.printed.startsWith("summary · by female\n")).toBe(true);
+      expect(results.every((one) => !one.failed && !one.running && !one.stopped)).toBe(true);
+    },
+    LONG,
+  );
+
+  it(
+    "is a statement over several lines under all of them, and the one that failed with the engine's own message",
+    async () => {
+      const text =
+        'let pay = import("data/pay.csv")\npay\n  .where(wage > 10)\n  .n_rows()\nlet gone = import("data/none.csv")\nprint("never")\n';
+      const { outcome, results } = await resultsOfRun(text);
+      expect(outcome.exitCode).not.toBe(0);
+      expect(wholeOf(results)).toEqual({ printed: outcome.stdout, said: outcome.stderr });
+      // The import, of which the engine notes what it read; the count; and the failure.
+      expect(where(results)).toEqual([
+        ["statement", 1, 1],
+        ["statement", 2, 4],
+        ["statement", 5, 5],
+      ]);
+      expect(results[0]?.told.map((said) => said.kind)).toEqual(["note"]);
+      expect(results[1]?.statement).toBe("pay\n  .where(wage > 10)\n  .n_rows()");
+      expect([results[1]?.printed, results[1]?.failed]).toEqual(["2\n", false]);
+      expect([results[2]?.printed, results[2]?.failed]).toEqual(["", true]);
+      expect(`${results[0]?.said}${results[2]?.said}`).toBe(outcome.stderr);
+      expect(results[2]?.told.map((said) => said.kind)).toEqual(["error"]);
+      expect(results[2]?.said).toMatch(/^error\[Z\d{4}\]/);
+    },
+    LONG,
+  );
+
+  it(
+    "is what the engine's check found, as a result of no statement, where the script was not run",
+    async () => {
+      const { outcome, results } = await resultsOfRun('print("a")\nprint("b"\n');
+      expect(outcome.exitCode).not.toBe(0);
+      expect(outcome.stdout).toBe("");
+      expect(where(results)).toEqual([["check", null, null]]);
+      expect([results[0]?.failed, results[0]?.said]).toEqual([true, outcome.stderr]);
     },
     LONG,
   );

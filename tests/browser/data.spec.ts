@@ -185,7 +185,10 @@ test.describe("Data", () => {
         [SCRIPT]: `let staff = dataset(staff)\n${[...PRINTS, DESCRIBED].join("\n")}\n`,
       }),
     );
-    const printed = (await page.locator("[data-printed]").textContent()) ?? "";
+    // Each statement's print is a result of its own in Output: end to end they are the run's.
+    const prints = await page.locator("[data-printed]").allTextContents();
+    expect(prints).toHaveLength(3);
+    const printed = prints.join("");
     const row = (start: string, nth = 0): string[] => {
       const lines = printed.split("\n").map((line) => line.trim());
       const found = lines.filter((line) => line.startsWith(`${start} `));
@@ -228,7 +231,7 @@ test.describe("Data", () => {
     await head(page, "region").getByRole("button").first().click();
     await expect(summary(page)).toHaveCount(0);
     // None of this was a run of the reader's: the results are the run's.
-    await expect(page.locator("[data-printed]")).toHaveText(printed, { useInnerText: false });
+    expect(await page.locator("[data-printed]").allTextContents()).toEqual(prints);
   });
 
   test("gives no figure of files that have changed since the run, and says why", async ({

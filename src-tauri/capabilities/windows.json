@@ -15,6 +15,7 @@
     "allow-zip-folder",
     "allow-zip-finish",
     "allow-export-project",
+    "allow-export-result",
     "allow-ask-for-zip",
     "allow-set-view",
     "allow-copy-text",

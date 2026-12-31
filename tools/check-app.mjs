@@ -555,7 +555,7 @@ export const BUDGET = /^A run may use [\d,]+ MB$/;
  */
 export const PLACE_MENUS = {
   data: ["Share", "View"],
-  output: ["Share", "View"],
+  output: ["Results", "Share", "View"],
   code: ["Script", "Share", "View"],
   paper: ["Share", "View"],
 };
@@ -564,7 +564,8 @@ export const PLACE_MENUS = {
  * What is wrong with the report of a start in which the app ran a script (`--check-run`).
  * `facts` is as for `faults`, of the project run: `files` is what its window lists, `printed`
  * and `told` are what the run must print and what the engine must say of it, to the byte;
- * and `proved` is the sentence of an engine program that matches every published case.
+ * `results` is how many of its statements print or are spoken of, each of which is a result
+ * in Output; and `proved` is the sentence of an engine program that matches every published case.
  */
 export function runFaults(report, facts) {
   if (report === null || typeof report !== "object") return ["the app wrote no report"];
@@ -630,7 +631,9 @@ export function runFaults(report, facts) {
     // What a run came to is Output's, which the run brings to the front; the foot counts it.
     expect("the place in front after the run", report.ran.place, "output");
     expect("the menus after the run", report.ran.menus, PLACE_MENUS.output);
-    expect("the count of results after the run", report.ran.status, ["1 result"]);
+    expect("the count of results after the run", report.ran.status, [
+      facts.results === 1 ? "1 result" : `${facts.results} results`,
+    ]);
     expect("how the window stands after the run, at the foot", ran.state, "Ready");
   }
   expect("how the script stands after the run", report.ran?.saved, "saved");
@@ -1927,6 +1930,10 @@ async function main() {
       },
       printed: exampleText("expected/stdout.txt"),
       told: exampleText("expected/stderr.txt"),
+      // The example's statements that print or are spoken of: the summary with its warning
+      // (line 8), and each model and plot under its name (13, 17, 21) with what the engine
+      // notes of the statement that made it (12, 16, 20).
+      results: 7,
       proved,
     }),
     0,

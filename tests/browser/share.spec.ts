@@ -58,7 +58,8 @@ for (const theme of ["light", "dark"] as const) {
       const faults: string[] = [];
       page.on("pageerror", (error) => faults.push(error.message));
       await opened(page, await project({ [SCRIPT]: TRAINING }));
-      // In Code it follows Script and the line; in the other places it stands alone.
+      // In Code it follows Script and the line, and in Output Results and the line; in the
+      // other places it stands alone.
       await expect(bar(page).locator("[data-menu]")).toHaveText(["Script", "Share", "View"]);
       await expect(bar(page).locator(".line")).toHaveCount(1);
       await expect(bar(page).locator(".line")).toHaveCSS(
@@ -67,8 +68,9 @@ for (const theme of ["light", "dark"] as const) {
       );
       for (const name of ["data", "output", "paper"]) {
         await places(page).locator(`[data-place="${name}"]`).click();
-        await expect(bar(page).locator("[data-menu]")).toHaveText(["Share", "View"]);
-        await expect(bar(page).locator(".line")).toHaveCount(0);
+        const own = name === "output" ? ["Results"] : [];
+        await expect(bar(page).locator("[data-menu]")).toHaveText([...own, "Share", "View"]);
+        await expect(bar(page).locator(".line")).toHaveCount(own.length);
       }
       await word(page, "Share").click();
       const menu = bar(page).getByRole("menu", { name: "Share" });

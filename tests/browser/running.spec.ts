@@ -298,9 +298,7 @@ test.describe("the engine in a project's window", () => {
     await expect(results(page).locator("[data-ended]")).toHaveAttribute("data-ended", "0", {
       timeout: 60_000,
     });
-    expect((await results(page).locator("[data-printed]").textContent())?.split("\n")[0]).toBe(
-      "400000",
-    );
+    expect(await results(page).locator("[data-printed]").first().textContent()).toBe("400000\n");
     // Everything the core gave the page, by every command, is a small part of the file; and
     // the file was never read through the page.
     const crossed = await given(page);

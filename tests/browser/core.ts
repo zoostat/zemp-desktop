@@ -85,6 +85,12 @@ export interface Script {
   /** What `export_project` is refused with, where the zip cannot be written there. */
   exportRefused?: Refusal;
   /**
+   * Where the reader chooses to save a result of Output, as the core shows a place; `null`,
+   * or nothing given, where no place is chosen. And what `export_result` is refused with.
+   */
+  resultPlace?: string | null;
+  resultRefused?: Refusal;
+  /**
    * Where no bridge stands behind the start window: what `new_project` answers, by the name
    * asked for, an opening or the core's refusal. Made and opened, by default.
    */
@@ -127,6 +133,8 @@ interface Held extends Script {
   engineAsked: { command: string; which?: string; number?: number; piece?: number }[];
   /** The zips the page gave to be saved, in order: the name each was offered under, and its bytes. */
   exported: { name: string; hex: string }[];
+  /** The results of Output that were exported: each by its name, its bytes as hexadecimal digits. */
+  results: { name: string; hex: string }[];
   /** The bytes given to the page, counted by the command that gave them. */
   given: Record<string, number>;
   /** The most bytes one answer gave the page. */
@@ -176,6 +184,7 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       mostKeeping: 0,
       made: [],
       exported: [],
+      results: [],
       engineAsked: [],
       given: {},
       mostGiven: 0,
@@ -400,6 +409,30 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       held.exported.push({ name, hex: hexOf(args) });
       return { shown: place, bytes: args.length };
     };
+    /** Export of one result, as the core answers it: its bytes are kept for the test to read. */
+    const exportingResult = (
+      args: unknown,
+      options?: { headers?: Record<string, string> },
+    ): unknown => {
+      if (!(args instanceof Uint8Array)) throw "export_result was not given the result's bytes";
+      const sent = options?.headers?.["zemp-path"];
+      if (sent === undefined || !/^([0-9a-f]{2})+$/.test(sent)) {
+        throw "export_result was not given its name as hexadecimal digits";
+      }
+      const name = new TextDecoder().decode(bytesOf(sent));
+      held.asked.push({ command: "export_result", args: { name, bytes: args.length } });
+      if (!/^[^/\\.][^/\\]*\.(txt|svg|md)$/.test(name)) {
+        throw {
+          code: "ill-asked",
+          said: "Zemp Desktop asked for something without saying what the result is to be called.",
+        };
+      }
+      if (held.resultRefused !== undefined) throw held.resultRefused;
+      const place = held.resultPlace ?? null;
+      if (place === null) return null;
+      held.results.push({ name, hex: hexOf(args) });
+      return { shown: place, bytes: args.length };
+    };
     const invoke = (
       command: string,
       args: Record<string, unknown> = {},
@@ -407,6 +440,9 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
     ): Promise<unknown> => {
       if (command === "export_project") {
         return new Promise((answer) => answer(exporting(args, options)));
+      }
+      if (command === "export_result") {
+        return new Promise((answer) => answer(exportingResult(args, options)));
       }
       if (FILES.includes(command)) return files(command, args, options);
       if (ENGINE.includes(command)) return engine(command, args, options);
@@ -556,3 +592,10 @@ export function watch(page: Page): { faults: string[]; outside: () => string[] }
     },
   };
 }
+
+/** The results of Output the page exported, each by its name, with its text. */
+export const exportedResults = async (page: Page): Promise<{ name: string; text: string }[]> =>
+  (await page.evaluate(() => window.__core.results)).map((one) => ({
+    name: one.name,
+    text: Buffer.from(one.hex, "hex").toString("utf8"),
+  }));

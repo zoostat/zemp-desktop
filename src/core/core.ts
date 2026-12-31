@@ -267,6 +267,13 @@ export interface Sharing {
   exportProject(name: string, zip: Uint8Array): Promise<Saved | null>;
   /** Open a zip: the start window is shown, and asked to begin the choice of a zip. */
   askForZip(): Promise<void>;
+  /**
+   * Export, of one result in Output: the reader is asked where it is to be saved, under
+   * `name` unless they name it otherwise, and the bytes are put there, whole or not at all.
+   * What was saved, or `null` where no place was chosen. One that is not saved fails with a
+   * `Refusal`. The name ends as its kind does: `.txt`, `.svg` or `.md`.
+   */
+  exportResult(name: string, bytes: Uint8Array): Promise<Saved | null>;
 }
 
 const sharing: Sharing = {
@@ -277,6 +284,10 @@ const sharing: Sharing = {
   askForZip: async () => {
     await invoke<null>("ask_for_zip");
   },
+  exportResult: async (name, bytes) =>
+    (await invoke<Saved | null>("export_result", bytes, {
+      headers: { [PATH_HEADER]: hex(name) },
+    })) ?? null,
 };
 
 /**

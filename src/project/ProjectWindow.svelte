@@ -25,6 +25,7 @@
   import { onMount, tick, untrack } from "svelte";
   import Editor from "$lite/editor/Editor.svelte";
   import type { Diagnostic } from "$lite/engine/language";
+  import { begin as begun, clockOf, end as ended, hear, type Run } from "$lite/output/run";
   import type { Entry } from "$lite/project/folder";
   import { readOnlyWords } from "$lite/project/text";
   import { fileActions, type FileActions } from "../app/check-files";
@@ -43,6 +44,17 @@
   import { CANCEL_FIGURES_DOES, Frames, STOP_ROWS_DOES } from "../data/frames.svelte";
   import type { At, Budget, Left } from "../engine/carried";
   import { budgetSaid, WindowEngines } from "../engine/engines";
+  import OutputPlace from "../output/OutputPlace.svelte";
+  import {
+    copiedSaid,
+    copyOf,
+    exportedSaid as resultExportedSaid,
+    exportName,
+    NONE_CHOSEN,
+    resultsIn,
+    type Result,
+    type Whole,
+  } from "../output/results";
   import {
     BEGUN,
     CANCEL_DOES,
@@ -53,7 +65,6 @@
     resultsOf,
     runs,
     STOP_DOES,
-    STOPPED_SAID,
     stepped,
     underlined,
     type Going,
@@ -184,6 +195,19 @@
   /** The script a run is going of, and what the last run came to. */
   let running = $state<string | null>(null);
   let results = $state<Results | null>(null);
+  /**
+   * The run Output shows, statement by statement, as the engine tells it: the run that is
+   * going, or the last one; and what that one printed and the engine said, each whole.
+   */
+  let heard = $state<Run | null>(null);
+  let whole = $state<Whole | null>(null);
+  const reported = $derived(
+    heard === null ? [] : resultsIn(heard, running === null ? whole : null),
+  );
+  /** The chosen result, by what it is known by in its run; and what was last done with one. */
+  let chosenResult = $state<string | null>(null);
+  let did = $state("");
+  const theChosen = $derived(reported.find((one) => one.id === chosenResult) ?? null);
   /** Where the run that is going has come to, and what the engine program says it is at. */
   let going = $state<Going>(BEGUN);
   let at = $state<At | null>(null);
@@ -365,10 +389,18 @@
     // In a check of the app by itself, the app is told once what the window shows of a run
     // that has come into a loop: a run that is going asks nothing of the app by itself.
     let told = !first.checking;
+    // Output shows this run from its first statement on: the run before it is not shown
+    // under the name of this one.
+    const live = $state(begun(script, text, Date.now(), clockOf(Date.now())));
+    heard = live;
+    whole = null;
+    chosenResult = null;
+    did = "";
     try {
       await saving.idle();
       const ran = await engines.run(script, text, (event) => {
         going = stepped(going, event);
+        hear(live, event, Date.now());
         // The engine answers: what was said of one that had ended is over.
         engineSaid = null;
         if (told || event.type !== "pass") return;
@@ -377,12 +409,16 @@
           .then(report)
           .catch(() => undefined);
       });
+      ended(live, ran.outcome, Date.now());
+      whole = { stdout: ran.outcome.stdout, stderr: ran.outcome.stderr };
       results = resultsOf(script, ran, left, cancelling);
       data.ran(script, text, ran.outcome);
       // A run that was stopped leaves no engine; what is said of that is said under it.
       if (!ran.outcome.stopped) engineSaid = null;
     } catch (why) {
       results = notRun(script, said(why));
+      // What was heard of a run that could not be asked for is no run's: nothing is shown of it.
+      heard = null;
       data.none();
     } finally {
       running = null;
@@ -396,6 +432,39 @@
       // The next look shows what the run wrote.
     }
     if (first.checking && actions !== null) await report();
+  }
+
+  /** Show in Code: the script of the run, with the result's statement in sight. */
+  async function showResult(result: Result): Promise<void> {
+    const script = heard?.script;
+    if (script === undefined || result.line === null) return;
+    if (await showLine(script)) reveal = { line: result.line, count: ++pointed };
+  }
+
+  /** Copy: what the result printed, or what the engine said where it printed nothing. */
+  async function copyResult(result: Result): Promise<void> {
+    try {
+      await core.copyText(copyOf(result));
+      did = copiedSaid(result);
+    } catch (why) {
+      note(isRefusal(why) ? why.said : said(why));
+    }
+  }
+
+  /** Export: the same text as a file, saved where the reader chooses. */
+  async function exportResult(result: Result): Promise<void> {
+    const script = heard?.script;
+    if (script === undefined || exporting) return;
+    exporting = true;
+    try {
+      const bytes = new TextEncoder().encode(copyOf(result));
+      const saved = await core.sharing.exportResult(exportName(script, result), bytes);
+      if (saved !== null) did = resultExportedSaid(saved.shown);
+    } catch (why) {
+      note(isRefusal(why) ? why.said : said(why));
+    } finally {
+      exporting = false;
+    }
   }
 
   /** The project is being written as a zip, or its place chosen: one export at a time. */
@@ -474,6 +543,21 @@
       run: stop,
       unable: running === null && data.doing?.ends !== "stop" ? "No run is going." : null,
       does: running === null ? STOP_ROWS_DOES : STOP_DOES,
+    },
+    "show-in-code": {
+      run: () => void (theChosen !== null && showResult(theChosen)),
+      unable:
+        theChosen === null
+          ? NONE_CHOSEN
+          : theChosen.line === null
+            ? "The chosen result is of no line of the script."
+            : null,
+      does: "Shows the statement of the chosen result in Code.",
+    },
+    "copy-result": {
+      run: () => void (theChosen !== null && copyResult(theChosen)),
+      unable: theChosen === null ? NONE_CHOSEN : null,
+      does: "Copies what the chosen result printed; where it printed nothing, what the engine said.",
     },
     "export-project": {
       run: () => void exportProject(),
@@ -864,44 +948,19 @@
         aria-label="Output"
         hidden={place !== "output"}
       >
-        {#if results !== null}
-          <!-- What the last run came to: what it printed and what the engine said, each as
-             it is, and what became of the files it wrote. -->
-          <section class="results" aria-label="Results" aria-busy={running !== null}>
-            <header class="bar">
-              <h2>Results of <span class="mono" data-ran>{results.script}</span></h2>
-              <p
-                class="read"
-                data-ended={results.exit === null ? "none" : results.exit}
-                data-how={results.how}
-              >
-                {results.how}
-              </p>
-            </header>
-            {#if results.how === "stopped"}
-              <p class="unsaved" data-stopped>{STOPPED_SAID}</p>
-            {/if}
-            {#if results.failed !== null}
-              <p class="unsaved" role="alert" data-failed>{results.failed}</p>
-            {/if}
-            {#if results.printed !== ""}<pre class="mono" data-printed>{results.printed}</pre>{/if}
-            {#if results.said !== ""}<pre class="mono told" data-said>{results.said}</pre>{/if}
-            {#if results.how === "ran" && results.printed === "" && results.said === ""}
-              <p class="read nothing">The script ran, and printed nothing.</p>
-            {/if}
-            {#each results.beside as one (one)}<p class="unsaved" data-beside>{one}</p>{/each}
-            {#each results.unkept as one (one)}
-              <p class="unsaved" role="alert" data-unkept>{one}</p>
-            {/each}
-            {#if results.kept.length > 0}
-              <p class="read kept">
-                Kept in the project's folder: {#each results.kept as path, at (path)}{at > 0
-                    ? ", "
-                    : ""}<span class="mono" data-kept>{path}</span>{/each}
-              </p>
-            {/if}
-          </section>
-        {/if}
+        <!-- The results of the run, each under its statement; and what the run came to as
+           a whole, with what became of the files it wrote. -->
+        <OutputPlace
+          head={results}
+          results={reported}
+          {running}
+          chosen={chosenResult}
+          said={did}
+          onchoose={(id) => (chosenResult = id)}
+          onshow={(result) => void showResult(result)}
+          oncopy={(result) => void copyResult(result)}
+          onexport={(result) => void exportResult(result)}
+        />
       </section>
       <div class="place code" data-place="code" hidden={place !== "code"}>
         <nav class="files" aria-label="Files" hidden={!filesShown}>
@@ -1037,7 +1096,7 @@
     {engine}
     {engineSaid}
     budget={budgetSaid(budget)}
-    results={results === null ? 0 : 1}
+    results={reported.length}
     {running}
     going={goingSaid(going, at)}
     {cancelling}
@@ -1118,26 +1177,6 @@
   }
   .output {
     overflow: auto;
-  }
-  /* The last run, in Output: as tall as what it holds. */
-  .results {
-    display: flex;
-    flex-direction: column;
-  }
-  .results pre {
-    font-size: calc(12.5px * var(--ui-scale, 1));
-    line-height: 1.45;
-    margin: 0;
-    padding: 8px 20px;
-    white-space: pre;
-  }
-  .results .told {
-    border-top: 1px solid var(--line);
-    color: var(--ink-2);
-  }
-  .results .nothing,
-  .results .kept {
-    padding: 8px 20px;
   }
   .page {
     display: flex;

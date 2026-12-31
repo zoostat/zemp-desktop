@@ -15,6 +15,7 @@
     "zip_folder",
     "zip_finish",
     "export_project",
+    "export_result",
     "ask_for_zip",
     "set_view",
     "copy_text",

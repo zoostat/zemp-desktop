@@ -143,12 +143,14 @@ test.describe("the menu bar of a project's window", () => {
     // it does.
     await expect(bar(page).locator("[data-menu]")).toHaveText(["Script", "Share", "View"]);
     await expect(bar(page).getByRole("menu")).toHaveCount(0);
-    // The other places have no menu of their own yet; the bar is as high in each, so that
-    // nothing under it moves.
+    // Output has its Results menu, for the chosen result. Data and Paper have no menu of
+    // their own yet; the bar is as high in each place, so that nothing under it moves.
     const height = (await bar(page).boundingBox())?.height;
     for (const name of ["data", "output", "paper"]) {
       await place(page, name).click();
-      await expect(bar(page).locator("[data-menu]")).toHaveText(["Share", "View"]);
+      await expect(bar(page).locator("[data-menu]")).toHaveText(
+        name === "output" ? ["Results", "Share", "View"] : ["Share", "View"],
+      );
       await expect(bar(page)).toBeVisible();
       expect((await bar(page).boundingBox())?.height).toBe(height);
     }

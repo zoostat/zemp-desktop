@@ -111,6 +111,9 @@ const words = (element: Element): string => (element.textContent ?? "").replace(
 /** What an element holds, with its spaces and line ends as they are. */
 const asItIs = (element: Element): string => element.textContent ?? "";
 const all = (selector: string): Element[] => [...document.querySelectorAll(selector)];
+/** What the places of a kind hold, end to end as they are; `null` where there is none. */
+const whole = (selector: string): string | null =>
+  all(selector).length === 0 ? null : all(selector).map(asItIs).join("");
 const path = (row: Element): string => row.getAttribute("data-path") ?? "";
 
 /** The form of a zip in the start window, as the page names it. */
@@ -221,8 +224,9 @@ export async function drawn(): Promise<Drawn> {
             ended: all("[data-ended]").map((one) => one.getAttribute("data-ended"))[0] ?? null,
             how: all("[data-how]").map((one) => one.getAttribute("data-how"))[0] ?? null,
             stopped: all("[data-stopped]").map(words)[0] ?? null,
-            printed: all("[data-printed]").map(asItIs)[0] ?? null,
-            told: all("[data-said]").map(asItIs)[0] ?? null,
+            // Each result's, end to end: the run's whole, where the window shows it to the byte.
+            printed: whole("[data-printed]"),
+            told: whole("[data-said]"),
             failed: all("[data-failed]").map(words)[0] ?? null,
             kept: all("[data-kept]").map(words),
             unkept: all("[data-unkept]").map(words),

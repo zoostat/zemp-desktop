@@ -1,4 +1,5 @@
-//! Export project: the zip a project's window wrote is saved where the reader chose.
+//! Export project: the zip a project's window wrote is saved where the reader chose. And
+//! Export, of one result in Output: its text, saved the same way (`put`, `Kind`).
 //!
 //! The zip is written by the window, through Zemp Lite's own writer, from the files of its
 //! project. Here it is put on the disk: whole or not at all. It is written beside its place
@@ -47,6 +48,52 @@ pub fn save(to: &Path, bytes: &[u8]) -> Result<(), NotSaved> {
     if !is_zip(bytes) {
         return Err(NotSaved::NotAZip);
     }
+    put(to, bytes)
+}
+
+/// The kinds of file a result of Output is exported as, each by how its name ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// What a statement printed, or what the engine said of it, as plain text.
+    Text,
+    /// A plot, as the engine's `export` writes it.
+    Svg,
+    /// The report of a problem, as `zeff report-bug` builds it.
+    Markdown,
+}
+
+impl Kind {
+    /// The kind a name is of, by its ending; none for any other ending, and for a name that
+    /// is a path.
+    pub fn of(name: &str) -> Option<Kind> {
+        if name.contains(['/', '\\']) || name.starts_with('.') {
+            return None;
+        }
+        let (stem, ending) = name.rsplit_once('.')?;
+        if stem.is_empty() {
+            return None;
+        }
+        match ending {
+            "txt" => Some(Kind::Text),
+            "svg" => Some(Kind::Svg),
+            "md" => Some(Kind::Markdown),
+            _ => None,
+        }
+    }
+
+    /// What the system's dialog calls a file of the kind, and how its name ends.
+    pub fn called(self) -> (&'static str, &'static [&'static str]) {
+        match self {
+            Kind::Text => ("Text", &["txt"]),
+            Kind::Svg => ("SVG", &["svg"]),
+            Kind::Markdown => ("Markdown", &["md"]),
+        }
+    }
+}
+
+/// Put some bytes at `to`, whole or not at all. Where they are not put there, nothing is left
+/// of the attempt, and a file that was at `to` before is as it was.
+pub fn put(to: &Path, bytes: &[u8]) -> Result<(), NotSaved> {
     let part = beside(to).ok_or_else(|| NotSaved::NoPlace(to.to_path_buf()))?;
     let failed = |why: io::Error| NotSaved::Failed(to.to_path_buf(), why);
     // What an attempt cut short left behind is not built on.
@@ -94,6 +141,46 @@ mod tests {
         save(&to, &zip).unwrap();
         assert_eq!(fs::read(&to).unwrap(), zip);
         assert_eq!(names(folder.path()), ["wages-panel.zip"]);
+    }
+
+    #[test]
+    fn a_result_is_put_whole_under_its_name_whatever_it_holds() {
+        let folder = tempfile::tempdir().unwrap();
+        let to = folder.path().join("main-line-3.txt");
+        fs::write(&to, b"what was exported last week").unwrap();
+        let printed = "  variable   N\n  wage       4\n  \u{b7} \u{2265}\n";
+        put(&to, printed.as_bytes()).unwrap();
+        assert_eq!(fs::read(&to).unwrap(), printed.as_bytes());
+        // A result that printed nothing is a file that holds nothing.
+        put(&to, b"").unwrap();
+        assert_eq!(fs::read(&to).unwrap(), b"");
+        assert_eq!(names(folder.path()), ["main-line-3.txt"]);
+        // A place that is not there is said, and nothing is left.
+        let gone = folder.path().join("gone").join("main-line-3.txt");
+        assert!(matches!(put(&gone, b"1\n"), Err(NotSaved::Failed(..))));
+        assert_eq!(names(folder.path()), ["main-line-3.txt"]);
+    }
+
+    #[test]
+    fn the_kind_of_a_result_is_told_by_how_its_name_ends() {
+        assert_eq!(Kind::of("main-line-3.txt"), Some(Kind::Text));
+        assert_eq!(Kind::of("main-line-7.svg"), Some(Kind::Svg));
+        assert_eq!(Kind::of("zeff-bug-report.md"), Some(Kind::Markdown));
+        assert_eq!(Kind::of("my.script-line-3.txt"), Some(Kind::Text));
+        for name in [
+            "main-line-3",
+            "main.zip",
+            "main.TXT",
+            ".txt",
+            ".hidden.txt",
+            "../main.txt",
+            "output/main.txt",
+            "a\\b.txt",
+            "",
+        ] {
+            assert_eq!(Kind::of(name), None, "{name}");
+        }
+        assert_eq!(Kind::Svg.called(), ("SVG", &["svg"][..]));
     }
 
     #[test]

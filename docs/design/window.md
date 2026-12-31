@@ -301,6 +301,15 @@ marked by a bar at its left and shows its digest. On a result: **Show in Code**,
 and **Change**, which opens the result's box on its line. A statement that failed is shown with the
 engine's own message.
 
+As built at 0.1 (step 9a). A result is a statement that printed something or of which the engine said
+something: a warning, a note, the error that stopped the run. It stands under its statement's own
+text, with its line, and what the engine said of it stands over what it printed. What the engine's
+check finds in a script it does not run is a result of no line, "before the run". The results are those
+of the last run, and they come one by one while a run goes. The digest is SHA-256 of the printed text;
+a result shows its first eight digits, and the whole of it on being rested on. **Copy** takes what the
+statement printed, and what the engine said where it printed nothing; **Export** saves the same text
+as a file, where the reader chooses. The count at the foot is the count of these results.
+
 **Code.** Lite's editor with the language server. Every action elsewhere writes its statement here.
 **Run all**, **Run from cursor**, **Check**.
 

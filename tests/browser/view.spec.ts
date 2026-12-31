@@ -70,7 +70,9 @@ for (const theme of ["light", "dark"] as const) {
       await expect(bar(page).locator("[data-menu]")).toHaveText(["Script", "Share", "View"]);
       for (const name of ["data", "output", "paper"]) {
         await places(page).locator(`[data-place="${name}"]`).click();
-        await expect(bar(page).locator("[data-menu]")).toHaveText(["Share", "View"]);
+        await expect(bar(page).locator("[data-menu]")).toHaveText(
+          name === "output" ? ["Results", "Share", "View"] : ["Share", "View"],
+        );
       }
 
       await word(page, "View").click();

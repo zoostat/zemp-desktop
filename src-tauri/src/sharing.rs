@@ -1,4 +1,5 @@
 //! Share, Export project: the zip a project's window wrote, saved where the reader chooses.
+//! And Export of one result in Output, saved the same way.
 //!
 //! The window writes the zip itself, through Zemp Lite's own writer, from the files of its
 //! project. Here the app shows the system's own choice of where a file is saved and puts the
@@ -50,6 +51,54 @@ async fn place(app: &AppHandle, window: WebviewWindow, name: String) -> Option<P
     .await;
     shared.with(|held| held.choosing = false);
     chosen
+}
+
+/// Export, of one result in Output: `bytes`, the result as the window holds it of the engine,
+/// saved where the reader chooses, under `name` unless the reader names it otherwise. What
+/// was saved, or nothing where no place was chosen; where it is not saved, the reason as a
+/// sentence for the window to show. In a check nobody is there to choose, and nothing is
+/// saved.
+pub async fn export_result(
+    app: &AppHandle,
+    window: WebviewWindow,
+    name: String,
+    bytes: Vec<u8>,
+) -> Result<Option<Saved>, Refusal> {
+    // A name that is of no kind a result is exported as is refused before anything is asked.
+    let Some(kind) = exported::Kind::of(&name) else {
+        return Err(words::ill_asked("what the result is to be called"));
+    };
+    let shared = app.state::<Shared>();
+    if shared.checking() || shared.with(|held| std::mem::replace(&mut held.choosing, true)) {
+        return Ok(None);
+    }
+    let (called, endings) = kind.called();
+    let chosen = dialogs::choose_to_save(
+        app,
+        Some(window),
+        dialogs::Saving {
+            title: "Export",
+            name,
+            called,
+            endings,
+        },
+    )
+    .await;
+    shared.with(|held| held.choosing = false);
+    let Some(to) = chosen else {
+        return Ok(None);
+    };
+    let home = app.path().home_dir().ok();
+    let size = bytes.len() as u64;
+    let at = to.clone();
+    let saved = tauri::async_runtime::spawn_blocking(move || exported::put(&at, &bytes))
+        .await
+        .map_err(|why| words::not_finished(&why.to_string()))?;
+    saved.map_err(|why| words::result_not_exported(&why, home.as_deref()))?;
+    Ok(Some(Saved {
+        shown: project::shown(&to, home.as_deref()),
+        bytes: size,
+    }))
 }
 
 /// Export project: `bytes`, the zip the window wrote, saved where the reader chooses, under

@@ -519,6 +519,29 @@ pub fn not_exported(why: &crate::exported::NotSaved, home: Option<&Path>) -> Ref
     }
 }
 
+/// What is said when a result of Output is not saved where the reader chose.
+pub fn result_not_exported(why: &crate::exported::NotSaved, home: Option<&Path>) -> Refusal {
+    use crate::exported::NotSaved;
+    let shown = |path: &Path| project::shown(path, home);
+    match why {
+        NotSaved::NotAZip => ill_asked("what the result is to be called"),
+        NotSaved::NoPlace(to) => Refusal {
+            code: "bad-path",
+            said: format!(
+                "`{}` is not a place for a file, so the result was not exported.",
+                shown(to)
+            ),
+        },
+        NotSaved::Failed(to, why) => Refusal {
+            code: "system",
+            said: format!(
+                "The result was not exported: `{}` could not be written ({why}). Nothing was saved, and what was there before is as it was.",
+                shown(to)
+            ),
+        },
+    }
+}
+
 /// What is said when a zip's project is not made a folder. Nothing of it is left then, and
 /// the sentence begins by saying so.
 pub fn not_unpacked(why: &NotUnpacked, home: Option<&Path>) -> Refusal {
@@ -801,6 +824,22 @@ mod tests {
         assert_eq!(
             said.said,
             "The project was not exported: `~/Downloads/Wages panel.zip` could not be written (No space left on device (os error 28)). Nothing was saved, and what was there before is as it was."
+        );
+        let result = result_not_exported(
+            &NotSaved::Failed(
+                home.join("Downloads/main-line-3.txt"),
+                std::io::Error::from_raw_os_error(28),
+            ),
+            Some(home),
+        );
+        assert_eq!(result.code, "system");
+        assert_eq!(
+            result.said,
+            "The result was not exported: `~/Downloads/main-line-3.txt` could not be written (No space left on device (os error 28)). Nothing was saved, and what was there before is as it was."
+        );
+        assert_eq!(
+            result_not_exported(&NotSaved::NoPlace(PathBuf::from("/")), Some(home)).said,
+            "`/` is not a place for a file, so the result was not exported."
         );
         let nowhere = not_exported(&NotSaved::NoPlace(PathBuf::from("/")), Some(home));
         assert_eq!(nowhere.code, "bad-path");

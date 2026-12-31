@@ -48,6 +48,10 @@ const SCRIPT = "scripts/main.zeff";
 const PAY = "id,wage\n1,10\n2,20\n3,30\n4,45\n";
 const SUMMARY = 'let pay = import("data/pay.csv")\npay.summary([wage])\nprint(pay.n_rows())\n';
 
+/** A statement that fails while the script runs, after one that printed. */
+const FAILS =
+  'let pay = import("data/pay.csv")\npay.summary([wage])\nlet gone = import("data/none.csv")\n';
+
 const FRAMES = 'let staff = dataset(staff)\nlet pay = import("data/pay.csv")\n';
 
 const foot = (page: Page) => page.getByRole("contentinfo", { name: "Status" });
@@ -114,7 +118,8 @@ const SCENES: Record<
     await bar(page).locator('[data-item="text-large"]').hover();
     return [];
   },
-  // Output after a run: the results one under another, as the engine printed them.
+  // Output after a run: the results one under another, each under its statement, as the
+  // engine printed them, with the summary chosen: a bar at its left, and no box about it.
   "project-output": async (page, project) => {
     await opened(page, await project({ [SCRIPT]: SUMMARY, "data/pay.csv": PAY }));
     await page.locator("button[data-run]").click();
@@ -122,9 +127,26 @@ const SCENES: Record<
       "data-place",
       "output",
     );
-    await expect(foot(page).locator("[data-results]")).toHaveText("1 result");
+    await expect(foot(page).locator("[data-results]")).toHaveText("3 results");
     await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
+    await page.locator('[data-result="2"] [data-printed]').click();
+    await expect(page.locator('[data-result="2"]')).toHaveAttribute("aria-current", "true");
+    await expect(page.locator("[data-digest]")).toHaveCount(2);
     // The pointer is taken off the page, so that nothing is drawn as pointed at.
+    await page.mouse.move(0, 0);
+    return [];
+  },
+  // Output after a run that a statement stopped: the engine's own message under it.
+  "project-output-failed": async (page, project) => {
+    await opened(page, await project({ [SCRIPT]: FAILS, "data/pay.csv": PAY }));
+    await page.locator("button[data-run]").click();
+    await expect(places(page).locator('[aria-current="page"]')).toHaveAttribute(
+      "data-place",
+      "output",
+    );
+    await expect(page.locator("[data-how]")).toHaveText("stopped by an error");
+    await expect(page.locator("[data-failed-here]")).toHaveText("failed");
+    await expect(page.locator("[data-digest]")).toHaveCount(1);
     await page.mouse.move(0, 0);
     return [];
   },
@@ -224,7 +246,7 @@ for (const [what, style, scene] of [
   ],
   [
     "a result drawn as a card",
-    ".results pre { border: 1px solid rgb(120 120 120) !important; border-radius: 12px !important; margin: 12px !important; }",
+    ".results .result { border: 1px solid rgb(120 120 120) !important; border-radius: 12px !important; margin: 12px !important; }",
     "project-output",
   ],
 ] as const) {

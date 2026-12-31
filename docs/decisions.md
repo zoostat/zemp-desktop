@@ -2686,3 +2686,41 @@ Each choice below is the engineer's and can be overruled.
   is part of the viewer, and reaches a frame by name where the tabs are many.
 - **Known limits at 0.1:** the card of a long text has no chart of its lengths, and a strip of blank
   space stands above the Grid's first row; both are asked of Lite (part 2, points 22 and 23).
+
+## 1 January 2027: step 9a, Output as a report
+
+- **Step 9 is split in two** (9a, the results as a report; 9b, the plots, and Stop for what lasts).
+  *Reason:* the engine lets go of a run's plots when Data reads a figure, so the plots must be drawn
+  and kept as the run ends, which is a piece of its own; each part leaves Output whole.
+- **A result is a statement that printed or was spoken of.** The window hears a run statement by
+  statement through Lite's own record of a run (`lite/src/output/run.ts`) and sets one result for
+  each statement with a print, a warning, a note or an error (`src/output/results.ts`). A note of a
+  statement that printed nothing is a result too, so that nothing the engine says is left out, and the
+  count at the foot is the count of what Output shows.
+- **Byte for byte is held, not hoped for.** When a run ends, the results are held against what the
+  run printed and what the engine said as a whole. Where they differ by one byte, Output shows the run
+  as one result that holds exactly the whole. *Reason:* rule 15 of the plain style admits no case in
+  which a letter of the engine's is lost or moved. The engine's text is also drawn with the code
+  font's joined signs turned off, so that `-->` is three characters and not an arrow.
+- **What the engine said stands over what the statement printed,** within a result, each as the
+  engine wrote it; an error and a warning have the faint ground of their kind, a note none.
+- **The digest is SHA-256 of the printed text's bytes** (UTF-8), shown by its first eight digits in
+  two fours, whole in the tooltip. *Reason:* the engine gives no digest of a result, and rule 10 asks
+  that each result show one; this one any reader can check, since `shasum -a 256` of the exported
+  file gives it. Every printed result shows its digest, not the chosen one alone, so that two results
+  can be compared at a glance. A result that printed nothing has none.
+- **Copy and Export take the printed text,** and what the engine said only where nothing was
+  printed, so that the file exported is the text whose digest is shown. Export is offered under the
+  name of the script and the line (`main-line-5.txt`).
+- **Export on a result saves a copy where the reader chooses,** through the system's own dialog
+  (the core's new command `export_result`, on the saver that **Export project** uses: whole or not at
+  all). The menu's item **Export** `ex` is a box and joins with its family at step 17; **Change**
+  joins with the boxes.
+- **No result is chosen until the reader chooses one,** by a press or by the Tab key, and a new run
+  begins with none chosen. The Results menu says "No result is chosen." until then.
+- **Output shows one run.** While a run goes, its results come one by one and the run before it is
+  shown no longer; the place still comes to the front only when the run ends, as before.
+- **A statement the run was stopped under is said to be "stopped", not "failed".** Lite's record marks
+  it as failed (part 2, point 25, of `0.1-built.md`).
+- **A long statement is shown by its first four lines,** with the count of the rest; **Show in Code**
+  shows all of it.

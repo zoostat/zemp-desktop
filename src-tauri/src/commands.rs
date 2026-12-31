@@ -251,6 +251,22 @@ pub async fn export_project(
     sharing::export(&app, window, name, bytes).await
 }
 
+/// Output, Export: one result as the window holds it of the engine, saved where the reader
+/// chooses. The message is the result's bytes themselves, and the name it is offered under
+/// travels beside them, as with a project's zip. What was saved, or nothing where no place
+/// was chosen. A project's window alone exports.
+#[tauri::command]
+pub async fn export_result(
+    app: AppHandle,
+    window: WebviewWindow,
+    shared: State<'_, Shared>,
+    request: Request<'_>,
+) -> Result<Option<sharing::Saved>, Refusal> {
+    let (name, bytes) = sent(&request)?;
+    folder_of(&window, &shared)?;
+    sharing::export_result(&app, window, name, bytes).await
+}
+
 /// Share, Open a zip: the start window is shown, or brought forward, and asked to begin the
 /// choice of a zip, as File, Open a zip of the Mac's menu bar does.
 #[tauri::command]

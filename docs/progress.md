@@ -167,30 +167,31 @@ project of more than 1.0 GB is not exported. The words of the View menu; the sid
 is not remembered from one opening to the next; the size of the code is not in View at 0.1. The app
 dragged to Applications is a new copy, and the Mac may ask once more at its first opening.
 
-## 1 January 2027: step 7e, folded the same day
+## 1 January 2027: steps 7e and 8, folded the same day
 
-The real app was read on the Mac's own screen with a home of its own; the owner's settings folder was
-not touched. The sheets, the dialogs, the Mac's menus, the title bar in each theme and the first
-instant of a dark window were seen as designed. One thing was found and the words corrected: Return
-presses neither button of the sheet that asks before a window closes. One small thing was left: after
-**Save** in the export sheet, a tooltip stays until the pointer moves (`docs/decisions.md`).
+**Step 7e.** The real app was read on the Mac's own screen with a home of its own; the owner's
+settings folder was not touched. Found and corrected in the words: Return presses neither button of
+the sheet that asks before a window closes. Left: after **Save** in the export sheet, a tooltip stays
+until the pointer moves. **Step 8, Data** (040c81d). After a run, Data shows its frames: Lite's Grid
+and Variables sheet, a tab for each frame at the foot and, beside the tabs, the chosen column's
+summary cut from the engine's own print; **Stop** for rows being kept, sorted or searched, **Cancel**
+for figures being read. *For the owner to overrule if he wishes:* Stop ends the engine and the frames
+with it; Data shows the last run's frames only. *Asked of Lite:* `0.1-built.md`, part 2, points 22 to 24.
 
-## 1 January 2027: step 8, Data
+## 1 January 2027: step 9a, Output as a report
 
-**Done and ticked.** After a run, Data shows its frames: Zemp Lite's Grid with the first column
-frozen, and Lite's Variables sheet. At the foot, a tab for each frame and, beside the tabs, the chosen
-column's summary, which is the engine's own print cut into its cells. Rows being kept, sorted or
-searched are offered **Stop** at the foot of the window, and figures being read **Cancel**. An edit
-made in Data is written into the script, under the line that made the frame.
+**Step 9 was split in two,** and 9a is done and ticked. Output now shows the results of a run one
+under another, each under the statement that made it, with the engine's print and messages byte for
+byte. A result is chosen by a press and marked by a bar at its left; each printed text shows its
+digest. On a result: **Show in Code**, **Copy** and **Export**, which saves its text where the reader
+chooses. A statement that failed has the engine's own message under it.
 
-**For the owner to know, and to overrule if he wishes.** Stop ends the engine, so the frames go with it
-and the script is run again to see them. Data shows the frames of the last run only. A category, a
-text or a date has the engine's description at the foot, since it has no mean. A window still opens on
-Code.
+**For the owner to know, and to overrule if he wishes.** A note of a statement that printed nothing is
+a result too, so Lite's example counts 7 results. The digest is SHA-256 of the printed text, since the
+engine gives none (a question for the register, `0.1-built.md`, part 1.12). Copy and Export take the
+print, and the engine's message only where nothing was printed. No result is chosen until one is
+pressed. Output shows the last run only.
 
-**Asked of Lite** (`0.1-built.md`, part 2, points 22 to 24): a strip of blank space above the Grid's
-first row; the small chart of a text's lengths, which Desktop cannot draw yet; a narrower door to the
-viewer.
-
-**Next.** Step 9, `[engine]` (model 1 · high): Output. It needs another model than this session's, so
-the owner sets it.
+**Next.** Step 9b, `[engine]` (model 1 · high): the plots, drawn and kept as a run ends; Export of a
+plot; Stop for what lasts. Then step 10, `[function]` (model 2 · high), for which the owner sets the
+model.
