@@ -2271,3 +2271,30 @@ Each choice is one the owner may overrule.
   more in the image; no way to the Applications folder; the standard library's notices taken
   out; another version in the app's description; the engine program sealed under no name of
   its own.
+
+
+## 31 December 2026: step 6c, the image built and tried on GitHub
+
+Each choice is one the owner may overrule.
+
+- **The image is packed from the halves that were tried.** Each of the two jobs that run the
+  routine, one on each kind of Mac, keeps the two programs it built and tried there; the one
+  on the Mac with Apple's chip keeps also the app's folder as the builder wrote it and the
+  notices, which are the same on both. A third job, `image`, takes the two halves and packs
+  them with the pack tool. Nothing is built a second time for the image, so what a reader
+  downloads holds the very programs the routine passed on each kind of Mac.
+- **The image is then tried on each kind of Mac** by the trial tool, in two jobs, `trial`:
+  the Mac with Apple's chip tries its own half and, through the system's translator, the half
+  for Intel's; the Mac with Intel's tries that half on a real processor of the kind. These
+  Macs build nothing but the page, which the app's check reads to know what the app must
+  show.
+- **Kept as a trial, for thirty days,** with each run of GitHub's check, under the name
+  `zemp-desktop-trial-image`. Only someone signed in to GitHub with a right to the repository
+  can take it from there, which suits a trial.
+- **The releases page gets an image only by a release:** at "Release 0.1" the image kept with
+  the check of the tagged commit is the one attached, so that the image released is one that
+  was tried, and no job of GitHub's is given the right to write to the repository.
+- **What the Mac says of the image before it is opened** (macOS 27.2, asked of the system's
+  own judge and nothing opened): of the image and of the app alike, "rejected", for the
+  reason "no usable signature". That is what #443 expects of an app that is not signed, and
+  what the first opening will meet.

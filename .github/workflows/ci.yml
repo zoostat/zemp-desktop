@@ -199,13 +199,35 @@ jobs:
       - name: Core check (permissive licences; nothing that speaks to a network; the page asks only the listed commands; the bridge answers as the app does)
         run: npm run check:core
 
-      # The app as it is opened: the window's program with the page inside it. The installer is
-      # made at a later step.
+      # The app as it is opened: the window's program with the page inside it, and the app's
+      # folder for this Mac as the builder writes it, which the job that packs the image takes.
       - name: Build the app
         run: npm run build:app
 
       - name: The app's check of itself (it starts, opens a project as `zeff new` makes one, shows its files and its script, runs a script, has its engine program prove itself, and gives its lock up)
         run: npm run check:app
+
+      # The half of the app this Mac built and has just tried: its two programs, and from the
+      # Mac with Apple's chip also the app's folder as the builder wrote it and the notices,
+      # which are the same on both. The job that packs the disk image takes the two halves,
+      # so that what is packed is what was tried. A tar keeps which files are programs.
+      - name: Gather this Mac's half of the app
+        run: |
+          mkdir -p half/programs
+          cp src-tauri/target/release/zemp-desktop engine/target/release/zemp-engine half/programs/
+          if [ "${{ matrix.processor }}" = "arm64" ]; then
+            cp -R "src-tauri/target/release/bundle/macos/Zemp Desktop.app" half/
+            node tools/notices.mjs --notices half/notices
+          fi
+          tar -cf "half-${{ matrix.processor }}.tar" -C half .
+
+      - name: Keep this Mac's half of the app for the job that packs the image
+        uses: actions/upload-artifact@v7
+        with:
+          name: half-${{ matrix.processor }}
+          path: half-${{ matrix.processor }}.tar
+          if-no-files-found: error
+          retention-days: 3
 
       # Where a browser test failed, what the page held at that moment is kept (Playwright
       # writes it under test-results/), so that the failure can be read and not guessed at.
@@ -227,6 +249,124 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: app-check-reports-${{ matrix.name }}
+          path: node_modules/.cache/zemp-desktop/check-app/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The disk image a reader downloads (release 0.1, step 6c; `tools/pack.mjs`): the app for
+  # both kinds of Mac, packed from the two halves that the jobs above built and tried, each on
+  # its own kind of Mac. It is kept with the run as a trial, for thirty days; it is put on the
+  # releases page only by a release.
+  image:
+    name: image
+    needs: routine
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Install the pinned Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Take the two halves of the app
+        uses: actions/download-artifact@v8
+        with:
+          pattern: half-*
+          path: halves
+          merge-multiple: true
+
+      - name: Lay the two halves out
+        run: |
+          for kind in arm64 x86_64; do
+            mkdir -p "halves/$kind"
+            tar -xf "halves/half-$kind.tar" -C "halves/$kind"
+          done
+
+      - name: Pack the app for both kinds of Mac, and its disk image
+        run: |
+          node tools/pack.mjs \
+            --skeleton "halves/arm64/Zemp Desktop.app" \
+            --notices halves/arm64/notices \
+            --out packed \
+            halves/arm64/programs/zemp-desktop halves/arm64/programs/zemp-engine \
+            halves/x86_64/programs/zemp-desktop halves/x86_64/programs/zemp-engine
+
+      - name: Keep the disk image with this run, as a trial
+        uses: actions/upload-artifact@v7
+        with:
+          name: zemp-desktop-trial-image
+          path: packed/*.dmg
+          if-no-files-found: error
+          retention-days: 30
+
+  # The image tried as a reader would use it, on each kind of Mac (testing handbook,
+  # installation; `tools/try-image.mjs`): the app copied out of the image, read with nothing
+  # started, its engine program asked to prove itself and started as the system starts an app,
+  # and the app's own check of itself run on it, all eight starts. The Mac with Apple's chip
+  # tries its own half and, where it has the system's translator, the half for Intel's; the Mac
+  # with Intel's tries that half on a real processor of the kind.
+  trial:
+    name: trial (${{ matrix.processor }})
+    needs: image
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: ${{ matrix.minutes }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mac: macos-latest
+            processor: arm64
+            minutes: 60
+          - mac: macos-15-intel
+            processor: x86_64
+            minutes: 90
+    steps:
+      - name: This Mac has the processor the job is named for
+        run: |
+          echo "This Mac: $(uname -m), $(sysctl -n machdep.cpu.brand_string), macOS $(sw_vers -productVersion)"
+          test "$(uname -m)" = "${{ matrix.processor }}"
+
+      - name: Check out the repository with its base
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Install the pinned Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install the pinned tools from the lock file
+        run: npm ci
+
+      # Nothing is built here but the page, which the app's check reads to know what the app
+      # must show. The compiler is installed for its Cargo alone, which says where the engine's
+      # published results lie.
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+
+      - name: Build the page
+        run: npm run build
+
+      - name: Take the disk image
+        uses: actions/download-artifact@v8
+        with:
+          name: zemp-desktop-trial-image
+          path: image
+
+      - name: Try the image as a reader would use it
+        run: node tools/try-image.mjs image/*.dmg
+
+      - name: Keep what the app reported where its check of itself failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trial-reports-${{ matrix.processor }}
           path: node_modules/.cache/zemp-desktop/check-app/
           include-hidden-files: true
           if-no-files-found: ignore

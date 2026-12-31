@@ -383,10 +383,13 @@ function main() {
   }
 
   const megabytes = (bytes) => (bytes / 1_000_000).toFixed(1);
+  // A place in this repository is named from its root, and another by its whole path.
+  const place = (file) =>
+    path.relative(root, file).startsWith("..") ? file : path.relative(root, file);
   const sizeOf = (file) => fs.statSync(path.join(app, file)).size;
   const whole = packed.reduce((sum, file) => sum + sizeOf(file), 0);
   console.log(
-    `the app is packed: ${path.relative(root, app)}, ${megabytes(whole)} MB, with the app's program (${megabytes(sizeOf(`${PROGRAMS_IN}/zemp-desktop`))} MB) and the engine program (${megabytes(sizeOf(`${PROGRAMS_IN}/zemp-engine`))} MB) each for both kinds of Mac, and the notices (${megabytes(sizeOf(`${NOTICES_IN}/${NOTICES}`) + sizeOf(`${NOTICES_IN}/${LIBRARYS}`))} MB); sealed as ${seal.identifier}, with no one's name on the seal; the disk image is ${path.relative(root, image)}, ${megabytes(fs.statSync(image).size)} MB`,
+    `the app is packed: ${place(app)}, ${megabytes(whole)} MB, with the app's program (${megabytes(sizeOf(`${PROGRAMS_IN}/zemp-desktop`))} MB) and the engine program (${megabytes(sizeOf(`${PROGRAMS_IN}/zemp-engine`))} MB) each for both kinds of Mac, and the notices (${megabytes(sizeOf(`${NOTICES_IN}/${NOTICES}`) + sizeOf(`${NOTICES_IN}/${LIBRARYS}`))} MB); sealed as ${seal.identifier}, with no one's name on the seal; the disk image is ${place(image)}, ${megabytes(fs.statSync(image).size)} MB`,
   );
 }
 
