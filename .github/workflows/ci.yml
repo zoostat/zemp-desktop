@@ -180,6 +180,9 @@ jobs:
       - name: Notices check (every licence of what the app carries is allowed and has its text; nothing arrives that the kept list does not have)
         run: npm run check:notices
 
+      - name: Pack check (what the pack tool and the trial of a disk image refuse, each told as what it is)
+        run: npm run check:pack
+
       # The two browsers go into the project's own node_modules, as on a developer's machine.
       - name: Install the test browsers (WebKit and Chromium)
         run: npm run browsers

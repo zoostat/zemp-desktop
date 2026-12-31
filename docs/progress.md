@@ -148,8 +148,30 @@ from what is truly built, 237 things, refuses a licence that is not permissive o
 
 **Green.** The routine here, in one run, with its new stage `check:notices` and that tool's 13 tests;
 the rest as at step 5e. Four faults were put into the kept list on purpose, and each was named.
+GitHub's check on both kinds of Mac (commit fa64f23), where the tool finds the same 237 things.
 
 **For the owner to know.** Thirteen crates hold no licence text in their packages; the notices give the
 standard text of the licence each states. The list is now where a dependency's licence is recorded.
 
-**Next.** Step 6b, `[engine]` (model 1 · high): the app for both kinds of Mac, and its disk image.
+**Next,** as it stood then: step 6b (the entry below).
+
+## 31 December 2026: step 6b, the app for both kinds of Mac, and its disk image
+
+**Done.** `npm run pack` makes the app for both kinds of Mac, with its engine program and its notices,
+sealed with no one's name, and a disk image holding it: **19.5 MB to download, 70.8 MB once copied
+out.** `npm run try:image` tries an image as a reader would use it. The app's check of itself can
+now try either half of such an app (`docs/decisions.md`; `docs/releases/0.1-built.md`, step 6b).
+
+**Tried here.** An image packed on this Mac passed its trial in both halves, the one for Intel through
+the system's translator: the engine's 765 cases, the engine started as the system starts an app, and
+the app's own check, all eight starts. Eight faults put into copies of the image were each named.
+
+**Green.** The routine here, in one run, with its new stage `check:pack` (10 tests) and the app's
+folder now written by the builder in `build:app`; the trial above. Step 6a is ticked: GitHub's check
+of it is green on both kinds of Mac.
+
+**For the owner to know.** The image opens as a plain window with the app and the Applications folder
+in it, without a picture behind them. The app is not yet opened as a reader opens one, from a
+download: that is step 6c, and its first opening will need you at the screen.
+
+**Next.** Step 6c, `[engine]` (model 1 · high): the image built and tried on GitHub, and first opened.

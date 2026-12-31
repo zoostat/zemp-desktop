@@ -1732,10 +1732,23 @@ describe("the engine program itself", () => {
       // in it; started from the root folder with the few variables the system gives an app
       // that is opened from the Finder, none of them a terminal's; and told nothing of the
       // computer's memory, as where the app could not learn it.
+      //
+      // Where the trial of a disk image names the engine program of the app it copied out
+      // (`ZEMP_DESKTOP_TEST_PACKED`, `tools/try-image.mjs`), that very program is started, and
+      // its half for Intel's processor where the trial asks for it (`ZEMP_DESKTOP_TEST_HALF`).
+      const real = process.env.ZEMP_DESKTOP_TEST_PACKED ?? null;
       const around = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "zemp-packed-")));
-      const packed = path.join(around, "Zemp Desktop.app", "Contents", "MacOS", "zemp-engine");
-      fs.mkdirSync(path.dirname(packed), { recursive: true });
-      fs.copyFileSync(PROGRAM, packed);
+      const packed =
+        real ?? path.join(around, "Zemp Desktop.app", "Contents", "MacOS", "zemp-engine");
+      if (real === null) {
+        fs.mkdirSync(path.dirname(packed), { recursive: true });
+        fs.copyFileSync(PROGRAM, packed);
+      } else {
+        expect(packed).toMatch(/\/Zemp Desktop\.app\/Contents\/MacOS\/zemp-engine$/);
+      }
+      const half = process.env.ZEMP_DESKTOP_TEST_HALF ?? null;
+      const [command, first] =
+        half === null ? [packed, []] : ["/usr/bin/arch", [`-${half}`, packed]];
       const disk = onDisk({ "data/pay.csv": PAY });
       const given = {
         HOME: os.homedir(),
@@ -1748,7 +1761,7 @@ describe("the engine program itself", () => {
         XPC_FLAGS: "0x0",
         __CF_USER_TEXT_ENCODING: "0x1F5:0x0:0x0",
       };
-      const program = spawn(packed, ["--folder", disk.root], {
+      const program = spawn(command, [...first, "--folder", disk.root], {
         cwd: "/",
         env: given,
         stdio: ["pipe", "pipe", "pipe"],

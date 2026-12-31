@@ -2215,3 +2215,59 @@ Each choice is one the owner may overrule.
   for a crate that is not carried, and a sentence changed by hand; each was named. The unit
   tests hold the rest: a licence that is not permissive, a thing with no text, type under
   another licence.
+
+
+## 31 December 2026: step 6b, the app for both kinds of Mac, and its disk image
+
+Each choice is one the owner may overrule.
+
+- **The app's folder is written by the app's builder, and the pack tool makes it the app for
+  both kinds of Mac** (`tools/pack.mjs`, `npm run pack`). `npm run build:app` now has the
+  builder write the app's folder for the Mac it runs on, beside the program it built, so that
+  what `tauri.conf.json` says of the app is what the app says of itself. The pack tool takes
+  that folder and the two programs as built for each kind of Mac, and packs nothing unseen: a
+  file in the folder that it does not know is refused.
+- **One program for both kinds by the Mac's own tool** (`lipo`), from the programs that were
+  built, and on GitHub tested. The builder's own way to an app for both kinds builds every
+  program a third time in another folder, and what was packed would not be what was tried.
+- **The engine program lies beside the app's own program** (`Contents/MacOS`), where the app
+  has looked for it since step 4, in a build and in the packed app alike. The notices lie in
+  `Contents/Resources/notices`.
+- **The seal.** The engine program is sealed first, under a name of its own
+  (`dev.zeff-lang.zemp-desktop.engine`), then the app around it, by the Mac's own tool
+  (`codesign`), with no one's name on the seal. A Mac with Apple's processor starts no program
+  without such a mark, and the seal covers every file of the app, so that an app changed
+  after packing is found out. It is not the signature by which a Mac trusts where an app came
+  from: the app has none at 0.1 (#443), and the first opening is step 6c's.
+- **The disk image is written by the Mac's own tool** (`hdiutil`): the app and the way to the
+  Applications folder, and nothing else. The builder's own maker of images drives the Finder
+  to lay out a window with a picture, which shows windows and needs someone at the screen;
+  ours shows none, and the image opens as a plain window with the two things in it.
+- **The image's size: 19.5 MB,** for an app of 70.8 MB (its own program 21.0 MB, the engine
+  program 47.5 MB, the notices 2.0 MB; each program is two, one for each kind of Mac). It is
+  compressed by the method that gives the least (lzma, read by every system the app runs
+  on, which begin at macOS 12); the older methods give 25.2 and 27.9 MB. The same on a newer
+  kind of disk format is 18.5 MB; the long-standing format is kept, which every Mac reads.
+- **The trial of an image** (`tools/try-image.mjs`, `npm run try:image`) opens the image where
+  the Finder does not show it, copies the app out as a reader drags it, and closes the image.
+  It reads what it found with nothing started; asks the engine program inside the app to name
+  and prove itself; starts it as the system starts an app, by the engine's own test of step
+  5d, now on the real app; and runs the app's own check of itself on the app copied out, all
+  eight starts. It does so for each half of the app the Mac can run.
+- **How a half is chosen.** The system's own tool (`arch`) starts one half of a program for
+  both kinds. A program started from the Intel half starts the Intel half of the engine
+  program in its turn, and the sentence the engine program proves itself by names the
+  processor it was built for, so the half that ran is known and not assumed. The app's check
+  of itself takes `--half` for it.
+- **The Mac's tool for images says of itself, on the newest system, that three of its words
+  are to give way to another tool** (`diskutil image`). It still does its work there, and is
+  kept: it is the one tool the systems the app runs on all have. To watch.
+- **Not in the routine:** packing needs the programs for both kinds of Mac, and the trial
+  shows windows for some minutes. Both are run by hand here, as the identity check for Intel
+  is, and on GitHub from step 6c. The routine holds the unit tests (`check:pack`).
+- **Faults put in on purpose,** each in a copy of the image, and each named by the trial
+  before anything was started: a letter added to the notices and a byte changed in the app's
+  program (the seal does not hold); the engine program for one kind of Mac alone; a file
+  more in the image; no way to the Applications folder; the standard library's notices taken
+  out; another version in the app's description; the engine program sealed under no name of
+  its own.

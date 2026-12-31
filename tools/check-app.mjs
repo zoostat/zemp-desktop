@@ -97,7 +97,13 @@
 //      holds the project as it was made, the line typed, the lock, emptied, and nothing
 //      else.
 //
-// Usage: node tools/check-app.mjs [the app's program]
+// An app as it is packed holds, in each of its two programs, one for each kind of Mac. The
+// check tries one half of such an app: the half for this Mac's processor, or the one asked
+// for (`--half x86_64`, on a Mac with Apple's processor, runs the half for Intel's through
+// the system's translator). The sentence the engine program proves itself by names the
+// processor it was built for, so the half that ran is known to be the half that was asked.
+//
+// Usage: node tools/check-app.mjs [the app's program] [--half arm64|x86_64]
 //        (`npm run build:app` first; the program is `src-tauri/target/release/zemp-desktop`
 //        by default)
 import { spawnSync } from "node:child_process";
@@ -1231,14 +1237,51 @@ export function filesIn(folder) {
  * (`--check-zip`, where `folder` is the zip), with settings of its own, in which nothing has
  * been opened yet. `more` is whatever else the check is told.
  */
+/**
+ * Which half of the app is tried, and how it is started. `kinds` are the processors the
+ * app's program is built for and `enginesKinds` those of the engine program beside it;
+ * `asked` is the half asked for, or null; `host` is this Mac's processor. Gives the half and
+ * the words that start it (none, or the system's own tool that chooses a half), or a fault.
+ */
+export function halfOf(kinds, enginesKinds, asked, host) {
+  const named = (list) => list.join(" and ") || "no processor of a Mac";
+  if (kinds.length === 0 || !isDeepStrictEqual([...kinds].sort(), [...enginesKinds].sort())) {
+    return {
+      fault: `the app is built for ${named(kinds)}, and the engine program beside it for ${named(enginesKinds)}: both are to be built for the same processors`,
+    };
+  }
+  if (kinds.some((kind) => !(kind in PROCESSORS)) || new Set(kinds).size !== kinds.length) {
+    return { fault: `the app is built for ${named(kinds)}, which is not a Mac's one or two` };
+  }
+  const half = asked ?? (kinds.includes(host) ? host : null);
+  if (half === null) {
+    return {
+      fault: `the app is built for ${named(kinds)}, and this Mac's processor is ${host}: it cannot be tried here`,
+    };
+  }
+  if (!kinds.includes(half)) {
+    return { fault: `the half for ${half} is asked for, and the app is built for ${named(kinds)}` };
+  }
+  if (half === "arm64" && host !== "arm64") {
+    return { fault: `the half for arm64 cannot run on this Mac, whose processor is ${host}` };
+  }
+  // A program for one kind is started as it is; of one for both, the half is chosen.
+  return { half, through: kinds.length === 1 ? [] : ["/usr/bin/arch", `-${half}`] };
+}
+
+/** This Mac's processor, as the head of a program names it. */
+export const hostKind = () => (process.arch === "arm64" ? "arm64" : "x86_64");
+
 function start(program, folder, work, name, how = "--check", more = [], patience = 240_000) {
   // Each check but the first kind keeps settings of its own.
   const report = path.join(work, `${name}.json`);
   fs.rmSync(report, { force: true });
   const settings = path.join(work, how === "--check" ? "settings" : `settings-${name}`);
+  // `program` is the app's program, or the words that start one half of it.
+  const [command, ...first] = [program].flat();
   const ran = spawnSync(
-    program,
-    [how, folder, "--report", report, "--settings", settings, ...more],
+    command,
+    [...first, how, folder, "--report", report, "--settings", settings, ...more],
     { encoding: "utf8", timeout: patience },
   );
   let read = null;
@@ -1275,41 +1318,58 @@ async function gather(root) {
 
 async function main() {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-  const program = path.resolve(
-    process.argv[2] ?? path.join(root, "src-tauri/target/release/zemp-desktop"),
-  );
-  if (!fs.existsSync(program)) {
-    console.error(`the app is not built: ${program} is not there (npm run build:app)`);
+  const words = process.argv.slice(2);
+  const asked = words.includes("--half") ? (words[words.indexOf("--half") + 1] ?? "") : null;
+  const given = words.filter((word, at) => word !== "--half" && words[at - 1] !== "--half");
+  if (given.length > 1 || (asked !== null && !(asked in PROCESSORS))) {
+    console.error("usage: node tools/check-app.mjs [the app's program] [--half arm64|x86_64]");
+    process.exit(2);
+  }
+  const file = path.resolve(given[0] ?? path.join(root, "src-tauri/target/release/zemp-desktop"));
+  if (!fs.existsSync(file)) {
+    console.error(`the app is not built: ${file} is not there (npm run build:app)`);
     process.exit(1);
   }
   const built = await gather(root);
 
-  // The engine program lies beside the app, and is the one that was built.
-  const beside = path.join(path.dirname(program), "zemp-engine");
-  const engineBuilt = path.join(root, "engine/target/release/zemp-engine");
-  if (!fs.existsSync(beside) || !fs.existsSync(engineBuilt)) {
+  // The engine program lies beside the app, built for the same processors. Where each is a
+  // program for one kind of Mac, as the routine builds them, the engine program is the very
+  // one that was built; where each holds both kinds, as the packed app has them, the seal
+  // put on the app holds what is in it, and the trial of the image reads that seal.
+  const beside = path.join(path.dirname(file), "zemp-engine");
+  if (!fs.existsSync(beside)) {
     console.error(
-      `the engine program is not beside the app: ${beside} or ${engineBuilt} is not there (npm run build:engine)`,
+      `the engine program is not beside the app: ${beside} is not there (npm run build:engine)`,
     );
     process.exit(1);
   }
-  if (!fs.readFileSync(beside).equals(fs.readFileSync(engineBuilt))) {
-    console.error(
-      `the engine program beside the app, ${beside}, is not the one that was built (npm run build:engine)`,
-    );
+  const [kinds, enginesKinds] = [file, beside].map((one) => builtFor(fs.readFileSync(one)));
+  const { half, through, fault } = halfOf(kinds, enginesKinds, asked, hostKind());
+  if (fault !== undefined) {
+    console.error(fault);
     process.exit(1);
   }
-  // Both are built for one kind of processor, and for the same: the sentence the engine
-  // program proves itself by names it.
-  const [kinds, enginesKinds] = [program, beside].map((file) => builtFor(fs.readFileSync(file)));
-  if (kinds.length !== 1 || !isDeepStrictEqual(kinds, enginesKinds)) {
-    console.error(
-      `the app is built for ${kinds.join(" and ") || "no processor of a Mac"}, and the engine program beside it for ${enginesKinds.join(" and ") || "none"}: one kind of processor, the same for both, is meant`,
+  if (kinds.length === 1) {
+    const engineBuilt = path.join(
+      root,
+      half === hostKind()
+        ? "engine/target/release/zemp-engine"
+        : `engine/target/${half === "arm64" ? "aarch64" : half}-apple-darwin/release/zemp-engine`,
     );
-    process.exit(1);
+    if (
+      !fs.existsSync(engineBuilt) ||
+      !fs.readFileSync(beside).equals(fs.readFileSync(engineBuilt))
+    ) {
+      console.error(
+        `the engine program beside the app, ${beside}, is not the one that was built, ${engineBuilt} (npm run build:engine)`,
+      );
+      process.exit(1);
+    }
   }
+  // The app's program, or the words that start the half of it that is tried.
+  const program = through.length === 0 ? file : [...through, file];
   const cases = published(zeffSource(root)).size;
-  const proved = conformant(cases, built.engine, PROCESSORS[kinds[0]]).trimEnd();
+  const proved = conformant(cases, built.engine, PROCESSORS[half]).trimEnd();
 
   // What `zeff new` makes, as it is kept, by the engine this app carries.
   const kept = JSON.parse(fs.readFileSync(path.join(root, KEPT), "utf8"));
