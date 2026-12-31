@@ -36,6 +36,12 @@
 
   let { first }: { first: StartWindow } = $props();
 
+  // What each of the three does, said where the pointer rests on it and not in the pane
+  // (`docs/design/plain-style.md`, rule 11).
+  const NEW_DOES = "Makes a project: a new folder on this computer.";
+  const FOLDER_DOES = "Opens a project: a folder on this computer.";
+  const ZIP_DOES = "Unpacks a zip as a new folder on this computer, and opens it.";
+
   /** What the foot says of the projects open, as the core last said it. */
   // svelte-ignore state_referenced_locally
   let foot = $state(first.open);
@@ -394,9 +400,13 @@
           {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
         </form>
       {:else}
-        <button class="act" data-kind="row" onclick={() => void begin()}>New project</button>
+        <button class="act" data-kind="row" title={NEW_DOES} onclick={() => void begin()}
+          >New project</button
+        >
       {/if}
-      <button class="act" data-kind="row" onclick={() => void openFolder()}>Open folder</button>
+      <button class="act" data-kind="row" title={FOLDER_DOES} onclick={() => void openFolder()}
+        >Open folder</button
+      >
       {#if zip !== null}
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
         <form class="naming" aria-label="Open a zip" onsubmit={openZip} onkeydown={keyed}>
@@ -435,14 +445,13 @@
         <button
           class="act"
           data-kind="row"
+          title={ZIP_DOES}
           bind:this={zipper}
           disabled={choosing}
           onclick={() => void chooseZip()}>Open a zip</button
         >
         {#if zipProblem}<p class="problem said" role="alert">{zipProblem}</p>{/if}
       {/if}
-      <span class="gap"></span>
-      <p class="about"><b>Projects are folders</b> on this computer.</p>
     </section>
     <main class="main">
       <h1>Your projects</h1>
@@ -576,16 +585,6 @@
   /* Why a file was not opened as a zip, under the control that was pressed. */
   .problem.said {
     margin: 4px 8px 0;
-  }
-  .gap {
-    flex: 1;
-  }
-  .about {
-    border-top: 1px solid var(--line);
-    color: var(--ink-2);
-    font-size: calc(12.5px * var(--ui-scale, 1));
-    margin: 0 8px;
-    padding-top: 10px;
   }
   .main {
     box-sizing: border-box;

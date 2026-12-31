@@ -12,6 +12,26 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: true,
   reporter: "list",
+  // The pictures of the window (`tests/browser/pictures.spec.ts`): one of each scene, theme
+  // and browser, taken at one dot for each point of the page. A picture is held to the one
+  // kept dot by dot. A dot counts as another where its colour is a little other (`threshold`,
+  // of 1): little enough that the palest pastel on a bar is one, which the usual 0.2 lets
+  // through. One dot in two hundred may be another: the edges of letters use that up between
+  // one Mac's way of drawing them and another's, and a bar of another colour, a moved pane
+  // or a border round a result exceeds it many times over.
+  // A picture that is not kept is a failure, here as on GitHub's Macs: one is made only
+  // by `npm run pictures`.
+  updateSnapshots: "none",
+  snapshotPathTemplate: "{testDir}/pictures/{arg}-{projectName}{ext}",
+  expect: {
+    toHaveScreenshot: {
+      scale: "css",
+      animations: "disabled",
+      caret: "hide",
+      threshold: 0.02,
+      maxDiffPixelRatio: 0.005,
+    },
+  },
   use: {
     baseURL: `http://127.0.0.1:${port}`,
   },

@@ -67,7 +67,18 @@ for (const theme of ["light", "dark"] as const) {
         "Open folder",
         "Open a zip",
       ]);
-      await expect(start).toContainText("Projects are folders on this computer.");
+      // No sentence of help stands in the pane: what each does is said where the pointer
+      // rests on it (`docs/design/plain-style.md`, rule 11).
+      await expect(start.locator("p:visible")).toHaveText(["Start"]);
+      expect(
+        await start
+          .getByRole("button")
+          .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("title"))),
+      ).toEqual([
+        "Makes a project: a new folder on this computer.",
+        "Opens a project: a folder on this computer.",
+        "Unpacks a zip as a new folder on this computer, and opens it.",
+      ]);
 
       // The projects opened last, the latest first, each as its own `zeff.toml` names it.
       const table = page.getByRole("table");

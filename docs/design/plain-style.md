@@ -51,8 +51,12 @@ interface are British.
 
 ## How each rule is checked
 
-Step 7 of the release adds `check:style`, a tool that reads the app's style sheets and its words, and
-the pictures of the window kept with the browser tests.
+Step 7c of the release added `check:style` (`tools/check-style.mjs`), a tool that reads the app's own
+style sheets and its words, and the pictures of the window kept with the browser tests
+(`tests/browser/pictures/`, taken again by `npm run pictures`). The tool reads this app's sources and
+not Zemp Lite's, which are Lite's to hold; it holds the two values of Lite's theme the rules lean on,
+the corner and the one shadow. In this app's own style sheets no colour is written out and no font is
+named: each is one of the theme's, by its name, which is how rules 4, 7, 8 and 9 are held there.
 
 | Rule | Checked by |
 | --- | --- |
@@ -63,7 +67,7 @@ the pictures of the window kept with the browser tests.
 | 6 | The pictures of Output; a browser test that a result has no border of its own |
 | 7, 8 | `check:style` on the colours of figures and small charts; the pictures |
 | 9 | `check:style`: the two families and no other; the code font only on code and the command line |
-| 10 to 14 | `check:style` on the words: no sentence in a placeholder, no chain of "·" or "▸", the status bar's parts; a reading of each new pane at its step |
+| 10 to 14 | `check:style` on the words: no sentence in a placeholder, no help sentence written into a pane, no question on a button, no chain of "·" or "▸"; the status bar's parts in the browser tests; a reading of each new pane at its step |
 | 15 | The identity checks of step 5d, and in every browser test that shows a result: the text on the page equal to the engine's, byte for byte |
 
 A rule that a tool cannot check fully (6, and the words of 10 to 14 in part) is read by eye at each step

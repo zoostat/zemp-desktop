@@ -1,0 +1,181 @@
+// The pictures of the window (release 0.1, step 7c; `docs/design/plain-style.md`, "How each
+// rule is checked"). Each scene brings the app to one of its screens, as a reader would, in
+// the light theme and in the dark, in WebKit and in Chromium; the screen is taken and held
+// to the picture kept of it in `tests/browser/pictures/`. A picture that differs fails the
+// test, and Playwright writes what it saw, what was kept and where they differ under
+// `test-results/`. The pictures are for the rules a tool cannot read from the sources: one
+// accent, bars and panes neutral, results set as a report, figures in black.
+//
+// Taken again, when the window is meant to look otherwise: `npm run pictures`, and the new
+// pictures are read by eye before they are kept.
+import { readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import type { Page } from "@playwright/test";
+import type { Recent } from "../../src/core/core";
+import { standIn, START, ZEFF, zeffToml } from "./core";
+import { expect, open, test, TRAINING } from "./project";
+
+/** The size every picture is taken at: the narrowest window the app is laid out for. */
+const SIZE = { width: 1200, height: 750 };
+test.use({ viewport: SIZE, timezoneId: "UTC" });
+
+const NOW = Date.UTC(2026, 11, 23, 17, 5);
+const RECENTS: Recent[] = [
+  {
+    folder: "/Users/reader/Documents/Zeff/wages-panel",
+    shown: "~/Documents/Zeff/wages-panel",
+    manifest: zeffToml("Wages panel"),
+    missing: null,
+    opened: Date.UTC(2026, 11, 23, 10, 42),
+  },
+  {
+    folder: "/Users/reader/Documents/Zeff/prices",
+    shown: "~/Documents/Zeff/prices",
+    manifest: zeffToml("Prices", "0.11.0"),
+    missing: null,
+    opened: Date.UTC(2026, 11, 22, 9, 0),
+  },
+  {
+    folder: "/Volumes/Stick/old-study",
+    shown: "/Volumes/Stick/old-study",
+    manifest: null,
+    missing: "The folder was not found",
+    opened: Date.UTC(2026, 10, 3, 9, 0),
+  },
+];
+
+const SCRIPT = "scripts/main.zeff";
+const PAY = "id,wage\n1,10\n2,20\n3,30\n4,45\n";
+const SUMMARY = 'let pay = import("data/pay.csv")\npay.summary([wage])\nprint(pay.n_rows())\n';
+
+const foot = (page: Page) => page.getByRole("contentinfo", { name: "Status" });
+const places = (page: Page) => page.getByRole("navigation", { name: "Places" });
+const bar = (page: Page) => page.getByRole("menubar", { name: "Menus" });
+
+type Project = Parameters<typeof open>[1];
+type Make = (files?: Record<string, string>, folders?: string[]) => Promise<Project>;
+
+/** A project's window, opened and with its engine there. */
+async function opened(page: Page, disk: Project): Promise<void> {
+  await open(page, disk);
+  await expect(foot(page).locator("[data-engine]")).toHaveText(ZEFF);
+}
+
+/**
+ * The scenes: the name of each picture, and how the app is brought to it. A scene gives what
+ * of the screen is not held: the words that change with the version of the app.
+ */
+const SCENES: Record<
+  string,
+  (page: Page, project: Make) => Promise<ReturnType<Page["locator"]>[]>
+> = {
+  // The start window: what can be begun, and the projects opened last, one of them gone.
+  start: async (page) => {
+    await page.clock.setFixedTime(NOW);
+    await standIn(page, { window: START, recents: RECENTS });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your projects");
+    await expect(page.locator("tbody tr")).toHaveCount(3);
+    return [page.locator("footer span").filter({ hasText: /^Zemp (Desktop|Lite) / })];
+  },
+  // A project's window as it opens: Code in front, the files beside the script.
+  "project-code": async (page, project) => {
+    await opened(page, await project({ [SCRIPT]: TRAINING, "data/pay.csv": PAY }, ["output"]));
+    await expect(page.locator(".cm-line").first()).toBeVisible();
+    return [];
+  },
+  // A menu open: the one shadow the style has, and the place's line along the bar's top.
+  "project-menu": async (page, project) => {
+    await opened(page, await project({ [SCRIPT]: TRAINING, "data/pay.csv": PAY }, ["output"]));
+    await bar(page).locator('[data-menu="Script"]').click();
+    await expect(bar(page).locator('[role="menu"]')).toBeVisible();
+    await bar(page).locator('[data-item="run-all"]').hover();
+    return [];
+  },
+  // Output after a run: the results one under another, as the engine printed them.
+  "project-output": async (page, project) => {
+    await opened(page, await project({ [SCRIPT]: SUMMARY, "data/pay.csv": PAY }));
+    await page.locator("button[data-run]").click();
+    await expect(places(page).locator('[aria-current="page"]')).toHaveAttribute(
+      "data-place",
+      "output",
+    );
+    await expect(foot(page).locator("[data-results]")).toHaveText("1 result");
+    await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
+    // The pointer is taken off the page, so that nothing is drawn as pointed at.
+    await page.mouse.move(0, 0);
+    return [];
+  },
+};
+
+const folder = fileURLToPath(new URL("./pictures/", import.meta.url));
+const THEMES = ["light", "dark"] as const;
+/** What is drawn over the words a picture does not hold: a plain grey. */
+const UNHELD = "#808080";
+/** Whether the pictures are being taken again (`npm run pictures`), and not held. */
+const taking = (mode: string): boolean => mode === "all" || mode === "changed";
+
+for (const theme of THEMES) {
+  test.describe(`the pictures of the window, ${theme}`, () => {
+    test.use({ colorScheme: theme });
+    for (const [name, scene] of Object.entries(SCENES)) {
+      test(`${name} is as the picture kept of it`, async ({ page, project }) => {
+        const faults: string[] = [];
+        page.on("pageerror", (error) => faults.push(error.message));
+        const unheld = await scene(page, project);
+        // The fonts are the app's own: no picture is taken in a font that stands in for them.
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        expect(
+          await page.evaluate(() =>
+            ["13px 'Atkinson Hyperlegible Next'", "13px 'JetBrains Mono'"].map((font) =>
+              document.fonts.check(font),
+            ),
+          ),
+        ).toEqual([true, true]);
+        await expect(page).toHaveScreenshot(`${name}-${theme}.png`, {
+          mask: unheld,
+          maskColor: UNHELD,
+        });
+        expect(faults).toEqual([]);
+      });
+    }
+  });
+}
+
+// The comparison bites: the very thing the rules are against, a bar in a pastel of its own,
+// is not the picture kept; nor is a result drawn as a rounded card.
+for (const [what, style, scene] of [
+  [
+    "a bar in a pastel of its own",
+    '[role="menubar"] { background: rgb(240 245 255) !important; }',
+    "project-code",
+  ],
+  [
+    "a result drawn as a card",
+    ".results pre { border: 1px solid rgb(120 120 120) !important; border-radius: 12px !important; margin: 12px !important; }",
+    "project-output",
+  ],
+] as const) {
+  test(`${what} is not the picture kept`, async ({ page, project }, testInfo) => {
+    test.skip(taking(testInfo.config.updateSnapshots), "the pictures are being taken again");
+    await SCENES[scene]?.(page, project);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await expect(page).toHaveScreenshot(`${scene}-light.png`);
+    await page.addStyleTag({ content: style });
+    await expect(
+      expect(page).toHaveScreenshot(`${scene}-light.png`, { timeout: 2000 }),
+    ).rejects.toThrow(/pixels \(ratio 0\.\d+ of all image pixels\) are different/);
+  });
+}
+
+// eslint-disable-next-line no-empty-pattern
+test("the pictures kept are those of the scenes, and no other", ({}, testInfo) => {
+  test.skip(taking(testInfo.config.updateSnapshots), "the pictures are being taken again");
+  const kept = readdirSync(folder)
+    .filter((file) => file.endsWith(`-${testInfo.project.name}.png`))
+    .sort();
+  const wanted = Object.keys(SCENES)
+    .flatMap((name) => THEMES.map((theme) => `${name}-${theme}-${testInfo.project.name}.png`))
+    .sort();
+  expect(kept).toEqual(wanted);
+});

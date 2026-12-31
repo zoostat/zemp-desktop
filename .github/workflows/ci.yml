@@ -125,6 +125,9 @@ jobs:
       - name: Names check (no control, menu item or command ends in an ellipsis)
         run: npm run check:names
 
+      - name: Style check (the plain style, for the rules a tool can read from the sources)
+        run: npm run check:style
+
       - name: Kept check (what `zeff new` makes, as kept, is of the engine carried)
         run: npm run check:kept
 

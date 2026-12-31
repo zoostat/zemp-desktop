@@ -140,41 +140,43 @@ in all six jobs. **Step 6d, the first opening, waits for the owner:** an image d
 downloads one, opened on this Mac, where the Mac asks for his password at **Open Anyway**; the words
 for readers are then written from what is seen. The six steps were given on 31 December.
 
-## 31 December 2026: step 7a, the four places and the menu bar
+## 31 December 2026: steps 7a and 7b, folded on 31 December
 
-**Done.** Step 7 was split in three (the places and the menu bar; Share, View and the theme; the plain
-style held by a tool, and the pictures). The first is built: a project's window has Data, Output, Code
-and Paper at its top and one menu bar under them, built from one table that holds every menu of the
-design. What the window had is in its place: the files and the script in Code, what a run came to in
-Output. The foot is parts: Ready, the count of results, the engine's version
-(`docs/decisions.md`; `docs/releases/0.1-built.md`, step 7a).
+**Step 7a, the four places and the menu bar** (64b86f1): a project's window has Data, Output, Code and
+Paper at its top and one menu bar under them, built from one table that holds every menu of the
+design; the files and the script are in Code, what a run came to in Output; the foot is parts (Ready,
+the count of results, the engine's version). **Step 7b, Share** (b8bb2e5): **Export project** saves
+the whole project as one zip where the reader chooses, written by Zemp Lite's own writer and saved
+whole or not at all; **Open a zip** shows the start window with the choice of a zip. The app's check
+of itself exports the project it made of a zip and opens the exported zip: byte for byte the project.
 
-**Green.** The routine here, in one run: 252 browser tests, 288 unit tests with the table's 11, and
-the app's check of itself, taught the new window, in the real app (all eight starts).
+**For the owner to know, and to overrule if he wishes.** A run that ends brings Output to the front; a
+window opens on Code; **Cancel** is at the foot and **Stop** in the Script menu; the foot says
+**Starting** and **No engine** where it cannot say Ready; the sentence about the lock waits for Help;
+Data, Output and Paper show nothing until steps 8, 9 and 11. The zip leaves out what the list of files
+leaves out (the engine's folder, Git's records, the Finder's notes); a project of more than 1.0 GB is
+not exported, and is told to be zipped in the Finder.
 
-**For the owner to know, and to overrule if he wishes.** (1) A run that ends brings Output to the
-front. (2) A window opens on Code. (3) **Cancel** is at the foot and **Stop** in the Script menu, as
-the design places them. (4) The foot says **Starting** and **No engine** where it cannot say Ready.
-(5) The sentence about the lock is gone from the window, and waits for Help. (6) Data, Output and
-Paper show nothing until steps 8, 9 and 11, and have no menu yet.
+## 31 December 2026: step 7c, the plain style held by a tool, and the pictures
 
-**Next,** as it stood then: step 7b (the entry below).
+**Done.** `npm run check:style` reads the app's own style sheets and words and holds the rules of the
+plain style a tool can read (corners, badges and cards, colours, shadows, fonts, placeholders, help
+sentences, chains). Sixteen pictures of the window are kept and held in the browser tests: the start
+window, Code, a menu open and Output after a run, in both themes and both browsers
+(`docs/decisions.md`; `docs/releases/0.1-built.md`, step 7c).
 
-## 31 December 2026: step 7b, Share
+**The reading by eye,** in the pictures, of the start window, Code, the menu bar with a menu open,
+Output and the foot, against rules 6, 7, 8 and 10 to 14: bars and panes are neutral, the one accent
+is the cobalt, a place's colour is only a line, the results stand one under another with a rule
+between and no card, figures are black and of equal width, the foot names things (Ready, 1 result,
+Zeff 0.10). **One breach, mended:** the start window said "Projects are folders on this computer." in
+its side pane; the sentence is gone and the three buttons have tooltips.
 
-**Done.** Step 7b was split in two (Share; and 7d, View and the theme, after 7c). Share is built:
-**Export project** saves the whole project as one zip where the reader chooses, written by Zemp
-Lite's own writer and saved whole or not at all; **Open a zip** shows the start window with the
-choice of a zip (`docs/decisions.md`; `docs/releases/0.1-built.md`, step 7b).
+**Green.** The routine here, in one run: 286 browser tests with the pictures, 296 unit tests, the
+style check's 10, and the app's check of itself.
 
-**Green.** The routine here, in one run: 264 browser tests, 296 unit tests, the core's 216, and the
-app's check of itself, which now exports the project it made of a zip and opens the exported zip: the
-folder made of it is the project, byte for byte.
+**For the owner.** (1) The reading on the real screen (the closing sheet, the Mac's dialogs, a menu
+of the Mac's bar, and after 7d the title bar) is now step 7e: it needs your screen for about ten
+minutes, at a time you give. (2) Step 6d waits for the first opening.
 
-**For the owner to know, and to overrule if he wishes.** (1) The zip leaves out what the list of files
-leaves out: the engine's folder, Git's records, the Finder's notes. (2) A project of more than 1.0 GB
-is not exported, and is told to be zipped in the Finder. (3) The Mac's dialog for saving has not been
-seen on the real screen; it joins the reading by eye of step 7c.
-
-**Next.** Step 7c, `[engine]` (model 1 · high): the plain style held by a tool, and the pictures. Step
-6d whenever the owner has opened the app.
+**Next.** Step 7d, `[engine]` (model 1 · high): View and the theme.

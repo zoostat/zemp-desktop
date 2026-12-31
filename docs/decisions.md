@@ -2472,3 +2472,49 @@ engineer's and can be overruled.
   the reading by eye of step 7c.
 
 No dependency was added: the dialog is of the crate the other dialogs use.
+
+
+## 31 December 2026: step 7c, the plain style held by a tool, and the pictures
+
+Each choice below is the engineer's and can be overruled.
+
+- **`check:style` reads this app's own sources** (`src/`), and is the twenty-third command of the
+  routine and a step of GitHub's check. Zemp Lite's sources are Lite's and are not read; the corner
+  and the shadow of Lite's theme, which the rules lean on, are held.
+- **What it holds,** each fault said with its file, line and rule: no corner above 3 px or in
+  another unit, and none on a pane or a result (1); nothing styled or named as a badge, tag, pill,
+  chip, dot, card or glow (2, 3, 6); no colour written out, so that every colour is the theme's
+  by its name, and a place's colour only on a border (4); no gradient, blur or glow, and the
+  theme's one shadow only on a menu or a dialog box (5); no font named (9); a placeholder of one
+  or two words, and no help sentence written into a pane (11); no question on a button (12); no
+  "·" or "▸" drawn (13). *Reason for "no colour written out":* it is stricter than counting
+  accents and cannot be misled by a new shade of blue.
+- **A sentence that says what has happened is not help.** It is marked as that (an alert, a status,
+  or one of eight classes the tool lists), and what the code says in a pane is not read.
+- **What a tool cannot read stays a reading by eye,** of each new pane at its step, in the
+  pictures: 6, 7, 8, 10 and 14, and the sense of the words.
+- **The reading found one breach, and it is mended:** the start window's side pane said "Projects
+  are folders on this computer." It is gone, and each of the three buttons says what it does where
+  the pointer rests on it. The tool now finds that sentence in the window as it was.
+- **The pictures:** four scenes (the start window, Code, a menu open, Output after a run), in the
+  light theme and the dark, in the two browsers: sixteen pictures of 1200 by 750, 0.8 MB, in
+  `tests/browser/pictures/`. `npm run pictures` takes them again; they are then read by eye before
+  they are kept. A missing picture is a failure, and so is one no scene names.
+- **How closely a picture is held.** A dot counts as another where its colour differs a little
+  (0.02 of 1; the usual 0.2 let a pastel bar through, which was tried), and one dot in two hundred
+  may differ, for the edges of letters on another Mac. Two tests prove the comparison bites: a
+  bar in the palest pastel and a result drawn as a card are each not the picture kept. A line of
+  another colour is too few dots to be caught so; the colours of lines are held by the browser
+  tests that read them.
+- **What a picture does not hold:** the versions of the app and of Lite in the start window's
+  foot, drawn over in grey, so that a release does not need new pictures. The engine's version is
+  held, and the pictures are taken again when the engine moves (step 13a).
+- **The reading on the real screen is a step of its own, 7e, after 7d.** *Reason:* it needs the
+  Mac's own screen for about ten minutes (a menu of the Mac's bar can only be pressed there), the
+  owner asked on 31 December not to have windows shown while he works, and 7d adds two things that
+  only the real screen shows. One sitting after 7d sees them all. The release is 49 steps.
+- **Seen in the pictures and left as it is:** the chosen file is marked by a bar in the place's
+  colour, which is Lite's own way and is a line; the engine's printed text is in the code font,
+  since its columns are set by spaces (Output proper is step 9).
+
+No dependency was added.
