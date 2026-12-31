@@ -181,13 +181,13 @@ with it; Data shows the last run's frames only. *Asked of Lite:* `0.1-built.md`,
 ## 1 January 2027: step 9, Output (9a and 9b)
 
 **Step 9 was split in two, and both parts are done and ticked.** *9a* (d2e73fa): Output shows the
-results of a run one under another, each under its statement, with the engine's print and messages
-byte for byte; the chosen result has a bar at its left, and each printed text its digest. On a result:
-**Show in Code**, **Copy**, **Export**. *9b:* a plot stands under its statement as the engine drew it,
-for a light or a dark window, and **Export** saves the engine's own SVG. The plots are drawn as the
-run ends, with **Stop** at the foot while that lasts. **Report a problem**, where the engine names an
-error as its own, shows the engine's report to be saved; nothing is sent. GitHub's check of 9a met
-an older fault, mended after 9b: a check's answer took away what was said of an engine the system ended.
+results of a run one under another, each under its statement, byte for byte, with its digest; on a
+result **Show in Code**, **Copy**, **Export**. *9b* (273b498): a plot stands under its statement as
+the engine drew it, and **Export** saves the engine's own SVG; **Stop** at the foot while plots are
+drawn; **Report a problem** where the engine names an error as its own, with nothing sent. GitHub's
+checks then met an older fault (a check's answer took away what was said of an engine the system
+ended) and one of the app's own check; both are mended. **Not explained:** once, on GitHub, the Intel
+half run through Rosetta differed in one identity case, and not again (`0.1-built.md`, part 1.13).
 
 **For the owner to know, and to overrule if he wishes.** A note of a statement that printed nothing is
 a result too, so Lite's example counts 7 results. The digest is SHA-256 of the printed text, since the
