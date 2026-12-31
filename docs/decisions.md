@@ -1810,3 +1810,25 @@ whole and right, so the app fell as it quit.
   go, and a program asked to go finishes one. A window that could not be destroyed and is put
   back on the screen says that its engine ended and starts it again when next asked, as a window
   does whose program ended of itself.
+- **Counted (commit `7400a17`): none of 1,000 starts ended by the Mac, and none failed
+  otherwise.** A second count of the same commit, of 2,000 starts (500 on each of four Macs),
+  ended the same way: 3,000 starts in all with none ended by the Mac. Read as a statistician
+  would: were the rate still the 2 in 1,000 of the first way round, 3,000 clean starts would be
+  seen about one time in four hundred (e^-6, 0.25%); the first 1,000 alone would have been seen
+  one time in seven, which is why the count was made longer. The upper 95% bound on the rate
+  that is left is 1 in 1,000 (the rule of three), against 7 in 1,000 measured at the start. It
+  is a bound for GitHub's Macs (macOS 26.7.3), not for the owner's (macOS 27.2.1), whose web
+  view is a later one; hence the count that is left.
+- **A browser test read a window's list of files once, a moment too soon, and failed GitHub's
+  check of that commit** (the zip opened as a project: `scripts/main.zeff` was not yet listed,
+  since the folder of the script shown is opened a moment after the list appears). Nothing of
+  this step is in what it tests, which runs over the bridge and not in the app. Eleven places in
+  four files read the list once in this way; each now waits for the list to be what it expects
+  (`expect.poll`), the same assertion without the assumption about speed. The four files passed
+  eight times over in both browsers (1,168 tests) after the mend.
+- **What is left of step 4g needs the owner's screen, at a time he chooses,** and the row says
+  so: 300 starts on this Mac, whose web view is another version than GitHub's (some twenty
+  minutes of windows), and two looks that no check reaches: a project's window that fills the
+  screen, closed; and a window closed while a run is in its middle. The owner asked on 31 December
+  that the work stop after this step, so it is not split to let step 5c begin: it stays unticked
+  until he names the time.

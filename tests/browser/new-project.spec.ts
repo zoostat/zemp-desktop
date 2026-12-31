@@ -485,13 +485,9 @@ test.describe("a new project, made by the app's core", () => {
       );
       await second.goto("/");
       await expect(second.getByRole("heading", { level: 1 })).toHaveText(ZEFF_NEW.name);
-      expect(await listed(second)).toEqual([
-        "data",
-        "scripts",
-        "scripts/main.zeff",
-        ".gitignore",
-        "zeff.toml",
-      ]);
+      await expect
+        .poll(() => listed(second))
+        .toEqual(["data", "scripts", "scripts/main.zeff", ".gitignore", "zeff.toml"]);
       await expect(second.locator(".cm-line")).toHaveText([
         "// scripts/main.zeff — the script `zeff run` starts from.",
         '// Put your data in data/ and read it with import("data/yourfile.csv").',

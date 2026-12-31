@@ -538,7 +538,7 @@ test.describe("a file that another program takes away while what was typed in it
     await expect(page.locator(".cm-content")).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(file.getByRole("button")).toHaveCount(0);
-    expect(await listed(page)).toEqual(["scripts", "zeff.toml"]);
+    await expect.poll(() => listed(page)).toEqual(["scripts", "zeff.toml"]);
     // The core has given up what was typed, and nothing is written in the file's place,
     // then or when the window is about to close.
     expect(await heldByTheCore(disk, SCRIPT)).toBe("nothing");

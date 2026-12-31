@@ -51,14 +51,9 @@ for (const theme of ["light", "dark"] as const) {
         "notes.md",
         "zeff.toml",
       ]);
-      expect(await listed(page)).toEqual([
-        "data",
-        "output",
-        "scripts",
-        "scripts/main.zeff",
-        "notes.md",
-        "zeff.toml",
-      ]);
+      await expect
+        .poll(() => listed(page))
+        .toEqual(["data", "output", "scripts", "scripts/main.zeff", "notes.md", "zeff.toml"]);
       await expect(files.getByRole("button", { name: "scripts" })).toHaveAttribute(
         "aria-expanded",
         "true",
@@ -148,13 +143,9 @@ for (const theme of ["light", "dark"] as const) {
       const disk = await made();
       await open(page, disk);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("wages-panel");
-      expect(await listed(page)).toEqual([
-        "data",
-        "scripts",
-        "scripts/main.zeff",
-        ".gitignore",
-        "zeff.toml",
-      ]);
+      await expect
+        .poll(() => listed(page))
+        .toEqual(["data", "scripts", "scripts/main.zeff", ".gitignore", "zeff.toml"]);
       await expect(page.locator(".cm-line")).toHaveText([
         "// scripts/main.zeff — the script `zeff run` starts from.",
         '// Put your data in data/ and read it with import("data/yourfile.csv").',
@@ -201,7 +192,7 @@ test.describe("the window of a project", () => {
     const disk = await project({ "scripts/other.zeff": "let a = 1\n" });
     await open(page, disk);
     // The folder of scripts is listed to look for the script, and is left closed.
-    expect(await listed(page)).toEqual(["scripts", "zeff.toml"]);
+    await expect.poll(() => listed(page)).toEqual(["scripts", "zeff.toml"]);
     const files = page.getByRole("navigation", { name: "Files" });
     await expect(files.getByRole("button", { name: "zeff.toml" })).toHaveAttribute(
       "aria-current",
@@ -238,15 +229,17 @@ test.describe("the window of a project", () => {
     const data = files.getByRole("button", { name: "data", exact: true });
     await data.click();
     await expect(data).toHaveAttribute("aria-expanded", "true");
-    expect(await listed(page)).toEqual([
-      "data",
-      "data/raw",
-      "data/staff.csv",
-      "output",
-      "scripts",
-      "scripts/main.zeff",
-      "zeff.toml",
-    ]);
+    await expect
+      .poll(() => listed(page))
+      .toEqual([
+        "data",
+        "data/raw",
+        "data/staff.csv",
+        "output",
+        "scripts",
+        "scripts/main.zeff",
+        "zeff.toml",
+      ]);
 
     // A file that is only read is shown plain, as Lite shows one.
     await files.getByRole("button", { name: "staff.csv" }).click();
@@ -277,13 +270,9 @@ test.describe("the window of a project", () => {
       "true",
     );
     await data.click();
-    expect(await listed(page)).toEqual([
-      "data",
-      "output",
-      "scripts",
-      "scripts/main.zeff",
-      "zeff.toml",
-    ]);
+    await expect
+      .poll(() => listed(page))
+      .toEqual(["data", "output", "scripts", "scripts/main.zeff", "zeff.toml"]);
     // The file shown stays shown.
     await expect(page.locator(".cm-line")).toHaveText(["a", "1", ""]);
     expect(await ofFiles(page)).not.toContain("files_write");
@@ -370,16 +359,18 @@ test.describe("the window of a project", () => {
     const files = page.getByRole("navigation", { name: "Files" });
     await files.getByRole("button", { name: "data", exact: true }).click();
     // A link out is listed, and a folder it leads to is not a folder to open.
-    expect(await listed(page)).toEqual([
-      "data",
-      "data/latest.csv",
-      "data/secret.csv",
-      "data/shared",
-      "data/staff.csv",
-      "scripts",
-      "scripts/main.zeff",
-      "zeff.toml",
-    ]);
+    await expect
+      .poll(() => listed(page))
+      .toEqual([
+        "data",
+        "data/latest.csv",
+        "data/secret.csv",
+        "data/shared",
+        "data/staff.csv",
+        "scripts",
+        "scripts/main.zeff",
+        "zeff.toml",
+      ]);
     await expect(files.getByRole("button", { name: "shared" })).not.toHaveAttribute(
       "aria-expanded",
     );
@@ -485,14 +476,16 @@ test.describe("the window of a project", () => {
       "let a = 1",
       "",
     ]);
-    expect(await listed(page)).toEqual([
-      "data",
-      "data/more.csv",
-      "scripts",
-      "scripts/main.zeff",
-      "scripts/second.zeff",
-      "zeff.toml",
-    ]);
+    await expect
+      .poll(() => listed(page))
+      .toEqual([
+        "data",
+        "data/more.csv",
+        "scripts",
+        "scripts/main.zeff",
+        "scripts/second.zeff",
+        "zeff.toml",
+      ]);
 
     // Asked for a third time, it says the same thing once, not twice; and a folder that has
     // gone is gone from the list.
@@ -524,7 +517,7 @@ test.describe("the window of a project", () => {
       "`scripts/main.zeff` is no longer in the project's folder.",
     );
     await expect(page.locator(".cm-content")).toHaveCount(0);
-    expect(await listed(page)).toEqual(["scripts", "zeff.toml"]);
+    await expect.poll(() => listed(page)).toEqual(["scripts", "zeff.toml"]);
   });
 
   test("says so where the project's folder is no longer where it was", async ({

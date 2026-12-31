@@ -239,9 +239,9 @@ test.describe("a zip, opened as a new folder by the app's core", () => {
       );
       await second.goto("/");
       await expect(second.getByRole("heading", { level: 1 })).toHaveText("wages");
-      const shown = await listed(second);
+      // Waited for: the folder of the script shown is opened a moment after the list appears.
       for (const at of ["data", "notes", "output", "scripts", "scripts/main.zeff", "zeff.toml"]) {
-        expect(shown, at).toContain(at);
+        await expect.poll(() => listed(second), at).toContain(at);
       }
       await expect(second.locator(".cm-line")).toHaveText(["let a = 1", ""]);
     } finally {
