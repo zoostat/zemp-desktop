@@ -19,6 +19,11 @@ export interface Drawn {
   address: string;
   script: string | null;
   title: string;
+  /** Where the project's folder lies, as its name says on being rested on; `null` elsewhere. */
+  where: string | null;
+  /** The place in front, in a project's window, and the menus its bar shows. */
+  place: string | null;
+  menus: string[];
   /** Everything the window shows, as text. */
   words: string;
   heading: string | null;
@@ -64,6 +69,8 @@ export interface Drawn {
   engine: {
     version: string | null;
     budget: string | null;
+    /** The first part of the foot: Ready, or what is running, or that there is no engine. */
+    state: string | null;
     said: string | null;
     left: string[];
     run: string | null;
@@ -122,10 +129,17 @@ export async function drawn(): Promise<Drawn> {
     address: window.location.origin,
     script: script === null ? null : (script.src.split("/").at(-1) ?? null),
     title: document.title,
+    where: all("h1[data-where]").map((one) => one.getAttribute("data-where"))[0] ?? null,
+    place:
+      all("nav[aria-label='Places'] [aria-current='page']").map((one) =>
+        one.getAttribute("data-place"),
+      )[0] ?? null,
+    menus: all("[role='menubar'] [data-menu]").map(words),
     words: document.body.innerText.replace(/\s+/g, " ").trim(),
     heading: all("h1").map(words)[0] ?? null,
-    // The rows of a project's files are told apart, under `files`.
-    buttons: all("button:not([data-path])").map(words),
+    // The rows of a project's files are told apart, under `files`; the places and the menus
+    // of a project's window under `place` and `menus`.
+    buttons: all("button:not([data-path]):not([data-place]):not([data-menu])").map(words),
     columns: all("thead th").map(words),
     rows: all("tbody tr").map((row) => [...row.children].map(words)),
     files:
@@ -174,7 +188,8 @@ export async function drawn(): Promise<Drawn> {
             refused: all(`${ZIP_FORM} [role='alert']`).map(words)[0] ?? null,
           },
     notes: all("[role='status'] p").map(words),
-    status: all("footer span:not([data-engine]):not([data-budget])")
+    // Of a project's window, the count of results; what it is at is told under `engine`.
+    status: all("footer > span:not([data-engine]):not([data-budget]):not([data-state]):not(.gap)")
       .map(words)
       .filter((part) => part !== ""),
     engine:
@@ -182,13 +197,15 @@ export async function drawn(): Promise<Drawn> {
         ? null
         : {
             version: all("footer [data-engine]").map(words)[0] ?? null,
-            budget: all("footer [data-budget]").map(words)[0] ?? null,
+            budget:
+              all("footer [data-budget]").map((one) => one.getAttribute("data-budget"))[0] ?? null,
+            state: all("footer [data-state]").map(words)[0] ?? null,
             said: all("[data-engine-said]").map(words)[0] ?? null,
             left: all("[data-left]").map(words),
             run: all("button[data-run]").map(words)[0] ?? null,
             running: all("button[data-run]").map(words)[0] === "Running",
             going: all("[data-going]").map(words)[0] ?? null,
-            ends: all("button[data-cancel], button[data-stop]").map(words),
+            ends: all("footer button").map(words),
             ran: all("[data-ran]").map(words)[0] ?? null,
             ended: all("[data-ended]").map((one) => one.getAttribute("data-ended"))[0] ?? null,
             how: all("[data-how]").map((one) => one.getAttribute("data-how"))[0] ?? null,

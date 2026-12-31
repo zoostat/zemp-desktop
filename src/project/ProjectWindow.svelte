@@ -14,9 +14,14 @@
   // shows what it printed and what the engine said, as they are; what the run wrote is kept
   // in the folder by the engine program itself, and what the folder could not take is said
   // as an error of that run. The script shown is checked as it is typed, by the second
-  // program, and what the check finds is underlined where the engine places it. The places of a project (the
-  // data, the results set as a report, the paper, the help) join with the steps that build
-  // them. Until then the window shows what there is and leads nowhere else.
+  // program, and what the check finds is underlined where the engine places it.
+  //
+  // From step 7a the window has its top (`docs/design/window.md`, "The top of the window"):
+  // the four places, Data, Output, Code and Paper, and under them the one menu bar, built
+  // from one table (`../shell/menus.ts`). The files and the script are Code; what a run came
+  // to is Output, which comes to the front when a run ends; Data and Paper hold nothing
+  // until the steps that build them. Every place stays as it was left while another is in
+  // front. The foot is the status bar of parts.
   import { onMount, tick } from "svelte";
   import Editor from "$lite/editor/Editor.svelte";
   import type { Diagnostic } from "$lite/engine/language";
@@ -32,7 +37,6 @@
   } from "../app/check-running";
   import { CHECK_TYPE, typeAtEnd } from "../app/check-typing";
   import { drawn } from "../app/drawn";
-  import StatusBar from "../app/StatusBar.svelte";
   import { core, LEAVING, TOLD, type ProjectWindow } from "../core/core";
   import type { At, Budget, Left } from "../engine/carried";
   import { budgetSaid, WindowEngines } from "../engine/engines";
@@ -52,6 +56,10 @@
     type Going,
     type Results,
   } from "./running";
+  import MenuBar from "../shell/MenuBar.svelte";
+  import { COMMON, placeOf, placeOfKey, shownOf, type Deed, type PlaceName } from "../shell/menus";
+  import Places from "../shell/Places.svelte";
+  import StatusParts from "../shell/StatusParts.svelte";
   import { showAnew } from "./anew";
   import { DiskFolder } from "./disk";
   import { entryAt, FIRST, foldersAbove, liesIn, rowsOf, without } from "./listing";
@@ -150,6 +158,20 @@
    * is never told of a window half looked at.
    */
   let actions: FileActions | null = null;
+
+  /** The place in front. A window opens on its script. */
+  let place = $state<PlaceName>("code");
+  /** How many results have come since Output was last in front. */
+  let unseen = $state(0);
+
+  /** Bring a place to the front. What Output holds has then been seen. */
+  function front(next: PlaceName): void {
+    place = next;
+    if (next === "output") unseen = 0;
+    // The editor measures itself where it can be seen: it is told that it now can.
+    if (next === "code")
+      window.requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+  }
 
   const rows = $derived(rowsOf(held, open));
   const said = (why: unknown): string => (why instanceof Error ? why.message : String(why));
@@ -291,6 +313,8 @@
       running = null;
       at = null;
     }
+    // What the run came to is Output's, which comes to the front with it.
+    front("output");
     try {
       await again();
     } catch {
@@ -298,6 +322,42 @@
     }
     if (first.checking && actions !== null) await report();
   }
+
+  /**
+   * What is said of an engine that is not there. Where the project's folder is gone, nothing:
+   * the window's one sentence is of the folder, which says what to do, and the foot says
+   * that there is no engine (left for the shell at step 5d).
+   */
+  const engineShown = $derived(unlisted[""] === undefined ? engineSaid : null);
+
+  /** Whether the script shown can be run now, and why not, where it cannot. */
+  const unableToRun = $derived.by((): string | null => {
+    if (running !== null) return "A run is going.";
+    if (chosen === null || reading?.kind !== "text" || !runs(chosen)) {
+      return "The file shown is not a script.";
+    }
+    return null;
+  });
+
+  /**
+   * What the window does for the items of its menus, by the names the table gives them
+   * (`../shell/menus.ts`). An item with no deed here is not shown: it joins at its step.
+   */
+  const deeds = $derived<Record<string, Deed>>({
+    "run-all": {
+      run: () => void run(),
+      unable: unableToRun,
+      does: "Runs the script shown as it stands here, and shows what it prints in Output.",
+    },
+    stop: {
+      run: stop,
+      unable: running === null ? "No run is going." : null,
+      does: STOP_DOES,
+    },
+  });
+  const inFront = $derived(placeOf(place));
+  const ownMenus = $derived(shownOf(inFront.menus, deeds));
+  const commonMenus = $derived(shownOf(COMMON, deeds));
 
   /** Cancel: the run that is going is asked to end before its next step. */
   function cancel(): void {
@@ -531,6 +591,14 @@
     const seen = (): void => {
       if (document.visibilityState === "visible") void look();
     };
+    // Command with a place's digit brings that place to the front.
+    const keyed = (event: KeyboardEvent): void => {
+      const next = placeOfKey(event);
+      if (next === null) return;
+      event.preventDefault();
+      front(next);
+    };
+    window.addEventListener("keydown", keyed);
     const every = window.setInterval(() => void look(), LOOK_EVERY);
     document.addEventListener("visibilitychange", seen);
     window.addEventListener("focus", afresh);
@@ -560,6 +628,7 @@
       await report();
     });
     return () => {
+      window.removeEventListener("keydown", keyed);
       window.clearInterval(every);
       document.removeEventListener("visibilitychange", seen);
       window.removeEventListener("focus", afresh);
@@ -576,15 +645,14 @@
   });
 </script>
 
-<div class="project">
+<div class="project" style:--pc="var(--{inFront.line})">
   <header class="top">
-    <h1>{here.name}</h1>
-    <p class="mono where">{here.shown}</p>
-    <p class="held">
-      Open in this window. While it is, no other program opens this project, so that two never write
-      its files at once.
-    </p>
+    <Places front={place} unseen={{ output: unseen }} onfront={front} />
+    <span class="gap"></span>
+    <!-- The project's name; resting on it says where its folder lies. -->
+    <h1 title={here.shown} data-where={here.shown}>{here.name}</h1>
   </header>
+  <MenuBar own={ownMenus} common={commonMenus} />
   <div class="notes" role="status">
     {#if notes.length > 0}
       <div class="said">
@@ -593,9 +661,9 @@
       <button data-kind="tool" onclick={() => (notes = [])}>Close</button>
     {/if}
   </div>
-  {#if engineSaid !== null || left.length > 0}
+  {#if engineShown !== null || left.length > 0}
     <div class="engine" aria-label="Engine">
-      {#if engineSaid !== null}<p role="alert" data-engine-said>{engineSaid}</p>{/if}
+      {#if engineShown !== null}<p role="alert" data-engine-said>{engineShown}</p>{/if}
       {#each leftSaid(left) as one (one)}<p data-left>{one}</p>{/each}
     </div>
   {/if}
@@ -605,182 +673,193 @@
     </main>
   {:else}
     <main class="page">
-      <nav class="files" aria-label="Files">
-        <h2>Files</h2>
-        <ul>
-          {#each rows as row (row.path)}
-            <li>
-              {#if row.kind === "folder"}
-                <button
-                  class="row mono"
-                  data-kind="row"
-                  data-path={row.path}
-                  aria-expanded={row.open}
-                  style:padding-left="{8 + row.depth * 18}px"
-                  onclick={() => void toggle(row.path)}
-                >
-                  <span class="chevron" class:open={row.open} aria-hidden="true">›</span>{row.name}
-                </button>
-                {#if unlisted[row.path] !== undefined}
-                  <p class="why" role="alert" style:padding-left="{26 + row.depth * 18}px">
-                    {unlisted[row.path]}
-                  </p>
-                {/if}
-              {:else}
-                <button
-                  class="row mono"
-                  data-kind="row"
-                  data-path={row.path}
-                  aria-current={row.path === chosen ? "true" : undefined}
-                  style:padding-left="{26 + row.depth * 18}px"
-                  onclick={() => void show(row.path)}
-                >
-                  {row.name}
-                </button>
-              {/if}
-            </li>
-          {/each}
-        </ul>
-      </nav>
-      <section class="file" aria-label="The file" bind:this={fileShown}>
-        {#if chosen !== null}
-          <header class="bar">
-            <h2 class="mono">{chosen}</h2>
-            {#if reading?.kind !== "text"}
-              <!-- Nothing of the file is shown to be read or edited. -->
-            {:else if !editable(chosen)}
-              <p class="read">{readOnlyWords(chosen)}</p>
-            {:else if standing !== null}
-              <p class="read state" data-saved={standing.state}>
-                {standing.state === "saved" || standing.state === "saving"
-                  ? standing.state
-                  : "not saved"}
+      <section
+        class="place"
+        data-place="data"
+        aria-label="Data"
+        hidden={place !== "data"}
+      ></section>
+      <section
+        class="place output"
+        data-place="output"
+        aria-label="Output"
+        hidden={place !== "output"}
+      >
+        {#if results !== null}
+          <!-- What the last run came to: what it printed and what the engine said, each as
+             it is, and what became of the files it wrote. -->
+          <section class="results" aria-label="Results" aria-busy={running !== null}>
+            <header class="bar">
+              <h2>Results of <span class="mono" data-ran>{results.script}</span></h2>
+              <p
+                class="read"
+                data-ended={results.exit === null ? "none" : results.exit}
+                data-how={results.how}
+              >
+                {results.how}
+              </p>
+            </header>
+            {#if results.how === "stopped"}
+              <p class="unsaved" data-stopped>{STOPPED_SAID}</p>
+            {/if}
+            {#if results.failed !== null}
+              <p class="unsaved" role="alert" data-failed>{results.failed}</p>
+            {/if}
+            {#if results.printed !== ""}<pre class="mono" data-printed>{results.printed}</pre>{/if}
+            {#if results.said !== ""}<pre class="mono told" data-said>{results.said}</pre>{/if}
+            {#if results.how === "ran" && results.printed === "" && results.said === ""}
+              <p class="read nothing">The script ran, and printed nothing.</p>
+            {/if}
+            {#each results.beside as one (one)}<p class="unsaved" data-beside>{one}</p>{/each}
+            {#each results.unkept as one (one)}
+              <p class="unsaved" role="alert" data-unkept>{one}</p>
+            {/each}
+            {#if results.kept.length > 0}
+              <p class="read kept">
+                Kept in the project's folder: {#each results.kept as path, at (path)}{at > 0
+                    ? ", "
+                    : ""}<span class="mono" data-kept>{path}</span>{/each}
               </p>
             {/if}
-            {#if reading?.kind === "text" && runs(chosen)}
-              <span class="gap"></span>
-              <button
-                type="button"
-                data-kind="tool"
-                data-run
-                title="Runs this script as it stands here, and shows what it prints."
-                disabled={running !== null}
-                onclick={() => void run()}>{running === chosen ? "Running" : "Run"}</button
-              >
-              {#if running !== null}
+          </section>
+        {/if}
+      </section>
+      <div class="place code" data-place="code" hidden={place !== "code"}>
+        <nav class="files" aria-label="Files">
+          <h2>Files</h2>
+          <ul>
+            {#each rows as row (row.path)}
+              <li>
+                {#if row.kind === "folder"}
+                  <button
+                    class="row mono"
+                    data-kind="row"
+                    data-path={row.path}
+                    aria-expanded={row.open}
+                    style:padding-left="{8 + row.depth * 18}px"
+                    onclick={() => void toggle(row.path)}
+                  >
+                    <span class="chevron" class:open={row.open} aria-hidden="true">›</span
+                    >{row.name}
+                  </button>
+                  {#if unlisted[row.path] !== undefined}
+                    <p class="why" role="alert" style:padding-left="{26 + row.depth * 18}px">
+                      {unlisted[row.path]}
+                    </p>
+                  {/if}
+                {:else}
+                  <button
+                    class="row mono"
+                    data-kind="row"
+                    data-path={row.path}
+                    aria-current={row.path === chosen ? "true" : undefined}
+                    style:padding-left="{26 + row.depth * 18}px"
+                    onclick={() => void show(row.path)}
+                  >
+                    {row.name}
+                  </button>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        </nav>
+        <section class="file" aria-label="The file" bind:this={fileShown}>
+          {#if chosen !== null}
+            <header class="bar">
+              <h2 class="mono">{chosen}</h2>
+              {#if reading?.kind !== "text"}
+                <!-- Nothing of the file is shown to be read or edited. -->
+              {:else if !editable(chosen)}
+                <p class="read">{readOnlyWords(chosen)}</p>
+              {:else if standing !== null}
+                <p class="read state" data-saved={standing.state}>
+                  {standing.state === "saved" || standing.state === "saving"
+                    ? standing.state
+                    : "not saved"}
+                </p>
+              {/if}
+              {#if reading?.kind === "text" && runs(chosen)}
+                <span class="gap"></span>
                 <button
                   type="button"
                   data-kind="tool"
-                  data-cancel
-                  title={CANCEL_DOES}
-                  disabled={cancelling}
-                  onclick={cancel}>{cancelling ? "Cancelling" : "Cancel"}</button
-                >
-                <button type="button" data-kind="tool" data-stop title={STOP_DOES} onclick={stop}
-                  >Stop</button
+                  data-run
+                  title="Runs this script as it stands here, and shows what it prints."
+                  disabled={running !== null}
+                  onclick={() => void run()}>{running === chosen ? "Running" : "Run"}</button
                 >
               {/if}
+            </header>
+            {#if unchecked !== null && unchecked.path === chosen && engineSaid === null}
+              <p class="unsaved" data-unchecked>{unchecked.said}</p>
             {/if}
-          </header>
-          {#if running !== null}
-            <!-- Where the run has come to, told by the engine as it goes. -->
-            <p class="read going" role="status" data-going>
-              <span class="mono">{running}</span>: {goingSaid(going, at)}
-            </p>
-          {/if}
-          {#if unchecked !== null && unchecked.path === chosen && engineSaid === null}
-            <p class="unsaved" data-unchecked>{unchecked.said}</p>
-          {/if}
-          {#if reading?.kind === "text" && standing?.state === "refused"}
-            <p class="unsaved" role="alert">{standing.said} {STAYS}</p>
-          {:else if reading?.kind === "text" && standing?.state === "asked"}
-            <!-- Another program changed the file while what was typed here waited. Nothing
+            {#if reading?.kind === "text" && standing?.state === "refused"}
+              <p class="unsaved" role="alert">{standing.said} {STAYS}</p>
+            {:else if reading?.kind === "text" && standing?.state === "asked"}
+              <!-- Another program changed the file while what was typed here waited. Nothing
                  was written over its change: the reader says which of the two is kept. -->
-            <div class="unsaved asked">
-              <p role="alert">{standing.said}</p>
-              <div class="answers">
-                <button
-                  type="button"
-                  data-kind="form"
-                  title={standing.gone ? KEEP_TYPED_AGAIN_DOES : KEEP_TYPED_DOES}
-                  disabled={answering}
-                  onclick={() => void keepTyped()}>{KEEP_TYPED}</button
-                >
-                <button
-                  type="button"
-                  data-kind="form"
-                  title={standing.gone ? LEAVE_REMOVED_DOES : SHOW_CHANGED_DOES}
-                  disabled={answering}
-                  onclick={() => void takeTheirs()}
-                  >{standing.gone ? LEAVE_REMOVED : SHOW_CHANGED}</button
-                >
+              <div class="unsaved asked">
+                <p role="alert">{standing.said}</p>
+                <div class="answers">
+                  <button
+                    type="button"
+                    data-kind="form"
+                    title={standing.gone ? KEEP_TYPED_AGAIN_DOES : KEEP_TYPED_DOES}
+                    disabled={answering}
+                    onclick={() => void keepTyped()}>{KEEP_TYPED}</button
+                  >
+                  <button
+                    type="button"
+                    data-kind="form"
+                    title={standing.gone ? LEAVE_REMOVED_DOES : SHOW_CHANGED_DOES}
+                    disabled={answering}
+                    onclick={() => void takeTheirs()}
+                    >{standing.gone ? LEAVE_REMOVED : SHOW_CHANGED}</button
+                  >
+                </div>
               </div>
-            </div>
+            {/if}
+            {#if reading === null}
+              <!-- The file is being read: its name stands, and nothing under it yet. -->
+            {:else if reading.kind === "text"}
+              {#key chosen}
+                <Editor
+                  text={reading.text}
+                  label={chosen}
+                  language={languageOf(chosen)}
+                  readOnly={!editable(chosen)}
+                  onchange={typed}
+                  onrun={() => void run()}
+                  diagnostics={found !== null && found.path === chosen ? found.marks : []}
+                />
+              {/key}
+            {:else if reading.refused}
+              <p class="lost" role="alert">{reading.said}</p>
+            {:else}
+              <p class="lost">{reading.said}</p>
+            {/if}
           {/if}
-          {#if reading === null}
-            <!-- The file is being read: its name stands, and nothing under it yet. -->
-          {:else if reading.kind === "text"}
-            {#key chosen}
-              <Editor
-                text={reading.text}
-                label={chosen}
-                language={languageOf(chosen)}
-                readOnly={!editable(chosen)}
-                onchange={typed}
-                onrun={() => void run()}
-                diagnostics={found !== null && found.path === chosen ? found.marks : []}
-              />
-            {/key}
-          {:else if reading.refused}
-            <p class="lost" role="alert">{reading.said}</p>
-          {:else}
-            <p class="lost">{reading.said}</p>
-          {/if}
-          {#if results !== null}
-            <!-- What the last run came to: what it printed and what the engine said, each as
-                 it is, and what became of the files it wrote. -->
-            <section class="results" aria-label="Results" aria-busy={running !== null}>
-              <header class="bar">
-                <h2>Results of <span class="mono" data-ran>{results.script}</span></h2>
-                <p
-                  class="read"
-                  data-ended={results.exit === null ? "none" : results.exit}
-                  data-how={results.how}
-                >
-                  {results.how}
-                </p>
-              </header>
-              {#if results.how === "stopped"}
-                <p class="unsaved" data-stopped>{STOPPED_SAID}</p>
-              {/if}
-              {#if results.failed !== null}
-                <p class="unsaved" role="alert" data-failed>{results.failed}</p>
-              {/if}
-              {#if results.printed !== ""}<pre
-                  class="mono"
-                  data-printed>{results.printed}</pre>{/if}
-              {#if results.said !== ""}<pre class="mono told" data-said>{results.said}</pre>{/if}
-              {#if results.how === "ran" && results.printed === "" && results.said === ""}
-                <p class="read nothing">The script ran, and printed nothing.</p>
-              {/if}
-              {#each results.beside as one (one)}<p class="unsaved" data-beside>{one}</p>{/each}
-              {#each results.unkept as one (one)}
-                <p class="unsaved" role="alert" data-unkept>{one}</p>
-              {/each}
-              {#if results.kept.length > 0}
-                <p class="read kept">
-                  Kept in the project's folder: {#each results.kept as path, at (path)}{at > 0
-                      ? ", "
-                      : ""}<span class="mono" data-kept>{path}</span>{/each}
-                </p>
-              {/if}
-            </section>
-          {/if}
-        {/if}
-      </section>
+        </section>
+      </div>
+      <section
+        class="place"
+        data-place="paper"
+        aria-label="Paper"
+        hidden={place !== "paper"}
+      ></section>
     </main>
   {/if}
-  <StatusBar open={here.name} {engine} budget={budgetSaid(budget)} />
+  <StatusParts
+    {engine}
+    {engineSaid}
+    budget={budgetSaid(budget)}
+    results={results === null ? 0 : 1}
+    {running}
+    going={goingSaid(going, at)}
+    {cancelling}
+    cancelDoes={CANCEL_DOES}
+    oncancel={cancel}
+  />
 </div>
 
 <style>
@@ -790,25 +869,22 @@
     flex-direction: column;
     min-height: 0;
   }
+  /* The places, and at their right the project's name, in the grey of what is only named. */
   .top {
-    border-bottom: 1px solid var(--line);
-    padding: 16px 20px 12px;
+    align-items: stretch;
+    display: flex;
+    gap: 16px;
+    padding: 4px 12px 0;
   }
   h1 {
-    font-size: calc(22px * var(--ui-scale, 1));
-    font-weight: 600;
-    line-height: 1.2;
-    margin: 0 0 2px;
-  }
-  .where {
+    align-self: center;
     color: var(--ink-2);
-    font-size: calc(12.5px * var(--ui-scale, 1));
-    margin: 0 0 8px;
-  }
-  .held {
-    color: var(--ink-2);
+    font-size: calc(13.5px * var(--ui-scale, 1));
+    font-weight: 500;
     margin: 0;
-    max-width: 44em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .notes:not(:empty) {
     align-items: start;
@@ -836,15 +912,26 @@
   .gap {
     flex: 1;
   }
-  /* The last run, under the file it is of: as tall as what it holds, to two fifths of the
-     window's file at the most, and moved within itself beyond that. */
-  .results {
-    border-top: 1px solid var(--line);
+  /* A place fills the page; the places that are not in front are not drawn, and stay as
+     they were left. */
+  .place {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+  }
+  .place[hidden] {
+    display: none;
+  }
+  .code {
     display: flex;
-    flex: none;
-    flex-direction: column;
-    max-height: 40%;
+  }
+  .output {
     overflow: auto;
+  }
+  /* The last run, in Output: as tall as what it holds. */
+  .results {
+    display: flex;
+    flex-direction: column;
   }
   .results pre {
     font-size: calc(12.5px * var(--ui-scale, 1));
@@ -860,11 +947,6 @@
   .results .nothing,
   .results .kept {
     padding: 8px 20px;
-  }
-  .going {
-    padding: 6px 20px;
-    border-bottom: 1px solid var(--line);
-    font-variant-numeric: tabular-nums;
   }
   .page {
     display: flex;

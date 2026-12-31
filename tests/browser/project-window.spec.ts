@@ -4,7 +4,7 @@
 // that, the bridge of the tests holds a real project in a temporary folder with the core's
 // own code, so that what is seen of a folder here is what the app does with one.
 import fs from "node:fs";
-import { asked, BUDGET, colour, commands, ZEFF, filesAnswered, rescript, RUNNING } from "./core";
+import { asked, BUDGET, colour, commands, ZEFF, filesAnswered, rescript } from "./core";
 import { expect, listed, open, SHOWN, test, TRAINING, windowOf, word } from "./project";
 
 const CLEARED =
@@ -32,12 +32,12 @@ for (const theme of ["light", "dark"] as const) {
       );
       await open(page, disk);
 
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wages panel");
-      const top = page.getByRole("banner").first();
-      await expect(top).toContainText(SHOWN);
-      await expect(top).toContainText(
-        "Open in this window. While it is, no other program opens this project, so that two never write its files at once.",
-      );
+      // The project is named at the right of the places, and says where its folder lies when
+      // it is rested on. No sentence of help stands in the window.
+      const name = page.getByRole("heading", { level: 1 });
+      await expect(name).toHaveText("Wages panel");
+      await expect(name).toHaveAttribute("title", SHOWN);
+      await expect(page.locator("body")).not.toContainText("Open in this window");
 
       // The files of the project's folder, folders first; the folder of the script shown is
       // open. The engine's own folder, which holds the lock, is not among them.
@@ -81,14 +81,15 @@ for (const theme of ["light", "dark"] as const) {
       // Nothing is said until there is something to say.
       await expect(page.getByRole("status")).toBeEmpty();
       const status = page.getByRole("contentinfo", { name: "Status" });
-      // The foot names the project, the app and its base; and, once the window's engine
-      // program has said so, the memory a run may use and the Zeff that runs.
-      await expect(status.locator("span:not(:empty)")).toHaveText([
-        "Wages panel",
-        BUDGET,
-        ...RUNNING,
+      // The foot is parts, not sentences: Ready, the count of results and, once the window's
+      // engine program has said so, the Zeff that runs, which says the memory a run may use
+      // when it is rested on.
+      await expect(status.locator("span:not(:empty):not(.mono)")).toHaveText([
+        "Ready",
+        "0 results",
         ZEFF,
       ]);
+      await expect(status.locator("[data-engine]")).toHaveAttribute("title", BUDGET);
 
       // The page asked what it is, listed the project's folder and the script's, and read
       // the script; it asked for nothing else, and loaded nothing but itself.
@@ -113,9 +114,10 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.locator("body")).toHaveCSS("background-color", colour("window", theme));
       await expect(page.locator("body")).toHaveCSS("color", colour("ink", theme));
       await expect(page.locator(".cm-content")).toHaveCSS("font-family", /JetBrains Mono/);
-      await expect(page.getByRole("banner").first().locator(".mono")).toHaveCSS(
+      // The words of the interface are not in the letters of code.
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCSS(
         "font-family",
-        /JetBrains Mono/,
+        /Atkinson Hyperlegible Next/,
       );
       const row = page.getByRole("navigation", { name: "Files" }).getByRole("button").first();
       await expect(row).toHaveCSS("font-family", /JetBrains Mono/);
@@ -527,9 +529,7 @@ test.describe("the window of a project", () => {
     const disk = await project({ "scripts/main.zeff": TRAINING });
     await open(page, disk);
     await expect(page.getByRole("navigation", { name: "Files" })).toBeVisible();
-    // The window's engine programs have started on the folder before it goes. One that is
-    // started on a folder already gone ends, and the window says that too, beside what it
-    // says of the folder: on a busy computer this test moved the folder first, now and then.
+    // The window's engine programs have started on the folder before it goes.
     await expect(page.locator("footer [data-engine]")).toHaveText(/^Zeff \d/);
     disk.moveAway();
     await rescript(page, { window: windowOf(disk, { manifest: null }) });
@@ -543,6 +543,24 @@ test.describe("the window of a project", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wages panel");
   });
 
+  test("says one thing, of the folder, where the folder was gone before the engine started", async ({
+    page,
+    project,
+  }) => {
+    const disk = await project({ "scripts/main.zeff": TRAINING });
+    disk.moveAway();
+    await open(page, disk, { manifest: null });
+    // An engine started on a folder that is gone ends at once. The window does not say that
+    // beside its sentence of the folder, which says what to do; the foot says there is none.
+    await expect(
+      page.getByRole("contentinfo", { name: "Status" }).locator("[data-state]"),
+    ).toHaveText("No engine");
+    await expect(page.getByRole("alert")).toHaveText(
+      "The project's folder is no longer where it was when the project was opened: it may have been moved, renamed or deleted. Close this window, and open the project from where it lies now.",
+    );
+    await expect(page.locator("[data-engine-said]")).toHaveCount(0);
+  });
+
   test("tells the app what it drew and what came of each action on a file, when the app checks itself", async ({
     page,
     made,
@@ -554,6 +572,9 @@ test.describe("the window of a project", () => {
     const drawn = told?.args["drawn"] as Record<string, unknown>;
     expect(drawn).toMatchObject({
       heading: "wages-panel",
+      where: SHOWN,
+      place: "code",
+      menus: ["Script"],
       buttons: ["Close", "Run"],
       files: {
         listed: ["data", "scripts", "scripts/main.zeff", ".gitignore", "zeff.toml"],
@@ -579,7 +600,7 @@ test.describe("the window of a project", () => {
       ],
       editor: { laidOut: true },
       notes: [CLEARED],
-      status: ["wages-panel", ...RUNNING],
+      status: ["0 results"],
       refused: [],
       // The six actions, through the page's own door to the core.
       actions: {

@@ -409,11 +409,13 @@ function zipFormFaults(which, window, facts, unzipping, listed, open) {
 function projectFaults(which, window, facts, notes) {
   const said = windowFaults(which, window, facts);
   if (window === null || typeof window !== "object") return said;
-  const running = [`Zemp Desktop ${shown(facts.version)}`, `Zemp Lite ${shown(facts.lite)}`];
   const expect = (what, got, wanted) => {
     if (!same(got, wanted)) said.push(`${which}: ${what} is ${quoted(got)}, not ${quoted(wanted)}`);
   };
   expect("the heading", window.heading, facts.name);
+  // The top of the window: it opens on its script, with the menus that place has so far.
+  expect("the place in front", window.place, "code");
+  expect("the menus", window.menus, PLACE_MENUS.code);
   expect("the files listed", window.files, facts.files);
   expect("the file shown", window.code, facts.text.split("\n"));
   expect("what it says", window.notes, notes);
@@ -424,10 +426,10 @@ function projectFaults(which, window, facts, notes) {
   if (typeof window.engine?.said === "string") {
     said.push(`${which} says that its engine did not start: ${window.engine.said}`);
   }
-  expect("the status", window.status, [facts.name, ...running]);
-  if (!String(window.words).includes(facts.shown)) {
-    said.push(`${which} does not show the project's folder, ${facts.shown}`);
-  }
+  // The foot is parts: how the window stands (told with its engine), and the count of results.
+  expect("the status", window.status, ["0 results"]);
+  // The project's name says where its folder lies, when the pointer rests on it.
+  expect("where the project's folder lies", window.where, facts.shown);
   // The script is edited, and nothing has been typed in it: it is as the disk has it.
   expect("how the file shown stands", window.saved, "saved");
   if (String(window.words).includes("Read only")) {
@@ -451,6 +453,13 @@ function projectFaults(which, window, facts, notes) {
 
 /** The memory a run may use, as the foot of a project's window says it. */
 export const BUDGET = /^A run may use [\d,]+ MB$/;
+
+/**
+ * The menus a project's window shows in each place, as far as they are built (the table is
+ * `src/shell/menus.ts`; a menu with nothing in it is not shown). A step that builds a menu's
+ * first item adds the menu here.
+ */
+export const PLACE_MENUS = { data: [], output: [], code: ["Script"], paper: [] };
 
 /**
  * What is wrong with the report of a start in which the app ran a script (`--check-run`).
@@ -477,7 +486,11 @@ export function runFaults(report, facts) {
     expect("the files listed", window.files, facts.files);
     expect("what can be pressed", window.buttons, ["Run"]);
     expect("what the window says", window.notes, []);
+    expect("the place in front before the run", window.place, "code");
+    expect("the menus before the run", window.menus, PLACE_MENUS.code);
+    expect("the count of results before the run", window.status, ["0 results"]);
     const engine = window.engine ?? {};
+    expect("how the window stands, at the foot", engine.state, "Ready");
     expect("the engine named at the foot", engine.version, `Zeff ${shown(facts.engine)}`);
     if (typeof engine.budget !== "string" || !BUDGET.test(engine.budget)) {
       said.push(`the foot says ${quoted(engine.budget)} of the memory a run may use`);
@@ -515,6 +528,11 @@ export function runFaults(report, facts) {
     expect("the files of the run that were not kept", ran.unkept, []);
     expect("what is said beside the engine's own message", ran.beside, []);
     expect("what the window says of its engine after the run", ran.said, null);
+    // What a run came to is Output's, which the run brings to the front; the foot counts it.
+    expect("the place in front after the run", report.ran.place, "output");
+    expect("the menus after the run", report.ran.menus, PLACE_MENUS.output);
+    expect("the count of results after the run", report.ran.status, ["1 result"]);
+    expect("how the window stands after the run, at the foot", ran.state, "Ready");
   }
   expect("how the script stands after the run", report.ran?.saved, "saved");
 
@@ -627,7 +645,8 @@ export function goingFaults(report, facts) {
     if (typeof engine.going !== "string" || !GOING.test(engine.going)) {
       said.push(`${which}: the window says ${quoted(engine.going)} of where the run is`);
     }
-    expect(`${which}: what is offered to end it`, engine.ends, ["Cancel", "Stop"]);
+    // Cancel, at the foot; Stop is an item of the Script menu, which is not open.
+    expect(`${which}: what is offered to end it`, engine.ends, ["Cancel"]);
     expect(`${which}: what the window says of its engine`, engine.said, null);
   }
 

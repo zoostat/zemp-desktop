@@ -28,7 +28,16 @@ const STOPPED =
 const foot = (page: Page) => page.getByRole("contentinfo", { name: "Status" });
 const going = (page: Page) => page.locator("[data-going]");
 const cancel = (page: Page) => page.locator("button[data-cancel]");
-const stop = (page: Page) => page.locator("button[data-stop]");
+/** The menu bar, a menu of it by its word, and an item of the menu that is open. */
+const menus = (page: Page) => page.getByRole("menubar", { name: "Menus" });
+const menu = (page: Page, name: string) => menus(page).locator(`[data-menu="${name}"]`);
+const item = (page: Page, id: string) => menus(page).locator(`[role="menu"] [data-item="${id}"]`);
+/** Stop, which is in the Script menu of Code. */
+async function pressStop(page: Page): Promise<void> {
+  await page.getByRole("navigation", { name: "Places" }).locator('[data-place="code"]').click();
+  await menu(page, "Script").click();
+  await item(page, "stop").click();
+}
 /** The middle one of some times, so that one slow moment of a busy computer is no finding. */
 const middle = (times: number[]): number =>
   [...times].sort((a, b) => a - b)[Math.floor(times.length / 2)] ?? Infinity;
@@ -52,7 +61,7 @@ function killed(bridge: number): number {
 
 /** The slow script, run, and well into its loop. */
 async function slowRun(page: Page): Promise<void> {
-  await run(page).click();
+  await pressRun(page);
   await expect(run(page)).toHaveText("Running");
   await expect(going(page)).toHaveText(
     /^scripts\/main\.zeff: Statement 2 of 3, line 2, pass [\d,]+ of 200,000$/,
@@ -67,11 +76,20 @@ async function quickScript(page: Page, disk: { put: (path: string, text: string)
 }
 const results = (page: Page) => page.getByRole("region", { name: "Results" });
 const run = (page: Page) => page.locator("button[data-run]");
+/** A place at the top of the window, by its name in the table. */
+const place = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Places" }).locator(`[data-place="${name}"]`);
+/** Run the script shown, from Code: a run that ends leaves Output in front. */
+async function pressRun(page: Page): Promise<void> {
+  await place(page, "code").click();
+  await run(page).click();
+}
 const standing = (page: Page) =>
   page.getByRole("region", { name: "The file" }).locator("[data-saved]");
 
 /** Type at the end of the file shown, as a reader does. */
 async function typeAtEnd(page: Page, text: string): Promise<void> {
+  await place(page, "code").click();
   await page.locator(".cm-content").click();
   await page.keyboard.press("Meta+ArrowDown");
   await page.keyboard.type(text);
@@ -91,7 +109,10 @@ test.describe("the engine in a project's window", () => {
     const faults: string[] = [];
     page.on("pageerror", (error) => faults.push(error.message));
     await opened(page, await project({ [SCRIPT]: COUNT, "data/pay.csv": PAY }));
-    await expect(foot(page).locator("[data-budget]")).toHaveText(BUDGET);
+    // The memory a run may use is what the engine's part says on being rested on.
+    await expect(foot(page).locator("[data-engine]")).toHaveAttribute("title", BUDGET);
+    await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
+    await expect(foot(page).locator("[data-results]")).toHaveText("0 results");
     await expect(run(page)).toHaveText("Run");
     await expect(run(page)).toBeEnabled();
     // One program for the runs and one for the checks, and nothing said of either.
@@ -108,7 +129,7 @@ test.describe("the engine in a project's window", () => {
   }) => {
     const disk = await project({ [SCRIPT]: COUNT, "data/pay.csv": PAY });
     await opened(page, disk);
-    await run(page).click();
+    await pressRun(page);
     await expect(results(page).getByRole("heading", { level: 2 })).toHaveText(
       "Results of scripts/main.zeff",
     );
@@ -123,11 +144,18 @@ test.describe("the engine in a project's window", () => {
 
     // What is typed is run as it stands, and is on the disk before the engine reads the folder.
     await typeAtEnd(page, "print(pay.nope)\n");
-    await run(page).click();
+    await pressRun(page);
     await expect(results(page).locator("[data-ended]")).toHaveAttribute("data-ended", "1");
     await expect(results(page).locator("[data-ended]")).toHaveText("stopped by an error");
     await expect(results(page).locator("[data-said]")).toContainText("error[");
     expect(disk.text(SCRIPT)).toBe(`${COUNT}print(pay.nope)\n`);
+    // The run left Output in front, with nothing of it unseen; the file is as it was, in Code.
+    await expect(place(page, "output")).toHaveAttribute("aria-current", "page");
+    await expect(place(page, "output")).toHaveText("Output");
+    await expect(page.getByRole("region", { name: "The file" })).toHaveCount(0);
+    await place(page, "code").click();
+    await expect(place(page, "code")).toHaveAttribute("aria-current", "page");
+    await expect(results(page)).toHaveCount(0);
     await expect(standing(page)).toHaveText("saved");
 
     // Another program changes the data: the next run reads the file anew, by itself.
@@ -135,7 +163,7 @@ test.describe("the engine in a project's window", () => {
     disk.put(SCRIPT, COUNT);
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(page.locator(".cm-line")).toHaveText(COUNT.split("\n"));
-    await run(page).click();
+    await pressRun(page);
     await expect(results(page).locator("[data-ended]")).toHaveAttribute("data-ended", "0");
     expect(await results(page).locator("[data-printed]").textContent()).toBe("4\n");
   });
@@ -188,13 +216,15 @@ test.describe("the engine in a project's window", () => {
     await page.evaluate(() =>
       Object.defineProperty(document, "visibilityState", { get: () => "hidden" }),
     );
-    await run(page).click();
+    await pressRun(page);
     await expect(results(page).locator("[data-ended]")).toHaveAttribute("data-ended", "0");
     await expect(results(page).locator("[data-kept]")).toHaveText(["output/figure.svg"]);
     await expect(results(page)).toContainText("Kept in the project's folder: output/figure.svg");
     expect(disk.text("output/figure.svg")?.includes("<svg xmlns")).toBe(true);
     // The window lists the folder the run made, at once and without being asked.
+    await place(page, "code").click();
     await expect.poll(() => listed(page)).toContain("output");
+    await place(page, "output").click();
     expect(await page.evaluate(() => document.visibilityState)).toBe("hidden");
     await expect(results(page).locator("[data-unkept]")).toHaveCount(0);
   });
@@ -206,7 +236,7 @@ test.describe("the engine in a project's window", () => {
     const disk = await project({ [SCRIPT]: FIGURE, "output/figure.svg": "kept by hand\n" });
     disk.readOnly("output/figure.svg");
     await opened(page, disk);
-    await run(page).click();
+    await pressRun(page);
     await expect(results(page).locator("[data-unkept]")).toHaveText(
       /^The run wrote output\/figure\.svg, and it could not be kept in the project's folder: .+\.$/,
     );
@@ -264,7 +294,7 @@ test.describe("the engine in a project's window", () => {
       "data/big.csv": big,
     });
     await opened(page, disk);
-    await run(page).click();
+    await pressRun(page);
     await expect(results(page).locator("[data-ended]")).toHaveAttribute("data-ended", "0", {
       timeout: 60_000,
     });
@@ -287,7 +317,7 @@ test.describe("the engine in a project's window", () => {
 
   test("starts its programs anew when its page is loaded anew", async ({ page, project }) => {
     await opened(page, await project({ [SCRIPT]: COUNT, "data/pay.csv": PAY }));
-    await run(page).click();
+    await pressRun(page);
     await expect(results(page).locator("[data-ended]")).toHaveAttribute("data-ended", "0");
     const first = (await engineAsked(page))
       .filter((one) => one.command === "engine_take")
@@ -295,7 +325,7 @@ test.describe("the engine in a project's window", () => {
     await page.reload();
     await expect(foot(page).locator("[data-engine]")).toHaveText(ZEFF);
     await expect(results(page)).toHaveCount(0);
-    await run(page).click();
+    await pressRun(page);
     expect(await results(page).locator("[data-printed]").textContent()).toBe("3\n");
     // The page speaks to two programs it did not speak to before.
     const second = (await engineAsked(page))
@@ -315,7 +345,7 @@ test.describe("the engine in a project's window", () => {
     await expect(said).toHaveAttribute("role", "alert");
     await expect(foot(page).locator("[data-engine]")).toHaveCount(0);
     // Run says the same of that run, and nothing is said twice of the check.
-    await run(page).click();
+    await pressRun(page);
     await expect(results(page).locator("[data-failed]")).toHaveText(REFUSED);
     await expect(results(page).locator("[data-ended]")).toHaveText("not run");
     await expect(page.locator("[data-unchecked]")).toHaveCount(0);
@@ -332,7 +362,7 @@ test.describe("the engine in a project's window", () => {
     const disk = await project({ [SCRIPT]: COUNT, "data/pay.csv": PAY });
     await opened(page, disk);
     disk.moveAway();
-    await run(page).click();
+    await pressRun(page);
     await expect(page.locator("[data-left]")).toHaveText(
       "The project's folder is no longer where it was opened. A run reads what was read of it before it went, and nothing a run writes is kept. Put the folder back where it was, or close this window and open the project where it now lies.",
     );
@@ -351,7 +381,7 @@ test.describe("the engine in a project's window", () => {
     await expect(page.locator("[data-left]")).toHaveText(
       /^A file of the folder is not given to the engine, and a script cannot read it: data\/out\.csv \(.+\)\.$/,
     );
-    await run(page).click();
+    await pressRun(page);
     await expect(results(page).locator("[data-said]")).toContainText(
       "error[Z0715]: no file `data/out.csv` in the project",
     );
@@ -367,13 +397,27 @@ test.describe("a run that is going", () => {
     project,
   }) => {
     await opened(page, await project({ [SCRIPT]: SLOW, "data/pay.csv": PAY }));
-    // Cancel and Stop are offered while a run goes, and not before.
-    await expect(page.locator("button[data-cancel], button[data-stop], [data-going]")).toHaveCount(
-      0,
-    );
+    // Cancel is offered at the foot while a run goes, and not before; Stop is in the Script
+    // menu, greyed until a run goes, and says why when it is rested on.
+    await expect(page.locator("button[data-cancel], [data-going]")).toHaveCount(0);
+    await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
+    await menu(page, "Script").click();
+    await expect(item(page, "stop")).toHaveAttribute("aria-disabled", "true");
+    await expect(item(page, "stop")).toHaveAttribute("title", "No run is going.");
+    await expect(item(page, "run-all")).toHaveAttribute("aria-disabled", "false");
+    await page.keyboard.press("Escape");
     await slowRun(page);
     await expect(cancel(page)).toHaveText("Cancel");
-    await expect(stop(page)).toHaveText("Stop");
+    await expect(foot(page).locator("button")).toHaveText(["Cancel"]);
+    await menu(page, "Script").click();
+    await expect(item(page, "stop")).toHaveAttribute("aria-disabled", "false");
+    await expect(item(page, "run-all")).toHaveAttribute("aria-disabled", "true");
+    await expect(item(page, "run-all")).toHaveAttribute("title", "A run is going.");
+    // A greyed item does nothing when it is pressed, and the menu stays.
+    await item(page, "run-all").click({ force: true });
+    await expect(item(page, "run-all")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menus(page).getByRole("menu")).toHaveCount(0);
     // The page's own turn comes round at once while the engine computes: what a click
     // would wait before the page hears it.
     const turns = await page.evaluate(async () => {
@@ -408,7 +452,7 @@ test.describe("a run that is going", () => {
     expect(middle(clicks)).toBeLessThan(100);
     // The run went on all the while, and has moved on.
     await expect(run(page)).toHaveText("Running");
-    await stop(page).click();
+    await pressStop(page);
     await expect(results(page).locator("[data-how]")).toHaveText("stopped");
   });
 
@@ -428,13 +472,11 @@ test.describe("a run that is going", () => {
     );
     // The run is over: nothing is offered to end it, and nothing is said to be going.
     await expect(run(page)).toHaveText("Run");
-    await expect(page.locator("button[data-cancel], button[data-stop], [data-going]")).toHaveCount(
-      0,
-    );
+    await expect(page.locator("button[data-cancel], [data-going]")).toHaveCount(0);
     await expect(page.locator("[data-engine-said], [data-stopped]")).toHaveCount(0);
     // A run after it, by the program that was there: nothing was started again.
     await quickScript(page, disk);
-    await run(page).click();
+    await pressRun(page);
     await expect(results(page).locator("[data-how]")).toHaveText("ran");
     expect(await results(page).locator("[data-printed]").textContent()).toBe("3\n");
     expect(await runsStarted(page)).toBe(1);
@@ -447,20 +489,18 @@ test.describe("a run that is going", () => {
     const disk = await project({ [SCRIPT]: SLOW, "data/pay.csv": PAY });
     await opened(page, disk);
     await slowRun(page);
-    await stop(page).click();
+    await pressStop(page);
     await expect(results(page).locator("[data-how]")).toHaveText("stopped");
     await expect(results(page).locator("[data-ended]")).toHaveAttribute("data-ended", "none");
     await expect(results(page).locator("[data-stopped]")).toHaveText(STOPPED);
     expect(await results(page).locator("[data-printed]").textContent()).toBe("started\n");
     await expect(run(page)).toHaveText("Run");
-    await expect(page.locator("button[data-cancel], button[data-stop], [data-going]")).toHaveCount(
-      0,
-    );
+    await expect(page.locator("button[data-cancel], [data-going]")).toHaveCount(0);
     // An engine the reader stopped has not failed: nothing is said of it at the window's head.
     await expect(page.locator("[data-engine-said]")).toHaveCount(0);
     // The next run starts the engine again, on the project as the disk has it.
     await quickScript(page, disk);
-    await run(page).click();
+    await pressRun(page);
     await expect(results(page).locator("[data-how]")).toHaveText("ran");
     expect(await results(page).locator("[data-printed]").textContent()).toBe("3\n");
     await expect(page.locator("[data-stopped]")).toHaveCount(0);
@@ -488,9 +528,7 @@ test.describe("a run that is going", () => {
     await expect(results(page).locator("[data-how]")).toHaveText("not run");
     await expect(results(page).locator("[data-failed]")).toHaveText(ENDED);
     await expect(run(page)).toHaveText("Run");
-    await expect(page.locator("button[data-cancel], button[data-stop], [data-going]")).toHaveCount(
-      0,
-    );
+    await expect(page.locator("button[data-cancel], [data-going]")).toHaveCount(0);
     // The next run starts the engine again; once it answers, no more is said of the one
     // that ended, and the run is ended as any other.
     await slowRun(page);

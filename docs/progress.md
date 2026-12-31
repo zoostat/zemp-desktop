@@ -121,59 +121,42 @@ writing (mended) and that the Mac lays a companion file (`._name`) beside each f
 list of files). For the owner: not tried on SMB or NFS, nor the real app in its window on a share; both
 stay on the list of trials before the release.
 
-## 31 December 2026: step 6a, the app's notices
+## 31 December 2026: steps 6a to 6c, folded on 31 December
 
-**Done.** Step 6 was split in three (the notices; the app for both kinds of Mac and its disk image;
-the image on GitHub and its first opening). The first is built: a tool reads everything the app carries
-from what is truly built, 237 things, refuses a licence that is not permissive or has no text, keeps
-`docs/DEPENDENCIES.md`, and writes the notices the app will carry (`docs/decisions.md`).
+**Step 6a, the app's notices** (fa64f23): a tool reads everything the app carries from what is truly
+built, 237 things, refuses a licence that is not permissive or has no text, keeps
+`docs/DEPENDENCIES.md`, and writes the notices the app carries. For the owner: thirteen crates hold no
+licence text in their packages, and the notices give the standard text of the licence each states.
 
-**Green.** The routine here, in one run, with its new stage `check:notices` and that tool's 13 tests;
-the rest as at step 5e. Four faults were put into the kept list on purpose, and each was named.
-GitHub's check on both kinds of Mac (commit fa64f23), where the tool finds the same 237 things.
+**Step 6b, the app for both kinds of Mac, and its disk image** (3f4616b): `npm run pack` makes the app
+for both kinds of Mac, with its engine program and its notices, sealed with no one's name, and a disk
+image holding it: 19.5 MB to download, 70.8 MB once copied out. `npm run try:image` tries an image as
+a reader would use it; eight faults put into copies of the image were each named. For the owner: the
+image opens as a plain window with the app and the Applications folder in it, without a picture.
 
-**For the owner to know.** Thirteen crates hold no licence text in their packages; the notices give the
-standard text of the licence each states. The list is now where a dependency's licence is recorded.
+**Step 6c, the image built and tried on GitHub** (f0a8b1f, 11c93f9): GitHub's check packs the image
+from the two halves its Macs built, keeps it for thirty days, and tries it on each kind of Mac; green
+in all six jobs. **Step 6d, the first opening, waits for the owner:** an image downloaded as a reader
+downloads one, opened on this Mac, where the Mac asks for his password at **Open Anyway**; the words
+for readers are then written from what is seen. The six steps were given on 31 December.
 
-**Next,** as it stood then: step 6b (the entry below).
+## 31 December 2026: step 7a, the four places and the menu bar
 
-## 31 December 2026: step 6b, the app for both kinds of Mac, and its disk image
+**Done.** Step 7 was split in three (the places and the menu bar; Share, View and the theme; the plain
+style held by a tool, and the pictures). The first is built: a project's window has Data, Output, Code
+and Paper at its top and one menu bar under them, built from one table that holds every menu of the
+design. What the window had is in its place: the files and the script in Code, what a run came to in
+Output. The foot is parts: Ready, the count of results, the engine's version
+(`docs/decisions.md`; `docs/releases/0.1-built.md`, step 7a).
 
-**Done.** `npm run pack` makes the app for both kinds of Mac, with its engine program and its notices,
-sealed with no one's name, and a disk image holding it: **19.5 MB to download, 70.8 MB once copied
-out.** `npm run try:image` tries an image as a reader would use it. The app's check of itself can
-now try either half of such an app (`docs/decisions.md`; `docs/releases/0.1-built.md`, step 6b).
+**Green.** The routine here, in one run: 252 browser tests, 288 unit tests with the table's 11, and
+the app's check of itself, taught the new window, in the real app (all eight starts).
 
-**Tried here.** An image packed on this Mac passed its trial in both halves, the one for Intel through
-the system's translator: the engine's 765 cases, the engine started as the system starts an app, and
-the app's own check, all eight starts. Eight faults put into copies of the image were each named.
+**For the owner to know, and to overrule if he wishes.** (1) A run that ends brings Output to the
+front. (2) A window opens on Code. (3) **Cancel** is at the foot and **Stop** in the Script menu, as
+the design places them. (4) The foot says **Starting** and **No engine** where it cannot say Ready.
+(5) The sentence about the lock is gone from the window, and waits for Help. (6) Data, Output and
+Paper show nothing until steps 8, 9 and 11, and have no menu yet.
 
-**Green.** The routine here, in one run, with its new stage `check:pack` (10 tests) and the app's
-folder now written by the builder in `build:app`; the trial above. Step 6a is ticked: GitHub's check
-of it is green on both kinds of Mac.
-GitHub's check of this step is green too, on both kinds of Mac (commit 3f4616b).
-
-**For the owner to know.** The image opens as a plain window with the app and the Applications folder
-in it, without a picture behind them. The app is not yet opened as a reader opens one, from a
-download: that is step 6c, and its first opening will need you at the screen.
-
-**Next,** as it stood then: step 6c (the entry below).
-
-## 31 December 2026: step 6c, the image built and tried on GitHub
-
-**Done.** GitHub's check now packs the disk image from the two halves its Macs built and tried, keeps
-it with the run for thirty days, and tries it as a reader would use it on each kind of Mac
-(`docs/decisions.md`; `docs/releases/0.1-built.md`, step 6c). The first run there found a fault of the
-trial tool itself (it did not read a report written in colours), which is mended and tested.
-
-**Green.** GitHub's check, all six jobs (commit 11c93f9): the image of 19.6 MB passed its full trial
-on GitHub's Mac with Apple's chip, in both halves, and on its Mac with Intel's. The same image passed
-the quiet form of the trial on this Mac in both halves.
-
-**Step 6c is ticked, and the first opening is a step of its own, 6d,** which waits for the owner: an
-image downloaded as a reader downloads one, opened on this Mac, where the Mac asks for his password at
-**Open Anyway**; the words for readers are then written from what is seen. It holds up no other step.
-
-**For the owner to do.** The six steps of the first opening, given in the session of 31 December.
-
-**Next.** Step 7, `[engine]` (model 1 · high): the shell. Step 6d whenever the owner has opened the app.
+**Next.** Step 7b, `[engine]` (model 1 · high): Share, View and the theme. Step 6d whenever the owner
+has opened the app.

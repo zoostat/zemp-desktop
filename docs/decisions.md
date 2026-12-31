@@ -2332,3 +2332,82 @@ of the three, and each keeps the old row's tag and level. The release is 47 step
 every test of a project's window and the app's check of itself look at; the second needs the
 app's core (a file saved where the reader chooses, the Mac's title bar); the third is a tool
 of its own. Each leaves the window whole and the routine green.
+
+
+## 31 December 2026: step 7a, the four places and the menu bar
+
+The design is `docs/design/window.md`, "The top of the window" and "The status bar". Each choice
+below is the engineer's and can be overruled.
+
+- **One table holds the top of the window** (`src/shell/menus.ts`): the four places in their
+  order, every menu, group and item the design gives each, and the three menus that are the
+  same in every place. A unit test holds the table to the design's 86 methods
+  (`docs/design/methods.json`): each code has one place, 82 in the window's menus and four in
+  the Mac's own File menu, under **Data files**. *Reason:* the menu bar, the keys, and later
+  the search and Help read one list, so a thing is never named twice.
+- **A menu shows what is built.** The window offers what it can do under the names the table
+  gives; an item nothing is offered for is not shown, nor a group with no item, nor a menu with
+  no group. At this step the bar shows **Script** in Code, with **Run all** and **Stop**. Data,
+  Output and Paper have no menu yet. Share and View come at step 7b, Help at step 11. The bar
+  stays in every place, so that nothing under it moves from place to place.
+- **The menus are worked by the pointer and by the keys:** Return, Space or the down arrow
+  opens one under its word; the arrows go round a menu and from one menu to the next; Home and
+  End; Escape closes it, wherever the keys are, and gives them back to its word; a press
+  elsewhere closes it. An item that cannot be used is greyed, says why when it is rested on
+  ("A run is going.", "The file shown is not a script.", "No run is going."), and does
+  nothing when pressed.
+- **Cancel is at the foot and Stop is in the Script menu,** as the design's table and its
+  sentence of the status bar place them. Step 5c had both beside the script. The row of this
+  step in the checklist said "Run, Cancel and Stop in Script"; it is corrected to the design.
+- **Run stays as a button over the script,** beside how the file stands, and is the same act as
+  **Run all**. Step 10 builds Code's three commands and settles what stands over the script.
+- **A window opens on Code,** since the script is what it has to show. Which place a window
+  opens on is looked at again at step 8, when Data first holds something.
+- **A run that ends brings Output to the front,** with what it came to. Code stays as it was
+  left, and Command-3 or its word brings it back. *Reason:* what was asked for is the result.
+  The owner may prefer that the place in front stays and Output shows a count.
+- **A place keeps what it holds while another is in front:** the four are all kept, and the
+  one in front is drawn. What was typed, where the script was scrolled, and the list of files
+  are as they were left.
+- **The count beside a place's name** (Code (4)) is in the table and the places' row. Nothing
+  sets one yet: Output comes to the front with its result, and the lines that actions write
+  into Code begin at step 10.
+- **Command with 1 to 4 brings Data, Output, Code or Paper to the front,** and each word says
+  its key when it is rested on. Shift with Command-1 stays the Mac's own **Start window**.
+- **Each place has its line in a colour of Lite's theme:** Data in the colour Lite gives its
+  data, Output in that of its plots, Code in that of its script, Paper in that of its paper.
+  The line is along the top of the menu bar and under the place's word.
+- **The project's name is at the right of the places,** in grey, and says where its folder
+  lies when it is rested on. The sentence "Open in this window. While it is, no other program
+  opens this project…" is gone from the window (rule 11 of the plain style); it belongs to
+  Help, at step 11.
+- **The status bar is parts:** how the window stands, the count of results, and at the right
+  the engine's version. How it stands is **Ready**; **Starting** until the engine has named
+  itself; **No engine** where it did not start or has ended, which the window says the reason
+  of above; and, while a run goes, the script and where the run has come to, with **Cancel**.
+  The memory a run may use is said when the engine's version is rested on, and no longer
+  stands at the foot. The names of the app and of its base are no longer there either: they
+  are in **About Zemp Desktop**. The start window keeps its own foot.
+- **The count of results is 0 or 1** until step 9: the window holds what the last run came to.
+- **Where the project's folder is gone, the window says one thing:** its sentence of the
+  folder, which says what to do. The engine's ending is not said beside it; the foot says
+  **No engine**. This was left for the shell at step 5d.
+- **The app's check of itself** is taught the new window: the place in front and the menus
+  shown, before and after a run; the count of results; how the window stands; where the
+  folder lies, read from the name's own words and no longer searched for in the window's text.
+  Eight faults were planted in its tests, one for each new thing it looks at.
+
+**What earlier steps left for the shell, and where each now is.**
+
+| Left by | What | Now |
+| --- | --- | --- |
+| Step 3 | A new window white for an instant before a dark page | Step 7b, in its row |
+| Step 4a | Whether the list of files is Lite's tree or the window's own | The window's own, which reads a folder when it is opened; View shows and hides it at step 7b |
+| Step 4b | A script grown past 1.0 MB by typing is not shown when next opened | Step 10, with the editor of Code |
+| Step 4d | How Lite's own writes of files meet a text that waits | Nothing uses them yet; settled at the step whose item first does |
+| Steps 5b and 5c | The seams asked of Lite for a run's files and for Cancel | Needed where Lite's own interface first runs a script; the window's shell is Desktop's own, so not yet |
+| Step 5d | Two sentences where a folder is gone | One, as above |
+| Step 6a | Whether a menu shows the notices | With Help, at step 11 |
+| Steps 3 to 4f | The closing sheet, the system's dialogs and a menu of the Mac's bar, to be seen on the real screen | Step 7c, with its reading by eye |
+
+No dependency was added.

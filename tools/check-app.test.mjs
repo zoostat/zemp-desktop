@@ -117,6 +117,9 @@ const COMMENT = { light: "rgb(100, 105, 120)", dark: "rgb(144, 149, 163)" };
 const projectWindow = (notes) => ({
   ...page,
   heading: "wages-panel",
+  where: "~/Documents/Zeff/wages",
+  place: "code",
+  menus: ["Script"],
   buttons: notes.length > 0 ? ["Close", "Run"] : ["Run"],
   columns: [],
   rows: [],
@@ -141,9 +144,9 @@ const projectWindow = (notes) => ({
   editor: { family: "JetBrains Mono, ui-monospace, Menlo, monospace", laidOut: true },
   notes,
   saved: "saved",
-  status: ["wages-panel", ...RUNNING],
+  status: ["0 results"],
   words:
-    "wages-panel ~/Documents/Zeff/wages Open in this window. Files data scripts main.zeff .gitignore zeff.toml scripts/main.zeff saved",
+    "Data Output Code Paper wages-panel Script Files data scripts main.zeff .gitignore zeff.toml scripts/main.zeff saved Run Ready 0 results",
   actions: structuredClone(ACTIONS),
 });
 
@@ -531,9 +534,27 @@ test("a project's window that shows another file, or an editor without its style
   );
   assert.equal(
     fault((report) => {
-      report.project.words = "wages-panel saved";
+      report.project.where = null;
     }),
-    "the project's window does not show the project's folder, ~/Documents/Zeff/wages",
+    "the project's window: where the project's folder lies is null, not \"~/Documents/Zeff/wages\"",
+  );
+  assert.equal(
+    fault((report) => {
+      report.project.place = "data";
+    }),
+    'the project\'s window: the place in front is "data", not "code"',
+  );
+  assert.equal(
+    fault((report) => {
+      report.project.menus = [];
+    }),
+    'the project\'s window: the menus is [], not ["Script"]',
+  );
+  assert.equal(
+    fault((report) => {
+      report.project.status = ["wages-panel"];
+    }),
+    'the project\'s window: the status is ["wages-panel"], not ["0 results"]',
   );
   assert.equal(
     fault((report) => {
@@ -1056,8 +1077,7 @@ const formWindow = (making, listed, open) => ({
 /** The window of the project the app made. */
 const madeWindow = () => ({
   ...projectWindow([]),
-  words:
-    "wages-panel ~/Documents/Zeff/wages-panel Open in this window. Files data scripts main.zeff .gitignore zeff.toml scripts/main.zeff saved",
+  where: "~/Documents/Zeff/wages-panel",
 });
 
 /** The report of an app that made a project as it should. */
@@ -1302,7 +1322,7 @@ const zipWindow = (listed, open) => ({
 const unzippedWindow = (called) => ({
   ...projectWindow([]),
   files: { listed: [...ZIP_LISTED], open: ["scripts"], chosen: "scripts/main.zeff" },
-  words: `wages-panel ~/Documents/Zeff/${called} Open in this window. Files data notes output scripts main.zeff .gitignore zeff.toml scripts/main.zeff saved`,
+  where: `~/Documents/Zeff/${called}`,
 });
 
 /** The report of an app that opened a zip as it should, twice. */
@@ -1464,9 +1484,9 @@ test("a zip's folder made elsewhere, under another name, or shown otherwise than
   );
   assert.equal(
     zipFault((report) => {
-      report.made.words = report.made.words.replace("Zeff/wages-panel", "Zeff/wages for sharing");
+      report.made.where = "~/Documents/Zeff/wages for sharing";
     }),
-    "the window of the zip's project does not show the project's folder, ~/Documents/Zeff/wages-panel",
+    'the window of the zip\'s project: where the project\'s folder lies is "~/Documents/Zeff/wages for sharing", not "~/Documents/Zeff/wages-panel"',
   );
   assert.equal(
     zipFault((report) => {
@@ -1504,9 +1524,9 @@ test("a zip opened a second time over the first folder, or not in a window of it
   );
   assert.equal(
     zipFault((report) => {
-      report.second.words = report.made.words;
+      report.second.where = report.made.where;
     }),
-    "the window of the zip's second project does not show the project's folder, ~/Documents/Zeff/wages-panel 2",
+    'the window of the zip\'s second project: where the project\'s folder lies is "~/Documents/Zeff/wages-panel", not "~/Documents/Zeff/wages-panel 2"',
   );
   assert.equal(
     zipFault((report) => {
@@ -1643,6 +1663,7 @@ const runFacts = {
   proved: PROVED,
 };
 const engineOf = (over = {}) => ({
+  state: "Ready",
   version: "Zeff 0.10",
   budget: "A run may use 12,884 MB",
   said: null,
@@ -1665,15 +1686,21 @@ const engineOf = (over = {}) => ({
   unchecked: null,
   ...over,
 });
-const runWindow = (engine) => ({
+const runWindow = (engine, over = {}) => ({
   ...page,
   heading: "scratch",
+  place: "code",
+  menus: ["Script"],
+  status: ["0 results"],
   buttons: ["Run"],
   files: { listed: [...EXAMPLE], open: ["scripts"], chosen: "scripts/main.zeff" },
   notes: [],
   saved: "saved",
   engine,
+  ...over,
 });
+/** The window after a run: Output in front, which has no menu yet, and one result counted. */
+const AFTER = { place: "output", menus: [], status: ["1 result"] };
 const ranReport = () => ({
   app: "Zemp Desktop 0.1.0-dev",
   webview: "22625.2.8",
@@ -1684,6 +1711,7 @@ const ranReport = () => ({
   engine_programs: [4101, 4102],
   ran: runWindow(
     engineOf({ ran: "scripts/main.zeff", ended: "0", how: "ran", printed: PRINTED, told: TOLD }),
+    AFTER,
   ),
   engine_programs_after_the_run: [4101, 4102],
   identity: { code: 0, said: PROVED, told: "" },
@@ -1724,6 +1752,35 @@ test("a window that does not name its engine, or the memory a run may use, is to
       report.project.engine.budget = null;
     }),
     ["the foot says null of the memory a run may use"],
+  );
+  assert.deepEqual(
+    ranBut((report) => {
+      report.project.engine.state = "Starting";
+    }),
+    ['how the window stands, at the foot is "Starting", not "Ready"'],
+  );
+  assert.deepEqual(
+    ranBut((report) => {
+      report.project.place = "output";
+    }),
+    ['the place in front before the run is "output", not "code"'],
+  );
+  // A run that left its script in front, or was not counted, is told.
+  assert.deepEqual(
+    ranBut((report) => {
+      report.ran.place = "code";
+      report.ran.menus = ["Script"];
+    }),
+    [
+      'the place in front after the run is "code", not "output"',
+      'the menus after the run is ["Script"], not []',
+    ],
+  );
+  assert.deepEqual(
+    ranBut((report) => {
+      report.ran.status = ["0 results"];
+    }),
+    ['the count of results after the run is ["0 results"], not ["1 result"]'],
   );
   assert.deepEqual(
     ranBut((report) => {
@@ -1859,7 +1916,7 @@ const inLoop = (pass) =>
       run: "Running",
       running: true,
       going: `scripts/main.zeff: Statement 2 of 3, line 2, pass ${pass} of 200,000`,
-      ends: ["Cancel", "Stop"],
+      ends: ["Cancel"],
     }),
   );
 const wentReport = () => ({
@@ -1937,13 +1994,13 @@ test("a run that is not shown going, or with nothing to end it, is told so", () 
   assert.deepEqual(
     wentBut((report) => {
       report.going.engine.going = "scripts/main.zeff: Starting";
-      report.going.engine.ends = ["Stop"];
+      report.going.engine.ends = [];
       report.going.engine.run = "Run";
     }),
     [
       'the first run: what its button says is "Run", not "Running"',
       'the first run: the window says "scripts/main.zeff: Starting" of where the run is',
-      'the first run: what is offered to end it is ["Stop"], not ["Cancel","Stop"]',
+      'the first run: what is offered to end it is [], not ["Cancel"]',
     ],
   );
   // A run after the engine had ended is going by an engine that answers: no more is said of
@@ -1974,12 +2031,12 @@ test("a Cancel that was a Stop, or that the engine said nothing of, is told so",
     wentBut((report) => {
       report.cancelled.engine.told = "error[Z0301]: no variable is called nope\n";
       report.cancelled.engine.how = "stopped by an error";
-      report.cancelled.engine.ends = ["Cancel", "Stop"];
+      report.cancelled.engine.ends = ["Cancel"];
     }),
     [
       'how the cancelled run ended, in the window\'s word is "stopped by an error", not "cancelled"',
       'the engine said "error[Z0301]: no variable is called nope\\n" of the run that was cancelled',
-      'what is offered to end a run after Cancel is ["Cancel","Stop"], not []',
+      'what is offered to end a run after Cancel is ["Cancel"], not []',
     ],
   );
   // Cancel leaves the program that ran: one started for it is a Stop under another name.
