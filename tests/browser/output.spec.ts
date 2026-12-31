@@ -42,9 +42,12 @@ const MANY =
   Array.from({ length: 12 }, () => "wages.scatter(educ, log(wage))\n").join("");
 /** A failure the engine names as its own: a run of a project has no clock at Zeff 0.10.0. */
 const INTERNAL = 'let pay = import("data/pay.csv")\nprint(pay.n_rows())\nprint(today())\n';
-/** The same failure after some seconds of work, so that the report of it takes as long. */
+/**
+ * The same failure after a second or two of work on a quick computer, so that the report of it
+ * takes as long: long enough to be said at the foot, and short enough for a slow computer.
+ */
 const SLOW_INTERNAL =
-  "let counts = [for i in 1..6000 {\n    dataset(wages).where(year == 2015).n_rows()\n}]\n" +
+  "let counts = [for i in 1..2000 {\n    dataset(wages).where(year == 2015).n_rows()\n}]\n" +
   "print(today())\n";
 
 const place = (page: Page, name: string) =>
@@ -572,6 +575,8 @@ test.describe("Output", () => {
     page,
     project,
   }) => {
+    // The script is run, and then run again for the report: a slow computer is given time.
+    test.setTimeout(120_000);
     await ran(page, await project({ [SCRIPT]: SLOW_INTERNAL }));
     await expect(report(page).locator("[data-how]")).toHaveText("stopped by an error");
     await act(page, "4", "report").click();
