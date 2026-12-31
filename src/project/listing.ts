@@ -28,6 +28,23 @@ export const LEFT_OUT_AT_TOP: readonly string[] = [".zeff", ".zemp", ".git"];
 /** What it leaves out of every folder: the Finder's own note of how the folder is shown. */
 export const LEFT_OUT: readonly string[] = [".DS_Store"];
 
+/**
+ * The Mac's own companion of another file of the folder: `._name` beside `name`. On a disk
+ * that keeps nothing but a file's bytes (a WebDAV share, a memory stick in the common format)
+ * the Mac puts what else it knows of a file into such a second file, for every file any
+ * program writes there (release 0.1, step 5e, where it was seen). It is the system's, like
+ * the Finder's note, and the list leaves it out. A file so named with no file to belong to is
+ * the reader's own and is shown.
+ */
+export const COMPANION = "._";
+
+/** Whether an entry is the Mac's companion of something else the folder holds. */
+export function isCompanion(entry: Entry, entries: readonly Entry[]): boolean {
+  if (entry.kind !== "file" || !entry.name.startsWith(COMPANION)) return false;
+  const of = entry.name.slice(COMPANION.length);
+  return of !== "" && entries.some((other) => other.name === of);
+}
+
 /** The path of a name in a folder; `""` is the project's own folder. */
 export const inside = (folder: string, name: string): string =>
   folder === "" ? name : `${folder}/${name}`;
@@ -51,7 +68,9 @@ export function listedIn(folder: string, entries: readonly Entry[]): Entry[] {
   return entries
     .filter(
       (entry) =>
-        !LEFT_OUT.includes(entry.name) && !(folder === "" && LEFT_OUT_AT_TOP.includes(entry.name)),
+        !LEFT_OUT.includes(entry.name) &&
+        !isCompanion(entry, entries) &&
+        !(folder === "" && LEFT_OUT_AT_TOP.includes(entry.name)),
     )
     .sort((a, b) =>
       a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "folder" ? -1 : 1,

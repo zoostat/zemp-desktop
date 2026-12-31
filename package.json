@@ -30,7 +30,7 @@
     "check:bundle": "node tools/check-bundle.mjs && node --test tools/check-bundle.test.mjs tools/licences.test.mjs",
     "browsers": "PLAYWRIGHT_BROWSERS_PATH=0 playwright install chromium webkit",
     "test:browser": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test",
-    "check:rust": "cd src-tauri && cargo fmt --all --check && cargo clippy --workspace --all-targets --locked --release --features tauri/custom-protocol -- -D warnings && cd ../engine && cargo fmt --check && cargo clippy --all-targets --locked --release -- -D warnings",
+    "check:rust": "node tools/unsafe-code.mjs && node --test tools/unsafe-code.test.mjs && cd src-tauri && cargo fmt --all --check && cargo clippy --workspace --all-targets --locked --release --features tauri/custom-protocol -- -D warnings && cd ../engine && cargo fmt --check && cargo clippy --all-targets --locked --release -- -D warnings",
     "test:rust": "cd src-tauri && cargo test --workspace --locked --release --features tauri/custom-protocol && cd ../engine && cargo test --locked --release",
     "check:core": "node tools/check-core.mjs && node --test tools/check-core.test.mjs",
     "build:app": "tauri build --no-bundle -- --locked",

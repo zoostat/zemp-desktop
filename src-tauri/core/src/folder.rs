@@ -31,6 +31,8 @@ use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
 
+use crate::flush;
+
 /// The engine's own folder in a project: its lock, its records of runs and its caches.
 pub const ENGINES_OWN: &str = ".zeff";
 
@@ -690,12 +692,24 @@ impl Folder {
         fill: impl FnOnce(&mut File) -> io::Result<()>,
         still: impl FnOnce() -> bool,
     ) -> Result<bool, Refused> {
+        self.write_by(path, fill, flush::safe, still)
+    }
+
+    /// `write_with`, with the making safe of the written file left to `safe`: the tests' way
+    /// in to a disk that cannot be told to keep a file, or that fails when it is told.
+    fn write_by(
+        &self,
+        path: &str,
+        fill: impl FnOnce(&mut File) -> io::Result<()>,
+        safe: impl FnOnce(&File) -> io::Result<()>,
+        still: impl FnOnce() -> bool,
+    ) -> Result<bool, Refused> {
         let parts = Self::written_at(path)?;
         let Some((last, above)) = parts.split_last() else {
             return Err(Refused::BadPath(path.to_string()));
         };
         let (way, made) = self.folder_made(above, Deed::Write)?;
-        let done = self.write_in(&way, last, path, fill, still);
+        let done = self.write_in(&way, last, path, fill, safe, still);
         if done != Ok(true) {
             unmake(&made);
         }
@@ -710,6 +724,7 @@ impl Folder {
         last: &str,
         path: &str,
         fill: impl FnOnce(&mut File) -> io::Result<()>,
+        safe: impl FnOnce(&File) -> io::Result<()>,
         still: impl FnOnce() -> bool,
     ) -> Result<bool, Refused> {
         let (target, before) = match self.find(way, last, path, Deed::Write)? {
@@ -765,7 +780,9 @@ impl Folder {
             if let Some(before) = &before {
                 keep_made(&file, before);
             }
-            file.sync_all()?;
+            // Made safe on its disk: by the full flush, or where the disk cannot do that,
+            // by the plain one (`flush`). A disk that fails at it refuses the file.
+            safe(&file)?;
             drop(file);
             // All of the new file is on the disk, and the old one is as it was.
             if !still() {
@@ -835,7 +852,7 @@ impl Folder {
                 _ => io_refused(Deed::Write, path, &error),
             })?;
         file.write_all(bytes)
-            .and_then(|()| file.sync_all())
+            .and_then(|()| flush::safe(&file))
             .map_err(|error| {
                 // What was made here and cut short is taken away.
                 let _ = fs::remove_file(&target);
@@ -1288,6 +1305,87 @@ mod tests {
         assert!(cut.is_err());
         assert_eq!(all(&place.project), before);
         assert!(place.project.join("data").is_dir());
+    }
+
+    #[test]
+    fn a_disk_that_refuses_the_full_flush_takes_the_file_by_the_plain_one() {
+        let place = place();
+        let folder = Folder::at(&place.project).unwrap();
+        let main = place.project.join("scripts/main.zeff");
+        let before = all(&place.project);
+        let says = |code: i32| -> io::Result<()> { Err(io::Error::from_raw_os_error(code)) };
+        // A share says that it cannot do the full flush (WebDAV: "inappropriate ioctl for
+        // device"). The plain flush is asked in its place, and the file is saved whole.
+        let asked = std::cell::Cell::new(0);
+        let done = folder.write_by(
+            "scripts/main.zeff",
+            |file| file.write_all(b"let a = 2\n"),
+            |file| {
+                // All of it is in the file beside, and the file itself is as it was.
+                assert_eq!(fs::read_to_string(&main).unwrap(), "let a = 1\n");
+                flush::safe_by(
+                    file,
+                    |_| says(libc::ENOTTY),
+                    |file| {
+                        asked.set(asked.get() + 1);
+                        flush::plain(file)
+                    },
+                )
+            },
+            || true,
+        );
+        assert_eq!(done, Ok(true));
+        assert_eq!(asked.get(), 1);
+        assert_eq!(fs::read_to_string(&main).unwrap(), "let a = 2\n");
+        assert_eq!(all(&place.project), before);
+        // Where the plain flush fails too, or the full one fails in any other way, the file
+        // is refused with the system's words: it is as it was, with nothing beside it, and
+        // the last word is never asked.
+        let unasked = || -> bool { panic!("a file that is not safe was asked whether to go on") };
+        for (full, plain) in [
+            (libc::ENOTTY, Some(libc::EIO)),
+            (libc::ENOTSUP, Some(libc::ENOSPC)),
+            (libc::EIO, None),
+            (libc::ENOSPC, None),
+            (libc::EDQUOT, None),
+        ] {
+            let done = folder.write_by(
+                "scripts/main.zeff",
+                |file| file.write_all(b"let a = 3\n"),
+                |file| {
+                    flush::safe_by(
+                        file,
+                        |_| says(full),
+                        |_| match plain {
+                            Some(code) => says(code),
+                            None => panic!("the plain flush was asked after {full}"),
+                        },
+                    )
+                },
+                unasked,
+            );
+            let why = io::Error::from_raw_os_error(plain.unwrap_or(full)).to_string();
+            assert_eq!(
+                done,
+                Err(Refused::Io {
+                    deed: Deed::Write,
+                    path: "scripts/main.zeff".to_string(),
+                    why
+                }),
+                "{full} {plain:?}"
+            );
+            assert_eq!(fs::read_to_string(&main).unwrap(), "let a = 2\n");
+            assert_eq!(all(&place.project), before);
+        }
+        // The same of a file that was not there, in a folder made for it: nothing is left.
+        let done = folder.write_by(
+            "output/tables/new.tex",
+            |file| file.write_all(b"\\begin"),
+            |_| says(libc::EIO),
+            unasked,
+        );
+        assert!(done.is_err());
+        assert_eq!(all(&place.project), before);
     }
 
     #[test]

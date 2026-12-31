@@ -150,3 +150,29 @@ program built for Intel would start here; it came back of itself, and the run fo
 
 **Next.** Step 5e, `[engine]` (model 1 · high): writing where a disk refuses the full flush. It is
 recommended at a lower effort than this session ran on, which the owner sets himself.
+
+## 31 December 2026: step 5e, writing where a disk refuses the full flush
+
+**Done.** A project on a share that refuses the Mac's full flush can be written to: the app's own writer
+saves a script there, and the engine program keeps what a run wrote. Where the full flush is refused as
+a thing the disk cannot do, the plain flush is asked in its place; any other failure refuses the file as
+before. The call is one line of unsafe code in each of the two crates, alone in one function of a module
+that is the same file in both, and a new check holds it there (`tools/unsafe-code.mjs`).
+
+**Tried by hand** on a WebDAV share mounted on this Mac (the Mac's own web server, reached from this
+Mac alone, stopped afterwards): a script saved and a figure kept, both read back through the share and
+from the server's folder, byte for byte what an ordinary disk gets (`docs/releases/0.1-built.md`).
+
+**Found by the trial and mended.** The share will not name a file that is held open for writing, as the
+engine program held it: there the file is now let go and named once more. And the Mac puts a companion
+file (`._name`) beside every file written on such a share; the list of a project's files leaves them out.
+
+**Green.** The routine here, in one run: 277 unit tests, 234 browser tests, the core's 209 and the
+bridge's 13, the engine program's 68, and the app's check in eight starts. Eight faults were put in on
+purpose, and each was caught.
+
+**For the owner to know.** Each choice can be overruled (`docs/decisions.md`), the leaving out of the
+Mac's companion files among them. Not tried: a share over SMB or NFS, and the real app in its window on
+a share; both stay on the list of trials before the release.
+
+**Next.** Step 6, `[engine]` (model 1 · high): the installer.

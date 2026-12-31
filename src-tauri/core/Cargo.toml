@@ -11,10 +11,17 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[lints]
-workspace = true
+# The workspace forbids unsafe code. This crate denies it instead, which is the same rule but
+# for one function that may be allowed by name: the plain flush of `src/flush.rs`, one call of
+# the system's that the standard library does not offer (step 5e). `tools/unsafe-code.mjs`
+# holds that the crate has no other unsafe code.
+[lints.rust]
+unsafe_code = "deny"
 
 [dependencies]
+# For the plain flush and the names the system gives its own numbers (why a call failed).
+# The app links it already, through its window library, at this version.
+libc = { version = "=0.2.192", default-features = false }
 # The time in the machine's own zone, for the lock: the crate the engine uses for the same.
 chrono = { version = "=0.4.46", default-features = false, features = ["clock"] }
 serde = { version = "=1.0.230", features = ["derive"] }

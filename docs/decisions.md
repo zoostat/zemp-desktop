@@ -2051,3 +2051,108 @@ Each choice is one the owner may overrule.
   more afterwards, on the step's final code: 765 of 765 cases, and the 99 tests.
 - **GitHub's check of the mended test is green in all three jobs** (commit bf1e8e4), the third
   run of `intel` and its second green one.
+
+
+## 31 December 2026: step 5e, writing where a disk refuses the full flush
+
+**The choice, in both writers**
+
+- **The full flush first; the plain one where the disk says it cannot do the full one; any other
+  failure refuses the file.** A Mac makes a written file safe by the full flush, which tells
+  the disk itself to write out what it holds. Where that is refused as a thing the disk cannot
+  do, the plain flush is asked in its place: it hands the file's bytes to whatever keeps the
+  disk, on a share to its server, and says whether that took them. What the plain flush says is
+  then the answer, in its own words. A full flush that fails in any other way (the disk full,
+  a fault of the disk, no right to write) refuses the file as before, and the plain one is not
+  asked: it could only hide the failure. *Reason:* on a share there is no disk of the Mac's to
+  tell, and the plain flush is as safe as such a disk can be asked to make a file; skipping the
+  flush is not safe, since the bytes then travel when the file is closed, and a close that
+  fails is not told.
+- **"Cannot do it" is read from five of the system's words:** "inappropriate ioctl for device"
+  (what a WebDAV share says, seen in the trial), "operation not supported" in its two
+  spellings, "invalid argument", and "operation not supported by device" (what the system's
+  own `/dev/null` says, which gives the tests a file that refuses the full flush on every Mac,
+  with no share at hand). The engine program read three of them at step 5a; the list is now
+  one, in the module both writers use.
+- **A disk that refuses both flushes** is told as before: the engine program keeps nothing of
+  the run there and says `no-safe-writing`; the app's writer refuses the save with the system's
+  words. No such disk has been met.
+
+**One module, the same in both crates**
+
+- **`flush.rs` is in the app's core and in the engine program, byte for byte the same file.**
+  The two are separate workspaces and share no code: the engine program's lock file is held to
+  Zemp Lite's own (`tools/check-engine.mjs`), so it cannot take the app's core as a crate, and
+  the core does not take the engine. A small module written twice and held equal by a check
+  is the plain way to have one mend in both.
+- **The one line of unsafe code** is the call of the plain flush, `fsync`, which the standard
+  library does not offer on a Mac (both of its flushes are the full one there). It takes the
+  number of an open file and nothing else; no memory of the program is given to it. It stands
+  alone in one function, `plain`, which is allowed it by name.
+- **The rule of the two crates is "deny" where it was "forbid".** A rule that forbids cannot
+  be lifted for one function; one that denies can, by name, and is otherwise the same: any
+  other unsafe code still fails the build. The app itself and the bridge of the tests keep
+  "forbid".
+- **A check holds the line to its place** (`tools/unsafe-code.mjs`, in the routine's stage for
+  the Rust): the rule each of the four crates sets; that no Rust source but the two `flush.rs`
+  holds the word at all, not in a comment either, so that a search for it finds the one place;
+  that in `flush.rs` the code holds it twice, at the allowance over the one function and at
+  the one call, each as written; and that the two files are the same. *Reason:* with "deny",
+  the compiler would accept a second allowance anywhere; the check does not.
+- **Dependency:** the core now names `libc` 0.2.192 (MIT OR Apache-2.0) for the one call and
+  for the names of the system's numbers. The app links it already, through its window library,
+  at that version: the lock file gains one line, the core's use of it, and no crate. The
+  engine program had it already (0.2.191, as Zemp Lite's lock has it) for the names alone, and
+  now makes the one call too.
+
+**Found by the trial: a share will not name a file that is held open**
+
+- With the flush mended, the engine program's keeping was still refused on the WebDAV share,
+  one step later: "resource busy", at the naming. Such a share will not give a file its name
+  while the file is held open for writing, and goes on refusing until the last such hold is
+  let go; a file held for reading alone it does name. The engine program held the written file
+  open across the naming, so as to ask the disk afterwards about the very file it wrote (step
+  5a); the app's own writer closes the file first, and was not stopped.
+- **Mend:** the engine program names the file while it holds it, as before, and on every
+  ordinary disk nothing changes. Where the naming is refused, it lets the file go, all of it
+  being on the disk by then, and names it once more; what the second naming says is the answer.
+  It then knows the file again by the two numbers the disk had for it a moment before.
+  *Not chosen:* a hold for reading taken in the place of the one for writing, on every disk.
+  It was tried on the share: taken while the writing hold still stands it does not help, and
+  taken after it adds a step to every keeping on every disk and changes a path that step 5a's
+  review went through. The second naming is for whatever a share answers, SMB and NFS too,
+  which were not at hand to try.
+- *Known limit:* on a disk that will not name a held file, the file at the place is known as
+  the one written by the disk's numbers taken just before the naming, and not by a hold on it.
+  Were another program to take the file away and make another in the same instant, and the disk
+  to give that one the same number, the program would take the other's file for its own until
+  the folder is next read. The disks Macs use do not give a number twice.
+
+**The list of a project's files**
+
+- **The Mac's companion files are left out of the list.** On a disk that keeps nothing but a
+  file's bytes (a WebDAV share; a memory stick in the common format) the Mac puts what else it
+  knows of a file into a second file beside it, `._name`, for every file any program writes
+  there. The trial's share held one beside every file and folder of the project, the ones
+  another tool had written among them. The list now leaves out a file so named where the file
+  or folder it belongs to is in the same folder, as it leaves out the Finder's own note. One
+  with nothing to belong to is shown, and so is a folder so named: those are the reader's.
+  Nothing is hidden from the app itself or removed. *Reason:* step 5a's record gave these files
+  to this step, and with writing mended a project on such a share would show every file twice.
+  The owner may overrule it: it is one rule in `src/project/listing.ts`.
+
+**The trial by hand**
+
+- **The share:** the Mac's own web server with its WebDAV parts (`/usr/sbin/httpd`), started
+  for the trial on this Mac's own address alone, over a folder of the session's scratch space,
+  and mounted there with the system's `mount_webdav`. Nothing was installed; the share was
+  unmounted and the server stopped afterwards. What was seen is in
+  `docs/releases/0.1-built.md`, step 5e.
+- **The app's writer was tried through the bridge of the tests,** which opens a project and
+  writes its files by the core's very code and shows no window; the engine program was started
+  on the folder as the app starts it. The real app on a share is among the trials before the
+  release, on the owner's list.
+- **Faults put in on purpose, eight, each caught** by the tests of the choice: the plain flush
+  taken after any failure; never taken; its own failure passed over; a WebDAV share's word no
+  longer read; the app's writer going on though the file is not safe; the engine program's
+  writer the same; its second naming left out; a second refusal passed over.

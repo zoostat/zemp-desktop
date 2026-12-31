@@ -184,7 +184,7 @@ jobs:
       - name: Browser tests, in WebKit and Chromium, on real folders through the bridge
         run: npm run test:browser
 
-      - name: The Rust of the core and of the engine program, formatted and linted with warnings denied
+      - name: The Rust of the core and of the engine program, formatted and linted with warnings denied, and its one unsafe line held to its place
         run: npm run check:rust
 
       - name: The tests of the core and of the engine program

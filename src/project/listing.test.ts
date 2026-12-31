@@ -60,6 +60,47 @@ describe("the list of a project's files", () => {
     expect(listedIn("data", deeper).map((entry) => entry.name)).toEqual([".git", ".zeff", "a.csv"]);
   });
 
+  it("leaves out the Mac's companion of a file or a folder that is there, and no other file", () => {
+    // As a WebDAV share lists a project after the Mac has written to it (step 5e's trial).
+    const top = [
+      file("._.zeff"),
+      file("._output"),
+      file("._scripts"),
+      file("._zeff.toml"),
+      folder(".zeff"),
+      folder("output"),
+      folder("scripts"),
+      file("zeff.toml"),
+    ];
+    expect(listedIn("", top).map((entry) => entry.name)).toEqual([
+      "output",
+      "scripts",
+      "zeff.toml",
+    ]);
+    const scripts = [file("._main.zeff", 4096), file("main.zeff", 171), file("._gone.zeff", 4096)];
+    // One with no file to belong to is shown: it is the reader's to look at and to remove.
+    expect(listedIn("scripts", scripts).map((entry) => entry.name)).toEqual([
+      "._gone.zeff",
+      "main.zeff",
+    ]);
+    // A folder so named is the reader's own, and so is a file called by the two signs alone
+    // or by a name in other capitals than the file's.
+    const others = [
+      folder("._data"),
+      folder("data"),
+      file("._"),
+      file("._Notes.md"),
+      file("notes.md"),
+    ];
+    expect(listedIn("", others).map((entry) => entry.name)).toEqual([
+      "._data",
+      "data",
+      "._",
+      "._Notes.md",
+      "notes.md",
+    ]);
+  });
+
   it("shows what a folder holds once it is opened and has been listed", () => {
     const held = {
       "": [file("zeff.toml", 120), folder("scripts"), folder("data")],

@@ -13,6 +13,7 @@ pub mod check;
 pub mod desk;
 pub mod engine;
 pub mod files;
+pub mod flush;
 pub mod folder;
 pub mod keeping;
 pub mod leaving;

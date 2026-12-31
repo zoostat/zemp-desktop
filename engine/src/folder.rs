@@ -60,6 +60,7 @@ use unicode_normalization::UnicodeNormalization;
 use zemp_worker::Host;
 
 use crate::budget::{self, Budgeted};
+use crate::flush;
 
 /// The engine's own folder inside a project.
 const ENGINES_OWN: &str = ".zeff";
@@ -1303,8 +1304,9 @@ impl Folder {
             path,
             &Steps {
                 fill: &|file| file.write_all(bytes),
-                safe: &|file| file.sync_all(),
+                safe: &flush::safe,
                 still: &|| true,
+                name: &name_it,
             },
         )
     }
@@ -1550,7 +1552,7 @@ impl Folder {
             return Err(not("bad-name", "it has no name".to_string()));
         };
         let beside = folder.join(keeping_name(called));
-        let wrote = (|| -> io::Result<Result<File, Left>> {
+        let wrote = (|| -> io::Result<Result<Written, Left>> {
             // Whatever lies there from a writing cut short is removed, and the file is made
             // anew and never opened: a link left under that name is not written through.
             match fs::remove_file(&beside) {
@@ -1569,8 +1571,10 @@ impl Folder {
             if let Some(before) = &before {
                 keep_made(&file, before);
             }
+            // Made safe on its disk: by the full flush, or where the disk cannot do that,
+            // by the plain one (`flush`). A disk that can do neither is told as such.
             if let Err(error) = (steps.safe)(&file) {
-                return Ok(Err(if not_supported(&error) {
+                return Ok(Err(if flush::not_supported(&error) {
                     not(
                         "no-safe-writing",
                         format!(
@@ -1593,11 +1597,25 @@ impl Folder {
                     "the folder it was written in was moved while it was written".to_string(),
                 )));
             }
-            fs::rename(&beside, &target)?;
-            Ok(Ok(file))
+            // The file is named while it is still held open, so that what the disk says of
+            // it afterwards is asked of the very file that was written. Some disks will not
+            // name a file that is held open (a WebDAV share says "resource busy" of one held
+            // for writing, and goes on saying so until it is closed). There the file is let
+            // go, all of it being on the disk, and named once more; it is then known again
+            // by the numbers the disk had for it a moment before. Whatever the second naming
+            // says is the answer.
+            match (steps.name)(&beside, &target) {
+                Ok(()) => Ok(Ok(Written::Held(file))),
+                Err(_) => {
+                    let about = file.metadata()?;
+                    drop(file);
+                    (steps.name)(&beside, &target)?;
+                    Ok(Ok(Written::LetGo(about.dev(), about.ino())))
+                }
+            }
         })();
-        let file = match wrote {
-            Ok(Ok(file)) => file,
+        let written = match wrote {
+            Ok(Ok(written)) => written,
             Ok(Err(refused)) => {
                 let _ = fs::remove_file(&beside);
                 return Err(refused);
@@ -1613,10 +1631,14 @@ impl Folder {
         }
         // What the disk says of the file, asked of the very file that was written; held only
         // where that file is what lies at the place.
-        let (Ok(mine), Ok(there)) = (file.metadata(), fs::metadata(&target)) else {
+        let mine = match &written {
+            Written::Held(file) => file.metadata().ok().map(|about| (about.dev(), about.ino())),
+            Written::LetGo(dev, ino) => Some((*dev, *ino)),
+        };
+        let (Some(mine), Ok(there)) = (mine, fs::metadata(&target)) else {
             return Ok(None);
         };
-        if mine.dev() == there.dev() && mine.ino() == there.ino() {
+        if mine == (there.dev(), there.ino()) {
             Ok(Some(self.stamp(&there)))
         } else {
             Ok(None)
@@ -1632,6 +1654,20 @@ struct Steps<'a> {
     safe: &'a dyn Fn(&File) -> io::Result<()>,
     /// The last word before the new file is given its name.
     still: &'a dyn Fn() -> bool,
+    /// Give the file written beside its place the name of the place.
+    name: &'a dyn Fn(&Path, &Path) -> io::Result<()>,
+}
+
+/// A file that was written and named: still held open, or, where the disk would not name it
+/// so, let go and known by the disk's two numbers for it.
+enum Written {
+    Held(File),
+    LetGo(u64, u64),
+}
+
+/// The naming as the system does it: in one step, over whatever file lies at the place.
+fn name_it(from: &Path, to: &Path) -> io::Result<()> {
+    fs::rename(from, to)
 }
 
 /// The parts of a path that a run's file may be kept under; or why a file of that path is
@@ -1666,14 +1702,6 @@ fn named(path: &str) -> Result<Vec<&str>, Left> {
         ));
     }
     Ok(parts)
-}
-
-/// Whether a failure says that the disk cannot do what was asked of it, and never can.
-fn not_supported(error: &io::Error) -> bool {
-    matches!(
-        error.raw_os_error(),
-        Some(code) if code == libc::ENOTTY || code == libc::ENOTSUP || code == libc::EINVAL
-    )
 }
 
 /// How the folder `at` spells the name of what lies at `name` (`there` is what the disk says
@@ -2533,10 +2561,20 @@ mod tests {
                     assert_eq!(older(), b"an older figure");
                     true
                 },
+                name: &|from, to| {
+                    steps.borrow_mut().push("name");
+                    // From beside the place to the place, each by the folder's one true
+                    // path, and the older file there until now.
+                    let output = fs::canonicalize(disk.at("output"))?;
+                    assert_eq!(from, output.join(keeping_name("a.svg")));
+                    assert_eq!(to, output.join("a.svg"));
+                    assert_eq!(older(), b"an older figure");
+                    name_it(from, to)
+                },
             },
         );
         assert!(matches!(done, Ok(Some(_))), "{done:?}");
-        assert_eq!(*steps.borrow(), ["fill", "safe", "still"]);
+        assert_eq!(*steps.borrow(), ["fill", "safe", "still", "name"]);
         assert_eq!(older(), b"<svg new/>");
         assert_eq!(
             fs::metadata(disk.at("output/a.svg"))
@@ -2552,7 +2590,15 @@ mod tests {
         let failing = |fill: &dyn Fn(&mut File) -> io::Result<()>,
                        safe: &dyn Fn(&File) -> io::Result<()>,
                        still: &dyn Fn() -> bool| {
-            let done = folder.write_with("output/a.svg", &Steps { fill, safe, still });
+            let done = folder.write_with(
+                "output/a.svg",
+                &Steps {
+                    fill,
+                    safe,
+                    still,
+                    name: &name_it,
+                },
+            );
             assert_eq!(older(), b"<svg new/>");
             assert_eq!(names_in(&disk.at("output")), ["a.svg"]);
             done.map(|_| ()).map_err(|left| (left.why, left.said))
@@ -2566,9 +2612,92 @@ mod tests {
         let (why, said) = failing(&half, &safe, &|| true).unwrap_err();
         assert_eq!(why, "unwritten");
         assert!(said.starts_with("it could not be written: "), "{said}");
-        // A disk that cannot be told to keep a file safely, by each word it says so in; and
-        // a failure that says something else.
-        for code in [libc::ENOTTY, libc::ENOTSUP, libc::EINVAL] {
+        // A disk that refuses the full flush as a thing it cannot do (a WebDAV share says
+        // "inappropriate ioctl for device") is asked for the plain one, and the file is
+        // kept whole.
+        let plainly = std::cell::Cell::new(0);
+        let named = std::cell::Cell::new(0);
+        let done = folder.write_with(
+            "output/a.svg",
+            &Steps {
+                fill: &|file| file.write_all(b"<svg on a share/>"),
+                safe: &|file| {
+                    // All of it is in the file beside, and the older file is as it was.
+                    assert_eq!(older(), b"<svg new/>");
+                    flush::safe_by(
+                        file,
+                        |_| Err(io::Error::from_raw_os_error(libc::ENOTTY)),
+                        |file| {
+                            plainly.set(plainly.get() + 1);
+                            flush::plain(file)
+                        },
+                    )
+                },
+                still: &|| true,
+                // Such a share will not name a file that is still held open either, and
+                // says "resource busy": the file is let go and named once more.
+                name: &|from, to| {
+                    named.set(named.get() + 1);
+                    if named.get() == 1 {
+                        return Err(io::Error::from_raw_os_error(libc::EBUSY));
+                    }
+                    name_it(from, to)
+                },
+            },
+        );
+        // It is kept, and held as the file the folder has: the program knows it again by
+        // the disk's numbers for it.
+        assert!(matches!(done, Ok(Some(_))), "{done:?}");
+        assert_eq!(plainly.get(), 1);
+        assert_eq!(named.get(), 2);
+        assert_eq!(older(), b"<svg on a share/>");
+        assert_eq!(names_in(&disk.at("output")), ["a.svg"]);
+        assert!(folder.write_whole("output/a.svg", b"<svg new/>").is_ok());
+        // A naming refused both times refuses the file, with the words of the second; the
+        // older file is as it was, with nothing beside it.
+        let twice = std::cell::Cell::new(0);
+        let done = folder.write_with(
+            "output/a.svg",
+            &Steps {
+                fill: &|file| file.write_all(b"<svg never/>"),
+                safe: &safe,
+                still: &|| true,
+                name: &|_, _| {
+                    twice.set(twice.get() + 1);
+                    Err(io::Error::from_raw_os_error(if twice.get() == 1 {
+                        libc::EBUSY
+                    } else {
+                        libc::EACCES
+                    }))
+                },
+            },
+        );
+        let left = done.unwrap_err();
+        assert_eq!(twice.get(), 2);
+        assert_eq!(left.why, "unwritten");
+        assert!(left.said.contains("Permission denied"), "{}", left.said);
+        assert_eq!(older(), b"<svg new/>");
+        assert_eq!(names_in(&disk.at("output")), ["a.svg"]);
+        // Where the plain flush fails there, the file is refused with the plain flush's word.
+        let plain_fails = |file: &File| {
+            flush::safe_by(
+                file,
+                |_| Err(io::Error::from_raw_os_error(libc::ENOTTY)),
+                |_| Err(io::Error::from_raw_os_error(libc::EIO)),
+            )
+        };
+        let (why, said) = failing(&whole, &plain_fails, &|| true).unwrap_err();
+        assert_eq!(why, "unwritten");
+        assert!(said.contains("Input/output error"), "{said}");
+        // A disk that cannot be told to keep a file safely by either flush, by each word it
+        // says so in; and a failure that says something else.
+        for code in [
+            libc::ENOTTY,
+            libc::ENOTSUP,
+            libc::EOPNOTSUPP,
+            libc::EINVAL,
+            libc::ENODEV,
+        ] {
             let refuses = |_: &File| Err(io::Error::from_raw_os_error(code));
             let (why, said) = failing(&whole, &refuses, &|| true).unwrap_err();
             assert_eq!(why, "no-safe-writing", "{code}");
@@ -2621,6 +2750,7 @@ mod tests {
                 },
                 safe: &|file| file.sync_all(),
                 still: &|| true,
+                name: &name_it,
             },
         );
         assert_eq!(done.map(|_| ()).map_err(|left| left.why), Err("link-out"));

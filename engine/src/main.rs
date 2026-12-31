@@ -30,6 +30,7 @@
 
 mod budget;
 mod flags;
+mod flush;
 mod folder;
 mod frames;
 mod selftest;
