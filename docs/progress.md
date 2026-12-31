@@ -94,62 +94,23 @@ and the library's fault of step 4b to its authors; nothing has been sent. Whethe
 seconds before it is destroyed displeases the eye. To try before the release: a project in a folder
 kept in iCloud, and one on a share. For the other sessions: parts 1 and 2 of `0.1-built.md`.
 
-## 31 December 2026: step 5c, Progress, Cancel and Stop
+## 31 December 2026: steps 5c and 5d, folded on 31 December
 
-**Done.** A run tells where it is (statement, line, pass of a loop), and the window offers **Cancel**
-and **Stop** while it goes. Cancel ends the run before its next step in the engine's own words, the
-engine staying; Stop ends the engine at once, and it is started again at the next run. An engine the
-system ends is said at the window's head and started again. The window answers a click within a tenth
-of a second during a run (`docs/decisions.md`, 31 December; `docs/releases/0.1-built.md`, step 5c).
+**Step 5c, Progress, Cancel and Stop** (aac7ae1): a run tells where it is, and the window offers
+**Cancel**, which ends the run before its next step with the engine staying, and **Stop**, which ends
+the engine at once; an engine the system ends is said and started again. The Mac's web view gives a
+page no shared memory, so Cancel was built without it. For the owner: while a run goes, the results of
+the run before stay on the screen until the new ones come; step 9 sets the results as a report.
 
-**Found.** The Mac's web view gives a page no shared memory even when the page is served isolated, so
-the row's first way to Cancel does not exist. Cancel was built without it and works in the real window.
-
-**Green.** The routine here and GitHub's check. The app's check has an eighth start, which cancels,
-kills, stops and quits in the middle of runs in the real window and finds no engine program left.
-
-**For the owner to know.** While a run goes, the results of the run before it stay on the screen
-until the new ones come; step 9 sets the results as a report. Stop for a filter, a search, a report
-and a plot is said in rows 8 and 9, where each is first shown.
-
-**Next,** as it stood then: step 5d (the entry below).
-
-## 31 December 2026: step 5d, the identity checks inside the app
-
-**Done.** The engine program the app carries proves itself: `zemp-engine --selftest` runs
-the engine's own 765 identity cases inside that program and holds each to the result the engine
-published with Zeff 0.10.0, and the app asks it in its own check. Every case matches on both kinds of
-Mac: here, in the program built for Apple's chip and in the one built for Intel's processor, which this
-Mac runs through Apple's translator; and on GitHub's two Macs, one of them a real Intel Mac. The engine's eleven sample projects run through the program and give, byte for byte, what
-the released command line gives, their 39 written files with them. GitHub's check has a third job,
-`intel`: the whole routine on a Mac with Intel's processor (`docs/decisions.md`, 31 December;
-`docs/releases/0.1-built.md`, step 5d, which has the count).
-
-**Found and mended.** Built for Intel, the program kept the memory of every run: 300 MB after sixty
-runs of a script that has 70 MB in use. One more word to the Mac's allocator, in the environment the
-program gives itself, ends it; the 765 cases then take 27 seconds where they took 24. A browser test
-that moved a folder away before the window's engine had started, on a busy Mac, now waits for it.
-
-**Green.** The routine here, in one run: 276 unit tests, 234 browser tests, the core's 202 and the
-bridge's 13, the engine program's 62, and the app's check in eight starts, one of which now carries the
-proof. Faults were put in on purpose in the samples' record, and each was named.
-
-**Green on GitHub** (commit 1a33229), in all three jobs, `intel` at its first run: 765 of 765 cases on
-an Intel Core i7 under macOS 15.8.3, with the whole routine. Step 5d is ticked. Question 2 is thereby
-answered as it was taken: the installer of step 6 holds the app for both kinds of Mac. At its second
-run the Intel Mac failed one test of timing, whose bound of five seconds held this Mac's speed; the
-test now measures the speed of the Mac it runs on (`docs/decisions.md`), and GitHub's check of it is
-green in all three jobs (commit bf1e8e4).
-
-**For the owner to know.** Each choice can be overruled (`docs/decisions.md`): the cases travel inside
-the program (2.8 MB more); the proof belongs to the app's check, and the reader has no command for it
-at 0.1; the allocator's setting costs about an eighth more time on a Mac where it acts. Known and left:
-where a window's engine is started on a folder already gone, the window says the engine's ending too.
-**Apple's translator stopped on this Mac** for some three quarters of an hour in the afternoon, when no
-program built for Intel would start here; it came back of itself, and the run for Intel passed again.
-
-**Next.** Step 5e, `[engine]` (model 1 · high): writing where a disk refuses the full flush. It is
-recommended at a lower effort than this session ran on, which the owner sets himself.
+**Step 5d, the identity checks inside the app** (1a33229 to 8768d33): `zemp-engine --selftest` runs
+the engine's own 765 identity cases inside the program the app carries, and every one matches the
+result published with Zeff 0.10.0, on both kinds of Mac: here, also through Apple's translator, and on
+GitHub's two Macs, one a real Intel Mac. The engine's eleven sample projects give, byte for byte, what
+the released command line gives. GitHub's check has a third job, `intel`, the whole routine on an Intel
+Mac. Found and mended: built for Intel the program kept the memory of every run, which one more word
+to the Mac's allocator ends; a test of timing now measures the speed of the Mac it runs on. Question 2
+is answered as it was taken: one installer for both kinds of Mac. Known and left: where a window's
+engine is started on a folder already gone, the window says the engine's ending too (step 7).
 
 ## 31 December 2026: step 5e, writing where a disk refuses the full flush
 
@@ -176,4 +137,19 @@ Intel's processor among them. Step 5e is ticked.
 Mac's companion files among them. Not tried: a share over SMB or NFS, and the real app in its window on
 a share; both stay on the list of trials before the release.
 
-**Next.** Step 6, `[engine]` (model 1 · high): the installer.
+**Next,** as it stood then: step 6, the installer, which was split in three when it was reached.
+
+## 31 December 2026: step 6a, the app's notices
+
+**Done.** Step 6 was split in three (the notices; the app for both kinds of Mac and its disk image;
+the image on GitHub and its first opening). The first is built: a tool reads everything the app carries
+from what is truly built, 237 things, refuses a licence that is not permissive or has no text, keeps
+`docs/DEPENDENCIES.md`, and writes the notices the app will carry (`docs/decisions.md`).
+
+**Green.** The routine here, in one run, with its new stage `check:notices` and that tool's 13 tests;
+the rest as at step 5e. Four faults were put into the kept list on purpose, and each was named.
+
+**For the owner to know.** Thirteen crates hold no licence text in their packages; the notices give the
+standard text of the licence each states. The list is now where a dependency's licence is recorded.
+
+**Next.** Step 6b, `[engine]` (model 1 · high): the app for both kinds of Mac, and its disk image.

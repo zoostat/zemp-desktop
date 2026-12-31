@@ -2171,3 +2171,47 @@ reading of some three hundred licences; the packing of two programs for two proc
 app; and a change to GitHub's check, followed by an opening that only the owner's own Mac can
 show. Each can be finished, checked and committed by itself, and none needs the next to leave
 the routine green. Nothing is dropped or moved to another release.
+
+
+## 31 December 2026: step 6a, the app's notices
+
+Each choice is one the owner may overrule.
+
+- **What is listed is what is in the app, read from what is built.** The crates linked into
+  the app and into the engine program on each kind of Mac, asked of Cargo as the checks of the
+  core and of the engine program ask it; the packages the page's build holds a module of; the
+  families of type the build wrote files of; the standard library of the compiler; and Zemp
+  Desktop, Zemp Lite and the Zeff engine themselves. 237 things at this step, 213 of them
+  crates. What only builds or tests the app is not in it and is not listed; its licences are
+  held by the checks of the core and of the build, as before.
+- **One tool, and no new dependency** (`tools/notices.mjs`). The tools made for this elsewhere
+  would each be one more thing to pin and to read, and Cargo and the build already say all
+  that is needed.
+- **`docs/DEPENDENCIES.md` is written by the tool and held by the routine** (`check:notices`),
+  to the letter: a thing that arrives, goes, or changes its version, its licence or where it is
+  carried fails the routine until the list is written again (`npm run notices:write`), which
+  is done after the new licence has been read. From now the list is where a dependency's
+  licence is recorded; this file keeps the reason for taking one.
+- **Where a licence's text comes from.** From the thing's own source, every file of it that
+  holds a licence or a notice. For a crate that is part of a larger source, from the nearest
+  folder above it in that source: so the Zeff engine's crates give Zeff's licence and notice,
+  Zemp Lite's host gives Lite's, and this repository's crates give its own. For a crate whose
+  package holds no text at all, the standard text of the licence it states, with the holders
+  its manifest names, and the notices say so of each. Thirteen crates are such: eleven of the
+  family through which the app speaks to the Mac (`objc2` and those beside it), `alloc-stdlib`
+  and `flatbuffers`. Where such a crate offers several licences, Apache-2.0 is given first,
+  whose text names no holder; MIT, and BSD with three clauses, are kept beside it
+  (`tools/licence-texts/`). A crate with no text and no kept standard text is refused.
+- **The standard library's notices are the Rust project's own file,** carried whole beside
+  the app's notices (1.5 MB as it stands, and far less once packed), since it names the many
+  holders of the library's parts and is not ours to shorten.
+- **Type is carried under the SIL Open Font License and under nothing else,** as Zemp Lite
+  carries its three families by the owner's leave of 15 November 2026; the text is the one
+  Lite keeps beside each family.
+- **The notices are one text:** every thing carried, with its licence and its holders where
+  its manifest names them, and then every licence text once (146 texts for the 237 things,
+  545 KB). Step 6b packs it into the app; whether a menu shows it is the shell's, at step 7.
+- **Faults put in on purpose:** in the kept list, a crate taken out, a licence changed, a row
+  for a crate that is not carried, and a sentence changed by hand; each was named. The unit
+  tests hold the rest: a licence that is not permissive, a thing with no text, type under
+  another licence.
