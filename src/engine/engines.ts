@@ -26,9 +26,17 @@
 //   stays in the program. Stop ends the program for runs, whatever it is at: a run inside one
 //   long step, a look at the folder, a keeping. The program is started again when it is next
 //   asked, on the project as the disk has it.
+// - What the Data place asks (step 8): the rows of a frame of the last run, filtered, sorted
+//   and searched by the program that holds them (`rows`), and what the engine prints for a
+//   statement written after the run's own text, which is a run aside (`after`). The reader's
+//   run goes before either: a run aside that is going is cancelled for it, and one that waits
+//   begins after it. Neither is answered once the program that made the frames has ended, and
+//   a run aside is not answered once the project's files have changed since the run: its
+//   figures would be of other files than the rows shown.
 import { count } from "$lite/app/format";
 import { Engine } from "$lite/engine/engine";
-import type { Checked, Outcome, RunEvent } from "$lite/engine/messages";
+import type { Checked, Outcome, Ranged, Rows, RunEvent, View } from "$lite/engine/messages";
+import { NOT_BEGUN } from "$lite/project/session";
 import { Carried, type At, type Budget, type Kept, type Left } from "./carried";
 import { pipeTo, saidOf, type EngineCommands, type Piped, type Which } from "./piped";
 
@@ -63,6 +71,14 @@ export interface Hears {
   gone?: (said: string) => void;
 }
 
+/** What is said where the frames of the last run are held no longer. */
+export const NOT_HELD =
+  "The engine that held the frames of this run was ended. Run the script again to see them.";
+
+/** What is said of a figure asked after the project's files have changed, as the engine program says it of a filter. */
+export const FILES_CHANGED =
+  "the project's files have changed since this run: run the script again";
+
 /** A sentence's end: what is quoted ends as it ends, and gets no second full stop. */
 const ended = (said: string): string => (/[.!?]$/.test(said) ? said : `${said}.`);
 
@@ -71,6 +87,8 @@ class One {
   readonly engine: Engine;
   carried: Carried | null = null;
   pipe: Piped | null = null;
+  /** Whether the project's files have changed since the program's last run that was not made aside. */
+  changed = false;
 
   constructor(commands: EngineCommands, which: Which, hears: Hears) {
     this.engine = new Engine(() => {
@@ -79,9 +97,11 @@ class One {
       carried.onleft = (left) => hears.left?.(left.files);
       carried.onbudget = (budget) => hears.budget?.(budget);
       carried.onat = (at) => hears.at?.(at);
+      carried.onchanged = (changed) => (this.changed = changed);
       carried.ongone = (how) => hears.gone?.(goneSaid(how));
       this.pipe = pipe;
       this.carried = carried;
+      this.changed = false;
       return carried;
     });
   }
@@ -125,6 +145,14 @@ export class WindowEngines {
   #given: { script: string; text: string; said: string } | null = null;
   /** Resolves when no keeping is in hand. */
   #keeping: Promise<void> = Promise.resolve();
+  /** The reader's run that waits or is going, until it is over; `null` where there is none. */
+  #reader: Promise<void> | null = null;
+  /** The runs aside, one after another; and whether one of them is going now. */
+  #asides: Promise<unknown> = Promise.resolve();
+  #aside = false;
+  /** Whether the reader's run waits for a run aside to end; and how often Stop was pressed. */
+  #waits = false;
+  #stops = 0;
 
   /**
    * `commands` are the core's; `name` is what the project is called; `limit` is how long a
@@ -168,9 +196,30 @@ export class WindowEngines {
    * own, or how its program went, in words for the reader.
    */
   async run(script: string, text: string, listener?: (event: RunEvent) => void): Promise<Ran> {
+    let over = (): void => undefined;
+    this.#reader = new Promise<void>((resolve) => (over = resolve));
+    try {
+      return await this.#run(script, text, listener);
+    } finally {
+      this.#reader = null;
+      over();
+    }
+  }
+
+  async #run(script: string, text: string, listener?: (event: RunEvent) => void): Promise<Ran> {
     const one = this.#runs;
     let outcome: Outcome;
     try {
+      // The reader's run goes before one the interface makes for itself.
+      if (this.#aside) {
+        const stops = this.#stops;
+        this.#cancel();
+        this.#waits = true;
+        await one.engine.whenIdle();
+        this.#waits = false;
+        // Stopped while it waited: it does not begin.
+        if (stops !== this.#stops) return { outcome: NOT_BEGUN, kept: null, unkept: null };
+      }
       await one.ready(this.#name);
       outcome = await one.engine.run(script, text, listener);
     } catch (why) {
@@ -196,13 +245,83 @@ export class WindowEngines {
 
   /**
    * A run the interface makes for itself, which the reader did not ask for: it leaves the
-   * frames of the reader's run as they were, and nothing it wrote is kept in the folder.
+   * frames of the reader's run as they were, and nothing it wrote is kept in the folder. One
+   * goes at a time, and none while a run of the reader's waits or is going.
    */
-  async aside(script: string, text: string): Promise<Outcome> {
+  aside(
+    script: string,
+    text: string,
+    listener?: (event: RunEvent) => void,
+    wanted: () => boolean = () => true,
+  ): Promise<Outcome> {
+    const one = this.#runs;
+    const work = this.#asides.then(async () => {
+      try {
+        do {
+          while (this.#reader !== null) await this.#reader;
+          if (!wanted()) return NOT_BEGUN;
+          await one.ready(this.#name);
+          // The reader may have asked for a run while the program was made ready.
+        } while (this.#reader !== null);
+        this.#aside = true;
+        return await one.engine.run(script, text, listener, 0, undefined, true);
+      } catch (why) {
+        throw new Error(one.said(why), { cause: why });
+      } finally {
+        this.#aside = false;
+      }
+    });
+    this.#asides = work.catch(() => undefined);
+    return work;
+  }
+
+  /** Whether the program holds the frames of the last run: not once it has ended. */
+  get holding(): boolean {
+    return this.#runs.engine.framesOf !== null;
+  }
+
+  /**
+   * Rows of a frame of the last run, kept to a condition, sorted and searched as `view` says,
+   * each cell as the engine prints it.
+   */
+  async rows(name: string, offset: number, limit: number, view: View): Promise<Rows> {
+    if (!this.holding) throw new Error(NOT_HELD);
     const one = this.#runs;
     try {
+      return await one.engine.rows(name, offset, limit, view);
+    } catch (why) {
+      throw new Error(this.holding ? one.said(why) : NOT_HELD, { cause: why });
+    }
+  }
+
+  /**
+   * A run aside of a text that begins with the last run's own, for what the engine prints of
+   * its frames. `wanted` is asked as the run is about to begin: where it says no, nobody
+   * waits for the answer any more, and nothing is run. It fails where the frames are held no
+   * longer, and where the project's files have changed since the run.
+   */
+  async after(
+    script: string,
+    text: string,
+    listener: (event: RunEvent) => void,
+    wanted: () => boolean,
+  ): Promise<Outcome> {
+    if (!this.holding) throw new Error(NOT_HELD);
+    const outcome = await this.aside(script, text, listener, () => this.holding && wanted());
+    if (!this.holding || outcome.stopped) throw new Error(NOT_HELD);
+    if (this.#runs.changed) throw new Error(FILES_CHANGED);
+    return outcome;
+  }
+
+  /**
+   * The statements of a text as the engine reads them, by the second program, which no run
+   * keeps waiting.
+   */
+  async statements(script: string, text: string): Promise<Ranged[]> {
+    const one = this.#checks;
+    try {
       await one.ready(this.#name);
-      return await one.engine.run(script, text, undefined, 0, undefined, true);
+      return await one.engine.statements(script, text);
     } catch (why) {
       throw new Error(one.said(why), { cause: why });
     }
@@ -250,9 +369,14 @@ export class WindowEngines {
   /**
    * Ask the run that is going to end before its next step. The engine answers the run with
    * its own message, and the project stays in the program as it is. `false` where no run is
-   * going.
+   * going; and while the reader's run waits for a run aside to end, which is cancelled
+   * already: the run itself can be cancelled once it has begun.
    */
   cancel(): boolean {
+    return !this.#waits && this.#cancel();
+  }
+
+  #cancel(): boolean {
     const one = this.#runs;
     if (!one.engine.running) return false;
     return one.engine.cancel() || (one.carried?.cancel() ?? false);
@@ -265,6 +389,7 @@ export class WindowEngines {
    * asked, on the project as the disk has it.
    */
   stop(): void {
+    this.#stops += 1;
     this.#runs.engine.stop();
   }
 

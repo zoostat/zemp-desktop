@@ -83,14 +83,20 @@ test.describe("the places of a project's window", () => {
     await expect(files).toBeVisible();
     await expect(file).toBeVisible();
 
-    // Data, Output and Paper hold nothing yet: no file, no list, and no sentence of help.
-    for (const name of ["data", "output", "paper"]) {
+    // Data, Output and Paper hold nothing yet: no file and no list. Data says what brings
+    // something there, in Zemp Lite's words, and the other two say nothing.
+    const said = {
+      data: /Run the script: the frames it makes are shown here\./,
+      output: "",
+      paper: "",
+    };
+    for (const [name, words] of Object.entries(said)) {
       await place(page, name).click();
       await expect(files).toHaveCount(0);
       await expect(file).toHaveCount(0);
       await expect(page.locator(`main [data-place="${name}"]`)).toBeVisible();
-      await expect(page.locator(`main [data-place="${name}"]`)).toHaveText("");
-      await expect(page.locator("main [data-place]:visible")).toHaveCount(1);
+      await expect(page.locator(`main [data-place="${name}"]`)).toHaveText(words);
+      await expect(page.locator("main section.place[data-place]:visible")).toHaveCount(1);
     }
 
     // Code is as it was left: the script, and what is typed in it after coming back.

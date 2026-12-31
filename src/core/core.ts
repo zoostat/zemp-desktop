@@ -369,6 +369,14 @@ export const core = {
    * ask again; the view as it then stands is given back.
    */
   setView: (view: View): Promise<View> => invoke<View>("set_view", { view }),
+  /**
+   * Put a text on the clipboard. A web view lets a page do so only in the moment of a press,
+   * and the text may have been asked of the engine first. A text that could not be put there
+   * fails with a `Refusal`.
+   */
+  copyText: async (text: string): Promise<void> => {
+    await invoke<null>("copy_text", { text });
+  },
   /** The answer to `LEAVING`: the core holds everything typed in this window. */
   leavingGiven: async (): Promise<void> => {
     await invoke<null>("leaving_given");

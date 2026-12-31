@@ -167,29 +167,30 @@ project of more than 1.0 GB is not exported. The words of the View menu; the sid
 is not remembered from one opening to the next; the size of the code is not in View at 0.1. The app
 dragged to Applications is a new copy, and the Mac may ask once more at its first opening.
 
-## 1 January 2027: step 7e, the shell read on the real screen
+## 1 January 2027: step 7e, folded the same day
 
-**Done and ticked.** The real app was started with a home of its own (the owner's settings folder was
-not touched: it holds what his own opening left, and no more) and read on the Mac's screen, macOS
-27.2, the computer light. Each thing, as seen:
+The real app was read on the Mac's own screen with a home of its own; the owner's settings folder was
+not touched. The sheets, the dialogs, the Mac's menus, the title bar in each theme and the first
+instant of a dark window were seen as designed. One thing was found and the words corrected: Return
+presses neither button of the sheet that asks before a window closes. One small thing was left: after
+**Save** in the export sheet, a tooltip stays until the pointer moves (`docs/decisions.md`).
 
-- **The sheet that asks before a window closes.** Seen, light and dark: "Not saved:
-  scripts/main.zeff", the reason, what would be lost; **Close without saving** above **Cancel**.
-  Escape cancels and the typed line stays; **Close without saving** closes. *Found:* Return presses
-  neither button, where the design said it presses **Cancel**. That is the Mac's rule for a button
-  called Cancel, and it is safe; the words are corrected and the order of the buttons is now held by
-  a test in the core.
-- **The system's dialogs.** Seen, each a sheet on its window: **Open folder** (a project opened by
-  it), **Choose a zip to open** (**Open** grey until a zip is chosen), **Export project** (the name
-  filled in; the zip saved, 644 B, and said in the window).
-- **A menu of the Mac's bar.** Seen: **File** opens at one press and closes at the next.
-- **The title bar in each theme.** Seen: dark with Dark, light with Light and As the computer, in
-  the project's window and the start window alike; the sheets follow.
-- **The first instant of a dark window.** Caught three times (the start window shown, a project
-  opened, the app started with Dark kept): dark all over, never white.
+## 1 January 2027: step 8, Data
 
-**One small thing seen and left:** after **Save** in the export sheet, the tooltip of **Export
-project** shows where the pointer rests until the pointer moves (`docs/decisions.md`).
+**Done and ticked.** After a run, Data shows its frames: Zemp Lite's Grid with the first column
+frozen, and Lite's Variables sheet. At the foot, a tab for each frame and, beside the tabs, the chosen
+column's summary, which is the engine's own print cut into its cells. Rows being kept, sorted or
+searched are offered **Stop** at the foot of the window, and figures being read **Cancel**. An edit
+made in Data is written into the script, under the line that made the frame.
 
-**Next.** Step 8, `[function]` (model 2 · high): Data. It needs another model than this session's,
-so the owner sets it.
+**For the owner to know, and to overrule if he wishes.** Stop ends the engine, so the frames go with it
+and the script is run again to see them. Data shows the frames of the last run only. A category, a
+text or a date has the engine's description at the foot, since it has no mean. A window still opens on
+Code.
+
+**Asked of Lite** (`0.1-built.md`, part 2, points 22 to 24): a strip of blank space above the Grid's
+first row; the small chart of a text's lengths, which Desktop cannot draw yet; a narrower door to the
+viewer.
+
+**Next.** Step 9, `[engine]` (model 1 · high): Output. It needs another model than this session's, so
+the owner sets it.

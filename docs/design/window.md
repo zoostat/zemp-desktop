@@ -291,7 +291,9 @@ with Help itself (step 11).
 
 **Data.** Lite's Grid, its first column frozen, and Lite's Variables sheet. At the foot, a tab for each
 frame of the run, and beside the tabs the chosen column's summary in Zeff's own figures: what the engine
-prints for that variable, never worked out by the interface.
+prints for that variable, never worked out by the interface. The summary is of the rows shown: where
+rows are kept to a condition, it is the engine's summary of those rows. A variable that has no mean (a
+category, a text, a date) has the engine's own description of it there.
 
 **Output.** The session's results in order, set as a report, each under the statement that made it. The
 engine's printed text is shown byte for byte and a plot as the engine draws it. The chosen result is
@@ -319,7 +321,9 @@ placeholder is one word: Search.
 ## The status bar
 
 Parts, not sentences: Ready (or what is running, with its progress and Cancel), the count of results,
-and the engine's version.
+and the engine's version. What the engine is at for Data stands there too, once it has lasted a moment:
+the frame, what is done with it, and **Cancel** for figures being read, or **Stop** for rows being kept,
+sorted or searched, which end only with the engine.
 
 ## Three choices made here, which the owner may overrule
 

@@ -147,7 +147,10 @@ export async function drawn(): Promise<Drawn> {
     heading: all("h1").map(words)[0] ?? null,
     // The rows of a project's files are told apart, under `files`; the places and the menus
     // of a project's window under `place` and `menus`.
-    buttons: all("button:not([data-path]):not([data-place]):not([data-menu])").map(words),
+    // A place that is not in front keeps what it holds, and nothing of it can be pressed.
+    buttons: all("button:not([data-path]):not([data-place]):not([data-menu])")
+      .filter((one) => one.closest("[hidden]") === null)
+      .map(words),
     columns: all("thead th").map(words),
     rows: all("tbody tr").map((row) => [...row.children].map(words)),
     files:

@@ -65,6 +65,7 @@ pub fn run() {
             commands::export_project,
             commands::ask_for_zip,
             commands::set_view,
+            commands::copy_text,
             commands::check_drawn,
             commands::files_list,
             commands::files_kind,

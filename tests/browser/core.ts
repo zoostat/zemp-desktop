@@ -457,6 +457,9 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
           setTimeout(() => window.dispatchEvent(new Event("zemp-desktop:told")), 0);
           return Promise.resolve(view);
         }
+        case "copy_text":
+          // What was asked is noted with the rest; no clipboard is written to.
+          return Promise.resolve(null);
         case "leaving_given":
           // The page's word that the core holds everything typed. No window closes here: it
           // is noted among the commands on files, in its order.

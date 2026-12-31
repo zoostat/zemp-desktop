@@ -22,8 +22,9 @@
 //   is not given: the files of the project's folder it did not bring into the engine
 //   (`unread`, given to `onleft`); which budget stands for a run (`budget`, given to
 //   `onbudget`); what the program is at before work that may be long (`at`, given to `onat`,
-//   which is given `null` once the program says anything else); and the keeping of files a
-//   run wrote (`keep`, asked through `keep()`).
+//   which is given `null` once the program says anything else); whether the project's files
+//   have changed since the last run (`changed`, given to `onchanged`); and the keeping of
+//   files a run wrote (`keep`, asked through `keep()`).
 //
 // A text that is no sound text (half of a pair of code units, which a page can hold and no
 // file can) crosses with U+FFFD in the place of each half, as a browser gives it to Lite's
@@ -358,6 +359,8 @@ export class Carried implements WorkerLike {
   onbudget: ((budget: Budget) => void) | null = null;
   /** Hears what the program is at before work that may be long, and `null` once that is over. */
   onat: ((at: At | null) => void) | null = null;
+  /** Hears whether the project's files have changed since the last run that was not made aside. */
+  onchanged: ((changed: boolean) => void) | null = null;
   /** Hears, once, that the program has ended of itself, or cannot be read on: how, in words. */
   ongone: ((said: string) => void) | null = null;
 
@@ -581,6 +584,10 @@ export class Carried implements WorkerLike {
     }
     if (said.type === "budget") {
       this.onbudget?.(said as unknown as Budget);
+      return;
+    }
+    if (said.type === "changed") {
+      this.onchanged?.(said.changed === true);
       return;
     }
     if (typeof said.id === "string" && said.id.startsWith(OWN)) {

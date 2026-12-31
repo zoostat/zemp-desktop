@@ -220,6 +220,8 @@ pub struct Served<'a> {
     /// What was last told of the files left out of the folder, and of the budget.
     told_unread: Option<String>,
     told_budget: Option<String>,
+    /// Whether the page was last told that the files have changed since the last run.
+    told_changed: bool,
 }
 
 impl<'a> Served<'a> {
@@ -233,6 +235,7 @@ impl<'a> Served<'a> {
             example: None,
             told_unread: None,
             told_budget: None,
+            told_changed: false,
         }
     }
 
@@ -281,6 +284,26 @@ impl<'a> Served<'a> {
         }
     }
 
+    /// Tell whether the project's files have changed since the last run that was not made
+    /// aside, where that is another answer than was last told. A run aside of that run's text
+    /// then reads other files than the run did: the page shows none of its figures under the
+    /// run's heading, as a filter is refused.
+    fn tell_changed(&mut self) {
+        let Some(folder) = self.folder.as_ref() else {
+            return;
+        };
+        let changed = folder.changed();
+        if self.told_changed != changed {
+            say(
+                self.port,
+                None,
+                &json!({ "type": "changed", "changed": changed }).to_string(),
+                &[],
+            );
+            self.told_changed = changed;
+        }
+    }
+
     /// One message in: its head, read as JSON, and its body.
     pub fn hear(&mut self, said: &Value, body: &[u8]) {
         let id = said.get("id").map(Value::to_string);
@@ -308,6 +331,7 @@ impl<'a> Served<'a> {
                 }
                 self.told_unread = None;
                 self.told_budget = None;
+                self.told_changed = false;
                 self.look();
                 answer(
                     &json!({ "type": "opened", "name": echoed("name") }).to_string(),
@@ -463,6 +487,7 @@ impl<'a> Served<'a> {
         {
             folder.run_looked(&script, aside);
         }
+        self.tell_changed();
         let Some(project) = self.project.as_ref() else {
             return;
         };

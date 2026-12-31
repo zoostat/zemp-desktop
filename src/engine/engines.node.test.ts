@@ -7,7 +7,14 @@ import { execFileSync } from "node:child_process";
 import { afterEach, describe, expect, it } from "vitest";
 import { engineOver, OnDisk, type Given } from "../../tests/bridge";
 import type { At, Budget, Left } from "./carried";
-import { besideNoFile, budgetSaid, WindowEngines, type Hears } from "./engines";
+import {
+  besideNoFile,
+  budgetSaid,
+  FILES_CHANGED,
+  NOT_HELD,
+  WindowEngines,
+  type Hears,
+} from "./engines";
 import type { EngineCommands, Taken, Which } from "./piped";
 
 const SCRIPT = "scripts/main.zeff";
@@ -378,6 +385,149 @@ describe("the two engine programs of a window", () => {
       await engines.open();
       engines.close();
       expect([...ended].sort()).toEqual(started.map((one) => one.number).sort());
+    },
+    LONG,
+  );
+});
+
+describe("what the Data place asks (step 8)", () => {
+  const FRAME = 'let pay = import("data/pay.csv")\n';
+  const PLAIN = { where: "", sort: null, search: "" };
+  const always = (): boolean => true;
+  const quiet = (): void => undefined;
+
+  it(
+    "gives the rows of a frame of the last run, kept to a condition, sorted and searched, as the engine prints each cell",
+    async () => {
+      const { engines } = await windowOn();
+      await engines.open();
+      // Before a run there are no frames.
+      expect(engines.holding).toBe(false);
+      await expect(engines.rows("pay", 0, 10, PLAIN)).rejects.toThrow(NOT_HELD);
+      await engines.run(SCRIPT, FRAME);
+      expect(engines.holding).toBe(true);
+      const cells = async (view: object): Promise<string[][]> =>
+        (await engines.rows("pay", 0, 10, { ...PLAIN, ...view })).rows;
+      expect(await cells({})).toEqual([
+        ["1", "10"],
+        ["2", "20"],
+        ["3", "30"],
+      ]);
+      expect(await cells({ where: "wage > 10" })).toEqual([
+        ["2", "20"],
+        ["3", "30"],
+      ]);
+      expect(await cells({ sort: { variable: "wage", desc: true } })).toEqual([
+        ["3", "30"],
+        ["2", "20"],
+        ["1", "10"],
+      ]);
+      expect(await cells({ search: "20" })).toEqual([["2", "20"]]);
+    },
+    LONG,
+  );
+
+  it(
+    "gives what a statement after the run prints, and leaves the frames of the run as they were",
+    async () => {
+      const { engines } = await windowOn();
+      await engines.open();
+      await engines.run(SCRIPT, FRAME);
+      const text = `${FRAME}let pay = pay.head(1)\nprint(pay.n_rows())\n`;
+      const outcome = await engines.after(SCRIPT, text, quiet, always);
+      expect([outcome.exitCode, outcome.stdout]).toEqual([0, "1\n"]);
+      expect((await engines.rows("pay", 0, 10, PLAIN)).total).toBe(3);
+      // One that nobody waits for any more is not run.
+      let began = false;
+      await expect(
+        engines.after(
+          SCRIPT,
+          text,
+          () => (began = true),
+          () => false,
+        ),
+      ).rejects.toThrow();
+      expect(began).toBe(false);
+      expect(await engines.statements(SCRIPT, FRAME)).toMatchObject([{ line: 1, end: 1 }]);
+    },
+    LONG,
+  );
+
+  it(
+    "gives no figure of files that have changed since the run, as the engine gives no filter of them",
+    async () => {
+      const { disk, engines } = await windowOn();
+      await engines.open();
+      await engines.run(SCRIPT, FRAME);
+      const text = `${FRAME}print(pay.n_rows())\n`;
+      disk.put("data/pay.csv", `${PAY}4,40\n`);
+      await expect(engines.after(SCRIPT, text, quiet, always)).rejects.toThrow(FILES_CHANGED);
+      const { filter } = await engines.rows("pay", 0, 10, { ...PLAIN, where: "wage > 10" });
+      expect(filter).toMatchObject({ ok: false, said: FILES_CHANGED });
+      // The rows of the run are still the run's; and the run made again, all is of one piece.
+      expect((await engines.rows("pay", 0, 10, PLAIN)).total).toBe(3);
+      await engines.run(SCRIPT, FRAME);
+      expect((await engines.after(SCRIPT, text, quiet, always)).stdout).toBe("4\n");
+    },
+    LONG,
+  );
+
+  it(
+    "gives way to the reader's run: a figure that is going is cancelled for it, and one that waits comes after",
+    async () => {
+      const { engines } = await windowOn();
+      await engines.open();
+      await engines.run(SCRIPT, FRAME);
+      let passed = (): void => undefined;
+      const pass = new Promise<void>((resolve) => (passed = resolve));
+      const order: string[] = [];
+      const slow = engines
+        .after(SCRIPT, `${FRAME}${SLOW}`, (event) => event.type === "pass" && passed(), always)
+        .then((outcome) => {
+          order.push("slow");
+          return outcome;
+        });
+      await pass;
+      const waits = engines
+        .after(SCRIPT, `${FRAME}print("after")\n`, quiet, always)
+        .then((outcome) => {
+          order.push("waits");
+          return outcome;
+        });
+      const reader = await engines.run(SCRIPT, 'print("the reader")\n');
+      order.push("reader");
+      expect(reader.outcome.stdout).toBe("the reader\n");
+      expect((await slow).stderr).toContain("error[Z0705]");
+      expect((await waits).stdout).toBe("after\n");
+      expect(order).toEqual(["slow", "reader", "waits"]);
+    },
+    LONG,
+  );
+
+  it(
+    "ends with Stop, and with it the frames: nothing is made again until the script is run",
+    async () => {
+      const { engines, started } = await windowOn();
+      await engines.open();
+      await engines.run(SCRIPT, FRAME);
+      const before = started.length;
+      let passed = (): void => undefined;
+      const pass = new Promise<void>((resolve) => (passed = resolve));
+      const slow = engines.after(
+        SCRIPT,
+        `${FRAME}${SLOW}`,
+        (event) => event.type === "pass" && passed(),
+        always,
+      );
+      const said = slow.catch((why: Error) => why.message);
+      await pass;
+      const rows = engines.rows("pay", 0, 10, PLAIN).catch((why: Error) => why.message);
+      engines.stop();
+      expect([await said, await rows]).toEqual([NOT_HELD, NOT_HELD]);
+      expect(engines.holding).toBe(false);
+      expect(started.length).toBe(before);
+      await engines.run(SCRIPT, FRAME);
+      expect((await engines.rows("pay", 0, 10, PLAIN)).total).toBe(3);
     },
     LONG,
   );

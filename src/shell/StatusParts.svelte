@@ -4,7 +4,13 @@
   // with where it has come to and Cancel; the count of results; and the engine's version,
   // which says on resting over it how much memory a run may use. Stop, which ends the engine
   // in the middle of a step, is in the Script menu of Code, as the design places it.
+  //
+  // What the engine is at for the Data place is said here too, once it has lasted (step 8):
+  // the frame, what is done with it, and the one way to end it. Figures are cancelled, as a
+  // run is. Rows being kept, sorted or searched are not a run, and end only with the engine:
+  // they are offered Stop here, since Data has no Script menu.
   import { shown } from "$lite/app/version";
+  import type { Doing } from "../data/frames.svelte";
   import { resultsSaid, stateSaid } from "./menus";
 
   let {
@@ -17,6 +23,9 @@
     cancelling,
     cancelDoes,
     oncancel,
+    doing,
+    doingEnds,
+    ondoing,
   }: {
     /** The version of Zeff the engine program reports, once it has. */
     engine: string | null;
@@ -33,11 +42,25 @@
     cancelling: boolean;
     cancelDoes: string;
     oncancel: () => void;
+    /** What the engine is at for the Data place, where no run of a script is going. */
+    doing: Doing | null;
+    /** What the way to end it does, in words. */
+    doingEnds: string;
+    ondoing: () => void;
   } = $props();
 </script>
 
 <footer class="status" aria-label="Status">
-  {#if running === null}
+  {#if running === null && doing !== null}
+    <span class="going" role="status" data-state data-doing>{doing.frame}: {doing.said}</span>
+    <button
+      type="button"
+      data-kind="tool"
+      data-ends={doing.ends}
+      title={doingEnds}
+      onclick={ondoing}>{doing.ends === "stop" ? "Stop" : "Cancel"}</button
+    >
+  {:else if running === null}
     <span data-state>{stateSaid(engine, engineSaid)}</span>
   {:else}
     <span class="going" role="status" data-state data-going

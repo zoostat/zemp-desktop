@@ -17,6 +17,7 @@
     "allow-export-project",
     "allow-ask-for-zip",
     "allow-set-view",
+    "allow-copy-text",
     "allow-check-drawn",
     "allow-files-list",
     "allow-files-kind",

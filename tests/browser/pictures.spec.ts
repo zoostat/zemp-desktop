@@ -48,6 +48,8 @@ const SCRIPT = "scripts/main.zeff";
 const PAY = "id,wage\n1,10\n2,20\n3,30\n4,45\n";
 const SUMMARY = 'let pay = import("data/pay.csv")\npay.summary([wage])\nprint(pay.n_rows())\n';
 
+const FRAMES = 'let staff = dataset(staff)\nlet pay = import("data/pay.csv")\n';
+
 const foot = (page: Page) => page.getByRole("contentinfo", { name: "Status" });
 const places = (page: Page) => page.getByRole("navigation", { name: "Places" });
 const bar = (page: Page) => page.getByRole("menubar", { name: "Menus" });
@@ -59,6 +61,18 @@ type Make = (files?: Record<string, string>, folders?: string[]) => Promise<Proj
 async function opened(page: Page, disk: Project): Promise<void> {
   await open(page, disk);
   await expect(foot(page).locator("[data-engine]")).toHaveText(ZEFF);
+}
+
+/** A project's window with its script run, and Data in front with its rows there. */
+async function dataShown(page: Page, disk: Project): Promise<void> {
+  await opened(page, disk);
+  await page.locator("button[data-run]").click();
+  await expect(places(page).locator('[data-place="output"]')).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await places(page).locator('[data-place="data"]').click();
+  await expect(page.getByTestId("data-row").first()).toBeVisible();
 }
 
 /**
@@ -111,6 +125,25 @@ const SCENES: Record<
     await expect(foot(page).locator("[data-results]")).toHaveText("1 result");
     await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
     // The pointer is taken off the page, so that nothing is drawn as pointed at.
+    await page.mouse.move(0, 0);
+    return [];
+  },
+  // Data after a run: the Grid with a column chosen, its card at the side, and at the foot a
+  // tab for each frame and the column's summary in the engine's own figures.
+  "project-data": async (page, project) => {
+    await dataShown(page, await project({ [SCRIPT]: FRAMES, "data/pay.csv": PAY }));
+    const head = page.getByRole("columnheader", { name: "age", exact: true });
+    await head.getByRole("button").first().click();
+    await expect(page.locator("[data-summary] dl")).toBeVisible();
+    await expect(page.getByTestId("variable-card")).toContainText("sd");
+    await page.mouse.move(0, 0);
+    return [];
+  },
+  // The Variables sheet of the same frame.
+  "project-variables": async (page, project) => {
+    await dataShown(page, await project({ [SCRIPT]: FRAMES, "data/pay.csv": PAY }));
+    await page.getByRole("button", { name: "Variables", exact: true }).click();
+    await expect(page.getByTestId("dictionary-summary").first()).toHaveText(/^mean/);
     await page.mouse.move(0, 0);
     return [];
   },

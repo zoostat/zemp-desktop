@@ -19,10 +19,10 @@
   // From step 7a the window has its top (`docs/design/window.md`, "The top of the window"):
   // the four places, Data, Output, Code and Paper, and under them the one menu bar, built
   // from one table (`../shell/menus.ts`). The files and the script are Code; what a run came
-  // to is Output, which comes to the front when a run ends; Data and Paper hold nothing
-  // until the steps that build them. Every place stays as it was left while another is in
+  // to is Output, which comes to the front when a run ends; the frames a run made are Data
+  // (`../data`, step 8); Paper holds nothing until the step that builds it. Every place stays as it was left while another is in
   // front. The foot is the status bar of parts.
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import Editor from "$lite/editor/Editor.svelte";
   import type { Diagnostic } from "$lite/engine/language";
   import type { Entry } from "$lite/project/folder";
@@ -39,6 +39,8 @@
   import { CHECK_VIEW, CHECK_VIEWS } from "../app/check-view";
   import { drawn } from "../app/drawn";
   import { core, isRefusal, LEAVING, TOLD, type ProjectWindow, type View } from "../core/core";
+  import DataPlace from "../data/DataPlace.svelte";
+  import { CANCEL_FIGURES_DOES, Frames, STOP_ROWS_DOES } from "../data/frames.svelte";
   import type { At, Budget, Left } from "../engine/carried";
   import { budgetSaid, WindowEngines } from "../engine/engines";
   import {
@@ -149,8 +151,33 @@
     at: (now) => (at = now),
     // A program that ends of itself is said at the head of the window until the engine next
     // answers; it is started again when it is next asked.
-    gone: (how) => (engineSaid = how),
+    gone: (how) => {
+      engineSaid = how;
+      // Where it was the one that held the frames of the run, they went with it.
+      void tick().then(() => data.ended());
+    },
   });
+  /** The frames of the last run, for Data. */
+  const data = new Frames({
+    engines,
+    text: textNow,
+    add: async (script, after, statement) => {
+      if (!(await showLine(script))) return false;
+      inserting = { text: statement, count: ++pointed, after };
+      return true;
+    },
+    show: async (script, line) => {
+      if (await showLine(script)) reveal = { line, count: ++pointed };
+    },
+    copy: core.copyText,
+  });
+  /**
+   * What Data asks of the editor: a line to be shown, or a statement to be written after one.
+   * Each asking has a number of its own, by which the editor knows it from the one before.
+   */
+  let reveal = $state<{ line: number; count: number } | null>(null);
+  let inserting = $state<{ text: string; count: number; after: number } | null>(null);
+  let pointed = 0;
   /** The version of Zeff the engine program reports; and why there is no engine, where there is none. */
   let engine = $state<string | null>(null);
   let engineSaid = $state<string | null>(null);
@@ -184,6 +211,7 @@
   function front(next: PlaceName): void {
     place = next;
     if (next === "output") unseen = 0;
+    data.shown(next === "data");
     // The editor measures itself where it can be seen: it is told that it now can.
     if (next === "code")
       window.requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
@@ -239,8 +267,13 @@
   /** Show a file. One larger than is shown here is said to be so, and is not read. */
   async function show(path: string): Promise<void> {
     const mine = ++asked;
-    // Another file's text is not left under this one's name while this one is read.
-    if (path !== chosen) reading = null;
+    // Another file's text is not left under this one's name while this one is read; nor is
+    // what was asked of the editor of that file asked again of this one's.
+    if (path !== chosen) {
+      reading = null;
+      reveal = null;
+      inserting = null;
+    }
     chosen = path;
     // What was typed in the file and is not yet on the disk is what the file is to hold: it
     // is shown as it was typed, and the disk is not asked.
@@ -293,6 +326,30 @@
     saving.edit(chosen, text, reading.form);
   }
 
+  /** The text of a file as it stands now: as it was typed, or as the disk has it. */
+  async function textNow(path: string): Promise<string | null> {
+    if (path === chosen && reading?.kind === "text") return reading.text;
+    const unsaved = saving.unsaved(path);
+    if (unsaved !== null) return unsaved.text;
+    const read = readingOf(path, await folder.read(path));
+    return read.kind === "text" ? read.text : null;
+  }
+
+  /** Show a script in Code, for Data: whether its text is there to be shown and written in. */
+  async function showLine(path: string): Promise<boolean> {
+    front("code");
+    await show(path);
+    await tick();
+    return chosen === path && reading?.kind === "text";
+  }
+
+  // Data is told how the script shown stands, so that it knows one edited since its run.
+  $effect(() => {
+    if (chosen === null || reading?.kind !== "text") return;
+    const [path, text] = [chosen, reading.text];
+    untrack(() => data.stands(path, text));
+  });
+
   /**
    * Run the script shown, as it stands in the editor. What was typed anywhere in the window
    * is on the disk first, since the engine program reads the folder itself. What the run
@@ -321,10 +378,12 @@
           .catch(() => undefined);
       });
       results = resultsOf(script, ran, left, cancelling);
+      data.ran(script, text, ran.outcome);
       // A run that was stopped leaves no engine; what is said of that is said under it.
       if (!ran.outcome.stopped) engineSaid = null;
     } catch (why) {
       results = notRun(script, said(why));
+      data.none();
     } finally {
       running = null;
       at = null;
@@ -413,8 +472,8 @@
     },
     stop: {
       run: stop,
-      unable: running === null ? "No run is going." : null,
-      does: STOP_DOES,
+      unable: running === null && data.doing?.ends !== "stop" ? "No run is going." : null,
+      does: running === null ? STOP_ROWS_DOES : STOP_DOES,
     },
     "export-project": {
       run: () => void exportProject(),
@@ -474,8 +533,10 @@
 
   /** Stop: the engine program for runs is ended at once, whatever it is at. */
   function stop(): void {
-    if (running === null) return;
+    if (running === null && data.doing?.ends !== "stop") return;
     engines.stop();
+    // Rows were being kept, sorted or searched: the frames went with the engine.
+    if (running === null) data.ended();
   }
 
   /** The text that waits to be checked, and whether a check is going. */
@@ -794,12 +855,9 @@
     </main>
   {:else}
     <main class="page">
-      <section
-        class="place"
-        data-place="data"
-        aria-label="Data"
-        hidden={place !== "data"}
-      ></section>
+      <section class="place data" data-place="data" aria-label="Data" hidden={place !== "data"}>
+        <DataPlace frames={data} />
+      </section>
       <section
         class="place output"
         data-place="output"
@@ -951,6 +1009,11 @@
                   readOnly={!editable(chosen)}
                   onchange={typed}
                   onrun={() => void run()}
+                  {reveal}
+                  {inserting}
+                  oninserted={(count) => {
+                    if (inserting?.count === count) inserting = null;
+                  }}
                   diagnostics={found !== null && found.path === chosen ? found.marks : []}
                 />
               {/key}
@@ -980,6 +1043,9 @@
     {cancelling}
     cancelDoes={CANCEL_DOES}
     oncancel={cancel}
+    doing={running === null ? data.doing : null}
+    doingEnds={data.doing?.ends === "stop" ? STOP_ROWS_DOES : CANCEL_FIGURES_DOES}
+    ondoing={() => (data.doing?.ends === "stop" ? stop() : void engines.cancel())}
   />
 </div>
 
@@ -1045,6 +1111,10 @@
   }
   .code {
     display: flex;
+  }
+  .data {
+    display: flex;
+    flex-direction: column;
   }
   .output {
     overflow: auto;

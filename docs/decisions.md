@@ -2654,3 +2654,35 @@ Each choice below is the engineer's and can be overruled.
   under **Open folder**, with the making of a folder allowed. The sheets that offer **Clear the
   lock** and **Remove from the list**: their buttons go to the Mac by the same rule, the offer first,
   so that Return presses it; that Return does so was not tried on the screen.
+
+## 1 January 2027: step 8, Data
+
+- **Lite's viewer is mounted whole,** on an object of Desktop's own that answers the part of Lite's
+  window it asks (`src/data/frames.svelte.ts`). *Reason:* nothing of Lite's is built again (#443), and
+  the Grid of the two products stays one.
+- **The frames are those of the last run and of no other.** Lite keeps every script's latest frames
+  and makes them again by running a script. *Reason:* the engine program holds one run's frames, and a
+  tab that ran a long script when pressed would surprise its reader.
+- **A figure is a run aside:** the text of the run as far as it ran, and the statement after it. It
+  touches neither the frames nor the results of the reader's run, and keeps no file. What is asked in
+  one breath is asked by one run; nothing is asked while Data is not in front.
+- **A run of the reader's goes first.** Figures that are being read are cancelled for it, and those
+  that wait come after it, if their frames are still the ones shown.
+- **The summary's statement** is `summary` for a Bool, an Int or a Float, and the row of `describe`
+  for every other type, since the engine's `summary` takes only those three. It follows the condition
+  the rows are kept to, as Lite's card does. Its cells are cut from the engine's print where two or
+  more spaces stand; where a print is not such a table of one row, it is shown as it is.
+- **Filter, sort and search are ended by Stop alone,** since the base's host cannot be cancelled in
+  them (part 2, point 15, of `0.1-built.md`). Stop stands at the foot for them, with its tooltip saying
+  that the frames go; in Code it is also in the Script menu, as before. How the frame was filtered is
+  let go with it, so that the next run does not begin the same long work again.
+- **No figure of changed files.** The engine program now tells the window when a look finds the files
+  changed since the run; figures are then refused with the sentence a filter is refused with.
+- **Copying goes through the app's core** and the Mac's own `/usr/bin/pbcopy`. *Reason:* a web view may
+  refuse the clipboard where an answer has been waited for between the press and the copy.
+- **A window still opens on Code** (looked at again, as step 7a said it would be). *Reason:* Data holds
+  nothing until a script is run.
+- **Lite's own list of the frames, at the head of the place, stays** beside the tabs at the foot. It
+  is part of the viewer, and reaches a frame by name where the tabs are many.
+- **Known limits at 0.1:** the card of a long text has no chart of its lengths, and a strip of blank
+  space stands above the Grid's first row; both are asked of Lite (part 2, points 22 and 23).

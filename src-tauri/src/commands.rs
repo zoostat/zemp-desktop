@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
+use zemp_desktop_core::copied;
 use zemp_desktop_core::desk::NotHeld;
 use zemp_desktop_core::desk::{self, START};
 use zemp_desktop_core::engine::{self, Taken, Which};
@@ -276,6 +277,13 @@ pub async fn set_view(
     windows::dress(&app, view.theme);
     windows::nudge_all(&app);
     Ok(shared.view())
+}
+
+/// Put a text on the clipboard: cells of a frame, or a statement, that the reader copied. The
+/// core is never asked what the clipboard holds.
+#[tauri::command]
+pub async fn copy_text(text: String) -> Result<(), Refusal> {
+    copied::copy(std::path::Path::new(copied::PROGRAM), &text)
 }
 
 /// A folder of the zip that holds nothing, by its path in the project.
