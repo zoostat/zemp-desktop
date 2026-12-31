@@ -2041,9 +2041,13 @@ Each choice is one the owner may overrule.
   hundred such strides the run would last. *Reason:* what is held is that the program ends at
   its next answer and not at the end of the run; how long a stride takes is not the program's.
   The identity stage of that run had passed again, 765 of 765.
-- **Apple's translator stopped on this Mac during the afternoon:** from about four o'clock no
-  program built for Intel would start here, not the engine program, which had run through it
-  twice before, nor a new program of three lines. Each waits in the system before its first
-  instruction and cannot be ended; three such are left, of no size and using no time, until the
-  Mac is next started. It is the system's fault and not the app's, and it leaves GitHub's real
-  Intel Mac untouched; `npm run identity:intel` waits without end here while it lasts.
+- **Apple's translator stopped on this Mac for a while in the afternoon:** from about ten past
+  four no program built for Intel would start here, not the engine program, which had run
+  through it twice before, nor a new program of three lines. Each waited in the system before
+  its first instruction and could not be ended. Within three quarters of an hour the translator
+  answered again of itself and the waiting programs went; the Mac was not started again. It was
+  the system's and not the app's, and GitHub's real Intel Mac has no part in it; while such a
+  stop lasts, `npm run identity:intel` waits here without end. The run for Intel was made once
+  more afterwards, on the step's final code: 765 of 765 cases, and the 99 tests.
+- **GitHub's check of the mended test is green in all three jobs** (commit bf1e8e4), the third
+  run of `intel` and its second green one.

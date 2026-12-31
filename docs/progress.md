@@ -138,14 +138,15 @@ proof. Faults were put in on purpose in the samples' record, and each was named.
 an Intel Core i7 under macOS 15.8.3, with the whole routine. Step 5d is ticked. Question 2 is thereby
 answered as it was taken: the installer of step 6 holds the app for both kinds of Mac. At its second
 run the Intel Mac failed one test of timing, whose bound of five seconds held this Mac's speed; the
-test now measures the speed of the Mac it runs on (`docs/decisions.md`).
+test now measures the speed of the Mac it runs on (`docs/decisions.md`), and GitHub's check of it is
+green in all three jobs (commit bf1e8e4).
 
 **For the owner to know.** Each choice can be overruled (`docs/decisions.md`): the cases travel inside
 the program (2.8 MB more); the proof belongs to the app's check, and the reader has no command for it
 at 0.1; the allocator's setting costs about an eighth more time on a Mac where it acts. Known and left:
 where a window's engine is started on a folder already gone, the window says the engine's ending too.
-**Apple's translator stopped on this Mac** in the afternoon: no program built for Intel starts here
-until the Mac is started again, and three such programs of mine wait, of no size, and cannot be ended.
+**Apple's translator stopped on this Mac** for some three quarters of an hour in the afternoon, when no
+program built for Intel would start here; it came back of itself, and the run for Intel passed again.
 
 **Next.** Step 5e, `[engine]` (model 1 · high): writing where a disk refuses the full flush. It is
 recommended at a lower effort than this session ran on, which the owner sets himself.
