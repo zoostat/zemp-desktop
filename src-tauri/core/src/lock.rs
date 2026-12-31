@@ -263,9 +263,7 @@ fn found_machine_name() -> String {
         name.split('.').next().unwrap_or(name).to_string()
     };
     let printed = |program: &str, arguments: &[&str]| {
-        std::process::Command::new(program)
-            .args(arguments)
-            .output()
+        crate::programs::output(std::process::Command::new(program).args(arguments))
             .ok()
             .filter(|o| o.status.success())
             .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())

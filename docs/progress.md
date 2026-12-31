@@ -166,26 +166,27 @@ on this computer." is gone, and its three buttons have tooltips.
 
 ## 31 December 2026: step 7d, View and the theme
 
-**Done.** The menu bar has **View** after Share: **Files** shows or hides the side pane of the
+**Done, and ticked with 7a, 7b and 7c:** GitHub's check of this step's commit (f6700ec) was green in
+all six jobs. The menu bar has **View** after Share: **Files** shows or hides the side pane of the
 project's files; **Standard**, **Large** and **Larger** set the size of the text; **As the computer**,
 **Light** and **Dark** set the theme. The item chosen is ticked. The size and the theme are the whole
 app's: they are kept in the app's settings, every window wears them (the start window too), and the
-Mac's title bars follow. A window is its theme's colour from its first instant, before the page is
-drawn (`docs/decisions.md`; `docs/releases/0.1-built.md`, step 7d).
+Mac's title bars follow. A window is its theme's colour from its first instant
+(`docs/decisions.md`; `docs/releases/0.1-built.md`, step 7d).
 
-**How it is held.** The core's keeping of the view (6 tests); the View menu and the window's first
-colour (unit tests); each item of View in both themes and both browsers (36 browser tests); twenty
-pictures, the View menu open among them, read by eye; and the app's check of itself, which starts dark
-with the largest text, chooses three views in turn and holds both windows and their title bars to
-each.
+**How it is held.** The core's keeping of the view; each item of View in both themes and both
+browsers (36 browser tests); twenty pictures, read by eye; and the app's check of itself, which starts
+dark with the largest text, chooses three views in turn and holds both windows and their title bars.
 
-**Green.** The routine here, in one run: 326 browser tests, 302 unit tests, the core's 222, and the
-app's check of itself with the three views.
+**Two faults found by GitHub's trials of the disk image, both mended.** (1) *The check's own:* it took
+an older report of a window for the one after a line was typed (the trials of 7a and 7b). (2) *The
+app's, rare, from step 5b:* where the system ended a window's engine program in mid-run, about one
+window in a hundred went on showing the run, because its other engine program, started in the same
+instant, held the first one's pipe open (the trial of 7c). Every program the app starts is now
+started in one place, one at a time; two tests fail without that, and a tool holds it.
 
-**A fault of the check, mended.** GitHub's trial of the disk image failed for steps 7a and 7b on the
-Mac with Apple's chip. The app was not at fault: its check took an older report of a window for the
-one after a line was typed. It now waits for one more typed line than the file held. Steps 7a, 7b and
-7c are ticked when this commit's run is green in every job.
+**The pictures' allowance** is now 300 dots of 900,000: GitHub's Macs differed by 91 at most; a word
+added to the menu bar (about 900) and a hairline in another colour (about 1,200) are caught.
 
 **For the owner to know, and to overrule if he wishes.** The words of the View menu; that the side
 pane's being shown is not remembered from one opening to the next; that the size of the code is not

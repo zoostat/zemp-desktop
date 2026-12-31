@@ -16,9 +16,10 @@ export default defineConfig({
   // and browser, taken at one dot for each point of the page. A picture is held to the one
   // kept dot by dot. A dot counts as another where its colour is a little other (`threshold`,
   // of 1): little enough that the palest pastel on a bar is one, which the usual 0.2 lets
-  // through. One dot in two hundred may be another: the edges of letters use that up between
-  // one Mac's way of drawing them and another's, and a bar of another colour, a moved pane
-  // or a border round a result exceeds it many times over.
+  // through. Three hundred dots of the 900,000 may be another: the edges of letters differ
+  // between one Mac's way of drawing them and another's, by 91 dots at most on GitHub's Macs
+  // and by none on the Mac the pictures were taken on, while one word more in the menu bar
+  // is some 900 dots and one hairline in another colour some 1,200 (each a test there).
   // A picture that is not kept is a failure, here as on GitHub's Macs: one is made only
   // by `npm run pictures`.
   updateSnapshots: "none",
@@ -29,7 +30,7 @@ export default defineConfig({
       animations: "disabled",
       caret: "hide",
       threshold: 0.02,
-      maxDiffPixelRatio: 0.005,
+      maxDiffPixels: 300,
     },
   },
   use: {

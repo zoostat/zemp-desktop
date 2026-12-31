@@ -26,6 +26,7 @@ use std::sync::{mpsc, Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use crate::programs;
 use crate::words::{self, Refusal};
 
 /// What the engine program is called. It lies beside the program that starts it.
@@ -95,11 +96,8 @@ pub enum Taken {
 /// The memory this computer has installed, in bytes, as the system says it; nothing where it
 /// cannot be learnt, and the engine program then asks for itself.
 pub fn memory_of_this_computer() -> Option<u64> {
-    let said = Command::new("/usr/sbin/sysctl")
-        .args(["-n", "hw.memsize"])
-        .stdin(Stdio::null())
-        .output()
-        .ok()?;
+    let said =
+        programs::output(Command::new("/usr/sbin/sysctl").args(["-n", "hw.memsize"])).ok()?;
     if !said.status.success() {
         return None;
     }
@@ -159,16 +157,12 @@ pub struct Proof {
 /// Ask the engine program at `program` to prove itself, and wait for it: it runs every case,
 /// which takes some seconds. An error where the program could not be started at all.
 pub fn proof(program: &Path) -> Result<Proof, String> {
-    let ran = Command::new(program)
-        .arg(PROVE)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| {
-            format!(
-                "the engine program {} could not be started: {error}",
-                program.display()
-            )
-        })?;
+    let ran = programs::output(Command::new(program).arg(PROVE)).map_err(|error| {
+        format!(
+            "the engine program {} could not be started: {error}",
+            program.display()
+        )
+    })?;
     let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim_end().to_string();
     Ok(Proof {
         code: ran.status.code(),
@@ -398,8 +392,9 @@ impl Engines {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let mut child = command
-            .spawn()
+        // Started one at a time with every other program of the app's: a window starts its
+        // two in one breath, and neither may be handed a pipe of the other's (`programs`).
+        let mut child = programs::start(&mut command)
             .map_err(|why| words::engine_not_started(&why.to_string()))?;
         let pipes = (child.stdin.take(), child.stdout.take(), child.stderr.take());
         let (Some(stdin), Some(stdout), Some(stderr)) = pipes else {
@@ -689,11 +684,12 @@ mod tests {
 
     /// Whether the system still knows a program of this number.
     fn there(pid: u32) -> bool {
-        Command::new("/bin/kill")
-            .args(["-0", &pid.to_string()])
-            .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|status| status.success())
+        programs::status(
+            Command::new("/bin/kill")
+                .args(["-0", &pid.to_string()])
+                .stderr(Stdio::null()),
+        )
+        .is_ok_and(|status| status.success())
     }
 
     /// Wait, for at most `limit`, until none of the programs is there.
@@ -890,6 +886,55 @@ mod tests {
             ended.len() <= SAID_MOST && ended.ends_with("the last line"),
             "{ended}"
         );
+    }
+
+    #[test]
+    fn a_program_the_system_ends_is_told_of_though_the_windows_other_one_lives() {
+        // A window starts its two programs in one breath, and the system ends the one for
+        // its runs: the page is told so at once, the other living on. Where the second was
+        // handed a pipe of the first, the page was never told (about one start in a hundred,
+        // before programs were started one at a time: of this many rounds, all but never
+        // none).
+        let (engines, project) = (Arc::new(echo()), folder());
+        let (tell, told) = mpsc::channel();
+        for round in 0..600 {
+            let both = Arc::new(std::sync::Barrier::new(2));
+            let start = |which: Which| {
+                let (engines, both, at) =
+                    (engines.clone(), both.clone(), project.path().to_owned());
+                thread::spawn(move || {
+                    both.wait();
+                    engines.start(WINDOW, which, &at).unwrap()
+                })
+            };
+            let (runs, checks) = (start(Which::Runs), start(Which::Checks));
+            let (runs, checks) = (runs.join().unwrap(), checks.join().unwrap());
+            let doomed = engines.running_of(WINDOW, Which::Runs).unwrap();
+            let ended =
+                programs::status(Command::new("/bin/kill").args(["-KILL", &doomed.to_string()]));
+            assert!(ended.unwrap().success());
+            let (asking, tell) = (engines.clone(), tell.clone());
+            thread::spawn(move || {
+                let _ = tell.send(asking.take(WINDOW, runs));
+            });
+            match told.recv_timeout(Duration::from_secs(5)) {
+                Ok(Ok(Taken::Ended(said))) => {
+                    assert_eq!(said, "the system ended it (signal 9)");
+                }
+                other => {
+                    panic!("round {round}: the page was not told that its program ended: {other:?}")
+                }
+            }
+            // The other one is there still, and answers.
+            engines
+                .send(WINDOW, checks, 0, b"still here".to_vec())
+                .unwrap();
+            assert_eq!(taken(&engines, WINDOW, checks, 10).0, b"still here");
+            engines.end(WINDOW, runs).unwrap();
+            engines.end(WINDOW, checks).unwrap();
+        }
+        assert_eq!(engines.end_all(), 0);
+        assert!(all_gone(&engines.started(), Duration::from_secs(5)));
     }
 
     #[test]

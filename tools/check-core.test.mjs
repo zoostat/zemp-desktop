@@ -27,6 +27,8 @@ import {
   minor,
   namesIn,
   pageFaults,
+  startedFaults,
+  STARTER,
   reachFaults,
   versionFaults,
 } from "./check-core.mjs";
@@ -605,6 +607,55 @@ test("a constant and the headers a stand-in reads are read from where they are w
     ["zemp-path", "zemp-over"],
   );
   assert.deepEqual(headersReadIn("no header read"), []);
+});
+
+const starter = {
+  file: STARTER,
+  text: "static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());\npub fn start(command: &mut Command) -> io::Result<Child> {\n    let _one = ONE_AT_A_TIME.lock();\n    command.spawn()\n}\n",
+};
+
+test("programs started through the one place for it, one at a time, pass", () => {
+  assert.deepEqual(
+    startedFaults([
+      starter,
+      {
+        file: "src-tauri/core/src/engine.rs",
+        // A thread is no program; a comment may speak of `.spawn()`; a status is read.
+        text: "let child = programs::start(&mut command)?;\n// not by `.spawn()`\nthread::Builder::new().spawn(move || mind())?;\nif said.status.success() {}\nlet o = lock(&program.output);\n",
+      },
+    ]),
+    [],
+  );
+});
+
+test("a program started anywhere else, or not one at a time, is refused", () => {
+  assert.deepEqual(
+    startedFaults([
+      starter,
+      {
+        file: "src-tauri/src/checking.rs",
+        text: 'let killed = std::process::Command::new("/bin/kill")\n    .args(["-KILL"])\n    .status()\n    .unwrap();\n',
+      },
+      {
+        file: "src-tauri/core/src/engine.rs",
+        text: "let mut child = command.spawn()?;\nlet said = Command::new(program).output( )?;\n",
+      },
+    ]),
+    [
+      `src-tauri/src/checking.rs, line 3, starts a program by \`status()\`: every program is started through ${STARTER}, one at a time`,
+      `src-tauri/core/src/engine.rs, line 1, starts a program by \`spawn()\`: every program is started through ${STARTER}, one at a time`,
+      `src-tauri/core/src/engine.rs, line 2, starts a program by \`output()\`: every program is started through ${STARTER}, one at a time`,
+    ],
+  );
+  assert.deepEqual(startedFaults([{ file: STARTER, text: "pub fn start() {}\n" }]), [
+    `${STARTER} does not start programs one at a time`,
+  ]);
+  // The lock named in a comment alone is no lock.
+  assert.deepEqual(
+    startedFaults([{ file: STARTER, text: "// static ONE_AT_A_TIME: Mutex<()>\n" }]),
+    [`${STARTER} does not start programs one at a time`],
+  );
+  assert.deepEqual(startedFaults([]), [`${STARTER} is not there`]);
 });
 
 const door = (text) => ({ file: "src/core/core.ts", text });

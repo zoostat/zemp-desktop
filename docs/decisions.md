@@ -2562,10 +2562,7 @@ Each choice below is the engineer's and can be overruled.
   once in the page and once in the core, and the tool holds them to each other.
 - **The pictures** gained a scene, the View menu open: twenty pictures. Each test of a picture
   now also says how many dots differ at all on the computer it runs on, which decides nothing.
-  *Left open, to settle when GitHub's Macs have said their figures:* one dot in two hundred may
-  differ, which let the new word **View** in the menu bar pass against the old pictures. The
-  words of the menus are held by the tests that read them; the pictures hold the look. If the
-  figures are near nought the allowance is narrowed to a count of dots.
+  The allowance was settled from GitHub's figures the same day (below).
 - **A fault of the check itself, found by GitHub's trial of the image and mended here.** The
   trials of steps 7a and 7b failed on the Mac with Apple's chip, at "a later start": the script
   already held a line typed by the start before, and the check took a report of the window as
@@ -2575,3 +2572,30 @@ Each choice below is the engineer's and can be overruled.
   over that change. The app was not at fault. The check now waits for one more such line than
   the file held, as it already did for the other program's line. *Why it showed only there:*
   the packed app's engine programs start later on that Mac, so a report fell into the gap.
+- **The pictures' allowance, settled from GitHub's figures** (the run of this step's first
+  commit): against the pictures taken here, GitHub's Macs drew 91 dots otherwise at most, of
+  900,000, and most pictures not one. The allowance is now 300 dots, where it was one dot in
+  two hundred (4,500). A word more in the menu bar is some 900 dots and a hairline in another
+  colour some 1,200: each is now a test that the pictures bite, with the pastel bar and the
+  card.
+- **A rare fault of the app from step 5b, found by GitHub's trial of step 7c's image and
+  mended.** The system ended a window's engine program in mid-run, as the check asks, and the
+  window went on showing the run. *Cause:* the app learns that a program has gone when the
+  pipes from it close. A window starts its two programs in one breath, and on a Mac a pipe is
+  made first and marked as the app's own a moment later; a program started by another thread
+  in that moment is handed the pipe too and keeps it open while it lives. Measured here: 38
+  times in 3,000 pairs of starts. *Mend:* every program the app starts is started in one
+  place (`src-tauri/core/src/programs.rs`), one at a time; with that, none in 6,000. Two
+  tests fail without it (1,500 pairs of plain programs; 600 windows' pairs of engine programs,
+  one ended by the system), and the check of the core refuses a program started anywhere
+  else. The same meeting could have left a project's opening waiting for ever on the answer
+  of the small program that gives the computer's name; it goes through the same place now.
+  *Not done, and why:* watching the program itself as well as its pipes. With the cause gone
+  it would guard only against a program that hands its pipe on of its own accord, which the
+  engine program does not do.
+- **A test of Share that leaned on the Mac being quick, mended.** It pressed Close on the
+  notes without waiting for a second export to be answered; in one run of the routine, with
+  the Mac busy, the answer came after the press and was rightly said anew. The test now waits
+  for each export to be over (the item can be chosen again) before it reads the notes. The
+  alert about the engine in that failure's snapshot was the tests' bridge being stopped before
+  the snapshot is taken, which a test failed on purpose showed.

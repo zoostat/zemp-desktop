@@ -171,8 +171,19 @@ for (const theme of THEMES) {
 }
 
 // The comparison bites: the very thing the rules are against, a bar in a pastel of its own,
-// is not the picture kept; nor is a result drawn as a rounded card.
+// is not the picture kept; nor is a result drawn as a rounded card; nor is the window with
+// one word more in its menu bar, or with one hairline in another colour.
 for (const [what, style, scene] of [
+  [
+    "a word added to the menu bar",
+    '[role="menubar"] [data-menu="Share"]::after { content: " View"; }',
+    "project-code",
+  ],
+  [
+    "a hairline in another colour",
+    '[role="menubar"] { border-bottom-color: rgb(200 60 60) !important; }',
+    "project-code",
+  ],
   [
     "a bar in a pastel of its own",
     '[role="menubar"] { background: rgb(240 245 255) !important; }',
@@ -192,7 +203,7 @@ for (const [what, style, scene] of [
     await page.addStyleTag({ content: style });
     await expect(
       expect(page).toHaveScreenshot(`${scene}-light.png`, { timeout: 2000 }),
-    ).rejects.toThrow(/pixels \(ratio 0\.\d+ of all image pixels\) are different/);
+    ).rejects.toThrow(/\d+ pixels \(ratio 0\.\d+ of all image pixels\) are different/);
   });
 }
 

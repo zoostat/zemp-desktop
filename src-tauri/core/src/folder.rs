@@ -1203,11 +1203,9 @@ mod tests {
         // Locked in the Finder, which is another mark than who may write it.
         fs::set_permissions(&kept, fs::Permissions::from_mode(0o644)).unwrap();
         let chflags = |flag: &str| {
-            let done = std::process::Command::new("chflags")
-                .arg(flag)
-                .arg(&kept)
-                .status()
-                .unwrap();
+            let done =
+                crate::programs::status(std::process::Command::new("chflags").arg(flag).arg(&kept))
+                    .unwrap();
             assert!(done.success());
         };
         chflags("uchg");
@@ -2211,10 +2209,10 @@ mod tests {
     fn what_is_no_ordinary_file_is_listed_and_not_read() {
         let place = place();
         // A pipe: reading one would wait for ever for a program to write into it.
-        let made = std::process::Command::new("mkfifo")
-            .arg(place.project.join("data/live.pipe"))
-            .status()
-            .unwrap();
+        let made = crate::programs::status(
+            std::process::Command::new("mkfifo").arg(place.project.join("data/live.pipe")),
+        )
+        .unwrap();
         assert!(made.success());
         let folder = Folder::at(&place.project).unwrap();
         assert_eq!(names(&folder.list("data").unwrap()), ["live.pipe"]);

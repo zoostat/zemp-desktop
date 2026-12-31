@@ -28,6 +28,15 @@ async function share(page: Page, id: string): Promise<void> {
   await word(page, "Share").click();
   await item(page, id).click();
 }
+/**
+ * An export that was asked for is over: the item can be chosen again, which the window allows
+ * only once the answer has come and whatever it says has been said.
+ */
+async function exportOver(page: Page): Promise<void> {
+  await word(page, "Share").click();
+  await expect(item(page, "export-project")).toHaveAttribute("aria-disabled", "false");
+  await page.keyboard.press("Escape");
+}
 /** What a zip holds: each file's path with its bytes as text, and the folders that hold nothing. */
 async function heldBy(zip: Uint8Array) {
   const held = await readZip(zip, { whole: 10_000_000, entries: 1000 });
@@ -158,6 +167,7 @@ test.describe("Export project", () => {
     // The choice given up: nothing is said, and the item can be chosen again.
     await share(page, "export-project");
     await expect.poll(() => commands(page)).toContain("export_project");
+    await exportOver(page);
     await expect(notes(page)).toHaveCount(0);
     expect(await exported(page)).toEqual([]);
 
@@ -167,8 +177,11 @@ test.describe("Export project", () => {
     await rescript(page, { exportRefused: { code: "system", said: refused } });
     await share(page, "export-project");
     await expect(notes(page)).toHaveText([refused]);
-    // Said once, however often it happens.
+    // Said once, however often it happens. The second answer is waited for: one that came
+    // after the notes were closed would rightly be said anew.
+    await exportOver(page);
     await share(page, "export-project");
+    await exportOver(page);
     await expect(notes(page)).toHaveText([refused]);
     await page.locator(".notes").getByRole("button", { name: "Close" }).click();
     await expect(notes(page)).toHaveCount(0);
@@ -179,6 +192,7 @@ test.describe("Export project", () => {
     await expect(notes(page)).toHaveCount(1);
     await share(page, "export-project");
     await expect.poll(async () => (await exported(page)).length).toBe(2);
+    await exportOver(page);
     await expect(notes(page)).toHaveCount(1);
   });
 });

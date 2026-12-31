@@ -32,6 +32,10 @@
 //      page, or is not carried by the stand-in; or the core's two words for a file changed or
 //      taken away by another program are not the page's: the page then asks its reader
 //      nothing, where the core has found such a change (from step 4d).
+//  11. a source of the app starts another program otherwise than through the core's one
+//      place for it, which starts one at a time: a program started in the same instant as
+//      another can be handed the other's pipe, and the app then never sees the other end
+//      (from step 7d; `src-tauri/core/src/programs.rs`).
 //
 // Usage: node tools/check-core.mjs [root]      (the root is this repository by default)
 import { spawnSync } from "node:child_process";
@@ -581,17 +585,55 @@ export function pageFaults(sources) {
   return said;
 }
 
+/** The one source of the app that starts other programs. */
+export const STARTER = "src-tauri/core/src/programs.rs";
+
+/**
+ * What is wrong with how the app starts other programs. `sources` is every Rust source of
+ * the app, its core and the bridge of the tests, each with its `file` and `text`. A program
+ * is started through the functions of `STARTER` alone, in the tests as elsewhere: nowhere
+ * else is `spawn`, `output` or `status` asked of a command.
+ */
+export function startedFaults(sources) {
+  const said = [];
+  const starter = sources.find(({ file }) => file === STARTER);
+  if (starter === undefined) return [`${STARTER} is not there`];
+  // Lines that are comments say what they like.
+  const code = (text) =>
+    text
+      .split("\n")
+      .map((line) => (/^\s*\/\//.test(line) ? "" : line))
+      .join("\n");
+  if (!/static ONE_AT_A_TIME: Mutex<\(\)>/.test(code(starter.text))) {
+    said.push(`${STARTER} does not start programs one at a time`);
+  }
+  for (const { file, text } of sources) {
+    if (file === STARTER) continue;
+    const lines = code(text).split("\n");
+    lines.forEach((line, at) => {
+      const how = /\.\s*(spawn|output|status)\(\s*\)/.exec(line)?.[1];
+      // The word may stand on a line of its own, under the command it is asked of.
+      if (how !== undefined) {
+        said.push(
+          `${file}, line ${at + 1}, starts a program by \`${how}()\`: every program is started through ${STARTER}, one at a time`,
+        );
+      }
+    });
+  }
+  return said;
+}
+
 /** A value of a small TOML file, by the line that sets it. */
 const tomlValue = (text, name) => new RegExp(`^${name}\\s*=\\s*"([^"]*)"`, "m").exec(text)?.[1];
 
 /** Every source of the page under a folder, each with its path from the root and its text. */
-function sourcesIn(root, folder) {
+function sourcesIn(root, folder, kind = /\.(ts|js|svelte)$/) {
   const found = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
       const at = `${dir}/${entry.name}`;
       if (entry.isDirectory()) walk(at);
-      else if (/\.(ts|js|svelte)$/.test(entry.name)) {
+      else if (kind.test(entry.name)) {
         found.push({ file: at, text: fs.readFileSync(path.join(root, at), "utf8") });
       }
     }
@@ -676,6 +718,13 @@ function main() {
     }),
   );
   said.push(...pageFaults(sourcesIn(root, "src")));
+  said.push(
+    ...startedFaults(
+      ["src-tauri/src", "src-tauri/core/src", "src-tauri/bridge/src"].flatMap((folder) =>
+        sourcesIn(root, folder, /\.rs$/),
+      ),
+    ),
+  );
   const standIn = text("tests/browser/core.ts");
   said.push(
     ...bridgeFaults({
@@ -752,7 +801,7 @@ function main() {
       ? `${arm.linked} crates linked on each kind of Mac`
       : `${arm.linked} crates linked on a Mac with Apple's chip and ${intel.linked} on one with Intel's`;
   console.log(
-    `the check of the core: ${linked}, each under a permissive licence, and none that speaks to a network; ${arm.tools} more are tools of the build, ${arm.toolOnly} of them under the ${TOOL_ONLY} and not linked; the page may ask the core for ${listed.length} commands (${listed.join(", ")}) and nothing else; the bridge of the tests answers the ${fileCommands(listed).length} of them that act on a project's files and the ${MAKING.length} by which a project is made or a zip opened as one, as the app does, and keeps a window's engine programs by the ${engineCommands(listed).length} commands on them, and is in no app; what a text was typed over is named alike by the core, the page and the tests; the page loads nothing but the app itself; the versions agree, the compiler is the engine's, and the app's language is named as British English`,
+    `the check of the core: ${linked}, each under a permissive licence, and none that speaks to a network; ${arm.tools} more are tools of the build, ${arm.toolOnly} of them under the ${TOOL_ONLY} and not linked; the page may ask the core for ${listed.length} commands (${listed.join(", ")}) and nothing else; the bridge of the tests answers the ${fileCommands(listed).length} of them that act on a project's files and the ${MAKING.length} by which a project is made or a zip opened as one, as the app does, and keeps a window's engine programs by the ${engineCommands(listed).length} commands on them, and is in no app; what a text was typed over is named alike by the core, the page and the tests; the page loads nothing but the app itself; every other program is started in one place, one at a time; the versions agree, the compiler is the engine's, and the app's language is named as British English`,
   );
 }
 

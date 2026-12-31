@@ -585,10 +585,10 @@ fn run_going(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), S
     let doomed = runs().ok_or("the window has no engine program for its runs")?;
     report["ended_by_the_system"] = json!(doomed);
     shared.with(|held| held.drawn.remove(&label));
-    let killed = std::process::Command::new("/bin/kill")
-        .args(["-KILL", &doomed.to_string()])
-        .status()
-        .map_err(|why| format!("the engine program could not be ended: {why}"))?;
+    let killed = zemp_desktop_core::programs::status(
+        std::process::Command::new("/bin/kill").args(["-KILL", &doomed.to_string()]),
+    )
+    .map_err(|why| format!("the engine program could not be ended: {why}"))?;
     if !killed.success() {
         return Err(format!("the engine program {doomed} could not be ended"));
     }
@@ -907,9 +907,12 @@ fn there(programs: &[u32]) -> Vec<u32> {
         return Vec::new();
     }
     let asked: Vec<String> = programs.iter().map(u32::to_string).collect();
-    let listed = std::process::Command::new("/bin/ps")
-        .args(["-o", "pid=", "-p", &asked.join(",")])
-        .output();
+    let listed = zemp_desktop_core::programs::output(std::process::Command::new("/bin/ps").args([
+        "-o",
+        "pid=",
+        "-p",
+        &asked.join(","),
+    ]));
     match listed {
         Ok(listed) => String::from_utf8_lossy(&listed.stdout)
             .lines()

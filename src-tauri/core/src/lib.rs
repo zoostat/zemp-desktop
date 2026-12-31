@@ -22,6 +22,7 @@ pub mod lock;
 pub mod making;
 pub mod menu;
 pub mod place;
+pub mod programs;
 pub mod project;
 pub mod reach;
 pub mod recent;
