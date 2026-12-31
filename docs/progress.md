@@ -169,6 +169,7 @@ the app's own check, all eight starts. Eight faults put into copies of the image
 **Green.** The routine here, in one run, with its new stage `check:pack` (10 tests) and the app's
 folder now written by the builder in `build:app`; the trial above. Step 6a is ticked: GitHub's check
 of it is green on both kinds of Mac.
+GitHub's check of this step is green too, on both kinds of Mac (commit 3f4616b).
 
 **For the owner to know.** The image opens as a plain window with the app and the Applications folder
 in it, without a picture behind them. The app is not yet opened as a reader opens one, from a
