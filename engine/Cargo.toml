@@ -34,6 +34,11 @@ path = "src/main.rs"
 [dependencies]
 zemp-worker = { path = "../lite/worker" }
 zeff-engine = { git = "https://github.com/zoostat/zeff", rev = "80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98" }
+# The engine's own identity cases, from the engine's very commit: what `zeff selftest` runs is
+# run by `zemp-engine --selftest`, inside the program the app carries (#443, rule 7). It is a
+# crate of the Zeff repository that links only what the engine links: no other crate comes
+# with it, and `tools/check-engine.mjs` holds that.
+zeff-conformance = { git = "https://github.com/zoostat/zeff", rev = "80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98" }
 # With the options the engine's own language server takes it with, and no other: an option
 # switched on here would be switched on for the engine too.
 serde_json = "=1.0.154"

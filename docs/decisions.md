@@ -1919,3 +1919,114 @@ Each choice is one the owner may overrule.
   is at, and rows 8 and 9 of the checklist now say that each of these is offered Stop where it
   is first shown.
 - **No crate and no package was added.**
+
+## 31 December 2026: step 5d, the identity checks inside the app
+
+Each choice is one the owner may overrule.
+
+**The proof**
+
+- **The engine's own cases are linked into the engine program the app carries.**
+  `zemp-engine --selftest` runs the 765 cases of Zeff 0.10.0 inside the very program a window
+  starts, and holds the digest of each to the one the engine published with its release. They are
+  the cases `zeff selftest` runs, from the same crate. Where every case matches it prints the
+  command line's sentence word for word and ends with 0; where one differs it names each with the
+  published digest and its own, and ends with 1. *Reason:* rule 7 of #443 asks for the checks
+  "inside the app's own engine"; a test program beside it would prove another program. The cost is
+  2.8 MB more in the program (22.7 MB built for Apple's chip, 24.7 MB for Intel's processor).
+- **One package more, and nothing with it:** `zeff-conformance` 0.10.0, a crate of the Zeff
+  repository, taken at the engine's own commit (Apache-2.0, as the engine). It links only what
+  the engine links. The engine check (`check:engine`) now holds that the program's lock file is
+  Lite's own with exactly this one package and the program itself; that the cases are of the
+  commit `base.json` names, in the manifest and in the lock; and that they are built with no
+  option switched on. *Reason:* cases of another commit would hold the program to the results of
+  another engine, and say "conformant" of the wrong thing.
+- **The proof is asked alone, and runs in the program's own environment.** With a folder or a
+  memory beside it the word is refused. The program has started itself in its own environment
+  before it runs a case, as it does for a window. *Reason:* what is proved must be the program as
+  a window has it. The engine has a hook by which its own tests make a case differ (a variable of
+  the environment); it cannot reach this program, so nothing outside can make it say other than
+  it found. That a differing case is named and ends the program with 1 is held by unit tests of
+  the sentence, which give it cases that differ.
+- **The app asks its engine program for the proof in the start that runs a script**
+  (`--check-run`), and not in a ninth start. The app's report gains `identity`: how the program
+  ended, what it said, and anything it said beside. The tool that reads the report holds it to
+  the one sentence, with the number of cases the engine published and the processor the app is
+  built for. *Reason:* each start of the check shows windows, and windows over his work are what
+  the owner asked to see less of; the proof needs none. That start is now given fifteen minutes
+  and not four: on this Mac at rest the cases take 17 seconds, and with other work going they
+  took over two minutes.
+- **No command for the reader at 0.1** (question 8, as taken): the proof is the check's.
+
+**The engine's sample projects**
+
+- **The eleven sample projects are read from the engine's source as cargo fetched it,** at the
+  pinned commit. Nothing of them is copied into this repository. *Reason:* a copy can drift from
+  the engine; the source is on every computer that builds the program.
+- **What the released command line does with each sample is kept in
+  `tests/kept/zeff-samples.json`:** how it ended, what it printed and what it said (the number of
+  bytes, their SHA-256 and the engine's own digest of them), and the same for each of the 39
+  files the samples write. `tools/zeff-samples.mjs` writes it from `zeff` 0.10.0, built from the
+  tag as at steps 4a and 5a. *Because that command line is built here and not downloaded,* the
+  record is not taken on its word: at every routine the tool holds each printed and said text to
+  the sample's own `expected/` in the engine's repository, and every digest to the engine's
+  published list, where each sample's output and each file under `output/` is a case.
+- **The engine program is run on each sample in a real folder** and held to that record byte for
+  byte: what it prints and says, how it ends, the files it says it keeps, and the folder
+  afterwards, which holds the sample, what was written and nothing else
+  (`src/engine/zeff-samples.node.test.ts`).
+- **`.zeff/` is left out of the comparison.** The command line keeps its own notes of a run
+  there; the app's engine program keeps none at 0.1.
+
+**Intel**
+
+- **Intel is checked twice.** On GitHub a new job, `intel`, runs the whole routine on a Mac with
+  Intel's processor, with the engine program built there for it. On this Mac, which has Apple's
+  chip, `npm run identity:intel` builds the program for Intel and runs it through Apple's
+  translator: the proof, the samples, Lite's kept scripts and the engine program's own tests. It
+  is asked for by hand and is no part of the routine, since it takes some minutes. *Reason:* a
+  translator is not the processor, so GitHub's job is the proof; the run here finds a fault
+  before a push does. For it the tests can be pointed at another engine program
+  (`ZEMP_DESKTOP_TEST_ENGINE`).
+- **GitHub's Intel Mac is `macos-15-intel`,** the oldest system GitHub offers with Intel's
+  processor. *Reason:* it is nearer to the Intel Macs readers have than the newest, and the
+  built app is opened there on an older web view than this Mac's, which nothing tried before.
+- **Found by the run for Intel, and mended: the program kept the memory of every run.** Built
+  for Intel, it grew from 70 MB to 300 MB over sixty runs of one script that reads five
+  megabytes, where the program for Apple's chip stays at 70 MB. The allocator of an Intel Mac
+  has a pool of its own for blocks of middle size (some tens of kilobytes to some megabytes: a
+  column of a table) on a Mac with 32 GB, as this one has, and what a run frees stays in it. The
+  program now tells the allocator to have no such pool (`MallocMediumZone=0`, beside the
+  `MallocLargeCache=0` of step 5a, in the environment it gives itself). Measured on the program
+  for Intel through the translator: 70 MB, flat over sixty runs; every identity case as
+  published; the 765 cases in 27 seconds where they took 24. The program for Apple's chip on
+  this system takes no notice of the word: the same size and the same time, measured. *Reason:*
+  the same as at step 5a: a program that lives as long as a window must give back what a run let
+  go, and a budget counted by the engine means little if the program holds several times as
+  much. Like the first, the setting is Apple's own and written in no manual; the test of step 5a
+  (fourteen runs leave the program no larger than four) holds it, and now runs on Intel too.
+  Whether a real Intel Mac shows the same is not known from here: GitHub's has 14 GB, which may
+  be too little for the pool to be there at all.
+- **Six other settings of the allocator were tried and left:** none without the pool's removal
+  stopped the growth, and those that turn off the allocator's pool for the smallest blocks
+  doubled the time of a run.
+
+**The program as the app is packed**
+
+- **Tested as it will be packed, since the installer is step 6.** The program is copied to
+  `Zemp Desktop.app/Contents/MacOS/` in a temporary folder (the name has a space), and started
+  from the root folder with the few variables the system gives an app opened from the Finder,
+  told nothing of the computer's memory. It must start itself in its own environment, learn the
+  memory itself, run a script, and go when its input is closed, saying nothing beside. Row 6 now
+  asks the same of the program inside the real disk image.
+
+**Met on the way**
+
+- **A browser test moved a project's folder away before the window's engine had started,** now
+  and then on a busy computer, and found two sentences where it expects one. It now waits for the
+  engine first. *Known and left as it is:* where a window's engine is started on a folder that is
+  already gone, the window says the engine's ending in the program's own words, beside its own
+  sentence about the folder, which says what to do. Both are true. Whether the first should be
+  left unsaid there belongs to the window's words at step 7, where Lite's layout joins.
+- **The ending code of the proof is worked out in one place** (0 where every case matches, 1
+  otherwise) and held by a unit test, since nothing outside the program can make a case differ.

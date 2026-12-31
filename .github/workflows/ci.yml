@@ -60,14 +60,40 @@ jobs:
           fi
           echo "No forbidden word found."
 
-  # Release 0.1 and the two after it are for the Mac alone, so the routine runs on a Mac.
+  # Release 0.1 and the two after it are for the Mac alone, so the routine runs on a Mac: on
+  # one with Apple's chip (`routine`) and, from step 5d, on one with Intel's processor
+  # (`intel`). The app is for both kinds, and the engine it carries must give the engine's
+  # published results on each (#443, rule 7): so the whole routine runs on each, the engine
+  # program built there for that Mac's own processor. The Mac with Intel's processor has the
+  # oldest system GitHub offers one with, which is nearer to the Intel Macs readers have
+  # than the newest; so there the built app is also opened on an older web view.
   routine:
-    name: routine
-    runs-on: macos-latest
-    # With nothing kept from a run before, the whole takes some twenty-five minutes; a job
-    # that hangs is ended at an hour, and fails.
-    timeout-minutes: 60
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.mac }}
+    # With nothing kept from a run before, the whole takes some twenty-five minutes on a Mac
+    # with Apple's chip, and longer on the slower one with Intel's; a job that hangs is
+    # ended, and fails.
+    timeout-minutes: ${{ matrix.minutes }}
+    strategy:
+      # Each kind of Mac runs to its end, whatever the other found.
+      fail-fast: false
+      matrix:
+        include:
+          - name: routine
+            mac: macos-latest
+            processor: arm64
+            minutes: 60
+          - name: intel
+            mac: macos-15-intel
+            processor: x86_64
+            minutes: 150
     steps:
+      # A job named for one kind of Mac that ran on the other would prove nothing of it.
+      - name: This Mac has the processor the job is named for
+        run: |
+          echo "This Mac: $(uname -m), $(sysctl -n machdep.cpu.brand_string), macOS $(sw_vers -productVersion)"
+          test "$(uname -m)" = "${{ matrix.processor }}"
+
       # Zemp Lite is the base, a submodule at lite/, checked out at the commit this repository
       # records for it.
       - name: Check out the repository with its base
@@ -134,7 +160,12 @@ jobs:
       - name: Engine check (the very crates of Zemp Lite's host, the engine's profile, compiler and options; permissive licences)
         run: npm run check:engine
 
-      - name: Unit tests, Zemp Lite's operations on a real folder among them, and the engine program on Zemp Lite's kept scripts and example projects, byte for byte
+      # The engine's own identity cases, run inside the engine program built for this Mac's
+      # processor: every one must give the result the engine published with its release.
+      - name: Identity check (the engine program gives the engine's published result of every case; what the command line does with the engine's sample projects, as kept, is what the engine published)
+        run: npm run check:identity
+
+      - name: Unit tests, Zemp Lite's operations on a real folder among them, and the engine program on Zemp Lite's kept scripts and example projects and on the engine's own sample projects, byte for byte
         run: npm run test:unit
 
       - name: Zemp Lite's own tests of its worker's messages, against the engine program
@@ -167,7 +198,7 @@ jobs:
       - name: Build the app
         run: npm run build:app
 
-      - name: The app's check of itself (it starts, opens a project as `zeff new` makes one, shows its files and its script, and gives its lock up)
+      - name: The app's check of itself (it starts, opens a project as `zeff new` makes one, shows its files and its script, runs a script, has its engine program prove itself, and gives its lock up)
         run: npm run check:app
 
       # Where a browser test failed, what the page held at that moment is kept (Playwright
@@ -176,7 +207,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.name }}
           path: |
             test-results/**/error-context.md
             test-results/**/*.png
@@ -189,7 +220,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: app-check-reports
+          name: app-check-reports-${{ matrix.name }}
           path: node_modules/.cache/zemp-desktop/check-app/
           include-hidden-files: true
           if-no-files-found: ignore

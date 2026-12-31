@@ -22,8 +22,11 @@
 //! project it was given through the real window, waits for the window to name at its foot
 //! the Zeff its engine program reports, asks the window to run the script it shows as its
 //! own **Run** does, waits for the results, writes what the window shows of them and which
-//! engine programs the app started to a file, has a line typed in the script and quits as
-//! its menu quits it. Whoever started the check then sees that no engine program is left.
+//! engine programs the app started to a file, asks the engine program it carries to prove
+//! itself (the engine's own identity cases, run inside the very program the window was
+//! given, each held to the result the engine published) and writes down what it said, has a
+//! line typed in the script and quits as its menu quits it. Whoever started the check then
+//! sees that no engine program is left.
 //!
 //! Started with `--check-going`, it ends a run in its middle instead, in each way one is
 //! ended: it opens the project it was given, whose script runs until it is stopped, has the
@@ -51,7 +54,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 use zemp_desktop_core::check::{Check, What};
 use zemp_desktop_core::desk::START;
-use zemp_desktop_core::engine::Which;
+use zemp_desktop_core::engine::{self, Which};
 use zemp_desktop_core::lock;
 use zemp_desktop_core::words;
 
@@ -436,6 +439,18 @@ fn run_script(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), 
         seen["engine"]["ran"].is_string() && seen["engine"]["running"] == false
     })?;
     report["engine_programs_after_the_run"] = json!(shared.engines.started());
+
+    // The engine the app carries, proved where the app is: the program the window was given
+    // runs the engine's own identity cases and holds each to the published result (#443,
+    // rule 7). It takes some seconds, and the window stays as it is meanwhile.
+    let proof = engine::proof(&crate::state::engine_program())?;
+    report["identity"] = json!(proof);
+    if proof.code != Some(0) {
+        return Err(format!(
+            "the engine this app carries does not give the published results: {}",
+            proof.said.lines().next().unwrap_or("it said nothing")
+        ));
+    }
     report["windows_at_the_end"] = json!(labels(app));
     Ok(())
 }

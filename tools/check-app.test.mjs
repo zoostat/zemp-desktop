@@ -1631,6 +1631,8 @@ test("what a zip holds is said as its form says it, and a folder is read to the 
 const PRINTED = "summary · by female\n\n  female   variable     N\n";
 const TOLD = "note: 33 of the 3,911 clusters hold one observation (line 12)\n";
 const EXAMPLE = ["expected", "scripts", "scripts/main.zeff", "zeff.toml"];
+const PROVED =
+  "conformant: 765 of 765 cases match the published results of Zeff 0.10.0 on this machine (ARM64)";
 const runFacts = {
   ...facts,
   folder: "/Users/reader/check/example",
@@ -1638,6 +1640,7 @@ const runFacts = {
   files: { listed: EXAMPLE, open: ["scripts"], chosen: "scripts/main.zeff" },
   printed: PRINTED,
   told: TOLD,
+  proved: PROVED,
 };
 const engineOf = (over = {}) => ({
   version: "Zeff 0.10",
@@ -1683,6 +1686,7 @@ const ranReport = () => ({
     engineOf({ ran: "scripts/main.zeff", ended: "0", how: "ran", printed: PRINTED, told: TOLD }),
   ),
   engine_programs_after_the_run: [4101, 4102],
+  identity: { code: 0, said: PROVED, told: "" },
 });
 const ranBut = (change) => {
   const report = ranReport();
@@ -1728,6 +1732,44 @@ test("a window that does not name its engine, or the memory a run may use, is to
     [
       'the files the engine was not given is ["A file of the folder is not given to the engine."], not []',
     ],
+  );
+});
+
+test("an engine program that did not prove itself to the app, or was not asked, is told so", () => {
+  const what = "what the engine program said when the app asked it to prove itself";
+  const proved = JSON.stringify({ code: 0, said: PROVED, told: "" });
+  // A case that differs from the published result: the program says which, and ends with 1.
+  const differing = {
+    code: 1,
+    said: "not conformant: 1 of 765 cases differ from the published results of Zeff 0.10.0 on this machine (ARM64)\n  maths/exp: published 9457c494f7a03b4c, this build 9457c494f7a03b4d\n  this program does not reproduce the published results",
+    told: "",
+  };
+  assert.deepEqual(
+    ranBut((report) => {
+      report.identity = differing;
+    }),
+    [`${what} is ${JSON.stringify(differing)}, not ${proved}`],
+  );
+  // Fewer cases than the engine published, another processor, or a word beside.
+  for (const identity of [
+    { code: 0, said: PROVED.replaceAll("765", "764"), told: "" },
+    { code: 0, said: PROVED.replace("ARM64", "x86-64"), told: "" },
+    { code: 0, said: PROVED, told: "zemp-engine: the memory of this computer could not be learnt" },
+    { code: null, said: "", told: "" },
+  ]) {
+    assert.deepEqual(
+      ranBut((report) => {
+        report.identity = identity;
+      }),
+      [`${what} is ${JSON.stringify(identity)}, not ${proved}`],
+    );
+  }
+  // An app that did not ask.
+  assert.deepEqual(
+    ranBut((report) => {
+      delete report.identity;
+    }),
+    [`${what} is nothing, not ${proved}`],
   );
 });
 

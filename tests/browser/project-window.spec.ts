@@ -527,6 +527,10 @@ test.describe("the window of a project", () => {
     const disk = await project({ "scripts/main.zeff": TRAINING });
     await open(page, disk);
     await expect(page.getByRole("navigation", { name: "Files" })).toBeVisible();
+    // The window's engine programs have started on the folder before it goes. One that is
+    // started on a folder already gone ends, and the window says that too, beside what it
+    // says of the folder: on a busy computer this test moved the folder first, now and then.
+    await expect(page.locator("footer [data-engine]")).toHaveText(/^Zeff \d/);
     disk.moveAway();
     await rescript(page, { window: windowOf(disk, { manifest: null }) });
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));

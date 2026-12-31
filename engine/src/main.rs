@@ -16,15 +16,23 @@
 //! The program runs in an environment of its own. What the app, a terminal or a test was
 //! started with is not the engine's to read: a setting meant for another program must not
 //! change what a run computes or how much memory it is counted to use. So the program starts
-//! itself once more, in the same process, with an environment that holds two things and no
-//! other: the mark that it has done so, and `MallocLargeCache=0`, which tells the Mac's
-//! allocator to give back a large block when it is freed. A program that lives as long as a
-//! window would otherwise keep, of every run, the memory that run let go.
+//! itself once more, in the same process, with an environment that holds three things and no
+//! other: the mark that it has done so, and two words to the Mac's allocator. A program that
+//! lives as long as a window would otherwise keep, of every run, the memory that run let go.
+//! `MallocLargeCache=0` tells the allocator to give back a large block when it is freed.
+//! `MallocMediumZone=0` tells it to keep no pool of its own for the blocks of middle size
+//! (from some tens of kilobytes to some megabytes, which a column of a table is), so that
+//! they are large blocks too and are given back: the allocator of a Mac with Intel's
+//! processor, which has that pool on a Mac of 32 GB, kept in it what each run freed, and the
+//! program built for Intel grew from 70 MB to 300 MB over sixty runs of one script that
+//! reads five megabytes (step 5d). The allocator of a newer system on Apple's chip has no
+//! such pool, and takes no notice of the word.
 
 mod budget;
 mod flags;
 mod folder;
 mod frames;
+mod selftest;
 mod serve;
 
 use std::cell::{Cell, RefCell};
@@ -42,6 +50,7 @@ use crate::frames::TooLong;
 use crate::serve::{Port, Served};
 
 const USAGE: &str = "usage: zemp-engine [--folder <the project's folder>] [--device-bytes <bytes>]
+       zemp-engine --selftest
        zemp-engine --version";
 
 /// What the program was started with.
@@ -53,6 +62,9 @@ struct Started {
     /// and the program was started on a folder.
     device: Option<u64>,
     version: bool,
+    /// The engine's identity cases are to be run and held to the published results, and
+    /// nothing else done (`selftest`).
+    selftest: bool,
 }
 
 fn started(words: &[String]) -> Result<Started, String> {
@@ -61,6 +73,7 @@ fn started(words: &[String]) -> Result<Started, String> {
     while let Some(word) = words.next() {
         match word.as_str() {
             "--version" => started.version = true,
+            "--selftest" => started.selftest = true,
             "--folder" => {
                 let folder = words.next().ok_or("`--folder` names no folder")?;
                 started.folder = Some(PathBuf::from(folder));
@@ -76,13 +89,19 @@ fn started(words: &[String]) -> Result<Started, String> {
             other => return Err(format!("`{other}` is not understood")),
         }
     }
+    // The cases are the engine's own, on data of their own: no folder and no memory of a
+    // device has a part in them, and a word that would be passed over is refused.
+    if started.selftest && (started.folder.is_some() || started.device.is_some()) {
+        return Err("`--selftest` is asked alone".to_string());
+    }
     Ok(started)
 }
 
 /// The mark, in the program's environment, that the environment is its own.
 const OWN_ENVIRONMENT: (&str, &str) = ("ZEMP_ENGINE_ENVIRONMENT", "own");
-/// What the Mac's allocator is told: to give a large block back when it is freed.
-const ALLOCATOR: (&str, &str) = ("MallocLargeCache", "0");
+/// What the Mac's allocator is told: to give a large block back when it is freed, and to
+/// keep no pool of its own for the blocks of middle size, which are then large ones.
+const ALLOCATOR: [(&str, &str); 2] = [("MallocLargeCache", "0"), ("MallocMediumZone", "0")];
 
 /// The program started again, with the same words, in an environment of its own.
 fn in_its_own_environment(program: &Path, words: &[String]) -> Command {
@@ -90,7 +109,7 @@ fn in_its_own_environment(program: &Path, words: &[String]) -> Command {
     command
         .args(words)
         .env_clear()
-        .env(ALLOCATOR.0, ALLOCATOR.1)
+        .envs(ALLOCATOR)
         .env(OWN_ENVIRONMENT.0, OWN_ENVIRONMENT.1);
     command
 }
@@ -185,6 +204,21 @@ fn main() -> ExitCode {
         eprintln!(
             "zemp-engine: the program could not be started in an environment of its own, and goes on in the one it was given: {failed}"
         );
+    }
+    if started.selftest {
+        // On the engine's thread, with its stack, as every run is; and after the program has
+        // its own environment, so that the verdict is of the program as the app runs it.
+        return match engine_thread(selftest::run).map(thread::JoinHandle::join) {
+            Ok(Ok(said)) => {
+                print!("{}", said.text);
+                ExitCode::from(said.code())
+            }
+            Ok(Err(_)) => ExitCode::from(101),
+            Err(error) => {
+                eprintln!("zemp-engine: the engine's thread could not be started: {error}");
+                ExitCode::from(2)
+            }
+        };
     }
     flags::begin();
     let (device, folder) = match &started.folder {
@@ -323,9 +357,17 @@ mod tests {
                 folder: Some(PathBuf::from("/a b/wages")),
                 device: Some(4_000_000),
                 version: false,
+                selftest: false,
             })
         );
         assert!(started(&words(&["--version"])).unwrap().version);
+        assert_eq!(
+            started(&words(&["--selftest"])),
+            Ok(Started {
+                selftest: true,
+                ..Started::default()
+            })
+        );
     }
 
     #[test]
@@ -371,6 +413,7 @@ mod tests {
             set,
             [
                 ("MallocLargeCache".to_string(), Some("0".to_string())),
+                ("MallocMediumZone".to_string(), Some("0".to_string())),
                 (
                     "ZEMP_ENGINE_ENVIRONMENT".to_string(),
                     Some("own".to_string())
@@ -393,5 +436,15 @@ mod tests {
             started(&words(&["--fast"])),
             Err("`--fast` is not understood".to_string())
         );
+        // The identity cases need no folder and no memory of a device, and take none.
+        for with in [
+            &["--selftest", "--folder", "/a b/wages"][..],
+            &["--device-bytes", "4000000", "--selftest"][..],
+        ] {
+            assert_eq!(
+                started(&words(with)),
+                Err("`--selftest` is asked alone".to_string())
+            );
+        }
     }
 }

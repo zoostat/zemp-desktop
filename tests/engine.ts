@@ -10,9 +10,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Carried, type Budget, type LeftFiles, type Pipe } from "../src/engine/carried.ts";
 
-/** The engine program, as `npm run build:engine` leaves it. */
+/**
+ * The engine program, as `npm run build:engine` leaves it. Where the tests are started with
+ * `ZEMP_DESKTOP_TEST_ENGINE` set, the program named there is tested in its place, by its
+ * path from the repository's folder: the one built for Macs with Intel's processor
+ * (`npm run identity:intel`), which a Mac with Apple's chip runs through its translator.
+ */
 export const PROGRAM = fileURLToPath(
-  new URL("../engine/target/release/zemp-engine", import.meta.url),
+  new URL(
+    `../${process.env.ZEMP_DESKTOP_TEST_ENGINE ?? "engine/target/release/zemp-engine"}`,
+    import.meta.url,
+  ),
 );
 
 /** How the program is started. */

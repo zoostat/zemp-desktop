@@ -66,7 +66,11 @@
 //      memory a run may use; the window is asked to run the script it shows, as its own
 //      **Run** does, and shows what the run printed and what the engine said, each to the
 //      byte what Lite keeps for that project (`expected/`); no program was started for the
-//      run; a line is typed in the script and the app quit, and once it has gone no engine
+//      run; the app asks the engine program it carries to prove itself, which runs the
+//      engine's own identity cases inside that program and holds each to the result the
+//      engine published, and says so in the sentence of `zeff selftest`, every case
+//      matching (step 5d; #443, rule 7); a line is typed in the script and the app quit,
+//      and once it has gone no engine
 //      program is left, and the folder holds the example as it was, the line typed, the
 //      lock, emptied, and nothing else. Before any start, the engine program that lies
 //      beside the app is held to the one that was built, byte for byte;
@@ -104,7 +108,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { count, size } from "../lite/src/app/format.ts";
+import { published, zeffSource } from "../tests/zeff.ts";
 import { FOLDERS, make } from "./count-starts.mjs";
+import { builtFor, conformant, PROCESSORS } from "./identity.mjs";
 import { KEPT, holds, listingFaults } from "./zeff-new.mjs";
 
 /** The first line of a project's lock, as the engine writes it. */
@@ -443,7 +449,8 @@ export const BUDGET = /^A run may use [\d,]+ MB$/;
 /**
  * What is wrong with the report of a start in which the app ran a script (`--check-run`).
  * `facts` is as for `faults`, of the project run: `files` is what its window lists, `printed`
- * and `told` are what the run must print and what the engine must say of it, to the byte.
+ * and `told` are what the run must print and what the engine must say of it, to the byte;
+ * and `proved` is the sentence of an engine program that matches every published case.
  */
 export function runFaults(report, facts) {
   if (report === null || typeof report !== "object") return ["the app wrote no report"];
@@ -504,6 +511,14 @@ export function runFaults(report, facts) {
     expect("what the window says of its engine after the run", ran.said, null);
   }
   expect("how the script stands after the run", report.ran?.saved, "saved");
+
+  // The engine the app carries, asked by the app to prove itself where the app is: it ended
+  // with 0, said the one sentence, and nothing beside.
+  expect("what the engine program said when the app asked it to prove itself", report.identity, {
+    code: 0,
+    said: facts.proved,
+    told: "",
+  });
   return said;
 }
 
@@ -1216,7 +1231,7 @@ export function filesIn(folder) {
  * (`--check-zip`, where `folder` is the zip), with settings of its own, in which nothing has
  * been opened yet. `more` is whatever else the check is told.
  */
-function start(program, folder, work, name, how = "--check", more = []) {
+function start(program, folder, work, name, how = "--check", more = [], patience = 240_000) {
   // Each check but the first kind keeps settings of its own.
   const report = path.join(work, `${name}.json`);
   fs.rmSync(report, { force: true });
@@ -1224,7 +1239,7 @@ function start(program, folder, work, name, how = "--check", more = []) {
   const ran = spawnSync(
     program,
     [how, folder, "--report", report, "--settings", settings, ...more],
-    { encoding: "utf8", timeout: 240_000 },
+    { encoding: "utf8", timeout: patience },
   );
   let read = null;
   try {
@@ -1284,6 +1299,17 @@ async function main() {
     );
     process.exit(1);
   }
+  // Both are built for one kind of processor, and for the same: the sentence the engine
+  // program proves itself by names it.
+  const [kinds, enginesKinds] = [program, beside].map((file) => builtFor(fs.readFileSync(file)));
+  if (kinds.length !== 1 || !isDeepStrictEqual(kinds, enginesKinds)) {
+    console.error(
+      `the app is built for ${kinds.join(" and ") || "no processor of a Mac"}, and the engine program beside it for ${enginesKinds.join(" and ") || "none"}: one kind of processor, the same for both, is meant`,
+    );
+    process.exit(1);
+  }
+  const cases = published(zeffSource(root)).size;
+  const proved = conformant(cases, built.engine, PROCESSORS[kinds[0]]).trimEnd();
 
   // What `zeff new` makes, as it is kept, by the engine this app carries.
   const kept = JSON.parse(fs.readFileSync(path.join(root, KEPT), "utf8"));
@@ -1578,7 +1604,9 @@ async function main() {
   )?.[1];
   const exampleText = (file) => fs.readFileSync(path.join(example, file), "utf8");
   const exampleBefore = digests(exampleAt);
-  const running = start(program, exampleAt, at, "run", "--check-run");
+  // The app asks its engine program to prove itself in this start, which runs every case of
+  // the engine: some seconds on a Mac at rest, minutes on a busy one.
+  const running = start(program, exampleAt, at, "run", "--check-run", [], 900_000);
   held(
     "a script run by the app",
     running,
@@ -1596,6 +1624,7 @@ async function main() {
       },
       printed: exampleText("expected/stdout.txt"),
       told: exampleText("expected/stderr.txt"),
+      proved,
     }),
     0,
   );
@@ -1722,7 +1751,7 @@ async function main() {
   }
   fs.rmSync(at, { recursive: true, force: true });
   console.log(
-    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; wrote a line in the script on the disk as another program would, which the window showed within seconds of its own accord, leaving the file as it was written; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone, and its two engine programs gone with it; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with those lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed and the other program's, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; refused a folder that is no project, writing nothing in it; and, started anew, opened the form of a new project as its menu asks for it, typed ${TYPED_NAME} in it, which the field wrote as ${kept.name}, and made the project in a place that was not there, to the character what \`zeff new\` makes, opened it in a window of its own, refused a second of the same name in a sentence, typed a line in its script and quit, leaving the folder with that line, the lock emptied and nothing else; and, started once more, was asked for Open a zip as its menu asks for it, was given a zip of a project's folder made by the Mac's own tool, proved it in the window with Lite's reader, said what it holds and where its folder would lie, made the folder under the project's name and opened it in a window of its own, opened the same zip again in a folder with a number after its name, typed a line in each and quit, leaving in each folder the project of the zip to the byte, a file of ${size(NOISE)} that no zip makes smaller among them, without what the Finder and the engine had added, the lock emptied and nothing else, and the zip as it was; and, started a last time with the engine program beside it that was built, opened Zemp Lite's example project, started its window's two engine programs, named Zeff ${shown(built.engine)} and the memory a run may use at the window's foot, ran the script through the window's own Run, and showed what it printed and what the engine said, each to the byte what Zemp Lite keeps for that project; typed a line and quit, leaving no engine program behind, and the folder as it was but for that line and the lock, emptied; and, started for its windows alone, opened two projects and closed both in one breath ${ROUNDS} times over, the start window going as they came and coming back alone as they went, then opened both once more, typed a line in each and quit, leaving each folder with that line, the lock emptied and nothing else; and, started to end a run in its middle, ran a script that runs until it is stopped, said which statement and which pass of its loop the run was at, and offered Cancel and Stop; ended it by Cancel in the engine's own words, the engine program staying, though this web view gives a page no memory to share; said that the engine had ended when the system ended the program under the next run, and started it again for the run after; ended that run and its program by Stop, and said so; and quit with a fourth run going, leaving no engine program behind, and the folder as it was made but for a line typed and the lock, emptied`,
+    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; wrote a line in the script on the disk as another program would, which the window showed within seconds of its own accord, leaving the file as it was written; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone, and its two engine programs gone with it; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with those lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed and the other program's, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; refused a folder that is no project, writing nothing in it; and, started anew, opened the form of a new project as its menu asks for it, typed ${TYPED_NAME} in it, which the field wrote as ${kept.name}, and made the project in a place that was not there, to the character what \`zeff new\` makes, opened it in a window of its own, refused a second of the same name in a sentence, typed a line in its script and quit, leaving the folder with that line, the lock emptied and nothing else; and, started once more, was asked for Open a zip as its menu asks for it, was given a zip of a project's folder made by the Mac's own tool, proved it in the window with Lite's reader, said what it holds and where its folder would lie, made the folder under the project's name and opened it in a window of its own, opened the same zip again in a folder with a number after its name, typed a line in each and quit, leaving in each folder the project of the zip to the byte, a file of ${size(NOISE)} that no zip makes smaller among them, without what the Finder and the engine had added, the lock emptied and nothing else, and the zip as it was; and, started a last time with the engine program beside it that was built, opened Zemp Lite's example project, started its window's two engine programs, named Zeff ${shown(built.engine)} and the memory a run may use at the window's foot, ran the script through the window's own Run, and showed what it printed and what the engine said, each to the byte what Zemp Lite keeps for that project; asked the engine program it carries to prove itself, which ran the engine's own ${count(cases)} identity cases inside that program, built for ${PROCESSORS[kinds[0]]}, and matched the published result of every one; typed a line and quit, leaving no engine program behind, and the folder as it was but for that line and the lock, emptied; and, started for its windows alone, opened two projects and closed both in one breath ${ROUNDS} times over, the start window going as they came and coming back alone as they went, then opened both once more, typed a line in each and quit, leaving each folder with that line, the lock emptied and nothing else; and, started to end a run in its middle, ran a script that runs until it is stopped, said which statement and which pass of its loop the run was at, and offered Cancel and Stop; ended it by Cancel in the engine's own words, the engine program staying, though this web view gives a page no memory to share; said that the engine had ended when the system ended the program under the next run, and started it again for the run after; ended that run and its program by Stop, and said so; and quit with a fourth run going, leaving no engine program behind, and the folder as it was made but for a line typed and the lock, emptied`,
   );
 }
 

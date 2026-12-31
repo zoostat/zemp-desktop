@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   BUILD_VARIABLES,
+  CASES,
   commitFaults,
   compilerFaults,
   faults,
@@ -95,6 +96,7 @@ path = "src/main.rs"
 [dependencies]
 ${HOSTS_LINE}
 zeff-engine = { git = "https://github.com/zoostat/zeff", rev = "${COMMIT}" }
+zeff-conformance = { git = "https://github.com/zoostat/zeff", rev = "${COMMIT}" }
 serde_json = "=1.0.154"
 
 # The engine's own.
@@ -119,18 +121,28 @@ const HOSTS_MESSAGES = [
   "run",
 ];
 
-/** Lite's lock file, and the engine program's as it should be: the same, the program added. */
+/**
+ * Lite's lock file, and the engine program's as it should be: the same, with the engine's
+ * identity cases, from the engine's commit, and the program added.
+ */
 const lites = () => lockOf(LOCK);
 const ours = () => [
   ...lockOf(LOCK).map((crate) =>
     crate.name === "zemp-worker" ? { ...crate, dependencies: ["zeff-engine"] } : crate,
   ),
   {
+    name: "zeff-conformance",
+    version: "0.10.0",
+    source: ZEFFS,
+    checksum: null,
+    dependencies: ["itoa", "zeff-engine"],
+  },
+  {
     name: "zemp-engine",
     version: "0.1.0-dev",
     source: null,
     checksum: null,
-    dependencies: ["serde_json", "zeff-engine", "zemp-worker"],
+    dependencies: ["serde_json", "zeff-conformance", "zeff-engine", "zemp-worker"],
   },
 ];
 
@@ -184,8 +196,35 @@ opt-level = 1
   assert.equal(tableOf(manifest, "profile.bench"), null);
 });
 
-test("the lock file is Lite's own, and the program itself", () => {
+test("the lock file is Lite's own, with the engine's identity cases and the program itself", () => {
+  assert.equal(CASES, "zeff-conformance");
   assert.deepEqual(lockFaults(ours(), lites(), ["serde_json"]), []);
+});
+
+test("the engine's identity cases missing or twice, or a crate come with them, is told", () => {
+  const none = ours().filter((crate) => crate.name !== "zeff-conformance");
+  assert.deepEqual(lockFaults(none, lites(), ["serde_json"]), [
+    "the engine program's lock file holds 0 packages named zeff-conformance that are not Lite's, not one",
+  ]);
+  const twice = [
+    ...ours(),
+    { name: "zeff-conformance", version: "0.9.0", source: ZEFFS, checksum: null, dependencies: [] },
+  ];
+  assert.deepEqual(lockFaults(twice, lites(), ["serde_json"]), [
+    "the engine program's lock file holds 2 packages named zeff-conformance that are not Lite's, not one",
+  ]);
+  // A crate the cases would bring is a crate that is not Lite's, as any other.
+  const brought = [
+    ...ours().map((crate) =>
+      crate.name === "zeff-conformance"
+        ? { ...crate, dependencies: [...crate.dependencies, "insta"] }
+        : crate,
+    ),
+    { name: "insta", version: "1.49.0", source: CRATES, checksum: "eeee", dependencies: [] },
+  ];
+  assert.deepEqual(lockFaults(brought, lites(), ["serde_json"]), [
+    "insta 1.49.0 is in the engine program's lock file and not in that of Lite's host",
+  ]);
 });
 
 test("a crate at another version than Lite's is told, from both sides", () => {
@@ -239,19 +278,45 @@ test("a crate more than Lite's, or the program missing or twice, is told", () =>
 });
 
 test("the engine is the commit the base names, in the manifest and in the lock", () => {
-  assert.deepEqual(commitFaults({ base: COMMIT, manifest: COMMIT, lock: ours() }), []);
+  const taken = { base: COMMIT, manifest: COMMIT, cases: COMMIT, lock: ours() };
+  assert.deepEqual(commitFaults(taken), []);
   const other = "1".repeat(40);
-  assert.deepEqual(commitFaults({ base: COMMIT, manifest: other, lock: ours() }), [
+  assert.deepEqual(commitFaults({ ...taken, manifest: other }), [
     `the engine program's manifest takes the engine at ${other}, and base.json names ${COMMIT}`,
   ]);
-  assert.deepEqual(commitFaults({ base: other, manifest: other, lock: ours() }), [
+  assert.deepEqual(commitFaults({ ...taken, base: other, manifest: other, cases: other }), [
     `the engine program's lock file takes zeff-engine from ${ZEFFS}, not from the commit base.json names`,
+    `the engine program's lock file takes zeff-conformance from ${ZEFFS}, not from the commit base.json names`,
   ]);
-  assert.deepEqual(commitFaults({ base: "main", manifest: "main", lock: ours() }), [
+  assert.deepEqual(commitFaults({ ...taken, base: "main", manifest: "main" }), [
     "base.json names no commit of the engine (main)",
   ]);
   assert.deepEqual(commitFaults({ base: undefined, manifest: undefined, lock: [] }), [
     "base.json names no commit of the engine (nothing)",
+  ]);
+});
+
+test("the engine's identity cases are of the engine's very commit, in the manifest and in the lock", () => {
+  const taken = { base: COMMIT, manifest: COMMIT, cases: COMMIT, lock: ours() };
+  const other = "1".repeat(40);
+  // Cases of another commit would hold the program to another engine's published results.
+  assert.deepEqual(commitFaults({ ...taken, cases: other }), [
+    `the engine program's manifest takes the engine's identity cases at ${other}, and base.json names ${COMMIT}`,
+  ]);
+  assert.deepEqual(commitFaults({ ...taken, cases: undefined }), [
+    `the engine program's manifest takes the engine's identity cases at no commit, and base.json names ${COMMIT}`,
+  ]);
+  const elsewhere = ours().map((crate) =>
+    crate.name === "zeff-conformance"
+      ? { ...crate, source: `git+https://github.com/zoostat/zeff?rev=${other}#${other}` }
+      : crate,
+  );
+  assert.deepEqual(commitFaults({ ...taken, lock: elsewhere }), [
+    `the engine program's lock file takes zeff-conformance from git+https://github.com/zoostat/zeff?rev=${other}#${other}, not from the commit base.json names`,
+  ]);
+  const none = ours().filter((crate) => crate.name !== "zeff-conformance");
+  assert.deepEqual(commitFaults({ ...taken, lock: none }), [
+    "the engine program's lock file takes zeff-conformance from nowhere, not from the commit base.json names",
   ]);
 });
 
@@ -323,6 +388,13 @@ test("every crate is built with the options Lite's host builds it with", () => {
   assert.deepEqual(featureFaults(ARM, added, hosts), [
     `left-pad 1.0.0 is built into the engine program for ${ARM}, and Lite's host builds none`,
   ]);
+  // The engine's identity cases are not Lite's: they are built with no option, or told.
+  const proved = new Map(same).set("zeff-conformance 0.10.0", []);
+  assert.deepEqual(featureFaults(ARM, proved, hosts), []);
+  const optioned = new Map(same).set("zeff-conformance 0.10.0", ["browser"]);
+  assert.deepEqual(featureFaults(ARM, optioned, hosts), [
+    `zeff-conformance 0.10.0 is built for ${ARM} with the options [browser], and the engine's identity cases are taken with none`,
+  ]);
 });
 
 const crate = (name, licence) => ({ name, version: "1.0.0", licence });
@@ -361,6 +433,7 @@ test("the faults of all the facts are told together, and none where there is non
     hostsTestsOnly: ["serde_json"],
     base: COMMIT,
     commit: COMMIT,
+    casesCommit: COMMIT,
     profiles: { program: PROFILE, zeffs: PROFILE, lites: PROFILE },
     compilers: { pinned: "1.99.1", zeffs: "1.99.1", inUse: "rustc 1.99.1 (58cf8f9c3 2026-10-01)" },
     manifest: MANIFEST,
@@ -869,6 +942,15 @@ test(
         "base.json",
         JSON.stringify({ ...base, zeff: { ...base.zeff, commit: other } }),
         `and base.json names ${other}`,
+      );
+      // The engine's identity cases taken at another commit than the engine: they would hold
+      // the program to the results another engine published.
+      const cases = /^zeff-conformance = \{[^\n]*\}$/m.exec(own)?.[0];
+      assert.ok(cases?.includes(base.zeff.commit), cases);
+      faulty(
+        toml,
+        own.replace(cases, cases.replace(base.zeff.commit, other)),
+        `the engine program's manifest takes the engine's identity cases at ${other}, and base.json names ${base.zeff.commit}`,
       );
       // Lite's host taken from elsewhere: a copy of it beside the repository's own.
       fs.cpSync(at("lite/worker"), at("lite/other"), { recursive: true });

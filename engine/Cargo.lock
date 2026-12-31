@@ -885,6 +885,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "zeff-conformance"
+version = "0.10.0"
+source = "git+https://github.com/zoostat/zeff?rev=80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98#80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98"
+dependencies = [
+ "wasm-bindgen",
+ "zeff-columns",
+ "zeff-core",
+ "zeff-datasets",
+ "zeff-dist",
+ "zeff-engine",
+ "zeff-identify",
+ "zeff-kernels",
+ "zeff-numeric",
+ "zeff-plot",
+ "zeff-results",
+ "zeff-stats",
+ "zeff-syntax",
+]
+
+[[package]]
 name = "zeff-core"
 version = "0.10.0"
 source = "git+https://github.com/zoostat/zeff?rev=80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98#80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98"
@@ -1193,6 +1213,7 @@ dependencies = [
  "libc",
  "serde_json",
  "unicode-normalization",
+ "zeff-conformance",
  "zeff-engine",
  "zemp-worker",
 ]

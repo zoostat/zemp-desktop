@@ -51,118 +51,48 @@ Every choice of these steps was taken as recommended and can be overruled (`docs
 seen on the screen, and to be looked at by step 7: the sheet that asks before a window closes, the
 system's own dialogs for a folder and a file, and a menu closed by the click that opened it.
 
-## 24 December 2026: step 5a, the engine program
+## 24 to 31 December 2026: steps 5a, 5b and 4g, folded on 31 December
 
-**Done.** The engine is a program of its own, `zemp-engine`: Zemp Lite's engine host, the one a browser
-runs, linked natively and unchanged on Zeff 0.10.0, from Lite's own lock file, with the same options,
-release profile and compiler. It answers every message of Lite's worker, so Lite's engine class stands
-above it unchanged, and it reads a project's folder itself, so a data file never passes through a
-window. Every sample is identical, byte for byte, to what Zemp Lite keeps and the released command line
-gave; Lite's own 29 tests of its worker's messages pass against it. Green on commit 41a6e5e.
+**Step 5a, the engine program** (07406d7, 41a6e5e): the engine is a program of its own, `zemp-engine`:
+Zemp Lite's engine host, linked natively and unchanged on Zeff 0.10.0 from Lite's own lock file, with
+the same options, profile and compiler. It answers every message of Lite's worker and reads a project's
+folder itself, so a data file never passes through a window. Its review was made with the many-agent
+mode, which the owner switched on and gave up by his rule of the same day (24 December); every finding
+was decided (`docs/decisions.md`, "what its review changed"). To know of it: **a run may use three
+eighths of the computer's memory**; **a run's files are written into the folder only when asked, each
+once**; a file that may not be written is never replaced; a project moved away while open is neither
+read nor written, which is said; the program does not grow over a window's life.
 
-**Reviewed and mended.** The owner switched the many-agent mode on for the review (24 December 2026):
-157 findings, each decided (`docs/decisions.md`, "what its review changed"). A second reading was begun
-on a notice and stopped at once when the owner's rule arrived that the mode is not used any more; its
-49 findings were checked and mended by the one session. From here on every step is read by one session
-with the usual checks. What the owner should know of it: **a run may use three eighths of the
-computer's memory** (6,442 MB on a Mac of 16 GB), since Lite's host keeps the last run while the next
-runs; **a run's files are written into the folder only when asked, and each once,** and nothing but
-what a run wrote; a file that may not be written, or whose name the disk takes for another's, is never
-replaced; a project moved away while open is neither read nor written, which is said; a filter after
-the data changed is refused; and the program no longer grows over a window's life.
+**Known limits of 0.1 found at 5a** (`docs/decisions.md`; `0.1-built.md`, parts 1.9 and 2): `today()`,
+`now()` and `timer()` end a project's run with an internal error, since Lite's host gives it no clock; a
+file reached under two names is two files to a run; **a filter in the Data view runs the script again,
+so after a simulation with no seed it shows another draw (Lite's own, in a browser too; it concerns
+Lite 0.4.1)**; the reading of a large table is not bounded by the budget; on a share that refuses the
+Mac's full flush nothing is written, which step 5e mends. The release is 41 steps.
 
-**Known limits of 0.1 found by it** (`docs/decisions.md`; asked of Zeff or Lite in `0.1-built.md`,
-parts 1.9 and 2): `today()`, `now()` and `timer()` end a project's run with an internal error, since
-Lite's host gives it no clock; a file reached under two names is two files to a run; a filter, a report
-and a plot's drawing cannot be cancelled; **a filter in the Data view runs the script again, so after a
-simulation with no seed it shows another draw, and after a run that saved over a file it read, the
-saved file's rows (Lite's own, in a browser too; it concerns Lite 0.4.1)**; the reading of a large
-table is not bounded by the budget; on a share that refuses the Mac's full flush nothing is written,
-which the new step 5e mends; in the app's real window Cancel is Stop until step 5c. The release is 41
-steps.
+**Step 5b, the engine in the window** (cf4ada8): each window starts two engine programs, one for runs
+and one for the editor's checks, and ends both with the window. **Run** (Command-Return) shows what a
+script printed, what the engine said and the files it wrote, kept in the folder at once; the script is
+checked as it is typed; the foot names the memory a run may use and the engine's version. Choices that
+can be overruled (`docs/decisions.md`): a check has thirty seconds, a program two seconds to go; what a
+check finds is underlined; results are shown plainly until Output (step 9). Still standing: **Table 1**
+is renamed **Descriptive** (#352 amended), due with Zeff 0.12.0 and so not at 0.1; and one slip of mine
+at step 5a: I undid a one-line change of my own in `tsconfig.json` with a Git command that discards
+changes, which the standing rules keep for the owner's yes; nothing else was lost by it, and it will not
+be done again.
 
-## 24 December 2026: step 5b, the engine in the window
+**Step 4g, windows that come and go** (eee76b2 to c79caa8): after step 5b GitHub's check failed now and
+then: the Mac ended the app inside its own web view, where a window is destroyed while something is
+still on its way to its page. Every window is now made on the main thread and goes one way: off the
+screen at once, its engine programs ended, destroyed 0.3 seconds later. Counted on GitHub's Macs, since
+a count here puts windows over the owner's work (his choice of 31 December): 7 of 1,000 starts ended by
+the Mac before, none of 3,000 after (an upper 95% bound of 1 in 1,000), and 300 of 300 on this Mac. A
+tool and a job on GitHub (`count.yml`, asked for by hand) count by the thousand.
 
-**Done.** A project's window has the engine. The app starts two engine programs for each window, one
-for runs and one for the editor's checks, and ends both with the window; none is left when the app has
-quit. **Run** stands over a script (and Command-Return runs it): what it printed and what the engine
-said are shown under the file, with the files the run wrote, which the program keeps in the folder at
-once. The script is checked as it is typed, and what the check finds is underlined. The window says
-which files the engine was not given and why, that a folder is no longer where it was opened, and why
-an engine did not start; its foot names the memory a run may use and the engine's version. A data file
-of 400,000 rows never crosses to the window. There is no Stop yet: that is step 5c.
-
-**Green.** The routine here: 248 unit tests (40 new, of the pipe, of the window's two engines on
-the real program, and of the results), 226 browser tests in WebKit and Chromium (26 new), the core's
-194 tests and the bridge's 13, the engine program's 55, Lite's 29 of the messages, 159 tests of the
-tools, and the app's own check in six starts, the last of which runs Zemp Lite's example project
-through the real window and holds what it printed to what Lite keeps, byte for byte. Seventy faults were put in on purpose, one at a time; seven were not caught at
-first, and a test was sharpened for each until it was. Two faults of the checks themselves were found
-and mended (a browser test that failed now and then; a window that told the app's check what it showed
-before it had looked). GitHub's check of the step is green in both its jobs, and the step is ticked.
-
-**For the owner to decide.** Each choice of the step can be overruled (`docs/decisions.md`): a check
-has thirty seconds before its program is started anew; a program is given two seconds to go; the
-program lies beside the app's own; what a check finds is underlined, and marked on its line only once
-Lite's layout joins (step 7); results are shown plainly until Output (step 9). Standing from 5a: the
-share of memory; that a run's files are kept only on asking; that a moved folder is neither read nor
-written. To try before the release: a project in a folder kept in iCloud, and one on a share. For the
-other sessions: the register's entry on the memory share, six things for the engine (part 1.9), and
-points 13 to 21 for Zemp Lite (part 2). Still standing: **Table 1** is renamed **Descriptive** (#352
-amended), due with Zeff 0.12.0 and so not at 0.1; and one slip of mine at step 5a: I undid a one-line
-change of my own in `tsconfig.json` with a Git command that discards changes, which the standing rules
-keep for the owner's yes; nothing else was lost by it, and it will not be done again.
-
-**Next,** as it stood then: step 5c. Step 4g now stands before it (the entry below).
-
-## 24 December 2026: the session closed; three faults of the windows
-
-**Found at the close.** GitHub's check of the commit that ticked step 5b failed: in the app's check of
-itself the Mac ended the app as it quit. The step's own commit had passed. On this Mac the same crash
-came in 3 starts of the zip check in 403, in the build before step 5b as in the present one: it is
-inside the Mac's own web view, on a refresh of the screen as a window of the app goes or comes, and the
-engine's work has no part in it. Two rarer faults showed in the counting: a new window that could not
-reach the app (1 start in 253), and the app's check asking for the start window before the library had
-heard that it went (1 in 240, run four at once). What is known and not known of each is in
-`docs/decisions.md`. None is mended yet: the Mac's fault can only be gone round, and a way round is
-proved only by counting a thousand starts, so a step of its own, **4g**, stands before 5c. Until it is
-done GitHub's check fails now and then; a failed start is never run again to pass.
-
-**For the owner to decide.** Whether the crash is reported to Apple; nothing has been sent. To know: for
-the finding the app was started some 650 times on this Mac, the Mac's crash reports of the app were
-read, and the build before step 5b was made in the session's temporary folder.
-
-**Next,** as it stood then: step 4g (the entry below).
-
-## 31 December 2026: step 4g, windows that come and go
-
-**Done.** Four faults of the windows are mended or gone round (`docs/decisions.md`, 31 December;
-`docs/releases/0.1-built.md`, step 4g). Every window is made on the main thread; windows closed in one
-breath bring the start window back and no longer quit the app; and every window goes one way: off the
-screen at once, its engine programs ended then, destroyed 0.3 seconds later. The last is the way round
-the Mac's own fault, which ends the app inside its web view where a window is destroyed while something
-is still on its way to its page. The app's check has a seventh start, the check of the windows, and a
-tool and a job on GitHub count that start by the thousand.
-
-**Counted, on GitHub's Macs,** since a count on this Mac puts windows over the owner's work (his choice
-of 31 December): 7 of 1,000 starts ended by the Mac before anything was tried; 2 of 1,000 with a window
-hidden before it is destroyed; none of 1,000 with its engine programs ended as it is hidden, and none
-of 2,000 more on the same commit: 3,000 clean in all, an upper 95% bound of 1 in 1,000 on what is left
-of the rate.
-
-**Green.** The routine here, in one run, and GitHub's check. A browser test that read a list a moment
-too soon failed GitHub's check once; it and ten places like it now wait for what they expect.
-
-**Counted on this Mac,** when the owner said to: 300 of 300 starts ended well (macOS 27.2.1). Alone it
-says little (one time in six at the old rate); the weight is on GitHub's 3,000, and it shows nothing
-against them. **Looked at on the screen:** a window that fills the screen, closed five times, and a
-window closed in the middle of a run, three times: the app stays, the start window comes back, no engine
-program is left. Step 4g is ticked.
-
-**For the owner to decide.** Whether the Mac's fault is reported to Apple, and the library's fault of
-step 4b to its authors; nothing has been sent. Whether what the eye sees as a window that fills the
-screen closes (it is hidden 0.3 seconds before it is destroyed) displeases him; no capture shows it. To
-know: the Mac keeps its reports of the app it ended, named `zemp-desktop-…`, among its diagnostic reports.
+**For the owner to decide, standing from these steps.** Whether the Mac's fault is reported to Apple,
+and the library's fault of step 4b to its authors; nothing has been sent. Whether a window hidden 0.3
+seconds before it is destroyed displeases the eye. To try before the release: a project in a folder
+kept in iCloud, and one on a share. For the other sessions: parts 1 and 2 of `0.1-built.md`.
 
 ## 31 December 2026: step 5c, Progress, Cancel and Stop
 
@@ -182,5 +112,32 @@ kills, stops and quits in the middle of runs in the real window and finds no eng
 until the new ones come; step 9 sets the results as a report. Stop for a filter, a search, a report
 and a plot is said in rows 8 and 9, where each is first shown.
 
-**Next.** Step 5d, `[engine]` (model 1 · xhigh): the identity checks inside the app. It needs a
-higher effort than this session runs on, which the owner sets himself.
+**Next,** as it stood then: step 5d (the entry below).
+
+## 31 December 2026: step 5d, the identity checks inside the app
+
+**Done on this Mac.** The engine program the app carries proves itself: `zemp-engine --selftest` runs
+the engine's own 765 identity cases inside that program and holds each to the result the engine
+published with Zeff 0.10.0, and the app asks it in its own check. Every case matches, in the program
+built for Apple's chip and in the one built for Intel's processor, which this Mac runs through Apple's
+translator. The engine's eleven sample projects run through the program and give, byte for byte, what
+the released command line gives, their 39 written files with them. GitHub's check has a third job,
+`intel`: the whole routine on a Mac with Intel's processor (`docs/decisions.md`, 31 December;
+`docs/releases/0.1-built.md`, step 5d, which has the count).
+
+**Found and mended.** Built for Intel, the program kept the memory of every run: 300 MB after sixty
+runs of a script that has 70 MB in use. One more word to the Mac's allocator, in the environment the
+program gives itself, ends it; the 765 cases then take 27 seconds where they took 24. A browser test
+that moved a folder away before the window's engine had started, on a busy Mac, now waits for it.
+
+**Green.** The routine here, in one run: 276 unit tests, 234 browser tests, the core's 202 and the
+bridge's 13, the engine program's 62, and the app's check in eight starts, one of which now carries the
+proof. Faults were put in on purpose in the samples' record, and each was named.
+
+**Awaited.** GitHub's check of the step's commit, which is the first run of `intel`. The step is ticked
+when every case matches there too; a case that differs stops the step and goes to the register.
+
+**For the owner to know.** Each choice can be overruled (`docs/decisions.md`): the cases travel inside
+the program (2.8 MB more); the proof belongs to the app's check, and the reader has no command for it
+at 0.1; the allocator's setting costs about an eighth more time on a Mac where it acts. Known and left:
+where a window's engine is started on a folder already gone, the window says the engine's ending too.

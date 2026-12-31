@@ -138,6 +138,45 @@ fn started_on(program: &Path, folder: &Path, device: Option<u64>) -> Command {
     command
 }
 
+/// The word by which the engine program is asked to prove itself.
+pub const PROVE: &str = "--selftest";
+
+/// What the engine program said when it was asked to prove itself: the engine's own identity
+/// cases, run inside the very program a window is given, each held to the result the engine
+/// published with its release (Engine and Project Specification, section 8.3, point 3,
+/// "Proof"; #443, rule 7).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Proof {
+    /// How the program ended: with 0 where every case matches the published result; with
+    /// nothing where the system ended it.
+    pub code: Option<i32>,
+    /// What it printed: the sentence of `zeff selftest`, and under it the cases that differ.
+    pub said: String,
+    /// What it said beside that, on its standard error.
+    pub told: String,
+}
+
+/// Ask the engine program at `program` to prove itself, and wait for it: it runs every case,
+/// which takes some seconds. An error where the program could not be started at all.
+pub fn proof(program: &Path) -> Result<Proof, String> {
+    let ran = Command::new(program)
+        .arg(PROVE)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|error| {
+            format!(
+                "the engine program {} could not be started: {error}",
+                program.display()
+            )
+        })?;
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim_end().to_string();
+    Ok(Proof {
+        code: ran.status.code(),
+        said: text(&ran.stdout),
+        told: text(&ran.stderr),
+    })
+}
+
 fn lock<T>(held: &Mutex<T>) -> MutexGuard<'_, T> {
     held.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
@@ -1067,6 +1106,53 @@ mod tests {
         assert_eq!(
             (Which::Runs.name(), Which::Checks.name()),
             ("runs", "checks")
+        );
+    }
+
+    #[test]
+    fn the_engine_program_is_asked_to_prove_itself_and_what_it_said_is_brought_back() {
+        // A program in the engine program's place, which is asked by the one word and says
+        // what the engine program says of a build that differs.
+        let place = folder();
+        let program = place.path().join(PROGRAM);
+        std::fs::write(
+            &program,
+            "#!/bin/sh\nif [ \"$#\" != 1 ] || [ \"$1\" != --selftest ]; then exit 64; fi\nread -r nothing && exit 65\necho 'not conformant: 1 of 765 cases differ'\necho '  sum/uniform: published 01, this build 02'\necho 'zemp-engine: said beside' >&2\nexit 1\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(
+            &program,
+            std::os::unix::fs::PermissionsExt::from_mode(0o755),
+        )
+        .unwrap();
+        assert_eq!(
+            proof(&program),
+            Ok(Proof {
+                code: Some(1),
+                said: "not conformant: 1 of 765 cases differ\n  sum/uniform: published 01, this build 02"
+                    .to_string(),
+                told: "zemp-engine: said beside".to_string(),
+            })
+        );
+        // As the page is given it: the three by their names.
+        assert_eq!(
+            serde_json::to_value(Proof {
+                code: Some(0),
+                said: "conformant".to_string(),
+                told: String::new(),
+            })
+            .unwrap(),
+            serde_json::json!({ "code": 0, "said": "conformant", "told": "" })
+        );
+        // A program that is not there is said so, and by its place.
+        let missing = place.path().join("nowhere").join(PROGRAM);
+        let said = proof(&missing).unwrap_err();
+        assert!(
+            said.starts_with(&format!(
+                "the engine program {} could not be started: ",
+                missing.display()
+            )),
+            "{said}"
         );
     }
 

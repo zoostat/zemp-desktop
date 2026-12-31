@@ -5,13 +5,17 @@
 //
 //   1. its lock file is Zemp Lite's own for the host (`lite/worker/Cargo.lock`): every crate
 //      at the same version, from the same source, with the same checksum and the same
-//      dependencies, and nothing more but the program itself;
-//   2. the engine is the commit `base.json` names, in the program's manifest and in its lock;
+//      dependencies, and nothing more but the program itself and the engine's own identity
+//      cases (`zeff-conformance`, a crate of the Zeff repository that `zemp-engine
+//      --selftest` runs; step 5d), which bring no crate with them;
+//   2. the engine is the commit `base.json` names, in the program's manifest and in its lock,
+//      and its identity cases are of that very commit;
 //   3. its release profile is the engine's own, as the Zeff repository and Lite's host write it;
 //   4. the compiler is the one the Zeff repository pins for that engine, and it is the one in use;
 //   5. on each kind of Mac, every crate linked into the program is built with the options
 //      (features) it is linked into Lite's host with: the program switches none on for the
-//      engine, and none for a crate that only a tool of the build has with more;
+//      engine, and none for a crate that only a tool of the build has with more; and the
+//      identity cases, which Lite's host does not link, are built with none;
 //   6. every crate linked into the program is under a permissive licence, and so is every
 //      tool of its build that is not linked;
 //   7. its manifest holds nothing this check does not read: no table but the seven it knows
@@ -41,6 +45,11 @@ export const OWN = "zemp-engine";
 export const HOST = "zemp-worker";
 /** The crate of the engine, by which its commit is named. */
 export const ENGINE = "zeff-engine";
+/**
+ * The engine's own identity cases, a crate of the Zeff repository: the one crate, beside the
+ * program itself, that Lite's host does not link.
+ */
+export const CASES = "zeff-conformance";
 /** The two kinds of Mac the app is built for. */
 export const TARGETS = ["aarch64-apple-darwin", "x86_64-apple-darwin"];
 
@@ -120,34 +129,51 @@ export function lockFaults(lock, lites, testsOnly = []) {
   }
   const more = [...ours.keys()].filter((name) => !theirs.has(name));
   const own = more.filter((name) => name.startsWith(`${OWN} `));
+  // The identity cases depend only on crates of the lock file, as every package of one
+  // does; and every other crate of it is Lite's: so they bring none.
+  const cases = more.filter((name) => name.startsWith(`${CASES} `));
   for (const name of more) {
-    if (!own.includes(name)) {
+    if (!own.includes(name) && !cases.includes(name)) {
       said.push(`${name} is in the engine program's lock file and not in that of Lite's host`);
     }
   }
   if (own.length !== 1) {
     said.push(`the engine program's lock file holds ${own.length} packages named ${OWN}, not one`);
   }
+  if (cases.length !== 1) {
+    said.push(
+      `the engine program's lock file holds ${cases.length} packages named ${CASES} that are not Lite's, not one`,
+    );
+  }
   return said;
 }
 
-/** 2. The engine's commit, in the base, the manifest and the lock. */
-export function commitFaults({ base, manifest, lock }) {
+/**
+ * 2. The engine's commit, in the base, the manifest and the lock; and the commit of its
+ * identity cases, which are held to the same. `manifest` and `cases` are the commits the
+ * program's manifest takes the two crates at.
+ */
+export function commitFaults({ base, manifest, cases, lock }) {
   const said = [];
   if (!/^[0-9a-f]{40}$/.test(base ?? "")) {
     return [`base.json names no commit of the engine (${base ?? "nothing"})`];
   }
-  if (manifest !== base) {
-    said.push(
-      `the engine program's manifest takes the engine at ${manifest ?? "no commit"}, and base.json names ${base}`,
-    );
-  }
-  const locked = lock.filter((crate) => crate.name === ENGINE);
   const source = `git+https://github.com/zoostat/zeff?rev=${base}#${base}`;
-  if (locked.length !== 1 || locked[0].source !== source) {
-    said.push(
-      `the engine program's lock file takes ${ENGINE} from ${locked.map((crate) => crate.source).join(" and ") || "nowhere"}, not from the commit base.json names`,
-    );
+  for (const [crate, taken, what] of [
+    [ENGINE, manifest, "the engine"],
+    [CASES, cases, "the engine's identity cases"],
+  ]) {
+    if (taken !== base) {
+      said.push(
+        `the engine program's manifest takes ${what} at ${taken ?? "no commit"}, and base.json names ${base}`,
+      );
+    }
+    const locked = lock.filter((one) => one.name === crate);
+    if (locked.length !== 1 || locked[0].source !== source) {
+      said.push(
+        `the engine program's lock file takes ${crate} from ${locked.map((one) => one.source).join(" and ") || "nowhere"}, not from the commit base.json names`,
+      );
+    }
   }
   return said;
 }
@@ -193,6 +219,16 @@ export function featureFaults(target, program, lites) {
   const said = [];
   for (const [name, features] of program) {
     if (name.startsWith(`${OWN} `)) continue;
+    // The identity cases are not Lite's, so there is nothing of Lite's to hold them to:
+    // they are built as they stand, with no option switched on.
+    if (name.startsWith(`${CASES} `)) {
+      if (features.length > 0) {
+        said.push(
+          `${name} is built for ${target} with the options [${features.join(", ")}], and the engine's identity cases are taken with none`,
+        );
+      }
+      continue;
+    }
     const theirs = lites.get(name);
     if (theirs === undefined) {
       said.push(
@@ -463,7 +499,12 @@ export function messageFaults(hosts, programs) {
 export function faults(facts) {
   const said = [
     ...lockFaults(facts.lock, facts.litesLock, facts.hostsTestsOnly),
-    ...commitFaults({ base: facts.base, manifest: facts.commit, lock: facts.lock }),
+    ...commitFaults({
+      base: facts.base,
+      manifest: facts.commit,
+      cases: facts.casesCommit,
+      lock: facts.lock,
+    }),
     ...settingFaults(facts.settings, facts.environment, facts.pinsOwn),
     ...messageFaults(facts.messages.hosts, facts.messages.programs),
   ];
@@ -569,6 +610,9 @@ function main() {
 
   const manifest = text("engine/Cargo.toml");
   const hostsManifest = text("lite/worker/Cargo.toml");
+  // The commit the manifest takes a crate of the Zeff repository at.
+  const takenAt = (crate) =>
+    new RegExp(`^${crate}\\s*=\\s*\\{[^}\\n]*\\brev\\s*=\\s*"([^"]+)"`, "m").exec(manifest)?.[1];
   const pinned = channel(text("rust-toolchain.toml"));
   const real = (file) => (fs.existsSync(file) ? fs.realpathSync(file) : file);
   // The files of settings Cargo reads for a build in the program's folder: one in each
@@ -596,9 +640,8 @@ function main() {
       (name) => !Object.hasOwn(tableOf(hostsManifest, "dependencies") ?? {}, name),
     ),
     base: JSON.parse(text("base.json")).zeff?.commit,
-    commit: new RegExp(`^${ENGINE}\\s*=\\s*\\{[^}\\n]*\\brev\\s*=\\s*"([^"]+)"`, "m").exec(
-      manifest,
-    )?.[1],
+    commit: takenAt(ENGINE),
+    casesCommit: takenAt(CASES),
     manifest,
     hostsPlace: path.join(real(root), "lite", "worker", "Cargo.toml"),
     settings: [...settings.values()],
@@ -676,7 +719,7 @@ function main() {
       ? `${count(arm)} on each kind of Mac`
       : `${count(arm)} on a Mac with Apple's chip, ${count(intel)} on one with Intel's`;
   console.log(
-    `the check of the engine program: its ${facts.lock.length - 1} crates are those of Zemp Lite's host, each at the same version from the same source, and the program itself; the engine is the commit base.json names; the release profile is the engine's own (${written(facts.profiles.program)}); the compiler is the one the Zeff repository pins (${facts.compilers.pinned}); every crate linked is built with the options Lite's host links it with; ${counted}, every one under a permissive licence; the manifest holds the ${TABLES.length} tables this check reads and no other, and nothing outside it sets anything of the build; the program answers the ${facts.messages.hosts.length} messages of Lite's worker and ${OWN_MESSAGES.length} of its own`,
+    `the check of the engine program: its ${facts.lock.length - 2} crates are those of Zemp Lite's host, each at the same version from the same source, with the engine's own identity cases and the program itself; the engine is the commit base.json names, and so are its identity cases; the release profile is the engine's own (${written(facts.profiles.program)}); the compiler is the one the Zeff repository pins (${facts.compilers.pinned}); every crate linked is built with the options Lite's host links it with; ${counted}, every one under a permissive licence; the manifest holds the ${TABLES.length} tables this check reads and no other, and nothing outside it sets anything of the build; the program answers the ${facts.messages.hosts.length} messages of Lite's worker and ${OWN_MESSAGES.length} of its own`,
   );
 }
 

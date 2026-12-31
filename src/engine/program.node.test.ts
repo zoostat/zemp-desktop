@@ -3,7 +3,7 @@
 // folder of what a run wrote, and how it ends. The messages themselves are held by Zemp Lite's own tests
 // (`tools/lite-messages.mjs`) and the engine's figures by the samples
 // (`samples.node.test.ts`); here is what the desktop app's program does beyond Lite's worker.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -946,7 +946,11 @@ describe("the memory a run may use", () => {
     async () => {
       // Five megabytes of a table, read fourteen times. A Mac's allocator keeps a large
       // block that was freed, unless it is told not to: without that the program grew by
-      // some seven megabytes at each run of this file, and went on growing.
+      // some seven megabytes at each run of this file, and went on growing. The allocator
+      // of a Mac with Intel's processor keeps the blocks of middle size too, in a pool of
+      // their own, unless it is told to have none: without that the program built for
+      // Intel grew by forty megabytes and more between the fourth run and the fourteenth
+      // (step 5d, where this test first ran on that program).
       const rows = ["id,wage,hours,note"];
       let size = 0;
       for (let row = 0; size < 5_000_000; row += 1) {
@@ -1710,6 +1714,7 @@ describe("the engine program itself", () => {
       }).stdout;
       expect(shown).toContain(PROGRAM);
       expect(shown).toContain(" MallocLargeCache=0");
+      expect(shown).toContain(" MallocMediumZone=0");
       expect(shown).toContain(" ZEMP_ENGINE_ENVIRONMENT=own");
       expect(shown).not.toContain("ZEFF_UNFUSED");
       expect(shown).not.toContain("ZEMP_TEST_MARK");
@@ -1718,6 +1723,109 @@ describe("the engine program itself", () => {
       expect((await asked(held, { type: "open", name: "wages" })).type).toBe("opened");
     },
   );
+
+  it(
+    "packed into the app, and started as the system starts an app, it still learns the computer's memory and starts itself in its own environment",
+    { timeout: LONG },
+    async () => {
+      // The program where the app's bundle holds it, under the app's name, which has a space
+      // in it; started from the root folder with the few variables the system gives an app
+      // that is opened from the Finder, none of them a terminal's; and told nothing of the
+      // computer's memory, as where the app could not learn it.
+      const around = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "zemp-packed-")));
+      const packed = path.join(around, "Zemp Desktop.app", "Contents", "MacOS", "zemp-engine");
+      fs.mkdirSync(path.dirname(packed), { recursive: true });
+      fs.copyFileSync(PROGRAM, packed);
+      const disk = onDisk({ "data/pay.csv": PAY });
+      const given = {
+        HOME: os.homedir(),
+        USER: os.userInfo().username,
+        LOGNAME: os.userInfo().username,
+        PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+        SHELL: "/bin/zsh",
+        TMPDIR: os.tmpdir(),
+        XPC_SERVICE_NAME: "application.dev.zeff-lang.zemp-desktop.1.2",
+        XPC_FLAGS: "0x0",
+        __CF_USER_TEXT_ENCODING: "0x1F5:0x0:0x0",
+      };
+      const program = spawn(packed, ["--folder", disk.root], {
+        cwd: "/",
+        env: given,
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      try {
+        let said = "";
+        program.stderr.setEncoding("utf8");
+        program.stderr.on("data", (text: string) => (said += text));
+        const frames = new Frames();
+        const heard: Frame[] = [];
+        const woken: (() => void)[] = [];
+        program.stdout.on("data", (bytes: Buffer) => {
+          heard.push(...frames.push(new Uint8Array(bytes)));
+          for (const one of woken.splice(0)) one();
+        });
+        const next = async (type: string): Promise<Record<string, unknown>> => {
+          for (;;) {
+            const found = heard.find((frame) => frame.head.type === type);
+            if (found !== undefined) return found.head;
+            await new Promise<void>((resolve) => woken.push(resolve));
+          }
+        };
+        expect(await next("ready")).toEqual({ type: "ready", version: "0.10.0" });
+
+        // Its own environment: the three things it sets, and nothing of what it was given. It
+        // is the very program that was started, under the same number, from the app's bundle.
+        const shown = spawnSync(
+          "/bin/ps",
+          ["-E", "-ww", "-o", "command=", "-p", String(program.pid)],
+          { encoding: "utf8" },
+        ).stdout;
+        expect(shown).toContain(`${packed} --folder ${disk.root}`);
+        expect(shown).toContain(" MallocLargeCache=0");
+        expect(shown).toContain(" MallocMediumZone=0");
+        expect(shown).toContain(" ZEMP_ENGINE_ENVIRONMENT=own");
+        for (const name of Object.keys(given)) expect(shown, name).not.toContain(` ${name}=`);
+
+        // The computer's memory, learnt by the program itself: a run may use three eighths.
+        program.stdin.write(framed({ type: "open", name: "wages", id: 1 }));
+        expect(await next("budget")).toEqual({
+          type: "budget",
+          whose: "desktop",
+          megabytes: Math.floor((Math.floor(os.totalmem() / 8) * 3) / 1_000_000),
+          said: "",
+        });
+        expect((await next("opened")).id).toBe(1);
+        // And it runs a script there as anywhere.
+        program.stdin.write(framed({ type: "run", script: SCRIPT, text: COUNT, id: 2 }));
+        const done = await next("done");
+        expect([done.exit_code, done.stdout]).toEqual([0, "3\n"]);
+        // Its input closed, it goes of itself, having said nothing beside.
+        const ended = new Promise<number | null>((resolve) => program.on("close", resolve));
+        program.stdin.end();
+        expect(await ended).toBe(0);
+        expect(said).toBe("");
+      } finally {
+        program.kill("SIGKILL");
+        fs.rmSync(around, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it("asked to prove itself, takes no folder and no memory with the word, and says how it is asked", () => {
+    // The proof itself, every case of the engine, is asked of the built program by
+    // `tools/identity.mjs` and, through the app, by the app's check of itself.
+    for (const more of [
+      ["--folder", "/no/such/folder"],
+      ["--device-bytes", "8000000"],
+    ]) {
+      const refused = spawnSync(PROGRAM, ["--selftest", ...more], { encoding: "utf8" });
+      expect(refused.status).toBe(2);
+      expect(refused.stdout).toBe("");
+      expect(refused.stderr).toBe(
+        "zemp-engine: `--selftest` is asked alone\nusage: zemp-engine [--folder <the project's folder>] [--device-bytes <bytes>]\n       zemp-engine --selftest\n       zemp-engine --version\n",
+      );
+    }
+  });
 
   it(
     "runs a script nested as deep as the engine's parser allows, as `zeff run` does",

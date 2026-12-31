@@ -65,7 +65,7 @@ pub struct Shared {
 /// Where the engine program lies: beside the app's own program, in the app as it is
 /// installed and as it is built. Where the app cannot say where it lies itself, the program
 /// is asked for by its name alone; if it is not found, a window says so when it starts one.
-fn engine_program() -> PathBuf {
+pub(crate) fn engine_program() -> PathBuf {
     match std::env::current_exe() {
         Ok(own) => engine::beside(&own),
         Err(_) => PathBuf::from(engine::PROGRAM),
