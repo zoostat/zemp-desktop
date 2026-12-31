@@ -16,6 +16,7 @@
     "allow-zip-finish",
     "allow-export-project",
     "allow-ask-for-zip",
+    "allow-set-view",
     "allow-check-drawn",
     "allow-files-list",
     "allow-files-kind",

@@ -11,6 +11,7 @@ import { startEditing } from "$lite/theme/editing.svelte";
 import { startTextSize } from "$lite/theme/textsize.svelte";
 import { startTheme } from "$lite/theme/theme.svelte";
 import App from "./app/App.svelte";
+import { startView } from "./shell/view.svelte";
 import { watchRefusals } from "./app/drawn";
 
 const root = document.documentElement;
@@ -24,6 +25,7 @@ if (target === null) {
 if (!root.hasAttribute("data-too-old")) {
   watchRefusals();
   startTheme();
+  startView();
   startCodeSize();
   startClosing();
   startEditing();

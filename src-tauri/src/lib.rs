@@ -20,6 +20,7 @@ mod zips;
 use tauri::{Manager, RunEvent};
 use zemp_desktop_core::check::{self, Mode};
 use zemp_desktop_core::recent::Recents;
+use zemp_desktop_core::view::Views;
 
 use crate::state::Shared;
 
@@ -63,6 +64,7 @@ pub fn run() {
             commands::zip_finish,
             commands::export_project,
             commands::ask_for_zip,
+            commands::set_view,
             commands::check_drawn,
             commands::files_list,
             commands::files_kind,
@@ -88,6 +90,11 @@ pub fn run() {
                 Mode::Check(check) => check.settings.clone(),
             };
             shared.with(|held| held.recents = Some(Recents::read(&settings)));
+            // How the reader chose to see the app is kept there too. The Mac's own parts of
+            // the windows are dressed in it before the first window is made.
+            let views = Views::read(&settings);
+            windows::dress(app.handle(), views.view().theme);
+            shared.with(|held| held.view = Some(views));
             // What is typed in a window is written by a thread of its own, when its time comes.
             let (saver, writer) = (shared.saver.clone(), app.handle().clone());
             std::thread::spawn(move || {

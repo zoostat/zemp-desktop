@@ -80,6 +80,20 @@ const CHECK_ZIP: &str = "zemp-desktop:check-zip";
 /// project as a zip, as Export project of its Share menu does (`src/app/check-sharing.ts`).
 const CHECK_EXPORT: &str = "zemp-desktop:check-export";
 
+/// The name of the event by which a project's window is asked, in a check, to choose the next
+/// of the check's views, as the items of its View menu choose one (`src/app/check-view.ts`).
+const CHECK_VIEW: &str = "zemp-desktop:check-view";
+
+/// The views the check chooses in turn, each by its theme and its size of text: the same
+/// three, in the same order, as the window's page chooses (`CHECK_VIEWS` of
+/// `src/app/check-view.ts`); `tools/check-app.mjs` holds the two to each other. The last is
+/// the view the check is started in, so the app ends as it began.
+const VIEWS: [(&str, &str); 3] = [
+    ("light", "standard"),
+    ("computer", "large"),
+    ("dark", "larger"),
+];
+
 /// The name of the event by which a project's window is asked, in a check, to run the script
 /// it shows, as its own Run does (`src/app/check-running.ts`).
 const CHECK_RUN: &str = "zemp-desktop:check-run";
@@ -107,7 +121,7 @@ pub fn begin(app: AppHandle, check: Check) {
         });
         let failed = match check.what {
             What::Project => run(&app, &check, &mut report),
-            What::New => run_new(&app, &mut report),
+            What::New => run_new(&app, &check, &mut report),
             What::Zip => run_zip(&app, &mut report),
             What::Run => run_script(&app, &check, &mut report),
             What::Going => run_going(&app, &check, &mut report),
@@ -115,6 +129,8 @@ pub fn begin(app: AppHandle, check: Check) {
         }
         .err();
         report["failed"] = json!(failed);
+        // The Mac's own parts of each window that is open at the end: light or dark.
+        report["native"] = natives(&app);
         if failed.is_some() {
             // What went wrong is easier to mend when the report says what was on the screen.
             let mut seen = serde_json::Map::new();
@@ -222,14 +238,20 @@ fn run(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String>
             .as_str()
             .ok_or("the project's window shows no file")?,
     );
+    // The script may hold such a line from an earlier start, and the window says what it
+    // shows at other moments too (each time it looks at its folder, and when its engine is
+    // there): the line has been typed and saved when the window shows one more of them than
+    // the file held. A report of the window as it was before the line is not taken for it.
+    let line = typed_line(1);
+    let before = std::fs::read_to_string(&shown).map_err(|why| why.to_string())?;
+    let wanted = before.lines().filter(|one| *one == line).count() + 1;
     shared.with(|held| held.drawn.remove(&label));
     type_in(app, &label)?;
-    let line = typed_line(1);
     report["typed"] = drawn_where(app, &label, "said that what was typed is saved", |seen| {
         seen["saved"] == "saved"
-            && seen["code"]
-                .as_array()
-                .is_some_and(|lines| lines.iter().any(|one| *one == line.as_str()))
+            && seen["code"].as_array().is_some_and(|lines| {
+                lines.iter().filter(|one| **one == line.as_str()).count() == wanted
+            })
     })?;
     report["typed_on_disk"] = json!(std::fs::read_to_string(&shown).ok());
 
@@ -312,7 +334,7 @@ fn run(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String>
 
 /// The check of **New project**: a project made through the start window's own form, in the
 /// place the check was given, and a second of the same name refused.
-fn run_new(app: &AppHandle, report: &mut Value) -> Result<(), String> {
+fn run_new(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), String> {
     let shared = app.state::<Shared>();
     report["start"] = drawn(app, START)?;
 
@@ -344,6 +366,24 @@ fn run_new(app: &AppHandle, report: &mut Value) -> Result<(), String> {
     report["refused"] = drawn_where(app, START, "said why no project was made", |seen| {
         seen["making"]["refused"].is_string()
     })?;
+
+    // View, with the two windows open: the project's window chooses a view, as the items of
+    // its View menu do. The choice is the whole app's: the core keeps it, both pages come to
+    // wear it, the start window having chosen nothing, and the Mac's own parts of both
+    // windows (their title bars) are in the same theme as their pages.
+    let project = shared
+        .with(|held| held.desk.labels())
+        .into_iter()
+        .next()
+        .ok_or("no project is open for the check of the view")?;
+    let mut views = Vec::new();
+    for (theme, text) in VIEWS {
+        ask(app, &project, CHECK_VIEW)?;
+        views.push(worn(app, &[project.as_str(), START], theme, text)?);
+    }
+    report["views"] = json!(views);
+    report["view_kept"] =
+        json!(std::fs::read_to_string(check.settings.join(zemp_desktop_core::view::FILE)).ok());
     report["windows_at_the_end"] = json!(labels(app));
     report["open_at_the_end"] = json!(shared.with(|held| held.desk.labels()));
     Ok(())
@@ -715,6 +755,55 @@ fn the_one_made(app: &AppHandle, report: &mut Value) -> Result<String, String> {
 /// Ask the start window to do what a reader would with the form it shows: type a name in
 /// the form of a new project and press Create (`CHECK_NEW`), or press Open in the form of a
 /// zip (`CHECK_ZIP`).
+/// The Mac's own parts of every open window, each light or dark, by the window's label.
+fn natives(app: &AppHandle) -> Value {
+    let mut seen = serde_json::Map::new();
+    for label in labels(app) {
+        let theme = app
+            .get_webview_window(&label)
+            .and_then(|window| window.theme().ok());
+        seen.insert(label, json!(theme.map(|theme| theme.to_string())));
+    }
+    Value::Object(seen)
+}
+
+/// A view was chosen: wait until each of `windows` wears it, with the Mac's own parts of the
+/// window in the theme its page is in, and give what each then drew and what the Mac's parts
+/// are. A page is asked again until it says so, since "as the computer" reaches a page by
+/// the Mac's own news, which may come a moment after the core's.
+fn worn(app: &AppHandle, windows: &[&str], theme: &str, text: &str) -> Result<Value, String> {
+    let shared = app.state::<Shared>();
+    let mut seen = serde_json::Map::new();
+    for label in windows {
+        let window = app
+            .get_webview_window(label)
+            .ok_or(format!("the window {label} has gone"))?;
+        let mut last = Value::Null;
+        let wears = until(|| {
+            shared.with(|held| held.drawn.remove(*label));
+            crate::windows::nudge(&window);
+            let Ok(drew) = drawn(app, label) else {
+                return false;
+            };
+            let native = window.theme().ok().map(|theme| theme.to_string());
+            let holds = drew["view"]["theme"] == theme
+                && drew["view"]["text"] == text
+                && (theme == "computer" || drew["theme"] == theme)
+                && json!(native) == drew["theme"];
+            last = json!({ "drew": drew, "native": native });
+            holds
+        });
+        if !wears {
+            return Err(format!(
+                "the window {label} did not come to wear the view {theme}, {text} within {} seconds: {last}",
+                PATIENCE.as_secs()
+            ));
+        }
+        seen.insert((*label).to_string(), last);
+    }
+    Ok(json!({ "chosen": { "theme": theme, "text": text }, "windows": seen }))
+}
+
 fn press(app: &AppHandle, asked: &str) -> Result<(), String> {
     app.get_webview_window(START)
         .ok_or("the start window has gone")?

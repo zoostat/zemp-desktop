@@ -25,5 +25,6 @@ pub mod place;
 pub mod project;
 pub mod reach;
 pub mod recent;
+pub mod view;
 pub mod words;
 pub mod zipped;

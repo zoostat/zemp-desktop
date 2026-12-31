@@ -11,6 +11,7 @@ use zemp_desktop_core::engine::{self, Taken, Which};
 use zemp_desktop_core::folder::{Entry, Folder, Kind};
 use zemp_desktop_core::keeping::{Disk, File};
 use zemp_desktop_core::making::Place;
+use zemp_desktop_core::view::View;
 use zemp_desktop_core::words::Refusal;
 use zemp_desktop_core::{files, project, words};
 
@@ -19,6 +20,7 @@ use crate::making;
 use crate::opening::{self, Opening};
 use crate::sharing;
 use crate::state::Shared;
+use crate::windows;
 use crate::zips;
 
 /// What a window is, as its page is told when it asks.
@@ -35,6 +37,8 @@ pub enum ThisWindow {
         /// What the window is to begin, said once: the form of a new project, where it was
         /// asked for from the menu.
         begin: Option<&'static str>,
+        /// How the reader chose to see the app: the theme and the size of the text.
+        view: View,
         /// Whether the app is checking itself, and wants to be told what was drawn.
         checking: bool,
     },
@@ -50,6 +54,8 @@ pub enum ThisWindow {
         manifest: Option<String>,
         /// What this window is to say, each said once.
         notes: Vec<String>,
+        /// How the reader chose to see the app: the theme and the size of the text.
+        view: View,
         /// Whether the app is checking itself, and wants to be told what was drawn.
         checking: bool,
     },
@@ -86,6 +92,7 @@ pub async fn this_window(
             open: words::open_said(open),
             place: making::usual_place(&app),
             begin,
+            view: shared.view(),
             checking,
         });
     }
@@ -104,6 +111,7 @@ pub async fn this_window(
         name,
         manifest: project::read(&root).ok().map(|project| project.manifest),
         notes: shared.notes(&label),
+        view: shared.view(),
         checking,
     })
 }
@@ -248,6 +256,26 @@ pub async fn export_project(
 pub async fn ask_for_zip(app: AppHandle) -> Result<(), Refusal> {
     zips::ask(&app);
     Ok(())
+}
+
+/// View: the theme and the size of the text the reader chose, in any window. It is the whole
+/// app's: it is kept in the app's settings, the Mac's own parts of every window follow the
+/// theme (`windows::dress`), and every window is told to ask again, so that each page shows
+/// the same. The view as it now stands is given back.
+#[tauri::command]
+pub async fn set_view(
+    app: AppHandle,
+    shared: State<'_, Shared>,
+    view: View,
+) -> Result<View, String> {
+    let kept = shared.with(|held| held.view.as_mut().map(|views| views.choose(view)));
+    if let Some(Err(why)) = kept {
+        // The view holds for this run all the same, and is the usual one at the next start.
+        eprintln!("Zemp Desktop: the view could not be kept: {why}");
+    }
+    windows::dress(&app, view.theme);
+    windows::nudge_all(&app);
+    Ok(shared.view())
 }
 
 /// A folder of the zip that holds nothing, by its path in the project.

@@ -5,7 +5,8 @@
   // opens under its word, by the pointer or by Return, Space or the down arrow; the arrows
   // move within a menu and from one menu to the next; Escape closes it and gives the keys
   // back to its word. An item that cannot be used now is greyed and says why in its tooltip;
-  // an item that opens a box shows its two-letter code at its right.
+  // an item that opens a box shows its two-letter code at its right. An item that is a
+  // choice bears a tick at its left when it is the one chosen, or is on.
   import { tick } from "svelte";
   import type { ShownItem, ShownMenu } from "./menus";
 
@@ -24,7 +25,7 @@
   const wordOf = (name: string): HTMLElement | null =>
     bar?.querySelector<HTMLElement>(`[data-menu="${CSS.escape(name)}"]`) ?? null;
   const itemsOf = (): HTMLElement[] => [
-    ...(bar?.querySelectorAll<HTMLElement>("[role='menu'] [role='menuitem']") ?? []),
+    ...(bar?.querySelectorAll<HTMLElement>("[role='menu'] [data-kind='item']") ?? []),
   ];
 
   /** Open a menu, and put the keys on its first item or its last. */
@@ -91,6 +92,17 @@
   /** What an item says when the pointer rests on it: why it cannot be used, or what it does. */
   const saysOf = (item: ShownItem): string | undefined =>
     item.deed.unable ?? item.deed.does ?? undefined;
+
+  /** What an item is to a reader that does not see it: a command, or a choice of its kind. */
+  const roleOf = (item: ShownItem): string =>
+    item.deed.ticked === undefined
+      ? "menuitem"
+      : item.deed.among === true
+        ? "menuitemradio"
+        : "menuitemcheckbox";
+  /** Whether a menu holds a choice, and so keeps a column for the ticks. */
+  const ticks = (menu: ShownMenu): boolean =>
+    menu.groups.some((group) => group.items.some((item) => item.deed.ticked !== undefined));
 </script>
 
 <svelte:window
@@ -126,7 +138,7 @@
         onkeydown={(event) => onWordKey(event, menu.name)}>{menu.name}</button
       >
       {#if open === menu.name}
-        <div class="list" role="menu" aria-label={menu.name}>
+        <div class="list" class:ticks={ticks(menu)} role="menu" aria-label={menu.name}>
           {#each menu.groups as group, at (group.name)}
             <div
               class="group"
@@ -141,14 +153,20 @@
               {#each group.items as item (item.id)}
                 <button
                   type="button"
-                  role="menuitem"
+                  role={roleOf(item)}
                   data-kind="item"
                   data-item={item.id}
+                  aria-checked={item.deed.ticked}
                   aria-disabled={item.deed.unable != null}
                   title={saysOf(item)}
                   onclick={() => press(item)}
                   onkeydown={(event) => onItemKey(event, menu.name)}
                 >
+                  {#if ticks(menu)}
+                    <span class="tick" aria-hidden="true"
+                      >{item.deed.ticked === true ? "✓" : ""}</span
+                    >
+                  {/if}
                   <span class="name">{item.name}</span>
                   {#if item.code !== undefined}<span class="code mono">{item.code}</span>{/if}
                 </button>
@@ -214,8 +232,7 @@
   [data-kind="item"] {
     align-items: center;
     display: flex;
-    gap: 24px;
-    justify-content: space-between;
+    gap: 8px;
     text-align: left;
     white-space: nowrap;
     width: 100%;
@@ -224,8 +241,18 @@
     color: var(--ink-3, var(--ink-2));
     cursor: default;
   }
+  .name {
+    flex: 1;
+  }
+  /* The column of the ticks, in a menu that holds a choice: as wide for an item that is
+     not ticked as for one that is, so that the names stand under one another. */
+  .tick {
+    flex: none;
+    width: 1em;
+  }
   .code {
     color: var(--ink-2);
     font-size: calc(12px * var(--ui-scale, 1));
+    margin-left: 16px;
   }
 </style>

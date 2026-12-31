@@ -22,6 +22,16 @@ export const NEW_PROJECT = "new-project";
 export const OPEN_ZIP = "open-zip";
 
 /** The start window, as the core says what this window is. */
+/**
+ * How the reader chose to see the app, in every window of it: light, dark or as the computer
+ * is, and the size of the text. The words are Zemp Lite's own (`$lite/theme/theme.ts`,
+ * `$lite/theme/textsize.ts`) and the core's (`src-tauri/core/src/view.rs`).
+ */
+export interface View {
+  theme: "computer" | "light" | "dark";
+  text: "standard" | "large" | "larger";
+}
+
 export interface StartWindow {
   kind: "start";
   /** What its foot says of the projects open, each in a window of its own. */
@@ -33,6 +43,8 @@ export interface StartWindow {
   place: Place | null;
   /** What the window is to begin, said once: `NEW_PROJECT` or `OPEN_ZIP`, asked for from the menu. */
   begin: string | null;
+  /** How the reader chose to see the app. */
+  view: View;
   /** Whether the app is checking itself, and wants to be told what was drawn. */
   checking: boolean;
 }
@@ -50,6 +62,8 @@ export interface ProjectWindow {
   manifest: string | null;
   /** What this window is to say, each given once. */
   notes: string[];
+  /** How the reader chose to see the app. */
+  view: View;
   checking: boolean;
 }
 
@@ -349,6 +363,12 @@ export const core = {
   engine,
   /** Share: a project's zip saved where the reader chooses, and the way to open one. */
   sharing,
+  /**
+   * View: the theme and the size of the text, chosen for every window of the app. The core
+   * keeps it, dresses the Mac's own parts of the windows in it, and tells every window to
+   * ask again; the view as it then stands is given back.
+   */
+  setView: (view: View): Promise<View> => invoke<View>("set_view", { view }),
   /** The answer to `LEAVING`: the core holds everything typed in this window. */
   leavingGiven: async (): Promise<void> => {
     await invoke<null>("leaving_given");

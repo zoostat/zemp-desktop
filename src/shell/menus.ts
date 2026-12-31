@@ -282,7 +282,28 @@ export const COMMON: readonly Menu[] = [
       },
     ],
   },
-  { name: "View", groups: [] },
+  {
+    name: "View",
+    groups: [
+      { name: "Side pane", items: [deed("Files", "view-files")] },
+      {
+        name: "Text size",
+        items: [
+          deed("Standard", "text-standard"),
+          deed("Large", "text-large"),
+          deed("Larger", "text-larger"),
+        ],
+      },
+      {
+        name: "Theme",
+        items: [
+          deed("As the computer", "theme-computer"),
+          deed("Light", "theme-light"),
+          deed("Dark", "theme-dark"),
+        ],
+      },
+    ],
+  },
   { name: "Help", groups: [] },
 ];
 
@@ -307,6 +328,13 @@ export interface Deed {
   unable?: string | null;
   /** What the item does, said when the pointer rests on it. */
   does?: string;
+  /**
+   * For an item that is a choice and not a command: whether it is the one chosen now, or is
+   * on. Such an item bears a tick when it is, and its menu keeps a column for the ticks.
+   */
+  ticked?: boolean;
+  /** A ticked item that is one of several of which one is chosen, and not on or off by itself. */
+  among?: boolean;
 }
 
 /** An item as the menu bar shows it. */

@@ -92,6 +92,14 @@ const SCENES: Record<
     await bar(page).locator('[data-item="run-all"]').hover();
     return [];
   },
+  // View open: a menu of choices, each group under its heading, the chosen ones ticked.
+  "project-view": async (page, project) => {
+    await opened(page, await project({ [SCRIPT]: TRAINING, "data/pay.csv": PAY }, ["output"]));
+    await bar(page).locator('[data-menu="View"]').click();
+    await expect(bar(page).locator('[role="menu"]')).toBeVisible();
+    await bar(page).locator('[data-item="text-large"]').hover();
+    return [];
+  },
   // Output after a run: the results one under another, as the engine printed them.
   "project-output": async (page, project) => {
     await opened(page, await project({ [SCRIPT]: SUMMARY, "data/pay.csv": PAY }));
@@ -119,7 +127,7 @@ for (const theme of THEMES) {
   test.describe(`the pictures of the window, ${theme}`, () => {
     test.use({ colorScheme: theme });
     for (const [name, scene] of Object.entries(SCENES)) {
-      test(`${name} is as the picture kept of it`, async ({ page, project }) => {
+      test(`${name} is as the picture kept of it`, async ({ page, project }, testInfo) => {
         const faults: string[] = [];
         page.on("pageerror", (error) => faults.push(error.message));
         const unheld = await scene(page, project);
@@ -132,6 +140,26 @@ for (const theme of THEMES) {
             ),
           ),
         ).toEqual([true, true]);
+        // How far this computer's drawing is from the picture kept, said for whoever reads
+        // the run: the count of dots that differ at all. It decides nothing here.
+        if (!taking(testInfo.config.updateSnapshots)) {
+          const differing = await expect(page)
+            .toHaveScreenshot(`${name}-${theme}.png`, {
+              mask: unheld,
+              maskColor: UNHELD,
+              maxDiffPixels: 0,
+              maxDiffPixelRatio: 0,
+              timeout: 1500,
+            })
+            .then(
+              () => "no dot differs",
+              (why: unknown) =>
+                `${/(\d+) pixels/.exec(String(why))?.[1] ?? "an unknown count of"} dots differ`,
+            );
+          console.log(
+            `the picture ${name}-${theme}, ${testInfo.project.name}: ${differing} from the one kept`,
+          );
+        }
         await expect(page).toHaveScreenshot(`${name}-${theme}.png`, {
           mask: unheld,
           maskColor: UNHELD,

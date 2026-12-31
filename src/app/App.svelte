@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { core, type ThisWindow } from "../core/core";
   import ProjectWindow from "../project/ProjectWindow.svelte";
+  import { wear } from "../shell/view.svelte";
   import Start from "../start/Start.svelte";
 
   let here = $state<ThisWindow | null>(null);
@@ -11,7 +12,11 @@
 
   onMount(() => {
     core.thisWindow().then(
-      (told) => (here = told),
+      (told) => {
+        // The reader's view first, so that the window is drawn in it from its first line.
+        wear(told.view);
+        here = told;
+      },
       (why: unknown) => (failed = why instanceof Error ? why.message : String(why)),
     );
   });

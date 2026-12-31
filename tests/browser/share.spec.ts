@@ -50,7 +50,7 @@ for (const theme of ["light", "dark"] as const) {
       page.on("pageerror", (error) => faults.push(error.message));
       await opened(page, await project({ [SCRIPT]: TRAINING }));
       // In Code it follows Script and the line; in the other places it stands alone.
-      await expect(bar(page).locator("[data-menu]")).toHaveText(["Script", "Share"]);
+      await expect(bar(page).locator("[data-menu]")).toHaveText(["Script", "Share", "View"]);
       await expect(bar(page).locator(".line")).toHaveCount(1);
       await expect(bar(page).locator(".line")).toHaveCSS(
         "border-left-color",
@@ -58,7 +58,7 @@ for (const theme of ["light", "dark"] as const) {
       );
       for (const name of ["data", "output", "paper"]) {
         await places(page).locator(`[data-place="${name}"]`).click();
-        await expect(bar(page).locator("[data-menu]")).toHaveText(["Share"]);
+        await expect(bar(page).locator("[data-menu]")).toHaveText(["Share", "View"]);
         await expect(bar(page).locator(".line")).toHaveCount(0);
       }
       await word(page, "Share").click();

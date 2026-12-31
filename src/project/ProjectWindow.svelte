@@ -36,8 +36,9 @@
     type Aside,
   } from "../app/check-running";
   import { CHECK_TYPE, typeAtEnd } from "../app/check-typing";
+  import { CHECK_VIEW, CHECK_VIEWS } from "../app/check-view";
   import { drawn } from "../app/drawn";
-  import { core, isRefusal, LEAVING, TOLD, type ProjectWindow } from "../core/core";
+  import { core, isRefusal, LEAVING, TOLD, type ProjectWindow, type View } from "../core/core";
   import type { At, Budget, Left } from "../engine/carried";
   import { budgetSaid, WindowEngines } from "../engine/engines";
   import {
@@ -60,6 +61,19 @@
   import { COMMON, placeOf, placeOfKey, shownOf, type Deed, type PlaceName } from "../shell/menus";
   import Places from "../shell/Places.svelte";
   import StatusParts from "../shell/StatusParts.svelte";
+  import {
+    COMPUTER_DOES,
+    FILES_DOES,
+    TEXT_DOES,
+    textItem,
+    TEXTS,
+    THEME_DOES,
+    themeItem,
+    THEMES,
+  } from "../shell/view";
+  import { wear } from "../shell/view.svelte";
+  import { textSize } from "$lite/theme/textsize.svelte";
+  import { theme } from "$lite/theme/theme.svelte";
   import { CHECK_EXPORT } from "../app/check-sharing";
   import { showAnew } from "./anew";
   import { DiskFolder } from "./disk";
@@ -384,6 +398,9 @@
     return null;
   });
 
+  /** The side pane of the project's files is shown, in Code. It is this window's own. */
+  let filesShown = $state(true);
+
   /**
    * What the window does for the items of its menus, by the names the table gives them
    * (`../shell/menus.ts`). An item with no deed here is not shown: it joins at its step.
@@ -408,10 +425,46 @@
       run: () => void openZip(),
       does: "Shows the start window, to choose a zip there.",
     },
+    "view-files": {
+      run: () => (filesShown = !filesShown),
+      ticked: filesShown,
+      does: FILES_DOES,
+    },
+    ...Object.fromEntries(
+      TEXTS.map((text): [string, Deed] => [
+        textItem(text),
+        {
+          run: () => choose({ text }),
+          ticked: textSize.size === text,
+          among: true,
+          does: TEXT_DOES,
+        },
+      ]),
+    ),
+    ...Object.fromEntries(
+      THEMES.map((name): [string, Deed] => [
+        themeItem(name),
+        {
+          run: () => choose({ theme: name }),
+          ticked: theme.choice === name,
+          among: true,
+          does: name === "computer" ? COMPUTER_DOES : THEME_DOES,
+        },
+      ]),
+    ),
   });
   const inFront = $derived(placeOf(place));
   const ownMenus = $derived(shownOf(inFront.menus, deeds));
   const commonMenus = $derived(shownOf(COMMON, deeds));
+
+  /**
+   * View: a choice of the theme or of the size of the text. It is the whole app's: the core
+   * keeps it and tells every window, this one among them; what it answers is worn at once.
+   */
+  function choose(change: Partial<View>): void {
+    const next: View = { theme: theme.choice, text: textSize.size, ...change };
+    core.setView(next).then(wear, (why: unknown) => note(isRefusal(why) ? why.said : said(why)));
+  }
 
   /** Cancel: the run that is going is asked to end before its next step. */
   function cancel(): void {
@@ -603,6 +656,8 @@
   async function ask(): Promise<void> {
     const now = await core.thisWindow();
     if (now.kind !== "project") return;
+    // The reader's view may have been changed in another window.
+    wear(now.view);
     here = now;
     for (const note of now.notes) {
       if (!notes.includes(note)) notes.push(note);
@@ -616,6 +671,8 @@
 
   /** In a check of the app by itself: how many times the check has typed. */
   let lines = 0;
+  /** In a check of the app by itself: how many views the check has chosen. */
+  let views = 0;
 
   onMount(() => {
     // The window asks again when it is come back to, and when the core says there is news.
@@ -661,6 +718,11 @@
     const checkRuns = (): void => void run().catch(() => undefined);
     const checkAside = (): void => void runAside().catch(() => undefined);
     const checkExports = (): void => void exportProject();
+    const checkViews = (): void => {
+      const next = CHECK_VIEWS[views % CHECK_VIEWS.length];
+      views += 1;
+      if (next !== undefined) choose(next);
+    };
     if (first.checking) {
       window.addEventListener(CHECK_TYPE, checkTypes);
       window.addEventListener(CHECK_RUN, checkRuns);
@@ -668,6 +730,7 @@
       window.addEventListener(CHECK_STOP, stop);
       window.addEventListener(CHECK_ASIDE, checkAside);
       window.addEventListener(CHECK_EXPORT, checkExports);
+      window.addEventListener(CHECK_VIEW, checkViews);
     }
     // The window's two engine programs are started as it opens: the foot says which Zeff
     // they are, and a window whose engine does not start says why.
@@ -696,6 +759,7 @@
       window.removeEventListener(CHECK_STOP, stop);
       window.removeEventListener(CHECK_ASIDE, checkAside);
       window.removeEventListener(CHECK_EXPORT, checkExports);
+      window.removeEventListener(CHECK_VIEW, checkViews);
       window.clearTimeout(checkLater);
       engines.close();
     };
@@ -782,7 +846,7 @@
         {/if}
       </section>
       <div class="place code" data-place="code" hidden={place !== "code"}>
-        <nav class="files" aria-label="Files">
+        <nav class="files" aria-label="Files" hidden={!filesShown}>
           <h2>Files</h2>
           <ul>
             {#each rows as row (row.path)}

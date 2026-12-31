@@ -140,7 +140,7 @@ in all six jobs. **Step 6d, the first opening, waits for the owner:** an image d
 downloads one, opened on this Mac, where the Mac asks for his password at **Open Anyway**; the words
 for readers are then written from what is seen. The six steps were given on 31 December.
 
-## 31 December 2026: steps 7a and 7b, folded on 31 December
+## 31 December 2026: steps 7a to 7c, folded on 31 December
 
 **Step 7a, the four places and the menu bar** (64b86f1): a project's window has Data, Output, Code and
 Paper at its top and one menu bar under them, built from one table that holds every menu of the
@@ -150,33 +150,48 @@ the whole project as one zip where the reader chooses, written by Zemp Lite's ow
 whole or not at all; **Open a zip** shows the start window with the choice of a zip. The app's check
 of itself exports the project it made of a zip and opens the exported zip: byte for byte the project.
 
+**Step 7c, the plain style held by a tool, and the pictures** (4667783): `npm run check:style` holds
+the rules of the plain style that a tool can read, in the app's own style sheets and words; pictures
+of the window are kept and held in the browser tests, in both themes and both browsers, and were read
+by eye against the rules a tool cannot read. One breach was found and mended (the start window's help
+sentence).
+
 **For the owner to know, and to overrule if he wishes.** A run that ends brings Output to the front; a
 window opens on Code; **Cancel** is at the foot and **Stop** in the Script menu; the foot says
 **Starting** and **No engine** where it cannot say Ready; the sentence about the lock waits for Help;
 Data, Output and Paper show nothing until steps 8, 9 and 11. The zip leaves out what the list of files
 leaves out (the engine's folder, Git's records, the Finder's notes); a project of more than 1.0 GB is
-not exported, and is told to be zipped in the Finder.
+not exported, and is told to be zipped in the Finder. The start window's sentence "Projects are folders
+on this computer." is gone, and its three buttons have tooltips.
 
-## 31 December 2026: step 7c, the plain style held by a tool, and the pictures
+## 31 December 2026: step 7d, View and the theme
 
-**Done.** `npm run check:style` reads the app's own style sheets and words and holds the rules of the
-plain style a tool can read (corners, badges and cards, colours, shadows, fonts, placeholders, help
-sentences, chains). Sixteen pictures of the window are kept and held in the browser tests: the start
-window, Code, a menu open and Output after a run, in both themes and both browsers
-(`docs/decisions.md`; `docs/releases/0.1-built.md`, step 7c).
+**Done.** The menu bar has **View** after Share: **Files** shows or hides the side pane of the
+project's files; **Standard**, **Large** and **Larger** set the size of the text; **As the computer**,
+**Light** and **Dark** set the theme. The item chosen is ticked. The size and the theme are the whole
+app's: they are kept in the app's settings, every window wears them (the start window too), and the
+Mac's title bars follow. A window is its theme's colour from its first instant, before the page is
+drawn (`docs/decisions.md`; `docs/releases/0.1-built.md`, step 7d).
 
-**The reading by eye,** in the pictures, of the start window, Code, the menu bar with a menu open,
-Output and the foot, against rules 6, 7, 8 and 10 to 14: bars and panes are neutral, the one accent
-is the cobalt, a place's colour is only a line, the results stand one under another with a rule
-between and no card, figures are black and of equal width, the foot names things (Ready, 1 result,
-Zeff 0.10). **One breach, mended:** the start window said "Projects are folders on this computer." in
-its side pane; the sentence is gone and the three buttons have tooltips.
+**How it is held.** The core's keeping of the view (6 tests); the View menu and the window's first
+colour (unit tests); each item of View in both themes and both browsers (36 browser tests); twenty
+pictures, the View menu open among them, read by eye; and the app's check of itself, which starts dark
+with the largest text, chooses three views in turn and holds both windows and their title bars to
+each.
 
-**Green.** The routine here, in one run: 286 browser tests with the pictures, 296 unit tests, the
-style check's 10, and the app's check of itself.
+**Green.** The routine here, in one run: 326 browser tests, 302 unit tests, the core's 222, and the
+app's check of itself with the three views.
 
-**For the owner.** (1) The reading on the real screen (the closing sheet, the Mac's dialogs, a menu
-of the Mac's bar, and after 7d the title bar) is now step 7e: it needs your screen for about ten
-minutes, at a time you give. (2) Step 6d waits for the first opening.
+**A fault of the check, mended.** GitHub's trial of the disk image failed for steps 7a and 7b on the
+Mac with Apple's chip. The app was not at fault: its check took an older report of a window for the
+one after a line was typed. It now waits for one more typed line than the file held. Steps 7a, 7b and
+7c are ticked when this commit's run is green in every job.
 
-**Next.** Step 7d, `[engine]` (model 1 · high): View and the theme.
+**For the owner to know, and to overrule if he wishes.** The words of the View menu; that the side
+pane's being shown is not remembered from one opening to the next; that the size of the code is not
+in View at 0.1. **Still to see with the eye:** the first instant of a dark window and the title bar,
+at step 7e, which needs your screen for about ten minutes at a time you give. Step 6d waits for the
+first opening.
+
+**Next.** Step 7e, `[engine]` (model 1 · high): the shell read on the real screen. After it, step 8,
+`[function]` (model 2 · high).

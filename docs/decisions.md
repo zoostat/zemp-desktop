@@ -2518,3 +2518,60 @@ Each choice below is the engineer's and can be overruled.
   since its columns are set by spaces (Output proper is step 9).
 
 No dependency was added.
+
+## 31 December 2026: step 7d, View and the theme
+
+Each choice below is the engineer's and can be overruled.
+
+- **The View menu,** after Share in every place, in three groups under small headings: **Side
+  pane** (Files), **Text size** (Standard, Large, Larger) and **Theme** (As the computer, Light,
+  Dark). The item chosen has a tick before it; no item opens a box, so none ends in an ellipsis,
+  and none has a code. The sizes and the themes are Zemp Lite's own (13.5, 15 and 16.5; the code
+  keeps its own size, which Lite sets elsewhere and View does not offer at 0.1).
+- **The theme and the size of the text are the whole app's, and the core keeps them,** in
+  `view.json` in the app's settings, beside the list of recent projects. *Reason:* a reader who
+  chooses the dark in one window means the app, and a page's own storage is one web view's and
+  is not a place the app's settings live. A window is told the view when it asks what it is, and
+  wears it; a choice goes to the core, which keeps it and tells every window to ask again. The
+  page's own storage of a theme is never read: a page starts "as the computer", which is the
+  app as the core dressed it.
+- **The file** is written whole or not at all, as the recents are. A file that is missing,
+  damaged or of a later form gives the usual view (as the computer, standard); a word it does
+  not know loses that one choice. Where it cannot be written the view still holds until the app
+  quits, and the fault is said on the app's error stream.
+- **The Mac's own parts follow by the app's appearance,** set for the whole app (light, dark, or
+  the computer's), since on a Mac the shell sets it for the app and not for one window. The web
+  views then say the same to their pages, so "as the computer" and a theme chosen are one
+  mechanism.
+- **No white instant:** the core dresses the app before its first window is made, and the page
+  itself (`index.html`) says the theme's colour of a window, light or dark, before any script
+  runs; a unit test holds the two colours to Lite's. Windows are **not** made hidden and shown
+  once drawn: the life of a window (steps 4b and 4g) is left as it is. If the reading on the
+  real screen (7e) still sees an instant of white, that is the remedy.
+- **Whether the side pane is shown is the window's own and is not kept:** every window opens
+  with its files shown. *Reason:* it is a matter of the room on one screen today, and a window
+  that opened without its files would puzzle a reader.
+- **The start window has no View:** it has no menu bar. It wears the app's view, and follows a
+  choice made in a project's window at once.
+- **The app's check of itself** is started dark with the largest text, by a view written into
+  its settings beforehand, so every window of that start is dark from its first report; it then
+  chooses three views in a project's window (light and standard; as the computer and large;
+  dark and larger) and holds, for each, both windows: the view worn, Lite's colours of the
+  theme, the size, the web view's own word for light or dark, and the theme of the Mac's own
+  parts of the window. Every other start holds the same at its end. The three views are written
+  once in the page and once in the core, and the tool holds them to each other.
+- **The pictures** gained a scene, the View menu open: twenty pictures. Each test of a picture
+  now also says how many dots differ at all on the computer it runs on, which decides nothing.
+  *Left open, to settle when GitHub's Macs have said their figures:* one dot in two hundred may
+  differ, which let the new word **View** in the menu bar pass against the old pictures. The
+  words of the menus are held by the tests that read them; the pictures hold the look. If the
+  figures are near nought the allowance is narrowed to a count of dots.
+- **A fault of the check itself, found by GitHub's trial of the image and mended here.** The
+  trials of steps 7a and 7b failed on the Mac with Apple's chip, at "a later start": the script
+  already held a line typed by the start before, and the check took a report of the window as
+  it was *before* its new line (the window also says what it shows when it looks at its folder
+  and when its engine is there) for the report after it. It then wrote in the file as another
+  program while the window still held its unsaved line, and the window, rightly, did not write
+  over that change. The app was not at fault. The check now waits for one more such line than
+  the file held, as it already did for the other program's line. *Why it showed only there:*
+  the packed app's engine programs start later on that Mac, so a report fell into the gap.

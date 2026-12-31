@@ -4,6 +4,23 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Zemp Desktop</title>
+    <!-- The window's colour from its first instant, before any script of the page has run:
+         the theme's own, light or dark as the app is (the core dresses the app in the
+         reader's choice before a window is made, `src-tauri/src/windows.rs`). So a dark
+         window is never white first. The two colours are the theme's `window`, held to it
+         by a test (`src/shell/first-colour.node.test.ts`). -->
+    <style>
+      html {
+        background: #ffffff;
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        html {
+          background: #0d0e12;
+          color-scheme: dark;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>

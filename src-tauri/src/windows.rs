@@ -16,6 +16,7 @@ use tauri::{
 use zemp_desktop_core::desk::{self, START};
 use zemp_desktop_core::place::{self, Rect, Size};
 use zemp_desktop_core::reach::{self, Place};
+use zemp_desktop_core::view::Theme;
 
 use crate::leaving;
 use crate::state::Shared;
@@ -342,6 +343,31 @@ pub fn bring(window: &WebviewWindow) {
 /// for. The page is told nothing else this way, and nothing of what there is to know.
 pub fn nudge(window: &WebviewWindow) {
     let _ = window.eval(format!("window.dispatchEvent(new Event('{TOLD}'))"));
+}
+
+/// Tell every window's page to ask again: something changed that is the whole app's. A
+/// window that is going is left in peace (`let_go`).
+pub fn nudge_all(app: &AppHandle) {
+    let shared = app.state::<Shared>();
+    for (label, window) in app.webview_windows() {
+        if !shared.with(|held| held.leaving.is_going(&label)) {
+            nudge(&window);
+        }
+    }
+}
+
+/// The Mac's own parts of every window in the reader's theme: the title bar, the sheets and
+/// the system's dialogs. On the Mac a theme is the whole app's, so one call dresses every
+/// window there is and every one made later; "as the computer" gives the app back to the
+/// computer's own setting, which it then follows as that changes. The page's own colours
+/// follow the same choice (`src/shell/view.svelte.ts`), and a page not yet drawn takes its
+/// first colour from here too (`index.html`), so a dark window is never white first.
+pub fn dress(app: &AppHandle, theme: Theme) {
+    app.set_theme(match theme {
+        Theme::Computer => None,
+        Theme::Light => Some(tauri::Theme::Light),
+        Theme::Dark => Some(tauri::Theme::Dark),
+    });
 }
 
 /// The name of the event by which a page is told to ask again (`src/core/core.ts`).

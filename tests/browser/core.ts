@@ -27,11 +27,22 @@ import { TOKENS, type Token } from "../../lite/src/theme/tokens";
 import lite from "../../lite/package.json" with { type: "json" };
 import manifest from "../../package.json" with { type: "json" };
 import kept from "../kept/zeff-new.json" with { type: "json" };
-import type { Opening, Place, Recent, Refusal, StartWindow, ThisWindow } from "../../src/core/core";
+import type {
+  Opening,
+  Place,
+  Recent,
+  Refusal,
+  StartWindow,
+  ThisWindow,
+  View,
+} from "../../src/core/core";
 import type { Answer, Bridge, EngineAsked } from "../bridge";
 
 /** Where the core says a new project is made, to the tests' reader: Zeff, in the documents. */
 export const USUAL: Place = { folder: "/Users/reader/Documents/Zeff", shown: "~/Documents/Zeff" };
+
+/** The view where the reader has chosen nothing: as the computer is, and the standard size. */
+export const USUAL_VIEW: View = { theme: "computer", text: "standard" };
 
 /** The start window as the core describes it when no project is open. */
 export const START: StartWindow = {
@@ -39,6 +50,7 @@ export const START: StartWindow = {
   open: "No project open",
   place: USUAL,
   begin: null,
+  view: USUAL_VIEW,
   checking: false,
 };
 
@@ -437,6 +449,14 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
           return Promise.resolve(undefined);
         case "ask_for_zip":
           return Promise.resolve(null);
+        case "set_view": {
+          // The view is the whole app's: the window is told to ask again, as every window
+          // of the app is, and what it is then told holds the view chosen.
+          const view = args["view"] as ThisWindow["view"];
+          held.window = { ...held.window, view };
+          setTimeout(() => window.dispatchEvent(new Event("zemp-desktop:told")), 0);
+          return Promise.resolve(view);
+        }
         case "leaving_given":
           // The page's word that the core holds everything typed. No window closes here: it
           // is noted among the commands on files, in its order.

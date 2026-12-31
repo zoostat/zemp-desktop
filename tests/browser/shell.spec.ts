@@ -133,16 +133,16 @@ test.describe("the places of a project's window", () => {
 test.describe("the menu bar of a project's window", () => {
   test("shows the menus that are built, and none that is empty", async ({ page, project }) => {
     await opened(page, await project({ [SCRIPT]: TRAINING }));
-    // Code has its Script menu, and every place has Share. View and Help join with what
-    // they do.
-    await expect(bar(page).locator("[data-menu]")).toHaveText(["Script", "Share"]);
+    // Code has its Script menu, and every place has Share and View. Help joins with what
+    // it does.
+    await expect(bar(page).locator("[data-menu]")).toHaveText(["Script", "Share", "View"]);
     await expect(bar(page).getByRole("menu")).toHaveCount(0);
     // The other places have no menu of their own yet; the bar is as high in each, so that
     // nothing under it moves.
     const height = (await bar(page).boundingBox())?.height;
     for (const name of ["data", "output", "paper"]) {
       await place(page, name).click();
-      await expect(bar(page).locator("[data-menu]")).toHaveText(["Share"]);
+      await expect(bar(page).locator("[data-menu]")).toHaveText(["Share", "View"]);
       await expect(bar(page)).toBeVisible();
       expect((await bar(page).boundingBox())?.height).toBe(height);
     }

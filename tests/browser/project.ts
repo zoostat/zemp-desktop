@@ -4,7 +4,7 @@
 import { test as base, type Page } from "@playwright/test";
 import type { ProjectWindow } from "../../src/core/core";
 import { OnDisk, type Given } from "../bridge";
-import { standIn, type Script } from "./core";
+import { standIn, USUAL_VIEW, type Script } from "./core";
 
 /** The beginning of "Taking up training", the first of the example projects. */
 export const TRAINING = `// Taking up training: who took up a course offered by lot
@@ -28,6 +28,7 @@ export function windowOf(disk: OnDisk, over: Partial<ProjectWindow> = {}): Proje
     name: disk.bridge.name,
     manifest: disk.text("zeff.toml"),
     notes: [],
+    view: USUAL_VIEW,
     checking: false,
     ...over,
   };

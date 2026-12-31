@@ -30,6 +30,7 @@
     type Recent,
     type StartWindow,
   } from "../core/core";
+  import { wear } from "../shell/view.svelte";
   import { tidy } from "./naming";
   import { rowsOf } from "./rows";
   import { heldSaid, NotOpened, proved, unframed, unpack, type Proved } from "./zip";
@@ -315,6 +316,8 @@
       try {
         const now = await core.thisWindow();
         if (now.kind === "start") {
+          // The reader's view may have been changed in a project's window.
+          wear(now.view);
           foot = now.open;
           usual = now.place;
           // New project was chosen from the menu: the form opens, or stays as it stands.

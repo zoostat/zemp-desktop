@@ -256,7 +256,7 @@ box opens with are in `methods.json`.
 | Menu | Items at 0.1 |
 | --- | --- |
 | Share | Export project (a zip, written by Lite's own writer), Open a zip |
-| View | The side pane of the project's files, the size of the text, light and dark: what Lite already has, settled at step 7 |
+| View | Side pane: Files (shown or hidden, in this window). Text size: Standard, Large, Larger. Theme: As the computer, Light, Dark. The size and the theme are the whole app's and are kept; the chosen item is ticked (settled at step 7d) |
 | Help | Using Zemp Desktop; Lite's Help (the language, the functions, the methods); the methods and their codes. Help opens as a tab |
 
 ### The Mac's own menu bar

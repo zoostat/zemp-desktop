@@ -3,6 +3,8 @@
 // what it shows and the check holds it to what the project is. Nothing here is taken from what
 // the page was given: every part is read from what is on the screen.
 import { tick } from "svelte";
+import type { View } from "../core/core";
+import { worn } from "../shell/view.svelte";
 
 /** What the page was refused by its own rule on what it may load, since it began. */
 const refused: string[] = [];
@@ -93,6 +95,12 @@ export interface Drawn {
   /** The families of letters the page loaded from its own files. */
   fonts: string[];
   theme: string | null;
+  /** The reader's view as the page wears it: the theme chosen, which may be the computer's, and the size. */
+  view: View;
+  /** What every size of the interface's text is multiplied by. */
+  scale: string;
+  /** Whether the web view says the computer, or the app, is dark. */
+  dark: boolean;
   ground: string;
   ink: string;
   size: [number, number];
@@ -227,6 +235,9 @@ export async function drawn(): Promise<Drawn> {
       ),
     ].sort(),
     theme: document.documentElement.getAttribute("data-theme"),
+    view: worn(),
+    scale: document.documentElement.style.getPropertyValue("--ui-scale"),
+    dark: window.matchMedia("(prefers-color-scheme: dark)").matches,
     ground: body.backgroundColor,
     ink: body.color,
     size: [window.innerWidth, window.innerHeight],

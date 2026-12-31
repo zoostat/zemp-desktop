@@ -9,6 +9,11 @@ import { test } from "node:test";
 import {
   ACTIONS,
   BUDGET,
+  checkViews,
+  nativeFaults,
+  USUAL_VIEW,
+  viewKept,
+  viewsFaults,
   enginesLeft,
   MENUS,
   OPEN,
@@ -71,6 +76,7 @@ const facts = {
     ink: { light: "#0c0d11", dark: "#f1f2f5" },
     "code-comment": { light: "#646978", dark: "#9095a3" },
   },
+  scales: { standard: "1", large: "1.1111111111111112", larger: "1.2222222222222223" },
   folder: "/Users/reader/Documents/Zeff/wages",
   shown: "~/Documents/Zeff/wages",
   name: "wages-panel",
@@ -91,10 +97,30 @@ const page = {
   refused: [],
   fonts: ["Atkinson Hyperlegible Next", "JetBrains Mono", "Newsreader"],
   theme: "light",
+  view: { theme: "computer", text: "standard" },
+  scale: "1",
+  dark: false,
   ground: "rgb(255, 255, 255)",
   ink: "rgb(12, 13, 17)",
   size: [960, 609],
 };
+
+/**
+ * A window's report, changed to one that wears `view` and is drawn `shown`, light or dark:
+ * Lite's colours of that theme, the script's among them, and the text at the view's size.
+ */
+const wearing = (window, view, shown) => ({
+  ...window,
+  theme: shown,
+  view: { ...view },
+  scale: facts.scales[view.text],
+  dark: shown === "dark",
+  ground: shown === "dark" ? "rgb(23, 24, 28)" : "rgb(255, 255, 255)",
+  ink: shown === "dark" ? "rgb(241, 242, 245)" : "rgb(12, 13, 17)",
+  ...(window.marks === undefined
+    ? {}
+    : { marks: window.marks.map((mark) => ({ ...mark, colour: COMMENT[shown] })) }),
+});
 
 const startWindow = (listed, open = "No project open") => ({
   ...page,
@@ -119,7 +145,7 @@ const projectWindow = (notes) => ({
   heading: "wages-panel",
   where: "~/Documents/Zeff/wages",
   place: "code",
-  menus: ["Script", "Share"],
+  menus: ["Script", "Share", "View"],
   buttons: notes.length > 0 ? ["Close", "Run"] : ["Run"],
   columns: [],
   rows: [],
@@ -169,6 +195,7 @@ const typedWindow = (notes, lines = [1]) => {
 
 /** The report of an app that did as it should, on a first start or a later one. */
 const good = (listed = false, noted = []) => ({
+  native: { "project-2": "light" },
   app: "Zemp Desktop 0.1.0-dev",
   webview: "22625.2.8.11.9",
   failed: null,
@@ -233,7 +260,12 @@ test("a report of an app that did as it should has no fault", () => {
   assert.deepEqual(faults(good(true, [CLEARED]), { ...facts, listed: true, noted: [CLEARED] }), []);
   // In the dark theme the colours are Lite's dark ones, the script's among them.
   const dark = (window) => {
-    Object.assign(window, { theme: "dark", ground: "rgb(23, 24, 28)", ink: "rgb(241, 242, 245)" });
+    Object.assign(window, {
+      theme: "dark",
+      dark: true,
+      ground: "rgb(23, 24, 28)",
+      ink: "rgb(241, 242, 245)",
+    });
     for (const mark of window.marks ?? []) mark.colour = COMMENT.dark;
   };
   const night = but((report) => {
@@ -248,6 +280,7 @@ test("a report of an app that did as it should has no fault", () => {
     ]) {
       dark(report[window]);
     }
+    report.native = { "project-2": "dark" };
   });
   assert.deepEqual(faults(night, facts), []);
 });
@@ -455,6 +488,7 @@ test("a script that is not coloured as Lite colours a comment is told so", () =>
     fault((report) => {
       Object.assign(report.project, {
         theme: "dark",
+        dark: true,
         ground: "rgb(23, 24, 28)",
         ink: "rgb(241, 242, 245)",
       });
@@ -548,7 +582,7 @@ test("a project's window that shows another file, or an editor without its style
     fault((report) => {
       report.project.menus = ["Script"];
     }),
-    'the project\'s window: the menus is ["Script"], not ["Script","Share"]',
+    'the project\'s window: the menus is ["Script"], not ["Script","Share","View"]',
   );
   assert.equal(
     fault((report) => {
@@ -1048,8 +1082,15 @@ test("the small readers: a colour, a version, a folder from home, a lock, the fi
 });
 
 // A project made by the app itself (`--check-new`).
+const VIEWS = [
+  { theme: "light", text: "standard" },
+  { theme: "computer", text: "large" },
+  { theme: "dark", text: "larger" },
+];
 const MADE = {
   ...facts,
+  view: VIEWS[2],
+  views: VIEWS,
   folder: "/Users/reader/Documents/Zeff/wages-panel",
   shown: "~/Documents/Zeff/wages-panel",
   place: "~/Documents/Zeff",
@@ -1080,11 +1121,47 @@ const madeWindow = () => ({
   where: "~/Documents/Zeff/wages-panel",
 });
 
-/** The report of an app that made a project as it should. */
-const goodMaking = () => ({
+/** What the check says of one view it chose: both windows wearing it, drawn `shown`. */
+const worn = (view, shown) => ({
+  chosen: { ...view },
+  windows: {
+    "project-1": { drew: wearing(madeWindow(), view, shown), native: shown },
+    start: {
+      drew: wearing(
+        formWindow(
+          { name: "wages-panel", place: "~/Documents/Zeff", refused: REFUSED },
+          true,
+          "1 project open",
+        ),
+        view,
+        shown,
+      ),
+      native: shown,
+    },
+  },
+});
+
+/**
+ * The report of an app that made a project as it should: started in the dark, with the
+ * largest text, as the check's settings had it, and each view then chosen in turn, on a
+ * computer that is light.
+ */
+const goodMaking = () => {
+  const report = lightMaking();
+  for (const [part, window] of Object.entries(report)) {
+    if (window !== null && typeof window === "object" && "address" in window) {
+      report[part] = wearing(window, VIEWS[2], "dark");
+    }
+  }
+  return report;
+};
+const lightMaking = () => ({
   app: "Zemp Desktop 0.1.0-dev",
   webview: "22625.2.8.11.9",
   failed: null,
+  native: { "project-1": "dark", start: "dark" },
+  views: [worn(VIEWS[0], "light"), worn(VIEWS[1], "light"), worn(VIEWS[2], "dark")],
+  view_kept: '{\n  "form": 1,\n  "theme": "dark",\n  "text": "larger"\n}\n',
   start: startWindow(false),
   form: formWindow(
     { name: "", place: "~/Documents/Zeff", refused: null },
@@ -1116,6 +1193,156 @@ const goodMaking = () => ({
   ),
   windows_at_the_end: ["project-1", "start"],
   open_at_the_end: ["project-1"],
+});
+
+test("a window that does not wear the view it was given, or whose web view was not told of it, is told so", () => {
+  // The usual view, where a start was given none.
+  assert.deepEqual(USUAL_VIEW, { theme: "computer", text: "standard" });
+  assert.equal(
+    fault((report) => {
+      report.project.view = { theme: "dark", text: "standard" };
+    }),
+    'the project\'s window wears the view {"theme":"dark","text":"standard"}, not {"theme":"computer","text":"standard"}',
+  );
+  assert.equal(
+    fault((report) => {
+      report.project.scale = "1.1111111111111112";
+    }),
+    'the project\'s window draws its text at "1.1111111111111112" of the standard size, not at "1"',
+  );
+  // The page is light and the web view says the app is dark: the core did not dress the
+  // app, or the page did not follow.
+  assert.equal(
+    fault((report) => {
+      report.project.dark = true;
+    }),
+    'the project\'s window is "light", where its web view says the app is dark',
+  );
+  // A start that was given a theme: a window in the other one.
+  assert.equal(
+    makingFault((report) => {
+      report.made = wearing(report.made, VIEWS[2], "light");
+    }),
+    'the window of the project made is "light", where the theme chosen is dark',
+  );
+  assert.equal(
+    makingFault((report) => {
+      report.form.view = { theme: "dark", text: "standard" };
+    }),
+    'the form of a new project wears the view {"theme":"dark","text":"standard"}, not {"theme":"dark","text":"larger"}',
+  );
+});
+
+test("the Mac's own parts of a window that are not as its page is are told", () => {
+  assert.deepEqual(nativeFaults({ native: { start: "light" } }, { theme: "light" }), []);
+  assert.equal(
+    fault((report) => {
+      report.native["project-2"] = "dark";
+    }),
+    'the Mac\'s own parts of the window project-2 are "dark", where the page is "light"',
+  );
+  for (const none of [undefined, null, {}]) {
+    assert.equal(
+      fault((report) => {
+        report.native = none;
+      }),
+      "the app did not say whether the Mac's own parts of its windows are light or dark",
+    );
+  }
+  assert.equal(
+    makingFault((report) => {
+      report.native.start = "light";
+    }),
+    'the Mac\'s own parts of the window start are "light", where the page is "dark"',
+  );
+});
+
+test("the views the check chooses are the same in the page and in the core, and end where the check starts", () => {
+  const root = path.join(path.dirname(new URL(import.meta.url).pathname), "..");
+  const { page, core } = checkViews(root);
+  assert.deepEqual(page, VIEWS);
+  assert.deepEqual(core, VIEWS);
+  // Each theme and each size once.
+  assert.deepEqual(page.map((view) => view.theme).sort(), ["computer", "dark", "light"]);
+  assert.deepEqual(page.map((view) => view.text).sort(), ["large", "larger", "standard"]);
+  assert.equal(viewKept(VIEWS[2]), '{\n  "form": 1,\n  "theme": "dark",\n  "text": "larger"\n}\n');
+});
+
+test("a view that is chosen and not worn by both windows, or not kept, is told", () => {
+  assert.deepEqual(viewsFaults(goodMaking(), MADE), []);
+  // On a computer that is dark, "as the computer" is drawn dark, and is as good.
+  assert.deepEqual(
+    viewsFaults(
+      but((report) => {
+        report.views[1] = worn(VIEWS[1], "dark");
+      }, goodMaking()),
+      MADE,
+    ),
+    [],
+  );
+  assert.equal(
+    makingFault((report) => {
+      report.views.pop();
+    }),
+    'the views chosen are [{"theme":"light","text":"standard"},{"theme":"computer","text":"large"}], not [{"theme":"light","text":"standard"},{"theme":"computer","text":"large"},{"theme":"dark","text":"larger"}]',
+  );
+  assert.equal(
+    makingFault((report) => {
+      delete report.views;
+    }).slice(0, 26),
+    "the views chosen are [], n",
+  );
+  // The start window did not follow the choice made in the project's window.
+  assert.deepEqual(
+    makingFaults(
+      but((report) => {
+        report.views[0].windows.start.drew = wearing(
+          report.views[0].windows.start.drew,
+          VIEWS[2],
+          "dark",
+        );
+      }, goodMaking()),
+      MADE,
+    ),
+    [
+      'with the view light, standard chosen, the window start wears the view {"theme":"dark","text":"larger"}, not {"theme":"light","text":"standard"}',
+      'with the view light, standard chosen, the window start draws its text at "1.2222222222222223" of the standard size, not at "1"',
+      'with the view light, standard chosen: the Mac\'s own parts of the window start are "light", where its page is "dark"',
+      "with the view light, standard chosen: the two windows are not in one theme",
+    ],
+  );
+  // The title bar stayed as it was while the page changed.
+  assert.equal(
+    makingFault((report) => {
+      report.views[2].windows["project-1"].native = "light";
+    }),
+    'with the view dark, larger chosen: the Mac\'s own parts of the window project-1 are "light", where its page is "dark"',
+  );
+  // The page in the dark with the light theme's ground.
+  assert.equal(
+    makingFault((report) => {
+      report.views[2].windows["project-1"].drew.ground = "rgb(255, 255, 255)";
+    }),
+    'with the view dark, larger chosen, the window project-1 has the ground "rgb(255, 255, 255)", not Lite\'s rgb(23, 24, 28)',
+  );
+  assert.equal(
+    makingFault((report) => {
+      delete report.views[1].windows.start;
+    }),
+    'with the view computer, large chosen: the windows said to wear it are ["project-1"]',
+  );
+  assert.equal(
+    makingFault((report) => {
+      report.view_kept = viewKept(VIEWS[0]);
+    }),
+    `the view kept in the app's settings is ${JSON.stringify(viewKept(VIEWS[0]))}, not ${JSON.stringify(viewKept(VIEWS[2]))}`,
+  );
+  assert.equal(
+    makingFault((report) => {
+      report.view_kept = null;
+    }),
+    `the view kept in the app's settings is null, not ${JSON.stringify(viewKept(VIEWS[2]))}`,
+  );
 });
 
 /** The one fault a changed report of a making has. */
@@ -1333,6 +1560,7 @@ const unzippedWindow = (called) => ({
 
 /** The report of an app that opened a zip as it should, twice. */
 const goodZip = () => ({
+  native: { "project-1": "light", "project-2": "light" },
   app: "Zemp Desktop 0.1.0-dev",
   webview: "22625.2.8.11.9",
   failed: null,
@@ -1755,7 +1983,7 @@ const runWindow = (engine, over = {}) => ({
   ...page,
   heading: "scratch",
   place: "code",
-  menus: ["Script", "Share"],
+  menus: ["Script", "Share", "View"],
   status: ["0 results"],
   buttons: ["Run"],
   files: { listed: [...EXAMPLE], open: ["scripts"], chosen: "scripts/main.zeff" },
@@ -1765,8 +1993,9 @@ const runWindow = (engine, over = {}) => ({
   ...over,
 });
 /** The window after a run: Output in front, which has no menu yet, and one result counted. */
-const AFTER = { place: "output", menus: ["Share"], status: ["1 result"] };
+const AFTER = { place: "output", menus: ["Share", "View"], status: ["1 result"] };
 const ranReport = () => ({
+  native: { "project-1": "light" },
   app: "Zemp Desktop 0.1.0-dev",
   webview: "22625.2.8",
   failed: null,
@@ -1834,11 +2063,11 @@ test("a window that does not name its engine, or the memory a run may use, is to
   assert.deepEqual(
     ranBut((report) => {
       report.ran.place = "code";
-      report.ran.menus = ["Script", "Share"];
+      report.ran.menus = ["Script", "Share", "View"];
     }),
     [
       'the place in front after the run is "code", not "output"',
-      'the menus after the run is ["Script","Share"], not ["Share"]',
+      'the menus after the run is ["Script","Share","View"], not ["Share","View"]',
     ],
   );
   assert.deepEqual(
@@ -1985,6 +2214,7 @@ const inLoop = (pass) =>
     }),
   );
 const wentReport = () => ({
+  native: { "project-1": "light" },
   app: "Zemp Desktop 0.1.0-dev",
   webview: "22625.2.8",
   failed: null,

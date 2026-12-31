@@ -14,6 +14,7 @@ use zemp_desktop_core::keeping::Saver;
 use zemp_desktop_core::leaving::Leaving;
 use zemp_desktop_core::making::Places;
 use zemp_desktop_core::recent::Recents;
+use zemp_desktop_core::view::{View, Views};
 use zemp_desktop_core::zipped::Unpacking;
 
 /// What changes while the app runs.
@@ -23,6 +24,9 @@ pub struct Held {
     pub desk: Desk,
     /// The projects opened last; set once the app knows where its settings are kept.
     pub recents: Option<Recents>,
+    /// How the reader chose to see the app; set once the app knows where its settings are
+    /// kept.
+    pub view: Option<Views>,
     /// The notes a window is to show when it next asks, by the window's label.
     pub notes: BTreeMap<String, Vec<String>>,
     /// The choice of a folder is on the screen: a second is not put up behind it.
@@ -76,6 +80,16 @@ pub(crate) fn engine_program() -> PathBuf {
 }
 
 impl Shared {
+    /// How the reader chose to see the app, as every window shows it.
+    pub fn view(&self) -> View {
+        self.with(|held| {
+            held.view
+                .as_ref()
+                .map(|views| views.view())
+                .unwrap_or_default()
+        })
+    }
+
     /// What the app holds as it starts. Called on the thread the app is started on.
     pub fn new(mode: Mode) -> Shared {
         // A check that cannot keep its notes goes on without them.

@@ -302,6 +302,99 @@ function windowFaults(which, window, facts) {
       }
     }
   }
+  // The reader's view: the one this start was given, in every window; the theme chosen,
+  // where one was; the size of the text; and the web view itself saying that the app is as
+  // light or as dark as the page is, which is the core's dressing of the app reaching it.
+  const view = facts.view ?? USUAL_VIEW;
+  if (!same(window.view, view)) {
+    said.push(`${which} wears the view ${quoted(window.view)}, not ${quoted(view)}`);
+  } else if (view.theme !== "computer" && theme !== view.theme) {
+    said.push(`${which} is ${quoted(theme)}, where the theme chosen is ${view.theme}`);
+  }
+  if (window.scale !== facts.scales[view.text]) {
+    said.push(
+      `${which} draws its text at ${quoted(window.scale)} of the standard size, not at ${quoted(facts.scales[view.text])}`,
+    );
+  }
+  if (window.dark !== (theme === "dark")) {
+    said.push(
+      `${which} is ${quoted(theme)}, where its web view says the app is ${window.dark === true ? "dark" : "light"}`,
+    );
+  }
+  return said;
+}
+
+/** The view where the reader has chosen nothing: as the computer is, and the standard size. */
+export const USUAL_VIEW = { theme: "computer", text: "standard" };
+
+/** The file the core keeps a view in, as it writes one (`src-tauri/core/src/view.rs`). */
+export const viewKept = (view) =>
+  `${JSON.stringify({ form: 1, theme: view.theme, text: view.text }, null, 2)}\n`;
+
+/**
+ * What is wrong with the Mac's own parts of the windows open at a check's end (their title
+ * bars): each must be light or dark as `page`, a window's own report, says its page is.
+ */
+export function nativeFaults(report, page) {
+  const native = report.native;
+  if (native === null || typeof native !== "object" || Object.keys(native).length === 0) {
+    return [`the app did not say whether the Mac's own parts of its windows are light or dark`];
+  }
+  // A page in no theme is told of where its window is judged, and once.
+  if (page?.theme !== "light" && page?.theme !== "dark") return [];
+  return Object.entries(native)
+    .filter(([, theme]) => theme !== page.theme)
+    .map(
+      ([label, theme]) =>
+        `the Mac's own parts of the window ${label} are ${quoted(theme)}, where the page is ${quoted(page.theme)}`,
+    );
+}
+
+/**
+ * What is wrong with the views the check chose in turn, in a project's window, with the
+ * start window open beside it (`--check-new`): each of `facts.views` chosen in its order;
+ * both windows wearing it, in Lite's colours and at its size; the Mac's own parts of each
+ * window as light or as dark as its page; and the last kept in the app's settings.
+ */
+export function viewsFaults(report, facts) {
+  const said = [];
+  const views = Array.isArray(report.views) ? report.views : [];
+  if (
+    !same(
+      views.map((one) => one?.chosen),
+      facts.views,
+    )
+  ) {
+    said.push(
+      `the views chosen are ${quoted(views.map((one) => one?.chosen))}, not ${quoted(facts.views)}`,
+    );
+    return said;
+  }
+  for (const { chosen, windows } of views) {
+    const which = `with the view ${chosen.theme}, ${chosen.text} chosen`;
+    if (!same(Object.keys(windows ?? {}).sort(), ["project-1", "start"])) {
+      said.push(`${which}: the windows said to wear it are ${quoted(Object.keys(windows ?? {}))}`);
+      continue;
+    }
+    for (const [label, { drew, native }] of Object.entries(windows)) {
+      said.push(...windowFaults(`${which}, the window ${label}`, drew, { ...facts, view: chosen }));
+      if (native !== drew?.theme) {
+        said.push(
+          `${which}: the Mac's own parts of the window ${label} are ${quoted(native)}, where its page is ${quoted(drew?.theme)}`,
+        );
+      }
+    }
+    // The start window chose nothing: it is as the project's window is.
+    if (windows.start.drew?.theme !== windows["project-1"].drew?.theme) {
+      said.push(`${which}: the two windows are not in one theme`);
+    }
+  }
+  const last = facts.views.at(-1);
+  if (report.view_kept !== viewKept(last)) {
+    said.push(
+      `the view kept in the app's settings is ${quoted(report.view_kept)}, not ${quoted(viewKept(last))}`,
+    );
+  }
   return said;
 }
 
@@ -461,10 +554,10 @@ export const BUDGET = /^A run may use [\d,]+ MB$/;
  * here.
  */
 export const PLACE_MENUS = {
-  data: ["Share"],
-  output: ["Share"],
-  code: ["Script", "Share"],
-  paper: ["Share"],
+  data: ["Share", "View"],
+  output: ["Share", "View"],
+  code: ["Script", "Share", "View"],
+  paper: ["Share", "View"],
 };
 
 /**
@@ -549,6 +642,7 @@ export function runFaults(report, facts) {
     said: facts.proved,
     told: "",
   });
+  said.push(...nativeFaults(report, report.project));
   return said;
 }
 
@@ -702,6 +796,7 @@ export function goingFaults(report, facts) {
     expect("what is offered to end a run after Stop", stopped.ends, []);
     expect("where a run is after Stop", stopped.going, null);
   }
+  said.push(...nativeFaults(report, report.project));
   return said;
 }
 
@@ -986,6 +1081,7 @@ export function faults(report, facts) {
       [],
     ),
   );
+  said.push(...nativeFaults(report, report.start));
   return said;
 }
 
@@ -1083,6 +1179,10 @@ export function makingFaults(report, facts) {
   );
   expect("the windows at the end", report.windows_at_the_end, ["project-1", "start"]);
   expect("the projects open at the end", report.open_at_the_end, ["project-1"]);
+
+  // View: each of the check's views chosen in the project's window, and worn by both.
+  said.push(...viewsFaults(report, facts));
+  said.push(...nativeFaults(report, report.start));
   return said;
 }
 
@@ -1267,6 +1367,7 @@ export function zipFaults(report, facts) {
   );
   expect("the windows at the end", report.windows_at_the_end, ["project-1", "project-2"]);
   expect("the projects open at the end", report.open_at_the_end, ["project-1", "project-2"]);
+  said.push(...nativeFaults(report, report.start));
   return said;
 }
 
@@ -1380,12 +1481,38 @@ function start(program, folder, work, name, how = "--check", more = [], patience
   };
 }
 
+/**
+ * The views the check chooses in turn, as the page has them (`CHECK_VIEWS` of
+ * `src/app/check-view.ts`) and as the core has them (`VIEWS` of `src-tauri/src/checking.rs`):
+ * the two are written apart and must be the same.
+ */
+export function checkViews(root) {
+  const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+  const page = [
+    ...(
+      /CHECK_VIEWS[^=]*=\s*\[([\s\S]*?)\];/.exec(read("src/app/check-view.ts"))?.[1] ?? ""
+    ).matchAll(/theme:\s*"(\w+)",\s*text:\s*"(\w+)"/g),
+  ].map(([, theme, text]) => ({ theme, text }));
+  const core = [
+    ...(
+      /const VIEWS[^=]*=\s*\[([\s\S]*?)\];/.exec(read("src-tauri/src/checking.rs"))?.[1] ?? ""
+    ).matchAll(/\("(\w+)",\s*"(\w+)"\)/g),
+  ].map(([, theme, text]) => ({ theme, text }));
+  return { page, core };
+}
+
 /** What the app is built from, read from the repository. */
 async function gather(root) {
   const read = (file) => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
   const page = fs.readFileSync(path.join(root, "dist/index.html"), "utf8");
   const { TOKENS } = await import(path.join(root, "lite/src/theme/tokens.ts"));
+  const { scaleOf } = await import(path.join(root, "lite/src/theme/textsize.ts"));
   return {
+    // What every size of the interface's text is multiplied by, at each size, as the page
+    // writes it.
+    scales: Object.fromEntries(
+      ["standard", "large", "larger"].map((size) => [size, String(scaleOf(size))]),
+    ),
     version: read("package.json").version,
     lite: read("lite/package.json").version,
     engine: read("base.json").zeff.version,
@@ -1596,12 +1723,26 @@ async function main() {
   // character, the line the check typed, the lock emptied, and nothing else.
   const place = path.join(at, "made");
   const madeAt = path.join(place, kept.name);
+  // It is started in a view the reader chose before: dark, with the largest text, kept in
+  // this check's own settings as the core keeps one. Every window of it is then dark from
+  // the first, and the check chooses each other view in turn and ends in this one.
+  const views = checkViews(root);
+  const startedIn = views.page.at(-1);
+  if (!same(views.page, views.core)) {
+    said.push(
+      `the views the check chooses are ${quoted(views.page)} in the page and ${quoted(views.core)} in the core`,
+    );
+  }
+  fs.mkdirSync(path.join(at, "settings-made"), { recursive: true });
+  fs.writeFileSync(path.join(at, "settings-made", "view.json"), viewKept(startedIn));
   const making = start(program, place, at, "made", "--check-new");
   held(
     "a project made by the app",
     making,
     makingFaults(making.report, {
       ...project,
+      view: startedIn,
+      views: views.page,
       folder: madeAt,
       shown: fromHome(madeAt, os.homedir()),
       place: fromHome(place, os.homedir()),
@@ -1913,7 +2054,7 @@ async function main() {
   }
   fs.rmSync(at, { recursive: true, force: true });
   console.log(
-    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; wrote a line in the script on the disk as another program would, which the window showed within seconds of its own accord, leaving the file as it was written; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone, and its two engine programs gone with it; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with those lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed and the other program's, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; refused a folder that is no project, writing nothing in it; and, started anew, opened the form of a new project as its menu asks for it, typed ${TYPED_NAME} in it, which the field wrote as ${kept.name}, and made the project in a place that was not there, to the character what \`zeff new\` makes, opened it in a window of its own, refused a second of the same name in a sentence, typed a line in its script and quit, leaving the folder with that line, the lock emptied and nothing else; and, started once more, was asked for Open a zip as its menu asks for it, was given a zip of a project's folder made by the Mac's own tool, proved it in the window with Lite's reader, said what it holds and where its folder would lie, made the folder under the project's name and opened it in a window of its own, opened the same zip again in a folder with a number after its name, typed a line in each and quit, leaving in each folder the project of the zip to the byte, a file of ${size(NOISE)} that no zip makes smaller among them, without what the Finder and the engine had added, the lock emptied and nothing else, and the zip as it was; and, started a last time with the engine program beside it that was built, opened Zemp Lite's example project, started its window's two engine programs, named Zeff ${shown(built.engine)} and the memory a run may use at the window's foot, ran the script through the window's own Run, and showed what it printed and what the engine said, each to the byte what Zemp Lite keeps for that project; asked the engine program it carries to prove itself, which ran the engine's own ${count(cases)} identity cases inside that program, built for ${PROCESSORS[kinds[0]]}, and matched the published result of every one; typed a line and quit, leaving no engine program behind, and the folder as it was but for that line and the lock, emptied; and, started for its windows alone, opened two projects and closed both in one breath ${ROUNDS} times over, the start window going as they came and coming back alone as they went, then opened both once more, typed a line in each and quit, leaving each folder with that line, the lock emptied and nothing else; and, started to end a run in its middle, ran a script that runs until it is stopped, said which statement and which pass of its loop the run was at, and offered Cancel and Stop; ended it by Cancel in the engine's own words, the engine program staying, though this web view gives a page no memory to share; said that the engine had ended when the system ended the program under the next run, and started it again for the run after; ended that run and its program by Stop, and said so; and quit with a fourth run going, leaving no engine program behind, and the folder as it was made but for a line typed and the lock, emptied`,
+    `the app's check of itself: ${first.report.app} on the web view ${first.report.webview} started under the Mac's menu bar as it is drawn, and showed the start window; opened a project as \`zeff new\` of Zeff ${kept.engine} makes one in a window of its own, in the middle of what the screen has free, and held its lock, written as the engine writes one; listed its files and showed ${SHOWN}, coloured as Lite colours code; through the window's own way to the core made a folder, wrote a file of every byte and read it back the same, listed the folder and removed it, and was refused a path out of the project's folder and a write in the engine's own; brought the window forward, and said so, when asked for the project again; typed a line in the script through the window, and found it in the file on the disk once the window said it was saved; wrote a line in the script on the disk as another program would, which the window showed within seconds of its own accord, leaving the file as it was written; showed the start window beside it, counting the project at its foot; typed a second line and asked the window to close in the same breath, and found that line on the disk too once the window had gone, and its two engine programs gone with it; gave the lock up when the window closed, and showed the start window with the project listed and none open; opened the project once more, showing the script with those lines, typed a third and quit in the same breath as its menu quits it, leaving in the project's folder what \`zeff new\` made, the three lines typed and the other program's, the lock emptied and nothing else; kept that list to its next start; cleared a lock left by a program that had ended, and said so; refused a folder that is no project, writing nothing in it; and, started anew in the dark with the largest text, as its settings had it, every window and the Mac's own parts of it dark from the first, opened the form of a new project as its menu asks for it, typed ${TYPED_NAME} in it, which the field wrote as ${kept.name}, and made the project in a place that was not there, to the character what \`zeff new\` makes, opened it in a window of its own, refused a second of the same name in a sentence, chose ${views.page.length} views in the project's window as its View menu chooses them, both windows and the Mac's own parts of each wearing every one, and kept the last in its settings, typed a line in its script and quit, leaving the folder with that line, the lock emptied and nothing else; and, started once more, was asked for Open a zip as its menu asks for it, was given a zip of a project's folder made by the Mac's own tool, proved it in the window with Lite's reader, said what it holds and where its folder would lie, made the folder under the project's name and opened it in a window of its own, opened the same zip again in a folder with a number after its name, typed a line in each and quit, leaving in each folder the project of the zip to the byte, a file of ${size(NOISE)} that no zip makes smaller among them, without what the Finder and the engine had added, the lock emptied and nothing else, and the zip as it was; and, started a last time with the engine program beside it that was built, opened Zemp Lite's example project, started its window's two engine programs, named Zeff ${shown(built.engine)} and the memory a run may use at the window's foot, ran the script through the window's own Run, and showed what it printed and what the engine said, each to the byte what Zemp Lite keeps for that project; asked the engine program it carries to prove itself, which ran the engine's own ${count(cases)} identity cases inside that program, built for ${PROCESSORS[kinds[0]]}, and matched the published result of every one; typed a line and quit, leaving no engine program behind, and the folder as it was but for that line and the lock, emptied; and, started for its windows alone, opened two projects and closed both in one breath ${ROUNDS} times over, the start window going as they came and coming back alone as they went, then opened both once more, typed a line in each and quit, leaving each folder with that line, the lock emptied and nothing else; and, started to end a run in its middle, ran a script that runs until it is stopped, said which statement and which pass of its loop the run was at, and offered Cancel and Stop; ended it by Cancel in the engine's own words, the engine program staying, though this web view gives a page no memory to share; said that the engine had ended when the system ended the program under the next run, and started it again for the run after; ended that run and its program by Stop, and said so; and quit with a fourth run going, leaving no engine program behind, and the folder as it was made but for a line typed and the lock, emptied`,
   );
 }
 
