@@ -116,11 +116,11 @@ and a plot is said in rows 8 and 9, where each is first shown.
 
 ## 31 December 2026: step 5d, the identity checks inside the app
 
-**Done on this Mac.** The engine program the app carries proves itself: `zemp-engine --selftest` runs
+**Done.** The engine program the app carries proves itself: `zemp-engine --selftest` runs
 the engine's own 765 identity cases inside that program and holds each to the result the engine
-published with Zeff 0.10.0, and the app asks it in its own check. Every case matches, in the program
-built for Apple's chip and in the one built for Intel's processor, which this Mac runs through Apple's
-translator. The engine's eleven sample projects run through the program and give, byte for byte, what
+published with Zeff 0.10.0, and the app asks it in its own check. Every case matches on both kinds of
+Mac: here, in the program built for Apple's chip and in the one built for Intel's processor, which this
+Mac runs through Apple's translator; and on GitHub's two Macs, one of them a real Intel Mac. The engine's eleven sample projects run through the program and give, byte for byte, what
 the released command line gives, their 39 written files with them. GitHub's check has a third job,
 `intel`: the whole routine on a Mac with Intel's processor (`docs/decisions.md`, 31 December;
 `docs/releases/0.1-built.md`, step 5d, which has the count).
@@ -134,10 +134,14 @@ that moved a folder away before the window's engine had started, on a busy Mac, 
 bridge's 13, the engine program's 62, and the app's check in eight starts, one of which now carries the
 proof. Faults were put in on purpose in the samples' record, and each was named.
 
-**Awaited.** GitHub's check of the step's commit, which is the first run of `intel`. The step is ticked
-when every case matches there too; a case that differs stops the step and goes to the register.
+**Green on GitHub** (commit 1a33229), in all three jobs, `intel` at its first run: 765 of 765 cases on
+an Intel Core i7 under macOS 15.8.3, with the whole routine. Step 5d is ticked. Question 2 is thereby
+answered as it was taken: the installer of step 6 holds the app for both kinds of Mac.
 
 **For the owner to know.** Each choice can be overruled (`docs/decisions.md`): the cases travel inside
 the program (2.8 MB more); the proof belongs to the app's check, and the reader has no command for it
 at 0.1; the allocator's setting costs about an eighth more time on a Mac where it acts. Known and left:
 where a window's engine is started on a folder already gone, the window says the engine's ending too.
+
+**Next.** Step 5e, `[engine]` (model 1 · high): writing where a disk refuses the full flush. It is
+recommended at a lower effort than this session ran on, which the owner sets himself.

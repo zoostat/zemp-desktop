@@ -2005,8 +2005,9 @@ Each choice is one the owner may overrule.
   go, and a budget counted by the engine means little if the program holds several times as
   much. Like the first, the setting is Apple's own and written in no manual; the test of step 5a
   (fourteen runs leave the program no larger than four) holds it, and now runs on Intel too.
-  Whether a real Intel Mac shows the same is not known from here: GitHub's has 14 GB, which may
-  be too little for the pool to be there at all.
+  On GitHub's real Intel Mac the test passes with the setting; whether that Mac would have
+  shown the growth without it was not tried, and its memory, on which the pool depends, was not
+  read.
 - **Six other settings of the allocator were tried and left:** none without the pool's removal
   stopped the growth, and those that turn off the allocator's pool for the smallest blocks
   doubled the time of a run.
