@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Recent } from "../core/core";
 import { folderName, rowsOf } from "./rows";
 
-const manifest = (name: string, zeff = "0.10.0"): string =>
+const manifest = (name: string, zeff = "0.11.0"): string =>
   `[project]\nname = ${JSON.stringify(name)}\nzeff = "${zeff}"\nedition = "preview"\n`;
 
 /** A time of day on 23 December 2026, in this computer's own time. */
@@ -25,7 +25,7 @@ describe("the rows of the start window", () => {
         folder: "/Users/reader/Documents/Zeff/wages-panel",
         shown: "~/Documents/Zeff/wages-panel",
         name: "Wages panel",
-        engine: "Zeff 0.10.0",
+        engine: "Zeff 0.11.0",
         opened: "today, 10:42",
         missing: null,
       },
@@ -75,8 +75,8 @@ describe("the rows of the start window", () => {
   });
 
   it("reads the engine a project names, whatever it is", () => {
-    const [row] = rowsOf([recent({ manifest: manifest("Wages panel", "0.11.0") })], at(12, 0));
-    expect(row?.engine).toBe("Zeff 0.11.0");
+    const [row] = rowsOf([recent({ manifest: manifest("Wages panel", "0.10.0") })], at(12, 0));
+    expect(row?.engine).toBe("Zeff 0.10.0");
   });
 });
 

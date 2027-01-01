@@ -6,8 +6,8 @@
 //
 // Three things do not cross as they are, and are carried in another form:
 //
-// - Bytes. A message that holds bytes (`file` to the program; `frame` and `read` from it)
-//   crosses with the bytes as its frame's body, and `"bytes": true` in its head.
+// - Bytes. A message that holds bytes (`file` and `supply` to the program; `frame` and `read`
+//   from it) crosses with the bytes as its frame's body, and `"bytes": true` in its head.
 // - The cancel flag. In a browser the page and the worker share four bytes of memory, which
 //   the page writes and the engine reads before each step. Two programs share none: the flag
 //   stays here, and its value is sent as a frame of its own before each run and example, and
@@ -408,6 +408,11 @@ export class Carried implements WorkerLike {
     let flag: Flag | null = null;
     if (said.type === "file") {
       body = bytesOf(said.bytes);
+      said.bytes = true;
+    }
+    if (said.type === "supply") {
+      // A file of the engine's build, which Lite's worker takes as empty where none is given.
+      body = bytesOf(said.bytes ?? new Uint8Array(0));
       said.bytes = true;
     }
     if (said.type === "open") {

@@ -35,7 +35,7 @@ function engine(answer: (line: number, screen?: ScreenForm) => LaidOut | Error) 
   };
   return { asked, lays };
 }
-const PLOT = { line: 7, title: "w2010 · log(wage) against educ" };
+const PLOT = { line: 7, title: "w2010, log(wage) against educ" };
 
 describe("a plot of a run", () => {
   it("is laid out on the two columns of a journal, as `export` has them", () => {

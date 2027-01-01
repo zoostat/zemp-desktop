@@ -212,7 +212,7 @@ fn candidates(manifest: &str, megabytes: u64) -> Vec<String> {
 mod tests {
     use super::*;
 
-    const PLAIN: &str = "[project]\nname = \"wages\"\nzeff = \"0.10.0\"\nedition = \"preview\"\n";
+    const PLAIN: &str = "[project]\nname = \"wages\"\nzeff = \"0.11.0\"\nedition = \"preview\"\n";
 
     /// The text with the budget, where a place was found for it.
     fn placed(text: &str, megabytes: u64) -> Option<String> {
@@ -257,7 +257,7 @@ mod tests {
         assert_eq!(
             placed(PLAIN, 12_884).as_deref(),
             Some(
-                "[project]\nname = \"wages\"\nzeff = \"0.10.0\"\nedition = \"preview\"\nmemory = \"12884MB\"\n"
+                "[project]\nname = \"wages\"\nzeff = \"0.11.0\"\nedition = \"preview\"\nmemory = \"12884MB\"\n"
             )
         );
         let read = parse_manifest(MANIFEST, &placed(PLAIN, 12_884).unwrap()).unwrap();
@@ -373,7 +373,7 @@ mod tests {
     fn the_line_finds_its_place_however_the_file_writes_the_project_table() {
         // Each of these the engine's own reader takes for a project's file.
         let keys =
-            "project.name = \"wages\"\nproject.zeff = \"0.10.0\"\nproject.edition = \"preview\"\n";
+            "project.name = \"wages\"\nproject.zeff = \"0.11.0\"\nproject.edition = \"preview\"\n";
         let forms = [
             // The mark some editors put before the first character of a file.
             format!("\u{feff}{PLAIN}"),
@@ -405,7 +405,7 @@ mod tests {
     #[test]
     fn where_no_place_is_found_the_file_is_left_and_it_is_said() {
         // The project as one value on one line: no line of the file's own can take the key.
-        let text = "project = { name = \"wages\", zeff = \"0.10.0\", edition = \"preview\" }\n";
+        let text = "project = { name = \"wages\", zeff = \"0.11.0\", edition = \"preview\" }\n";
         assert!(parse_manifest(MANIFEST, text).is_ok(), "the form reads");
         assert_eq!(with_budget(text, 77), Budgeted::NoPlace);
     }

@@ -45,7 +45,7 @@ const outcome = (names: string[], over: Partial<Outcome> = {}): Outcome => ({
 
 const rowsOf = (name: string, filter: Rows["filter"] = null): Rows => ({
   name,
-  header: `${name} · 3 rows × 2 variables`,
+  header: `${name}: 3 rows × 2 variables`,
   total: 3,
   kept: 3,
   offset: 0,

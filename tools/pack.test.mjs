@@ -37,7 +37,7 @@ const FACTS = {
   identifier: "dev.zeff-lang.zemp-desktop",
   version: "0.1.0",
   minimum: "12.0",
-  engine: "0.10.0",
+  engine: "0.11.0",
   cases: 765,
 };
 const INFO_READ = {
@@ -432,10 +432,10 @@ test("a half of the app is started as it is, or chosen by the system's own tool"
 });
 
 test("the engine program in the app is held to its name and to the sentence of its half", () => {
-  const version = { code: 0, out: "zemp-engine 0.1.0, Zeff 0.10.0\n", err: "" };
+  const version = { code: 0, out: "zemp-engine 0.1.0, Zeff 0.11.0\n", err: "" };
   const proof = (processor) => ({
     code: 0,
-    out: `conformant: 765 of 765 cases match the published results of Zeff 0.10.0 on this machine (${processor})\n`,
+    out: `conformant: 765 of 765 cases match the published results of Zeff 0.11.0 on this machine (${processor})\n`,
     err: "",
   });
   assert.deepEqual(engineFaults("arm64", version, proof("ARM64"), FACTS), []);

@@ -40,7 +40,10 @@ const EXPORTED =
 const MANY =
   "let wages = dataset(wages)\n" +
   Array.from({ length: 12 }, () => "wages.scatter(educ, log(wage))\n").join("");
-/** A failure the engine names as its own: a run of a project has no clock at Zeff 0.10.0. */
+/**
+ * A failure the engine names as its own: a run of a project is given no clock by the engine
+ * program yet (step 13d of release 0.1 gives it one).
+ */
 const INTERNAL = 'let pay = import("data/pay.csv")\nprint(pay.n_rows())\nprint(today())\n';
 /**
  * The same failure after a second or two of work on a quick computer, so that the report of it
@@ -119,7 +122,7 @@ test.describe("Output", () => {
       example("expected/stderr.txt").split("\n")[0] + "\n",
     );
     expect(
-      (await first.locator("[data-printed]").textContent())?.startsWith("summary · by female\n"),
+      (await first.locator("[data-printed]").textContent())?.startsWith("summary: by female\n"),
     ).toBe(true);
     // The foot counts them, and one rule lies between one result and the next.
     await expect(foot(page).locator("[data-results]")).toHaveText("7 results");
@@ -199,7 +202,7 @@ test.describe("Output", () => {
   }) => {
     await ran(page, await project({ [SCRIPT]: THREE, "data/pay.csv": PAY }));
     const printed = (await result(page, "5").locator("[data-printed]").textContent()) ?? "";
-    expect(printed.startsWith("summary · pay\n")).toBe(true);
+    expect(printed.startsWith("summary: pay\n")).toBe(true);
     await act(page, "5", "copy").click();
     await expect(report(page).locator("[data-did]")).toHaveText("Copied what it printed, line 5");
     const noted = (await result(page, "1").locator("[data-said]").textContent()) ?? "";
@@ -393,7 +396,7 @@ test.describe("Output", () => {
     await expect(results(page)).toHaveCount(7);
     await expect(result(page, "17").locator("[data-plot] img")).toHaveAttribute(
       "alt",
-      "Plot: w2010 · log(wage) against educ",
+      "Plot: w2010, log(wage) against educ",
     );
     await expect(result(page, "16").locator("[data-plot]")).toHaveCount(0);
     await expect(result(page, "21").locator("[data-plot]")).toHaveCount(1);

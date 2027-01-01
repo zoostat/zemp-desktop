@@ -16,18 +16,26 @@ import {
   DEFINED,
   DIFFERS,
   FROM,
+  LEFT_OUT,
   LITE_TESTS,
   LITES,
   machine,
   RUNNER,
+  UNDEFINED_HERE,
+  without,
 } from "./lite-messages.mjs";
 
 const HEAD = `import { Worker } from "node:worker_threads";
-function started(t, deviceBytes) {
+const fileOf = (which) => new Uint8Array(0);
+function started(t, deviceBytes, clock) {
   return new Worker("./worker.node.mjs");
 }
-async function opened(t, deviceBytes) {
-  return started(t, deviceBytes);
+async function given({ worker, next }, which = ["help", "data"]) {}
+async function begun(t, deviceBytes, which, clock) {
+  return started(t, deviceBytes, clock);
+}
+async function opened(t, deviceBytes, which, clock) {
+  return begun(t, deviceBytes, which, clock);
 }
 `;
 const TESTS = `${FROM}
@@ -43,14 +51,24 @@ test("another", async (t) => {
 const LITE = HEAD + TESTS;
 
 test("Lite's tests are taken whole from the marked line on, under a head that starts the program", () => {
-  const made = composed(LITE, "/lite/worker/js/worker.test.mjs", "/desktop/tests/engine.ts", 2);
+  const made = composed(LITE, "/lite/worker/js/worker.test.mjs", "/desktop/tests/engine.ts", 2, []);
   const at = made.indexOf(`${FROM}\n`);
   const head = made.slice(0, at);
   // The head is this tool's: it starts no worker thread, and reads the samples beside Lite's file.
   assert.doesNotMatch(head, /worker_threads|new Worker/);
   assert.match(head, /import \{ engineWorker \} from "file:\/\/\/desktop\/tests\/engine\.ts";/);
   assert.match(head, /const here = "\/lite\/worker\/js";/);
-  for (const defined of DEFINED) assert.ok(head.includes(defined), defined);
+  // What Lite's head defines for its tests, the head here defines too, but for the giving of
+  // a file of the engine's build: the engine in the program has them inside.
+  for (const defined of ["function started(", "async function begun(", "async function opened("]) {
+    assert.ok(
+      DEFINED.some((one) => one.startsWith(defined)),
+      defined,
+    );
+    assert.ok(head.includes(defined), defined);
+  }
+  assert.ok(DEFINED.includes("async function given("));
+  assert.doesNotMatch(head, UNDEFINED_HERE);
   // The rest is Lite's, but for the one line that names the machine.
   const lines = made.slice(at).split("\n");
   const lites = TESTS.split("\n");
@@ -69,19 +87,31 @@ test("the machine is named as the engine names it in a report", () => {
 
 test("a file of Lite's that is laid out otherwise is refused, and not half taken", () => {
   const refused = (text, said, expected = 2) =>
-    assert.throws(() => composed(text, "/l/worker.test.mjs", "/d/engine.ts", expected), said);
+    assert.throws(() => composed(text, "/l/worker.test.mjs", "/d/engine.ts", expected, []), said);
   // The marked line is gone, or there twice.
   refused(LITE.replace(FROM, "const bytes = encode;"), /do not hold the line/);
   refused(`${LITE}\n${FROM}\n`, /do not hold the line/);
   // The head no longer defines what the tests use, or the tests define it again.
   refused(
-    LITE.replace("function started(t, deviceBytes)", "function begun(t)"),
+    LITE.replace("function started(t, deviceBytes, clock)", "function begins(t)"),
     /does not define `function started/,
   );
   refused(
-    `${LITE}\nasync function opened(t, deviceBytes) {}\n`,
+    `${LITE}\nasync function opened(t, deviceBytes, which, clock) {}\n`,
     /does not define `async function opened/,
   );
+  // A test that is not left out gives the engine a file of its build, or reads one.
+  for (const line of [
+    'await given(one, ["readers"]);',
+    'const bytes = fileOf("help");',
+    "assert.equal(files[which].bytes, 1);",
+    "assert.ok(files.help.travels > 0);",
+  ]) {
+    refused(
+      LITE.replace("const { worker } = await opened(t);", line),
+      /give the engine a file of its build in a test that is not left out/,
+    );
+  }
   // A test starts a worker thread of its own.
   refused(
     `${LITE}\nconst other = new Worker("./worker.node.mjs");\n`,
@@ -98,10 +128,107 @@ test("a file of Lite's that is laid out otherwise is refused, and not half taken
   );
 });
 
+test("a test left out is cut whole, from its first line to its last, and the others stay as they are", () => {
+  const three = `${FROM}
+
+test("one", async (t) => {
+  assert.ok(true);
+});
+
+test("two: it's \`given\` a file", async () => {
+  await given(one, ["data"]);
+  for (const which of []) {
+    assert.ok(which);
+  }
+});
+
+const BETWEEN = 1;
+
+test("three", async (t) => {
+  assert.ok(BETWEEN);
+});
+`;
+  assert.equal(
+    without(three, ["two: it's `given` a file"]),
+    `${FROM}
+
+test("one", async (t) => {
+  assert.ok(true);
+});
+
+const BETWEEN = 1;
+
+test("three", async (t) => {
+  assert.ok(BETWEEN);
+});
+`,
+  );
+  assert.equal(without(three, []), three);
+  assert.equal(
+    without(three, ["one", "three"])
+      .split("\n")
+      .filter((line) => line.startsWith("test(")).length,
+    1,
+  );
+  // A name that is no test's, or the name of two, is refused; and so is the beginning of a
+  // name, which is not the name.
+  assert.throws(() => without(three, ["four"]), /hold the test `four` 0 times, not once/);
+  assert.throws(() => without(three, ["t"]), /hold the test `t` 0 times, not once/);
+  assert.throws(
+    () => without(`${three}\ntest("one", async (t) => {\n});\n`, ["one"]),
+    /hold the test `one` 2 times, not once/,
+  );
+  // A test whose end is not found before the next test begins is not cut by guessing.
+  const open = three.replace("  assert.ok(true);\n});\n", "  assert.ok(true);\n  });\n");
+  assert.throws(() => without(open, ["one"]), /`one` does not end where this tool reads its end/);
+  assert.throws(
+    () => without(`${FROM}\n\ntest("last", async (t) => {\n  assert.ok(1);\n`, ["last"]),
+    /`last` does not end where this tool reads its end/,
+  );
+});
+
+test("the tests left out are named whole, each with its reason, and are counted with Lite's", () => {
+  const made = (leftOut) =>
+    composed(LITE, "/lite/worker/js/worker.test.mjs", "/desktop/tests/engine.ts", 2, leftOut);
+  const one = made([{ name: "another", why: "for the test" }]);
+  assert.equal(one.split("\n").filter((line) => line.startsWith("test(")).length, 1);
+  assert.match(one, /test\("a report names its machine"/);
+  // The file still holds the two tests this base is known to hold: the count is Lite's.
+  assert.throws(
+    () => composed(LITE, "/l/worker.test.mjs", "/d/engine.ts", 1, [{ name: "another", why: "x" }]),
+    /hold 2 tests, and 1 are expected at this base/,
+  );
+  // A test left out that Lite's file does not hold is told: a name that Lite changed would
+  // otherwise leave the test in, or out, unseen.
+  assert.throws(() => made([{ name: "a third", why: "x" }]), /`a third` 0 times, not once/);
+  // The line that differs must be in a test that is kept.
+  assert.throws(
+    () => made([{ name: "a report names its machine", why: "x" }]),
+    /do not hold `\/- platform: wasm32 browser/,
+  );
+  for (const one of LEFT_OUT) {
+    assert.ok(one.name.length > 20 && one.why.length > 20, one.name);
+  }
+  assert.equal(new Set(LEFT_OUT.map((one) => one.name)).size, LEFT_OUT.length);
+});
+
 test("Lite's own file, at the base carried, is laid out as the tool reads it", () => {
-  const made = composed(fs.readFileSync(LITES, "utf8"), LITES, "/desktop/tests/engine.ts");
-  assert.equal(made.split("\n").filter((line) => line.startsWith("test(")).length, LITE_TESTS);
+  const lites = fs.readFileSync(LITES, "utf8");
+  const made = composed(lites, LITES, "/desktop/tests/engine.ts");
+  const tests = (text) => text.split("\n").filter((line) => line.startsWith("test("));
+  assert.equal(tests(lites).length, LITE_TESTS);
+  assert.equal(tests(made).length, LITE_TESTS - LEFT_OUT.length);
+  // Every test kept is Lite's, in Lite's order, and the ones gone are the ones named.
+  const gone = tests(lites).filter((line) => !tests(made).includes(line));
+  assert.deepEqual(
+    gone,
+    tests(lites).filter((line) =>
+      LEFT_OUT.some((one) => line.startsWith(`test(${JSON.stringify(one.name)}, `)),
+    ),
+  );
+  assert.equal(gone.length, LEFT_OUT.length);
   assert.doesNotMatch(made, /wasm32 browser/);
+  assert.doesNotMatch(made.slice(made.indexOf(FROM)), UNDEFINED_HERE);
 });
 
 test("each test is given two minutes and no more, so that one that hangs fails", () => {

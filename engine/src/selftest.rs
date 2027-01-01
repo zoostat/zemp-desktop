@@ -113,9 +113,9 @@ mod tests {
             case("mean/uniform", Some(9), 9),
         ];
         assert_eq!(
-            said(&cases, "0.10.0", "ARM64"),
+            said(&cases, "0.11.0", "ARM64"),
             Said {
-                text: "conformant: 2 of 2 cases match the published results of Zeff 0.10.0 on this machine (ARM64)\n".to_string(),
+                text: "conformant: 2 of 2 cases match the published results of Zeff 0.11.0 on this machine (ARM64)\n".to_string(),
                 conformant: true,
             }
         );
@@ -133,9 +133,9 @@ mod tests {
             case("new/case", None, 0x1f),
         ];
         assert_eq!(
-            said(&cases, "0.10.0", "x86-64"),
+            said(&cases, "0.11.0", "x86-64"),
             Said {
-                text: "not conformant: 2 of 3 cases differ from the published results of Zeff 0.10.0 on this machine (x86-64)\n  mean/uniform: published 9457c494f7a03b4c, this build 9457c494f7a03b4d\n  new/case: not in the published report, this build 000000000000001f\n  this program does not reproduce the published results\n".to_string(),
+                text: "not conformant: 2 of 3 cases differ from the published results of Zeff 0.11.0 on this machine (x86-64)\n  mean/uniform: published 9457c494f7a03b4c, this build 9457c494f7a03b4d\n  new/case: not in the published report, this build 000000000000001f\n  this program does not reproduce the published results\n".to_string(),
                 conformant: false,
             }
         );
@@ -144,21 +144,21 @@ mod tests {
     #[test]
     fn the_program_ends_with_0_where_every_case_matches_and_with_1_otherwise() {
         let matching = [case("sum/uniform", Some(7), 7)];
-        assert_eq!(said(&matching, "0.10.0", "ARM64").code(), 0);
+        assert_eq!(said(&matching, "0.11.0", "ARM64").code(), 0);
         let differing = [case("sum/uniform", Some(7), 8)];
-        assert_eq!(said(&differing, "0.10.0", "ARM64").code(), 1);
+        assert_eq!(said(&differing, "0.11.0", "ARM64").code(), 1);
         let unpublished = [case("sum/uniform", None, 7)];
-        assert_eq!(said(&unpublished, "0.10.0", "ARM64").code(), 1);
-        assert_eq!(said(&[], "0.10.0", "ARM64").code(), 1);
+        assert_eq!(said(&unpublished, "0.11.0", "ARM64").code(), 1);
+        assert_eq!(said(&[], "0.11.0", "ARM64").code(), 1);
     }
 
     #[test]
     fn a_build_that_ran_no_case_is_not_conformant() {
-        let none = said(&[], "0.10.0", "ARM64");
+        let none = said(&[], "0.11.0", "ARM64");
         assert!(!none.conformant);
         assert_eq!(
             none.text,
-            "not conformant: no case was run against the published results of Zeff 0.10.0 on this machine (ARM64)\n"
+            "not conformant: no case was run against the published results of Zeff 0.11.0 on this machine (ARM64)\n"
         );
     }
 

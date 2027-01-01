@@ -624,11 +624,10 @@ impl Folder {
         }
     }
 
-    /// Have the host forget one file. The host keeps the bytes of a file it is told to
-    /// forget, so the file is emptied first.
+    /// Have the host forget one file. (Until Zeff 0.11.0 the host's store kept the bytes of
+    /// a file it was told to forget, and the file was emptied first; now it lets them go.)
     fn drop_file(host: &Host, path: &str) {
         if path != MANIFEST {
-            host.add_file(path, b"");
             host.remove(path);
         }
     }
@@ -926,15 +925,6 @@ impl Folder {
         self.put.retain(|held, _| !within(held, &path));
         self.pending.retain(|held| !within(held, &path));
         self.folders.retain(|held| !within(held, &path));
-    }
-
-    /// Whether the host is known to hold a file, and no folder, at `path`.
-    pub fn holds_file(&self, path: &str) -> bool {
-        normal(path).is_some_and(|path| {
-            self.held.contains_key(&path)
-                || self.put.contains_key(&path)
-                || self.pending.contains(&path)
-        })
     }
 
     /// The page has put a file into the host at `path`: a text its reader has typed, which
@@ -1772,7 +1762,7 @@ mod tests {
     use std::time::Duration;
 
     const MANIFEST_TEXT: &str =
-        "[project]\nname = \"wages\"\nzeff = \"0.10.0\"\nedition = \"preview\"\n";
+        "[project]\nname = \"wages\"\nzeff = \"0.11.0\"\nedition = \"preview\"\n";
 
     /// A project's folder of its own in the system's temporary folder, removed when dropped.
     struct OnDisk(PathBuf);
@@ -1897,7 +1887,6 @@ mod tests {
         folder.put_by_page("data/pay.csv");
         assert!(folder.bring(&host).is_empty());
         assert_eq!(held_text(&host, "data/pay.csv").as_deref(), Some("typed"));
-        assert!(folder.holds_file("data/pay.csv"));
         // The disk changes after it: the disk's file is read.
         disk.write("data/pay.csv", b"id\n1\n2\n3\n", (1_000_100, 0));
         assert!(folder.bring(&host).is_empty());
@@ -2984,7 +2973,7 @@ mod tests {
         fs::set_permissions(disk.at("data"), fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(whys(&left), [("data", "unreadable")]);
         assert_eq!(held_text(&host, "data/pay.csv").as_deref(), Some("id\n1\n"));
-        // Listed again and the file gone, it is gone for the engine, emptied first.
+        // Listed again and the file gone, it is gone for the engine.
         fs::remove_file(disk.at("data/pay.csv")).unwrap();
         assert!(folder.bring(&host).is_empty());
         assert_eq!(host.file("data/pay.csv"), None);

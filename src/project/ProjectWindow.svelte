@@ -162,8 +162,8 @@
   import CommandLine from "./CommandLine.svelte";
   import NotSaved from "./NotSaved.svelte";
   import {
+    coloursOf,
     editable,
-    languageOf,
     notThere,
     readable,
     readingOf,
@@ -1736,7 +1736,7 @@
                   bind:this={editor}
                   text={reading.text}
                   label={chosen}
-                  language={languageOf(chosen)}
+                  language={coloursOf(chosen)}
                   readOnly={!editable(chosen)}
                   onchange={typed}
                   onrun={() => void run()}

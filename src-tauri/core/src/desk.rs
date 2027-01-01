@@ -177,7 +177,7 @@ mod tests {
         std::fs::create_dir(&root).unwrap();
         std::fs::write(
             root.join(MANIFEST),
-            format!("[project]\nname = \"{name}\"\nzeff = \"0.10.0\"\nedition = \"preview\"\n"),
+            format!("[project]\nname = \"{name}\"\nzeff = \"0.11.0\"\nedition = \"preview\"\n"),
         )
         .unwrap();
         root

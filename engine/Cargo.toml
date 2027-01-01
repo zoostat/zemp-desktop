@@ -32,26 +32,36 @@ all = { level = "deny", priority = -1 }
 name = "zemp-engine"
 path = "src/main.rs"
 
-# The host is Lite's, as it stands in `../lite`; the engine is the released Zeff 0.10.0, by
+# The host is Lite's, as it stands in `../lite`; the engine is the released Zeff 0.11.0, by
 # the commit of its tag, exactly as the host names it. Every version is exact.
 [dependencies]
 zemp-worker = { path = "../lite/worker" }
-zeff-engine = { git = "https://github.com/zoostat/zeff", rev = "80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98" }
+zeff-engine = { git = "https://github.com/zoostat/zeff", rev = "d0f1e9af3d96ef0fcd3009ebd9fe6c5652df7903" }
 # The engine's own identity cases, from the engine's very commit: what `zeff selftest` runs is
 # run by `zemp-engine --selftest`, inside the program the app carries (#443, rule 7). It is a
 # crate of the Zeff repository that links only what the engine links: no other crate comes
 # with it, and `tools/check-engine.mjs` holds that.
-zeff-conformance = { git = "https://github.com/zoostat/zeff", rev = "80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98" }
+zeff-conformance = { git = "https://github.com/zoostat/zeff", rev = "d0f1e9af3d96ef0fcd3009ebd9fe6c5652df7903" }
 # With the options the engine's own language server takes it with, and no other: an option
 # switched on here would be switched on for the engine too.
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 # For the names the system gives its own numbers (how a file is opened, why a call failed)
 # and for one call, the plain flush of `src/flush.rs`. The lock file has it already, at this
-# version. With none of its options, as Lite's host links it.
+# version. The program asks for none of its options: it is linked with those Lite's host
+# links it with, which were none until Zeff 0.11.0 and are the crate's usual ones since.
 libc = { version = "=0.2.191", default-features = false }
 # For the two ways an accent is written, where a file's name is held against the name a disk
 # has for it. The engine links it already, at this version and with these options.
 unicode-normalization = "=0.1.26"
+
+# The three crates the Zeff workspace puts in the place of those of crates.io, repeated here
+# as Lite's host repeats them, and as a package outside that workspace must: the engine's own
+# zstd and zip in pure Rust, and the time types without a browser's clock (Zeff 0.11.0).
+# `tools/check-engine.mjs` holds the table to that of Lite's host, line for line.
+[patch.crates-io]
+zstd = { git = "https://github.com/zoostat/zeff", rev = "d0f1e9af3d96ef0fcd3009ebd9fe6c5652df7903" }
+zip = { git = "https://github.com/zoostat/zeff", rev = "d0f1e9af3d96ef0fcd3009ebd9fe6c5652df7903" }
+web-time = { git = "https://github.com/zoostat/zeff", rev = "d0f1e9af3d96ef0fcd3009ebd9fe6c5652df7903" }
 
 # The engine's own release profile, as the Zeff repository and Lite's host have it.
 [profile.release]

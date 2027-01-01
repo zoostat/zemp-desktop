@@ -19,6 +19,10 @@ import {
   hostsMessages,
   licenceFaults,
   lockFaults,
+  HOSTS_OTHERS,
+  REPLACED,
+  replacedFaults,
+  restsOn,
   lockOf,
   HARMLESS_SETTINGS,
   manifestFaults,
@@ -34,7 +38,7 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const ARM = "aarch64-apple-darwin";
-const COMMIT = "80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98";
+const COMMIT = "d0f1e9af3d96ef0fcd3009ebd9fe6c5652df7903";
 const ZEFFS = `git+https://github.com/zoostat/zeff?rev=${COMMIT}#${COMMIT}`;
 const CRATES = "registry+https://github.com/rust-lang/crates.io-index";
 
@@ -60,7 +64,7 @@ dependencies = [
 
 [[package]]
 name = "zeff-engine"
-version = "0.10.0"
+version = "0.11.0"
 source = "${ZEFFS}"
 dependencies = [
  "itoa",
@@ -105,6 +109,12 @@ opt-level = 3   # as fast as it goes
 lto = "fat"
 `;
 
+/** The crates Lite's host puts in the place of those of crates.io, as a table is read. */
+const REPLACES = {
+  zstd: `{ git = "https://github.com/zoostat/zeff", rev = "${COMMIT}" }`,
+  zip: `{ git = "https://github.com/zoostat/zeff", rev = "${COMMIT}" }`,
+};
+
 /** Messages enough to be a worker's. */
 const HOSTS_MESSAGES = [
   "check",
@@ -132,7 +142,7 @@ const ours = () => [
   ),
   {
     name: "zeff-conformance",
-    version: "0.10.0",
+    version: "0.11.0",
     source: ZEFFS,
     checksum: null,
     dependencies: ["itoa", "zeff-engine"],
@@ -158,7 +168,7 @@ test("a lock file is read package by package", () => {
     },
     {
       name: "zeff-engine",
-      version: "0.10.0",
+      version: "0.11.0",
       source: ZEFFS,
       checksum: null,
       dependencies: ["itoa"],
@@ -223,7 +233,7 @@ test("the engine's identity cases missing or twice, or a crate come with them, i
     { name: "insta", version: "1.49.0", source: CRATES, checksum: "eeee", dependencies: [] },
   ];
   assert.deepEqual(lockFaults(brought, lites(), ["serde_json"]), [
-    "insta 1.49.0 is in the engine program's lock file and not in that of Lite's host",
+    "insta 1.49.0 is in the engine program's lock file, and Lite's host does not rest on it by its own lock file",
   ]);
 });
 
@@ -233,7 +243,7 @@ test("a crate at another version than Lite's is told, from both sides", () => {
   );
   assert.deepEqual(lockFaults(moved, lites(), ["serde_json"]), [
     "itoa 1.0.18 is in the lock file of Lite's host and not in the engine program's",
-    "itoa 1.0.19 is in the engine program's lock file and not in that of Lite's host",
+    "itoa 1.0.19 is in the engine program's lock file, and Lite's host does not rest on it by its own lock file",
   ]);
 });
 
@@ -247,7 +257,7 @@ test("a crate from another source, with another checksum or other dependencies i
   assert.deepEqual(lockFaults(other, lites(), ["serde_json"]), [
     "itoa 1.0.18 has the checksum cccc in the engine program's lock file and aaaa in that of Lite's host",
     "serde_json 1.0.154 depends on other crates in the engine program's lock file than in that of Lite's host",
-    `zeff-engine 0.10.0 has the source git+https://example.org/zeff in the engine program's lock file and ${ZEFFS} in that of Lite's host`,
+    `zeff-engine 0.11.0 has the source git+https://example.org/zeff in the engine program's lock file and ${ZEFFS} in that of Lite's host`,
   ]);
 });
 
@@ -269,12 +279,113 @@ test("a crate more than Lite's, or the program missing or twice, is told", () =>
     { name: "left-pad", version: "1.0.0", source: CRATES, checksum: "dddd", dependencies: [] },
   ];
   assert.deepEqual(lockFaults(more, lites(), ["serde_json"]), [
-    "left-pad 1.0.0 is in the engine program's lock file and not in that of Lite's host",
+    "left-pad 1.0.0 is in the engine program's lock file, and Lite's host does not rest on it by its own lock file",
   ]);
   const none = ours().filter((crate) => crate.name !== "zemp-engine");
   assert.deepEqual(lockFaults(none, lites(), ["serde_json"]), [
     "the engine program's lock file holds 0 packages named zemp-engine, not one",
   ]);
+});
+
+test("what Lite's lock file holds for the readers' file of the browser's build is not the program's", () => {
+  assert.deepEqual(HOSTS_OTHERS, ["zemp-readers"]);
+  // Lite's lock file from Zeff 0.11.0: the host, and beside it the package of the readers'
+  // file with a crate that it alone rests on, and one it shares with the host.
+  const withReaders = () => [
+    ...lites(),
+    { name: "zeff-readers", version: "0.11.0", source: ZEFFS, checksum: null, dependencies: [] },
+    {
+      name: "zemp-readers",
+      version: "0.0.0",
+      source: null,
+      checksum: null,
+      dependencies: ["itoa", "zeff-readers"],
+    },
+  ];
+  assert.deepEqual(lockFaults(ours(), withReaders(), ["serde_json"]), []);
+  // The program's lock file does not hold what only that package rests on: not by itself,
+  // and not because the engine's identity cases would bring it.
+  const brought = [
+    ...ours().map((crate) =>
+      crate.name === "zeff-conformance"
+        ? { ...crate, dependencies: [...crate.dependencies, "zeff-readers"] }
+        : crate,
+    ),
+    { name: "zeff-readers", version: "0.11.0", source: ZEFFS, checksum: null, dependencies: [] },
+  ];
+  assert.deepEqual(lockFaults(brought, withReaders(), ["serde_json"]), [
+    "zeff-readers 0.11.0 is in the engine program's lock file, and Lite's host does not rest on it by its own lock file",
+  ]);
+  // A crate of Lite's lock file that neither package rests on is one this check cannot place.
+  const stray = [
+    ...withReaders(),
+    { name: "left-pad", version: "1.0.0", source: CRATES, checksum: "dddd", dependencies: [] },
+  ];
+  assert.deepEqual(lockFaults(ours(), stray, ["serde_json"]), [
+    "left-pad 1.0.0 is in the lock file of Lite's host, and neither the host nor zemp-readers rests on it: the lock file is not laid out as this check reads it",
+  ]);
+  // And a lock file without the host is no lock file of the host's.
+  const hostless = lites().filter((crate) => crate.name !== "zemp-worker");
+  assert.ok(
+    lockFaults(ours(), hostless, ["serde_json"]).includes(
+      "the lock file of Lite's host holds no package named zemp-worker",
+    ),
+  );
+});
+
+test("what a package rests on is followed through the lock file, by name and by version", () => {
+  const lock = [
+    { name: "a", version: "1.0.0", dependencies: ["b 1.0.0", "c"] },
+    { name: "b", version: "1.0.0", dependencies: [] },
+    { name: "b", version: "2.0.0", dependencies: ["d"] },
+    { name: "c", version: "0.3.0", dependencies: ["b 2.0.0 (registry+https://example.org)"] },
+    { name: "d", version: "0.1.0", dependencies: ["a"] },
+    { name: "e", version: "0.1.0", dependencies: [] },
+  ];
+  assert.deepEqual([...restsOn(lock, "a")].sort(), [
+    "a 1.0.0",
+    "b 1.0.0",
+    "b 2.0.0",
+    "c 0.3.0",
+    "d 0.1.0",
+  ]);
+  assert.deepEqual([...restsOn(lock, "b")].sort(), [
+    "a 1.0.0",
+    "b 1.0.0",
+    "b 2.0.0",
+    "c 0.3.0",
+    "d 0.1.0",
+  ]);
+  assert.deepEqual([...restsOn(lock, "e")], ["e 0.1.0"]);
+  assert.deepEqual([...restsOn(lock, "none")], []);
+});
+
+test("the crates put in the place of those of crates.io are those of Lite's host, key for key", () => {
+  assert.equal(REPLACED, "patch.crates-io");
+  assert.deepEqual(replacedFaults(REPLACES, { ...REPLACES }), []);
+  // Neither has any, as until Zeff 0.11.0.
+  assert.deepEqual(replacedFaults(null, null), []);
+  // Written in another order, they are the same.
+  assert.deepEqual(replacedFaults({ zip: REPLACES.zip, zstd: REPLACES.zstd }, REPLACES), []);
+  for (const program of [
+    null,
+    { zstd: REPLACES.zstd },
+    { ...REPLACES, itoa: '{ path = "../mine" }' },
+    { ...REPLACES, zip: REPLACES.zip.replace(COMMIT, "2".repeat(40)) },
+    { ...REPLACES, zip: '{ path = "../zip" }' },
+  ]) {
+    const said = replacedFaults(program, REPLACES);
+    assert.equal(said.length, 1, JSON.stringify(program));
+    assert.match(
+      said[0],
+      /^the engine program's manifest puts crates in the place of those of crates\.io \(.*\) otherwise than Lite's host does \(.*\)$/,
+    );
+  }
+  assert.equal(replacedFaults(REPLACES, null).length, 1);
+  // The repository's own manifest has the table of Lite's host.
+  const table = (file) => tableOf(fs.readFileSync(path.join(ROOT, file), "utf8"), REPLACED);
+  assert.deepEqual(table("engine/Cargo.toml"), table("lite/worker/Cargo.toml"));
+  assert.deepEqual(Object.keys(table("engine/Cargo.toml")).sort(), ["web-time", "zip", "zstd"]);
 });
 
 test("the engine is the commit the base names, in the manifest and in the lock", () => {
@@ -389,11 +500,11 @@ test("every crate is built with the options Lite's host builds it with", () => {
     `left-pad 1.0.0 is built into the engine program for ${ARM}, and Lite's host builds none`,
   ]);
   // The engine's identity cases are not Lite's: they are built with no option, or told.
-  const proved = new Map(same).set("zeff-conformance 0.10.0", []);
+  const proved = new Map(same).set("zeff-conformance 0.11.0", []);
   assert.deepEqual(featureFaults(ARM, proved, hosts), []);
-  const optioned = new Map(same).set("zeff-conformance 0.10.0", ["browser"]);
+  const optioned = new Map(same).set("zeff-conformance 0.11.0", ["browser"]);
   assert.deepEqual(featureFaults(ARM, optioned, hosts), [
-    `zeff-conformance 0.10.0 is built for ${ARM} with the options [browser], and the engine's identity cases are taken with none`,
+    `zeff-conformance 0.11.0 is built for ${ARM} with the options [browser], and the engine's identity cases are taken with none`,
   ]);
 });
 
@@ -442,6 +553,7 @@ test("the faults of all the facts are told together, and none where there is non
     settings: [],
     environment: { PATH: "/usr/bin", CARGO_TERM_COLOR: "always" },
     messages: { hosts: HOSTS_MESSAGES, programs: [...HOSTS_MESSAGES, "keep"].sort() },
+    replaced: { program: REPLACES, hosts: REPLACES },
     targets: [
       {
         name: ARM,
@@ -455,7 +567,8 @@ test("the faults of all the facts are told together, and none where there is non
   assert.deepEqual(faults(facts), []);
   const wrong = {
     ...facts,
-    manifest: `${MANIFEST}\n[patch.crates-io]\nitoa = { path = "../mine" }\n`,
+    manifest: `${MANIFEST}\n[replace]\n"itoa:1.0.18" = { path = "../mine" }\n`,
+    replaced: { program: { ...REPLACES, itoa: '{ path = "../mine" }' }, hosts: REPLACES },
     environment: { RUSTFLAGS: "-C target-cpu=native" },
     messages: { hosts: HOSTS_MESSAGES, programs: HOSTS_MESSAGES },
     commit: "2".repeat(40),
@@ -469,7 +582,7 @@ test("the faults of all the facts are told together, and none where there is non
       },
     ],
   };
-  assert.equal(faults(wrong).length, 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1);
+  assert.equal(faults(wrong).length, 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1);
 });
 
 test("the manifest as it is written holds the tables this check knows, and no fault", () => {
@@ -495,7 +608,6 @@ test("a table by which one crate, or the tools of the build, would be built othe
     ["[profile.release.build-override]\nopt-level = 0\n", "[profile.release.build-override]"],
     ['["profile"."release"]\nlto = "thin"\n', '["profile"."release"]'],
     ["[ profile.release ]\nlto = false\n", "[ profile.release ]"],
-    ['[patch.crates-io]\nitoa = { path = "../mine" }\n', "[patch.crates-io]"],
     [
       '[patch."https://github.com/zoostat/zeff"]\nzeff-engine = { path = "../zeff" }\n',
       '[patch."https://github.com/zoostat/zeff"]',
@@ -781,7 +893,7 @@ test("the messages are read from Lite's worker script and from the program as ea
   const programs = programsMessages(
     fs.readFileSync(path.join(ROOT, "engine/src/serve.rs"), "utf8"),
   );
-  assert.equal(hosts.length, 26);
+  assert.equal(hosts.length, 28);
   assert.deepEqual(programs, [...hosts, ...OWN_MESSAGES].sort());
 });
 
@@ -870,19 +982,27 @@ test(
       faulty(
         toml,
         own.replace(
-          'serde_json = "=1.0.154"',
-          'serde_json = { version = "=1.0.154", features = ["float_roundtrip"] }',
+          'serde_json = "=1.0.157"',
+          'serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }',
         ),
-        "serde_json 1.0.154 is built for aarch64-apple-darwin with the options [",
+        "serde_json 1.0.157 is built for aarch64-apple-darwin with the options [",
       );
-      // An option that some tool of the build has the crate with already: told all the same,
-      // since it is not what is linked into Lite's host.
-      const libc = /^libc = \{[^\n]*\}$/m.exec(own)?.[0];
-      assert.ok(libc?.includes("default-features = false"), libc);
+      // A crate put in the place of one of crates.io otherwise than Lite's host puts it.
+      const replaced = /^web-time = \{[^\n]*\}$/m.exec(own)?.[0];
+      assert.ok(replaced?.includes("https://github.com/zoostat/zeff"), replaced);
       faulty(
         toml,
-        own.replace(libc, 'libc = "=0.2.191"'),
-        "libc 0.2.191 is built for aarch64-apple-darwin with the options [default, std], and by Lite's host with []",
+        own.replace(`${replaced}\n`, ""),
+        "the engine program's manifest puts crates in the place of those of crates.io (",
+      );
+      // An option of the engine's own switched on by the program: the engine would then be
+      // another than the one Lite's host links (here, without its help pages inside).
+      const engines = /^zeff-engine = \{[^\n]*\}$/m.exec(own)?.[0];
+      assert.ok(engines?.endsWith('" }'), engines);
+      faulty(
+        toml,
+        own.replace(engines, engines.replace(/ \}$/, ', features = ["pages-apart"] }')),
+        "zeff-engine 0.11.0 is built for aarch64-apple-darwin with the options [pages-apart], and by Lite's host with []",
       );
       faulty(toml, own, "the environment holds RUSTFLAGS", { RUSTFLAGS: "-C target-cpu=native" });
       faulty(toml, own, "the environment holds CARGO_TARGET_DIR", {

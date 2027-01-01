@@ -177,7 +177,7 @@ describe("the two engine programs of a window", () => {
     "are started on the project's folder, say which Zeff they are, and which budget stands",
     async () => {
       const { engines, started, budgets, lefts } = await windowOn();
-      expect(await engines.open()).toBe("0.10.0");
+      expect(await engines.open()).toBe("0.11.0");
       expect(started.map((one) => one.which).sort()).toEqual(["checks", "runs"]);
       expect(new Set(started.map((one) => one.number)).size).toBe(2);
       // The program's own budget, a share of this computer's memory, told once.
@@ -188,7 +188,7 @@ describe("the two engine programs of a window", () => {
       // Nothing of this folder is left out, and so nothing is said of it.
       expect(lefts.flat()).toEqual([]);
       // Asked again, nothing is started again.
-      expect(await engines.open()).toBe("0.10.0");
+      expect(await engines.open()).toBe("0.11.0");
       expect(started).toHaveLength(2);
     },
     LONG,
@@ -595,7 +595,7 @@ describe("what Output shows of a run (step 9a)", () => {
           [true, []],
         ],
       );
-      expect(results[0]?.printed.startsWith("summary · by female\n")).toBe(true);
+      expect(results[0]?.printed.startsWith("summary: by female\n")).toBe(true);
       expect(results.every((one) => !one.failed && !one.running && !one.stopped)).toBe(true);
     },
     LONG,
@@ -769,8 +769,9 @@ describe("the plots of a run, and the report of a problem (step 9b)", () => {
     async () => {
       const { engines } = await windowOn();
       await engines.open();
-      // The engine of 0.10.0 gives a project's run no clock, and names that as an error of
-      // its own making (Z9001).
+      // The engine program gives a project's run no clock yet (it is given one at step 13d of
+      // release 0.1), and the engine names a clock asked of such a run as an error of its own
+      // making (Z9001).
       const text = 'let pay = import("data/pay.csv")\nprint(pay.n_rows())\nprint(today())\n';
       const run = begin(SCRIPT, text, 0, "9:05");
       const { outcome } = await engines.run(SCRIPT, text, (event) => hear(run, event, 1));

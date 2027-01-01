@@ -35,15 +35,15 @@ const ARM = 0x0100000c;
 const INTEL = 0x01000007;
 
 const SAID =
-  "conformant: 765 of 765 cases match the published results of Zeff 0.10.0 on this machine (ARM64)\n";
+  "conformant: 765 of 765 cases match the published results of Zeff 0.11.0 on this machine (ARM64)\n";
 const facts = (change = {}) => ({
   program: "engine/target/release/zemp-engine",
   kinds: ["arm64"],
   meant: "arm64",
   cases: 765,
-  engine: "0.10.0",
+  engine: "0.11.0",
   app: "0.1.0-dev",
-  version: { code: 0, stdout: "zemp-engine 0.1.0-dev, Zeff 0.10.0\n" },
+  version: { code: 0, stdout: "zemp-engine 0.1.0-dev, Zeff 0.11.0\n" },
   proof: { code: 0, signal: null, stdout: SAID, stderr: "", why: null },
   ...change,
 });
@@ -69,10 +69,10 @@ test("the kinds of processor a program is built for are read from the head of it
 });
 
 test("the sentence is that of `zeff selftest`, word for word", () => {
-  assert.equal(conformant(765, "0.10.0", "ARM64"), SAID);
+  assert.equal(conformant(765, "0.11.0", "ARM64"), SAID);
   assert.equal(
-    conformant(1240, "0.11.0", "x86-64"),
-    "conformant: 1240 of 1240 cases match the published results of Zeff 0.11.0 on this machine (x86-64)\n",
+    conformant(1240, "0.12.0", "x86-64"),
+    "conformant: 1240 of 1240 cases match the published results of Zeff 0.12.0 on this machine (x86-64)\n",
   );
 });
 
@@ -84,7 +84,7 @@ test("a program built for the processor meant, that matches every published case
       facts({
         kinds: ["x86_64"],
         meant: "x86_64",
-        ...proof({ stdout: conformant(765, "0.10.0", "x86-64") }),
+        ...proof({ stdout: conformant(765, "0.11.0", "x86-64") }),
       }),
     ),
     [],
@@ -104,7 +104,7 @@ test("a file that is no program, or a program for another processor than is mean
   // the one meant, though its own sentence is right for what it is.
   assert.deepEqual(
     identityFaults(
-      facts({ kinds: ["x86_64"], ...proof({ stdout: conformant(765, "0.10.0", "x86-64") }) }),
+      facts({ kinds: ["x86_64"], ...proof({ stdout: conformant(765, "0.11.0", "x86-64") }) }),
     ),
     ["engine/target/release/zemp-engine is built for x86_64, not for arm64"],
   );
@@ -118,9 +118,9 @@ test("a file that is no program, or a program for another processor than is mean
 
 test("a program that names itself or its engine otherwise is told so", () => {
   assert.deepEqual(
-    identityFaults(facts({ version: { code: 0, stdout: "zemp-engine 0.1.0-dev, Zeff 0.11.0\n" } })),
+    identityFaults(facts({ version: { code: 0, stdout: "zemp-engine 0.1.0-dev, Zeff 0.12.0\n" } })),
     [
-      'asked which program it is, engine/target/release/zemp-engine ended with 0 and said "zemp-engine 0.1.0-dev, Zeff 0.11.0\\n", not "zemp-engine 0.1.0-dev, Zeff 0.10.0\\n"',
+      'asked which program it is, engine/target/release/zemp-engine ended with 0 and said "zemp-engine 0.1.0-dev, Zeff 0.12.0\\n", not "zemp-engine 0.1.0-dev, Zeff 0.11.0\\n"',
     ],
   );
   assert.equal(identityFaults(facts({ version: { code: 2, stdout: "" } })).length, 1);
@@ -128,7 +128,7 @@ test("a program that names itself or its engine otherwise is told so", () => {
 
 test("a program that differs from a published result is not conformant, and is told so", () => {
   const differing =
-    "not conformant: 1 of 765 cases differ from the published results of Zeff 0.10.0 on this machine (ARM64)\n  maths/exp: published 9457c494f7a03b4c, this build 9457c494f7a03b4d\n  this program does not reproduce the published results\n";
+    "not conformant: 1 of 765 cases differ from the published results of Zeff 0.11.0 on this machine (ARM64)\n  maths/exp: published 9457c494f7a03b4c, this build 9457c494f7a03b4d\n  this program does not reproduce the published results\n";
   assert.deepEqual(identityFaults(facts(proof({ code: 1, stdout: differing }))), [
     "asked to prove itself, engine/target/release/zemp-engine ended with 1, not with 0",
     `asked to prove itself, engine/target/release/zemp-engine said ${JSON.stringify(differing)}, not ${JSON.stringify(SAID)}`,
@@ -143,10 +143,10 @@ test("a program that differs from a published result is not conformant, and is t
 
 test("a program that ran fewer cases than the engine published, or names another engine or processor, is told so", () => {
   for (const said of [
-    conformant(764, "0.10.0", "ARM64"),
-    conformant(766, "0.10.0", "ARM64"),
-    conformant(765, "0.11.0", "ARM64"),
-    conformant(765, "0.10.0", "x86-64"),
+    conformant(764, "0.11.0", "ARM64"),
+    conformant(766, "0.11.0", "ARM64"),
+    conformant(765, "0.12.0", "ARM64"),
+    conformant(765, "0.11.0", "x86-64"),
     SAID.trimEnd(),
   ]) {
     assert.deepEqual(identityFaults(facts(proof({ stdout: said }))), [
@@ -155,7 +155,7 @@ test("a program that ran fewer cases than the engine published, or names another
   }
   // An engine that published no case is no list to hold a program to.
   assert.deepEqual(
-    identityFaults(facts({ cases: 0, ...proof({ stdout: conformant(0, "0.10.0", "ARM64") }) })),
+    identityFaults(facts({ cases: 0, ...proof({ stdout: conformant(0, "0.11.0", "ARM64") }) })),
     ["the engine published 0 cases, which is no list to hold a program to"],
   );
 });

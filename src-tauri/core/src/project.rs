@@ -156,7 +156,7 @@ mod tests {
     /// The file `zeff new demo` writes, as Zemp Lite's own tests keep it.
     const OF_ZEFF_NEW: &str = "[project]\n\
         name = \"demo\"             # the project's name\n\
-        zeff = \"0.10.0\"           # the engine this project runs on, exactly\n\
+        zeff = \"0.11.0\"           # the engine this project runs on, exactly\n\
         edition = \"preview\"       # \"2027\" from Zeff 1.0.0\n";
 
     #[test]
@@ -248,7 +248,7 @@ mod tests {
             name_in("[project]\n  name = \"x\"  # the name\n").as_deref(),
             Some("x")
         );
-        assert_eq!(name_in("[project]\nzeff = \"0.10.0\"\n"), None);
+        assert_eq!(name_in("[project]\nzeff = \"0.11.0\"\n"), None);
         // No space is asked for, and the first such line is the one read.
         assert_eq!(name_in("name=\"a\"\nname = \"b\"\n").as_deref(), Some("a"));
         // Another setting whose word begins alike, or text after the name, is not the name.
@@ -270,7 +270,7 @@ mod tests {
     fn a_project_without_a_name_is_called_by_its_folder() {
         let unnamed = Project {
             root: PathBuf::from("/Users/reader/Documents/Zeff/wages-panel"),
-            manifest: "[project]\nzeff = \"0.10.0\"\n".to_string(),
+            manifest: "[project]\nzeff = \"0.11.0\"\n".to_string(),
         };
         assert_eq!(name_of(&unnamed), "wages-panel");
         let blank = Project {

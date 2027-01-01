@@ -14,7 +14,7 @@ import {
 } from "./zip";
 
 const text = (said: string): Uint8Array => new TextEncoder().encode(said);
-const TOML = '[project]\nname = "wages"\nzeff = "0.10.0"\n';
+const TOML = '[project]\nname = "wages"\nzeff = "0.11.0"\n';
 const LIMITS: Limits = { whole: 1_000_000_000, file: 250_000_000, entries: 65_534 };
 const AT = new Date(2026, 11, 23, 12, 0, 0);
 

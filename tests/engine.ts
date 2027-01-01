@@ -181,7 +181,7 @@ export type Files = Record<string, string | Uint8Array>;
 
 /** The project file of a project that names the engine carried. */
 export const manifestOf = (name: string, more = ""): string =>
-  `[project]\nname = ${JSON.stringify(name)}\nzeff = "0.10.0"\nedition = "preview"\n${more}`;
+  `[project]\nname = ${JSON.stringify(name)}\nzeff = "0.11.0"\nedition = "preview"\n${more}`;
 
 /** A project's folder on the disk, in a temporary place of the computer. */
 export class OnDisk {

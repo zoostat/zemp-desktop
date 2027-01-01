@@ -1,20 +1,20 @@
 {
   "made_by": "zeff run scripts/main.zeff, in a copy of each sample project of the engine's repository",
-  "engine": "0.10.0",
-  "commit": "80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98",
+  "engine": "0.11.0",
+  "commit": "d0f1e9af3d96ef0fcd3009ebd9fe6c5652df7903",
   "samples": [
     {
       "name": "binary",
       "exit_code": 0,
       "stdout": {
-        "bytes": 14352,
-        "sha256": "2684fdf18d0b387c642bc4db2c56b2893c1027d28f56463e6c715dcde900f207",
-        "digest": "1fb666534a3a8ee3"
+        "bytes": 14206,
+        "sha256": "6e1f82c421b6d41564c3032df445b626fe4b3eef921e1b1a32a18a2ed82655fd",
+        "digest": "0d4f343fa460399f"
       },
       "stderr": {
         "bytes": 249,
-        "sha256": "77d1e390fe2c3e47685f7aa038e93990929ea23c70e54dabdc783cffe08970bb",
-        "digest": "706e1f7218f17a54"
+        "sha256": "c4bd89303100bd30ef99ac747c658c4ebe24c125c57f54bd70e6fd56e4d7fed7",
+        "digest": "0ebbb3ee296121a6"
       },
       "written": {
         "output/fig_roc.svg": {
@@ -33,20 +33,20 @@
       "name": "causal_graph",
       "exit_code": 0,
       "stdout": {
-        "bytes": 5552,
-        "sha256": "55c7542bd614ba936249248f8b6706f241885dbe05b9ef7ee39637b5e7091ff2",
-        "digest": "c356d51310ea5667"
+        "bytes": 5524,
+        "sha256": "3393360891ec6784dd4c53ac15a02fb60f12d1011d0db36cd60d1a7123b9619e",
+        "digest": "7f731c28f162f851"
       },
       "stderr": {
         "bytes": 723,
-        "sha256": "552dbfac2edd937394bf41299590d251ce803269f8ab404d43b782f419366201",
-        "digest": "c4ba35f2c38f49ba"
+        "sha256": "40926274bd22ccd06ba937a452d9e495214aa36081ddeedb0f345e3b2d3baeec",
+        "digest": "459e3da2aa1cfd4d"
       },
       "written": {
         "output/fig_dag.svg": {
-          "bytes": 70034,
-          "sha256": "17e7872c020d8fac24402cc3e4be904d5e9e866f535163762bec3598495c0c95",
-          "digest": "773cb457d39c63d5"
+          "bytes": 70078,
+          "sha256": "38bf05d2098726010bc3cc1b5cd7cf60c70b3914c566db2c17b75f5ff67e9b70",
+          "digest": "1ae80995dd43e3a8"
         }
       }
     },
@@ -54,14 +54,14 @@
       "name": "data_cleaning",
       "exit_code": 0,
       "stdout": {
-        "bytes": 4412,
-        "sha256": "096dd0ee416afb5e9ca664397455db8a1ef0974358296809b511f355402aba7b",
-        "digest": "ebdc8af55694e70b"
+        "bytes": 4398,
+        "sha256": "21278de285ce6baf74305e97cc948210dc6713f1043d697e606c83b376808fd2",
+        "digest": "ab9c5e4caa67a5ae"
       },
       "stderr": {
-        "bytes": 900,
-        "sha256": "ec7a7ff93db422900ad622a83ecb4c84813aa4f8dcd65c1504ef49f92145b477",
-        "digest": "d389bfb40f43bef9"
+        "bytes": 895,
+        "sha256": "b45e8ee422f853ca1d2f929a388674e433748cedd0f99d33925df3b8aeac1d29",
+        "digest": "e90c9fc0baf062f4"
       },
       "written": {}
     },
@@ -69,14 +69,14 @@
       "name": "first_engine",
       "exit_code": 0,
       "stdout": {
-        "bytes": 2331,
-        "sha256": "b60859568306b6b45b00f06710977f9319f30f9140386edc5800d73877851bf6",
-        "digest": "6c6461201501c1f1"
+        "bytes": 2344,
+        "sha256": "6f0f6a7219bfef24516cfa0266f8cf98a0a3c54a8937bd087ac8e6ea3ceaf083",
+        "digest": "3a574cb0405a5bd8"
       },
       "stderr": {
-        "bytes": 513,
-        "sha256": "40054d044bd1431c57f9f6f63436a56ba3ccedd03c17658594066c7a6b6177e8",
-        "digest": "2a0b42a40dea3602"
+        "bytes": 574,
+        "sha256": "32deb7dd56ac2c3e58ac579a83b4f695846998ac078069e60364a043ae9282ab",
+        "digest": "9ae1b9d0b65e4acd"
       },
       "written": {}
     },
@@ -84,14 +84,14 @@
       "name": "instruments",
       "exit_code": 0,
       "stdout": {
-        "bytes": 6249,
-        "sha256": "df9596cf9ab8c5957780522442b52d1f101a7758140d7af81112569092c55906",
-        "digest": "1c6d6073c3c37373"
+        "bytes": 6216,
+        "sha256": "195d067bc11d15da6745639c2730baace598df474aa25e0798e9bf1f79f7d035",
+        "digest": "49c6076ed7794b39"
       },
       "stderr": {
         "bytes": 296,
-        "sha256": "c2c40ae573c3072fdd25c452fd6a74e6da20957aa08f7a6e5f38934a1568cbc1",
-        "digest": "6459536a561f2944"
+        "sha256": "7e521e94c75eb13e298ede5166764d2f7a26d1681cb7a771f05e3a09fee2e3fa",
+        "digest": "0bc3fdbda90b341a"
       },
       "written": {
         "output/table_iv.tex": {
@@ -105,14 +105,14 @@
       "name": "panel",
       "exit_code": 0,
       "stdout": {
-        "bytes": 6978,
-        "sha256": "762baa72f7117e91ed32a5928887f25720f8aced6718aa329163c82ed7facf21",
-        "digest": "8f9eeec8e717e2a4"
+        "bytes": 6902,
+        "sha256": "c88ac6395f52b77a68a486009faf2a803495b05e11d89ec6bae2a8efbb1dde28",
+        "digest": "993591b1a0800b3e"
       },
       "stderr": {
-        "bytes": 1408,
-        "sha256": "fe09328805b33768221b9fdb37d760c873c8043d8a1dfb7fa8142804c82178c0",
-        "digest": "7f60bf5a4dcd77d6"
+        "bytes": 1996,
+        "sha256": "b22181945e3ddb4adeed9891cae3129a05bf6255a5e7eef9b820fe687e104cba",
+        "digest": "6feabcdcdf04d301"
       },
       "written": {
         "output/industry_year.csv": {
@@ -126,14 +126,14 @@
       "name": "plots",
       "exit_code": 0,
       "stdout": {
-        "bytes": 4006,
-        "sha256": "9b1ec4086f02d2b0acb5b129cba8453c74096599dcdefbad35b7dc5ab08bb3ac",
-        "digest": "fa5e62a74da6c550"
+        "bytes": 3991,
+        "sha256": "9e9610b80494cced960d5078860fbb544f8691740eb7acf352c5d8fb8dd83fc0",
+        "digest": "b93cb5b4d9e7990b"
       },
       "stderr": {
         "bytes": 1463,
-        "sha256": "db891bc04e2221fb72c3f4b3887a903e59c8b7151f90ca5eb2dae1c23f14467d",
-        "digest": "4687ce9f6e87cf41"
+        "sha256": "53bdc87061bb89b58f7e33c202254e5fb28e4c821f9c031e12b9263d04933cd6",
+        "digest": "2938742938bd87f3"
       },
       "written": {
         "output/fig10_boxes.svg": {
@@ -297,30 +297,51 @@
       "name": "regression",
       "exit_code": 0,
       "stdout": {
-        "bytes": 6053,
-        "sha256": "7847d1f47632a9ec4b3e71576a6463f32c17d8215a3d5db218f8e643a00b5453",
-        "digest": "532fe473c61255ff"
+        "bytes": 6200,
+        "sha256": "65911bf5b36dd85b9740a6b355603c522ecfca2c8218e2401b38b5f033785083",
+        "digest": "8ad8a549fc84029c"
       },
       "stderr": {
-        "bytes": 507,
-        "sha256": "fc14ab61460f81f0d5482e821ab72473f171e5fae6671e057c5b2b229e648317",
-        "digest": "4900cc247de814c8"
+        "bytes": 694,
+        "sha256": "18192509e07a25582f48ebf0ebced05c9de021be5e0ebd3013db9ffa4a273d66",
+        "digest": "808c2f789507082a"
       },
       "written": {
         "output/model5.tex": {
-          "bytes": 1717,
-          "sha256": "bb598d0e961a4c8e4cfbadfd3559fd244da59887af1b02f3c73928b33e8e4eb7",
-          "digest": "50a2cb894ae38f0c"
+          "bytes": 1708,
+          "sha256": "a1262d8624b5f61400c4389a39a9fe5415bdb771fbd3a4a5706b227988504a98",
+          "digest": "aea927aa4ccfeeb7"
         },
         "output/table1.docx": {
-          "bytes": 16661,
-          "sha256": "45ca9253fcd105bbd059d4fdacafa3b8c1ee1831bf39ee6631159b35e2047857",
-          "digest": "11f869de63d45d80"
+          "bytes": 16793,
+          "sha256": "00bf802ec14e7601f9eb778bc18db3bd3fae9d648edd6117d19bdcb699b9d02a",
+          "digest": "5df408e9bb7902ac"
         },
         "output/table1.tex": {
-          "bytes": 1207,
-          "sha256": "80d8358edb3ef85d7092231a234927021a9319dc13f7ad5db2eb987972f15b63",
-          "digest": "846128cf7eaa3da6"
+          "bytes": 1339,
+          "sha256": "b1af016d7550eafe7522c14f8aeba538506d3199dc34464147b81a60834c6583",
+          "digest": "e2a0d9a9cd32497e"
+        }
+      }
+    },
+    {
+      "name": "replication",
+      "exit_code": 0,
+      "stdout": {
+        "bytes": 2460,
+        "sha256": "37ffcf369eaf22bd57c1ff6528ced5bad4a3313315944dccfa21ba43c982d74c",
+        "digest": "487051647a560bea"
+      },
+      "stderr": {
+        "bytes": 1366,
+        "sha256": "fcf7e3e94783807ecca243a13c8d25e733f48bd6a88acfd6e5c32ab2cc638002",
+        "digest": "0561e8b142ce5c0d"
+      },
+      "written": {
+        "output/analysis.parquet": {
+          "bytes": 37927,
+          "sha256": "223bef734e97f4e2230e85c543ece49b1d4f37113ccbe5244c3277424abd9c4d",
+          "digest": "fde5cd7fe44a327f"
         }
       }
     },
@@ -328,9 +349,9 @@
       "name": "simulation",
       "exit_code": 0,
       "stdout": {
-        "bytes": 1877,
-        "sha256": "233a51a19a9113c9c59184fd805328f67ad780b06ad3f3f2b6c8ecef4f86d847",
-        "digest": "de27996085650ee9"
+        "bytes": 1864,
+        "sha256": "07193f4dafdb594198c81ad9431b284b5f8ac75a130d184750131275ea0259f6",
+        "digest": "af2c1cc7acd6d5a6"
       },
       "stderr": {
         "bytes": 0,
@@ -343,14 +364,14 @@
       "name": "tests",
       "exit_code": 0,
       "stdout": {
-        "bytes": 12459,
-        "sha256": "96b859f42149de0e256439910776cefad8ddcb1f0a1907f8b7f4267956a77465",
-        "digest": "858afe60197e071c"
+        "bytes": 12424,
+        "sha256": "b236bb6d33edb2179b37e5753ce591da1947069bde30ec8be8cd60db24647226",
+        "digest": "5ec4a6dc09b34aee"
       },
       "stderr": {
         "bytes": 1006,
-        "sha256": "dffc76576767c4039a35213cea1f4709a20a854f32824fd2b180150230075888",
-        "digest": "e210809f9bb7fb0d"
+        "sha256": "3f579bc64feef8bb31e301b8e0d2d037b15b4493654b1c7fa42ae98e7c0eeec7",
+        "digest": "4dd3ea97c22e1d4c"
       },
       "written": {}
     },
@@ -358,14 +379,14 @@
       "name": "user_functions",
       "exit_code": 0,
       "stdout": {
-        "bytes": 4762,
-        "sha256": "50ec2c51184baa77726a19f11be54d5b79461ab9519674cecc42ca144ca9f3fa",
-        "digest": "167aea39facf8b27"
+        "bytes": 4939,
+        "sha256": "6c13201b0db00108a38dc17bb2c6a0dc470db7d1ee68dc358d4bb32b4313f92a",
+        "digest": "e4db04c06dcaf334"
       },
       "stderr": {
-        "bytes": 465,
-        "sha256": "bbd1b47465b7ce85c0826df6b5bc031e54f8cc569593fd32b537a77293fdf7b7",
-        "digest": "e520ab3d7c59acaf"
+        "bytes": 403,
+        "sha256": "f6f1a3886a6efabbbd2eac8982c38ffc0e8e85e5e6b249190f4ea44d4bbb4de7",
+        "digest": "da23624f3fce3dc2"
       },
       "written": {}
     }

@@ -29,6 +29,12 @@ const COUNT = 'let pay = import("data/pay.csv")\nprint(pay.n_rows())\n';
 const FIGURE =
   "let pay = frame(educ = [10.0, 12, 14, 16], wage = [11.0, 14, 19, 26])\n" +
   'pay.plot(x: educ, y: wage).points().export("output/figure.svg", size: [120, 80])\n';
+/**
+ * The project file of a project that declares folders its scripts write into, beside
+ * `output/`: the line `writable` of Zeff 0.11.0.
+ */
+const WRITABLE = (...folders: string[]): string =>
+  manifestOf("wages", `writable = ${JSON.stringify(folders)}\n`);
 /** A run that goes on until it is stopped: Lite's own, of its test of the cancel flag. */
 const SLOW =
   'print("started")\nfor i in 1..200000 {\n    let rows = dataset(wages).where(year == 2015).n_rows()\n}\nprint("never")\n';
@@ -103,7 +109,7 @@ describe("the engine program reads the project's folder itself", () => {
     const done = await ran(held, COUNT);
     expect(done.stdout).toBe("3\n");
     expect(done.stderr).toBe(
-      "note: data/pay.csv read as CSV: 3 rows × 2 variables, types guessed; CSV carries no labels, value labels or categories (line 1)\n",
+      "note: data/pay.csv read as CSV: 3 rows × 2 variables, types guessed. CSV carries no labels, value labels or categories (line 1)\n",
     );
     expect(held.left).toEqual([]);
   });
@@ -487,7 +493,8 @@ describe("the engine program reads the project's folder itself", () => {
     "a folder moved away and back is read anew, and a folder the page had forgotten is there again",
     { timeout: LONG },
     async () => {
-      const disk = onDisk({ "data/pay.csv": PAY });
+      // `figures` is a folder the project declares as one its scripts write into (Zeff 0.11.0).
+      const disk = onDisk({ "zeff.toml": WRITABLE("figures"), "data/pay.csv": PAY });
       fs.mkdirSync(disk.at("figures"));
       const held = await started(disk);
       fs.renameSync(disk.at("data"), disk.at("kept"));
@@ -627,12 +634,14 @@ describe("the engine program reads the project's folder itself", () => {
   );
 
   it(
-    "a filter runs the script again, held as it is: after draws with no seed it shows another draw, and after a run that saved over a file it read it shows the saved file's rows",
+    "a filter runs the script again, held as it is: after draws with no seed it shows another draw",
     { timeout: LONG },
     async () => {
       // Lite's host answers a filter by running the last script again, in a browser too. The
-      // two cases where that second run is not the run are pinned here as they stand, so
-      // that the day the base filters the run's own rows is seen.
+      // case where that second run is not the run is pinned here as it stands, so that the
+      // day the base filters the run's own rows is seen. (Until Zeff 0.11.0 there was a second
+      // case, a run that saved over a file it had read: the engine now refuses such a run,
+      // Z0718, which is held below with what a run may write.)
       const disk = onDisk({ "data/pay.csv": PAY });
       const held = await started(disk);
       const shown = async (name: string, filtered: boolean): Promise<unknown[]> => {
@@ -652,24 +661,6 @@ describe("the engine program reads the project's folder itself", () => {
       const seeded = await shown("d", false);
       await asked(held, { type: "filter", name: "d", condition: "x > -100" });
       expect(await shown("d", true)).toEqual(seeded);
-
-      // A run that saves over the file it read: its own rows are 10, 20, 30.
-      const doubled =
-        'let pay = import("data/pay.csv")\npay.add(wage = wage * 2).save("data/pay.csv")\n';
-      const done = await ran(held, doubled);
-      expect(done.written).toEqual(["data/pay.csv"]);
-      expect(
-        await asked(held, { type: "filter", name: "pay", condition: "wage > 25" }),
-      ).toMatchObject({ ok: true, rows: 2 });
-      const rows = await asked(held, {
-        type: "rows",
-        name: "pay",
-        offset: 0,
-        limit: 10,
-        filtered: true,
-      });
-      expect((rows.rows as unknown[][]).map((row) => String(row[1]))).toEqual(["40", "60"]);
-      expect(disk.text("data/pay.csv")).toBe(PAY);
     },
   );
 
@@ -801,7 +792,7 @@ describe("the memory a run may use", () => {
     "is said not to be set where the project's file gives the line no place, and where there is no project's file",
     { timeout: LONG },
     async () => {
-      const inline = 'project = { name = "wages", zeff = "0.10.0", edition = "preview" }\n';
+      const inline = 'project = { name = "wages", zeff = "0.11.0", edition = "preview" }\n';
       const disk = onDisk({ "zeff.toml": inline });
       const held = await started(disk, { deviceBytes: 8_000_000 });
       expect(held.budgets).toEqual([
@@ -1033,15 +1024,18 @@ describe("what a run wrote is kept in the folder when the page asks", () => {
   );
 
   it(
-    "into a folder that is there on the disk, though it holds nothing, and into no other, as the engine has it",
+    "into a folder that is there on the disk, though it holds nothing, and into none that is not there, as the engine has it",
     { timeout: LONG },
     async () => {
-      const disk = onDisk();
+      // `figures` is a folder the project declares as one its scripts write into: from Zeff
+      // 0.11.0 a script writes into `output/` and into the folders declared, and no other
+      // (held below, with the engine's words for each).
+      const disk = onDisk({ "zeff.toml": WRITABLE("figures") });
       fs.mkdirSync(disk.at("figures"));
       const held = await started(disk);
       const refused = (folder: string): RegExp =>
         new RegExp(
-          `^error\\[Z0707\\]: cannot write \`${folder}/figure.svg\`: the folder \`${folder}/\` does not exist; \`output/\` is created as needed, another folder you create first\n`,
+          `^error\\[Z0707\\]: cannot write \`${folder}/figure.svg\`: the folder \`${folder}/\` does not exist\\. \`output/\` is created as needed, another folder you create first\n`,
         );
       // The folder the reader made, empty: written into.
       expect((await ranAndKept(held, figureAt("figures/figure.svg"))).kept.written).toEqual([
@@ -1049,13 +1043,13 @@ describe("what a run wrote is kept in the folder when the page asks", () => {
       ]);
       expect(disk.text("figures/figure.svg")).toMatch(/^<\?xml/);
       // A folder that is not there: refused in the engine's words, and not made.
-      for (const folder of ["drafts", "output/first"]) {
+      for (const folder of ["figures/first", "output/first"]) {
         const done = await ran(held, figureAt(`${folder}/figure.svg`));
         expect(done.exit_code, folder).toBe(1);
         expect(text(done.stderr), folder).toMatch(refused(folder));
         expect(done.written).toEqual([]);
       }
-      expect(fs.existsSync(disk.at("drafts"))).toBe(false);
+      expect(fs.existsSync(disk.at("figures/first"))).toBe(false);
       expect(fs.existsSync(disk.at("output"))).toBe(false);
       // Made on the disk since, it is there for the next run.
       fs.mkdirSync(disk.at("output/first"), { recursive: true });
@@ -1320,11 +1314,17 @@ describe("what a run wrote is kept in the folder when the page asks", () => {
     "not over a file whose name is spelt with other capitals, which a Mac's disk takes for the same",
     { timeout: LONG },
     async () => {
-      const disk = onDisk({ "output/Figure.svg": "the reader's own figure" });
+      // From Zeff 0.11.0 the engine itself refuses a run that names a file in other capitals
+      // than the folder has (Z0702, held below). What is held here is the program's own care
+      // at the keeping, for a file that came into the folder after the run had looked at it.
+      const disk = onDisk();
+      const held = await started(disk);
+      const done = await ran(held, FIGURE);
+      expect(done.written).toEqual(["output/figure.svg"]);
+      disk.write("output/Figure.svg", "the reader's own figure");
       // Only where the disk takes the two for one name, as a Mac's does unless made otherwise.
       if (!fs.existsSync(disk.at("output/figure.svg"))) return;
-      const held = await started(disk);
-      const { kept } = await ranAndKept(held, FIGURE);
+      const kept = await held.worker.keep(done.written as string[]);
       expect(kept).toEqual({
         written: [],
         unwritten: [
@@ -1337,11 +1337,15 @@ describe("what a run wrote is kept in the folder when the page asks", () => {
       });
       expect(disk.text("output/Figure.svg")).toBe("the reader's own figure");
       expect(fs.readdirSync(disk.at("output"))).toEqual(["Figure.svg"]);
-      // Into a folder spelt with other capitals it is written: the folder is the one there.
+      // Into a folder spelt with other capitals, made since the run, it is written: the
+      // folder is the one there.
       fs.rmSync(disk.at("output"), { recursive: true });
+      const again = await ran(held, figureAt("output/new.svg"));
+      expect(again.written).toEqual(["output/new.svg"]);
       fs.mkdirSync(disk.at("Output"));
-      const again = await ranAndKept(held, figureAt("output/new.svg"));
-      expect(again.kept.written).toEqual(["output/new.svg"]);
+      expect((await held.worker.keep(again.written as string[])).written).toEqual([
+        "output/new.svg",
+      ]);
       expect(fs.readdirSync(disk.root).filter((name) => /^output$/i.test(name))).toEqual([
         "Output",
       ]);
@@ -1497,11 +1501,267 @@ describe("what a run wrote is kept in the folder when the page asks", () => {
   });
 });
 
-describe("what differs from `zeff run` in release 0.1, held as it is", () => {
+describe("what a run may write and read, and how a name is spelt, as `zeff run` of Zeff 0.11.0 has it", () => {
+  // Release 0.1, step 13a. From Zeff 0.11.0 a script writes into `output/` and the folders the
+  // project declares, never over a file the run read, and never into the folders of the
+  // scripts, the functions, the engine or the app; it reads nothing the engine or the app
+  // keeps for itself; and a name is the one the folder has, letter for letter. Each refusal
+  // below is the engine's own, through the engine program, and is held to what the command
+  // line of Zeff 0.11.0 said of the same script in the same folder on 1 January 2027, byte
+  // for byte (its closing line, which names the run's record, apart).
+
+  /** What the engine says of the file every script here reads first. */
+  const READ =
+    "note: data/pay.csv read as CSV: 3 rows × 2 variables, types guessed. CSV carries no labels, value labels or categories (line 1)\n";
+  const IMPORT = 'let pay = import("data/pay.csv")\n';
+  const FRAME = "let pay = frame(a = [1, 2])\n";
+
+  /**
+   * An error as the engine prints it: the sentence, the place of the name in the script with
+   * a line under it, and the advice. `named` is the name as the script writes it, quotes and
+   * all, and the place is the last at which the script writes it.
+   */
+  function refusal(
+    script: string,
+    named: string,
+    sentence: string,
+    under: string,
+    advice: string,
+  ): string {
+    const lines = script.split("\n");
+    const line = lines.map((one) => one.includes(named)).lastIndexOf(true);
+    const source = lines[line] as string;
+    const column = source.lastIndexOf(named);
+    return (
+      `${sentence}\n --> ${SCRIPT}:${line + 1}:${column + 1}\n  |\n${line + 1} | ${source}\n` +
+      `  | ${" ".repeat(column)}${"^".repeat(named.length)} ${under}\n  |\n  = help: ${advice}\n`
+    );
+  }
+
+  const INTO = "scripts write into `output/` and the folders declared writable";
+  const NEVER = "No script writes into `scripts/`, `functions/`, `.zeff/` or `.zemp/`";
+
+  /** A run that is refused: it ends with 1, says `says`, and leaves nothing to be kept. */
+  async function refusedRun(held: Held, disk: OnDisk, script: string, says: string): Promise<void> {
+    const before = disk.files();
+    const done = await ran(held, script);
+    expect([done.exit_code, done.stderr], script).toEqual([1, says]);
+    expect(done.written, script).toEqual([]);
+    expect(await held.worker.keep(done.written as string[])).toEqual({
+      written: [],
+      unwritten: [],
+    });
+    expect(disk.files(), script).toEqual(before);
+  }
+
   it(
-    "the clock: `today`, `now` and `timer` end a run, since Lite's host gives a project's run no clock",
+    "a run that would save over a file it read is refused (Z0718), and the file is as it was",
     { timeout: LONG },
     async () => {
+      // `data` is declared writable, so that the refusal is of the saving over and of nothing
+      // else; without the line the folder itself is refused, as the next test holds.
+      const disk = onDisk({ "zeff.toml": WRITABLE("data"), "data/pay.csv": PAY });
+      const held = await started(disk);
+      const script = `${IMPORT}pay.add(wage = wage * 2).save("data/pay.csv")\n`;
+      await refusedRun(
+        held,
+        disk,
+        script,
+        `${READ}note: \`wage\` replaced the variable of that name (line 2)\n` +
+          refusal(
+            script,
+            '"data/pay.csv"',
+            "error[Z0718]: cannot overwrite `data/pay.csv`: this run read it",
+            "a file that a run has read is never overwritten",
+            "save under another name, as in `output/pay_new.csv`. The file that was read stays as it was, so that the run can be repeated",
+          ),
+      );
+      expect(disk.text("data/pay.csv")).toBe(PAY);
+      expect(await holds(held, "data/pay.csv")).toBe(PAY);
+      // Under another name it is saved, and a file the run itself wrote it may read and
+      // write again.
+      const other =
+        `${IMPORT}pay.save("data/pay_new.csv")\n` +
+        'let again = import("data/pay_new.csv")\nagain.save("data/pay_new.csv")\n';
+      const { done, kept } = await ranAndKept(held, other);
+      expect(done.exit_code).toBe(0);
+      expect(kept).toEqual({ written: ["data/pay_new.csv"], unwritten: [] });
+      expect(disk.text("data/pay.csv")).toBe(PAY);
+    },
+  );
+
+  it(
+    "a run writes into no folder of the scripts, the functions, the engine or the app, and into none the project does not declare (Z0707)",
+    { timeout: LONG },
+    async () => {
+      const disk = onDisk({ "data/pay.csv": PAY });
+      const held = await started(disk);
+      const kept = (folder: string, why: string): [string, string, string] => [
+        `${folder}/pay.csv`,
+        `error[Z0707]: cannot write \`${folder}/pay.csv\`: ${why}`,
+        `write \`output/pay.csv\`. ${NEVER}`,
+      ];
+      const undeclared = (folder: string): [string, string, string] => [
+        `${folder}/pay.csv`,
+        `error[Z0707]: cannot write \`${folder}/pay.csv\`: \`${folder}/\` is not a folder that scripts write into`,
+        `write \`output/pay.csv\`, or declare the folder in zeff.toml with \`writable = ["${folder}"]\` under [project]`,
+      ];
+      for (const [file, sentence, advice] of [
+        kept(".zeff", "the engine keeps `.zeff/` for itself"),
+        kept(".zemp", "Zemp keeps `.zemp/` for itself"),
+        kept("scripts", "`scripts/` holds the project's scripts"),
+        kept("functions", "`functions/` holds the project's functions"),
+        // A folder that is not there, and the project's own data, which is.
+        undeclared("drafts"),
+        undeclared("data"),
+      ]) {
+        const script = `${IMPORT}pay.save("${file}")\n`;
+        await refusedRun(
+          held,
+          disk,
+          script,
+          READ + refusal(script, `"${file}"`, sentence, INTO, advice),
+        );
+      }
+      // No folder of those was made on the way.
+      expect(disk.files()).toEqual(["data/pay.csv", SCRIPT, "zeff.toml"]);
+      for (const folder of [".zeff", ".zemp", "functions", "drafts"]) {
+        expect(fs.existsSync(disk.at(folder)), folder).toBe(false);
+      }
+
+      // A name with no folder is a file of `output/`, which is made as it is kept.
+      const bare = await ranAndKept(held, `${IMPORT}pay.save("pay.csv")\n`);
+      expect(bare.done.stderr).toBe(
+        `${READ}note: saved output/pay.csv, 3 rows × 2 variables (line 2)\n`,
+      );
+      expect(bare.kept).toEqual({ written: ["output/pay.csv"], unwritten: [] });
+      expect(disk.text("output/pay.csv")).toBe(PAY);
+    },
+  );
+
+  it(
+    "a folder the project declares is written into where it is there, and is not made where it is not",
+    { timeout: LONG },
+    async () => {
+      const disk = onDisk({ "zeff.toml": WRITABLE("data", "figures"), "data/pay.csv": PAY });
+      const held = await started(disk);
+      const script = `${FRAME}pay.save("figures/pay.csv")\npay.save("data/more/pay.csv")\n`;
+      await refusedRun(
+        held,
+        disk,
+        script,
+        refusal(
+          script,
+          '"figures/pay.csv"',
+          "error[Z0707]: cannot write `figures/pay.csv`: the folder `figures/` does not exist. `output/` is created as needed, another folder you create first",
+          "files are written only under the project folder",
+          "write under the project, as in `output/pay.csv`",
+        ),
+      );
+      fs.mkdirSync(disk.at("figures"));
+      const { done, kept } = await ranAndKept(held, `${FRAME}pay.save("figures/pay.csv")\n`);
+      expect(done.stderr).toBe("note: saved figures/pay.csv, 2 rows × 1 variable (line 2)\n");
+      expect(kept).toEqual({ written: ["figures/pay.csv"], unwritten: [] });
+      expect(disk.text("figures/pay.csv")).toBe("a\n1\n2\n");
+    },
+  );
+
+  it(
+    "a run reads nothing of the folders the engine and the app keep for themselves (Z0719)",
+    { timeout: LONG },
+    async () => {
+      const record = ".zeff/runs/2027-01-01T14-27-03/run.json";
+      const disk = onDisk({ ".zemp/pay.csv": "id\n1\n", [record]: "{}\n" });
+      const held = await started(disk);
+      const rests =
+        "a result that rests on what an earlier run left there cannot be repeated from the scripts and the data. Read a file of the project, as in";
+      for (const [file, folder, whose, instead] of [
+        [".zemp/pay.csv", ".zemp", "Zemp keeps this folder for itself", "data/pay.csv"],
+        [record, ".zeff", "the engine keeps this folder for itself", "data/run.json"],
+      ] as const) {
+        const script = `let pay = import("${file}")\nprint(pay.n_rows())\n`;
+        await refusedRun(
+          held,
+          disk,
+          script,
+          refusal(
+            script,
+            `"${file}"`,
+            `error[Z0719]: path \`${file}\` is in \`${folder}/\`, which scripts do not read`,
+            whose,
+            `${rests} \`${instead}\``,
+          ),
+        );
+      }
+    },
+  );
+
+  it(
+    "a name with an accent stored the other of the two ways is told as such, and not as a file that is missing (Z0702)",
+    { timeout: LONG },
+    async () => {
+      // The folder has the name with the accent as one character; the script, as a letter
+      // and a separate accent. A Mac's disk takes the two for one name; the engine tells
+      // them apart, and says which the folder has. (Until Zeff 0.11.0 it said no more than
+      // that there was no such file, which was pinned here as a difference.)
+      const disk = onDisk({ "data/Caf\u00e9.csv": PAY });
+      const held = await started(disk);
+      expect((await ran(held, COUNT.replace("pay.csv", "Caf\u00e9.csv"))).stdout).toBe("3\n");
+      const script = COUNT.replace("pay.csv", "Cafe\u0301.csv");
+      await refusedRun(
+        held,
+        disk,
+        script,
+        refusal(
+          script,
+          '"data/Cafe\u0301.csv"',
+          "error[Z0702]: path `data/Cafe\u0301.csv` differs from `data/Caf\u00e9.csv` only in how its accented letters are stored",
+          "the file is called differently",
+          "the script writes a letter followed by a separate accent, and the file's name has each accented letter as one character. Copy the name from the folder, so that the script also works on Linux, which tells the two apart",
+        ),
+      );
+    },
+  );
+
+  it(
+    "a name in other capitals than the folder has is refused with the folder's own spelling: of a file read, of a file written, and of a folder (Z0702)",
+    { timeout: LONG },
+    async () => {
+      const other = (script: string, named: string, has: string): string =>
+        refusal(
+          script,
+          `"${named}"`,
+          `error[Z0702]: path \`${named}\` differs only in case from \`${has}\``,
+          "the file is called differently",
+          `write \`${has}\`, so that the script also works on systems that tell upper and lower case apart`,
+        );
+      const disk = onDisk({
+        "data/pay.csv": PAY,
+        "output/Figure.svg": "the reader's own figure",
+      });
+      const held = await started(disk);
+      const read = COUNT.replace("pay.csv", "Pay.csv");
+      await refusedRun(held, disk, read, other(read, "data/Pay.csv", "data/pay.csv"));
+      await refusedRun(held, disk, FIGURE, other(FIGURE, "output/figure.svg", "output/Figure.svg"));
+      expect(disk.text("output/Figure.svg")).toBe("the reader's own figure");
+      // A folder in other capitals: the file would lie in the folder that is there.
+      fs.rmSync(disk.at("output"), { recursive: true });
+      fs.mkdirSync(disk.at("Output"));
+      const save = `${FRAME}pay.save("output/new.csv")\n`;
+      await refusedRun(held, disk, save, other(save, "output/new.csv", "Output/new.csv"));
+      expect(fs.readdirSync(disk.at("Output"))).toEqual([]);
+    },
+  );
+});
+
+describe("what differs from `zeff run` in release 0.1, held as it is", () => {
+  it(
+    "the clock: `today`, `now` and `timer` end a run, since the program gives a project's run no clock yet",
+    { timeout: LONG },
+    async () => {
+      // From Zemp Lite 0.5 the host takes a clock from whatever holds it, and a browser gives
+      // it one. The engine program takes that up at step 13d of release 0.1; until then a
+      // run here has none, as before.
       const disk = onDisk();
       const held = await started(disk);
       for (const call of ["today()", "now()", "timer(1 + 1)"]) {
@@ -1534,49 +1794,19 @@ describe("what differs from `zeff run` in release 0.1, held as it is", () => {
   );
 
   it(
-    "a file named with other capitals than the disk has is refused, in the engine's words, which name the spelling",
-    { timeout: LONG },
-    async () => {
-      const disk = onDisk({ "data/Pay.csv": PAY });
-      const held = await started(disk);
-      const done = await ran(held, COUNT);
-      expect(done.exit_code).toBe(1);
-      expect(text(done.stderr)).toMatch(
-        /^error\[Z0702\]: path `data\/pay.csv` differs only in case from `data\/Pay.csv`\n/,
-      );
-    },
-  );
-
-  it(
-    "a file named with an accent written the other of the two ways is said not to be there",
-    { timeout: LONG },
-    async () => {
-      // The disk has the name with the accent as one character; the script, as a letter and
-      // an accent. A Mac's disk takes the two for one name; the engine in this release does
-      // not, and says no more than that there is no such file.
-      const disk = onDisk({ "data/Caf\u00e9.csv": PAY });
-      const held = await started(disk);
-      expect((await ran(held, COUNT.replace("pay.csv", "Caf\u00e9.csv"))).stdout).toBe("3\n");
-      const done = await ran(held, COUNT.replace("pay.csv", "Cafe\u0301.csv"));
-      expect(done.exit_code).toBe(1);
-      expect(text(done.stderr)).toMatch(
-        /^error\[Z0715\]: no file `data\/Cafe\u0301.csv` in the project\n/,
-      );
-    },
-  );
-
-  it(
     "a file with two names is two files to a run: written by one name, it is read by the other as it was",
     { timeout: LONG },
     async () => {
-      const disk = onDisk({ "data/pay.csv": PAY });
+      // `data` is declared as a folder the scripts write into, so that the run may save there.
+      const disk = onDisk({ "zeff.toml": WRITABLE("data"), "data/pay.csv": PAY });
       fs.symlinkSync(disk.at("data/pay.csv"), disk.at("data/same.csv"));
       const held = await started(disk);
       const script =
         'let one = frame(id = [1])\none.save("data/pay.csv")\n' +
         'let again = import("data/same.csv")\nprint(again.n_rows())\n';
       const { done, kept } = await ranAndKept(held, script);
-      // `zeff run` prints 1 here: on a disk the two names are one file.
+      // `zeff run` prints 1 here, at Zeff 0.11.0 as before: on a disk the two names are one
+      // file.
       expect(done.stdout).toBe("3\n");
       expect(kept.written).toEqual(["data/pay.csv"]);
       // Kept, the disk has one file under both names, and the next run reads that.
@@ -1677,7 +1907,7 @@ describe("the engine program itself", () => {
   it("says which program and which engine it is", () => {
     const said = spawnSync(PROGRAM, ["--version"], { encoding: "utf8" });
     expect(said.status).toBe(0);
-    expect(said.stdout).toBe("zemp-engine 0.1.0-dev, Zeff 0.10.0\n");
+    expect(said.stdout).toBe("zemp-engine 0.1.0-dev, Zeff 0.11.0\n");
   });
 
   it("refuses words it does not understand, a folder that is not there, and a file for a folder", () => {
@@ -1784,7 +2014,7 @@ describe("the engine program itself", () => {
             await new Promise<void>((resolve) => woken.push(resolve));
           }
         };
-        expect(await next("ready")).toEqual({ type: "ready", version: "0.10.0" });
+        expect(await next("ready")).toEqual({ type: "ready", version: "0.11.0" });
 
         // Its own environment: the three things it sets, and nothing of what it was given. It
         // is the very program that was started, under the same number, from the app's bundle.
@@ -1905,7 +2135,7 @@ describe("the engine program itself", () => {
       pipe.close();
       const ended = await pipe.ended;
       expect(ended).toEqual({ code: 0, signal: null, said: "" });
-      expect(heard[0]?.head).toEqual({ type: "ready", version: "0.10.0" });
+      expect(heard[0]?.head).toEqual({ type: "ready", version: "0.11.0" });
       expect(
         heard.filter((frame) => frame.head.id !== undefined).map((frame) => frame.head.type),
       ).toEqual(["opened", "done"]);
@@ -2255,7 +2485,7 @@ describe("the engine program itself", () => {
         return new Carried(pipe);
       });
       try {
-        expect(await engine.start()).toBe("0.10.0");
+        expect(await engine.start()).toBe("0.11.0");
         await engine.open("wages");
         expect(engine.cancellable).toBe(true);
         const done = await engine.run(SCRIPT, COUNT);

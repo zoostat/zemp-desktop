@@ -314,7 +314,7 @@ mod tests {
         (dir, place)
     }
 
-    const TOML: &str = "[project]\nname = \"wages\"\nzeff = \"0.10.0\"\n";
+    const TOML: &str = "[project]\nname = \"wages\"\nzeff = \"0.11.0\"\n";
 
     /// Everything under a folder: each file by its path with what it holds, and each folder
     /// that holds nothing by its path and a `/`.

@@ -143,10 +143,10 @@ describe("the words of the top and of the status bar", () => {
   });
 
   it("says Ready once the engine has named itself, and before and failing that, how it stands", () => {
-    expect(stateSaid("0.10.0", null)).toBe("Ready");
+    expect(stateSaid("0.11.0", null)).toBe("Ready");
     expect(stateSaid(null, null)).toBe("Starting");
     expect(stateSaid(null, "The engine program did not start.")).toBe("No engine");
     // An engine that has ended is said so, whatever version it had named.
-    expect(stateSaid("0.10.0", "The engine program ended.")).toBe("No engine");
+    expect(stateSaid("0.11.0", "The engine program ended.")).toBe("No engine");
   });
 });

@@ -3,10 +3,13 @@
 //!
 //! **New project** makes what `zeff new` of the engine the app carries makes: the folder, its
 //! `zeff.toml`, `scripts/main.zeff`, `data/` and the `.gitignore`, each to the character,
-//! under a name held to the engine's own rule. Until the app links the engine, whose own
-//! function then stands here (release 0.1, step 13a), the rule and the texts are written out
-//! in this file and held to the engine's by tests: to what its command line made
-//! (`tests/kept/zeff-new.json`) and to what it said of each of a list of names
+//! under a name held to the engine's own rule. The window's program does not link the engine,
+//! which is a program of its own (`docs/decisions.md`, 1 January 2027), and the engine's
+//! function writes a folder in its place where the app makes one whole or not at all. So the
+//! three texts are the engine's own, written out here and held to its source letter for
+//! letter at the commit the app carries (`tools/engines-own.mjs`; release 0.1, step 13a); and
+//! the rule of a name and the folder made are held to what the engine's own command line
+//! made (`tests/kept/zeff-new.json`) and said of each of a list of names
 //! (`tests/kept/zeff-names.json`).
 //!
 //! A folder is made whole or not at all. It is built beside its place, under a name of the
@@ -29,7 +32,7 @@ use crate::folder::{self, Folder};
 use crate::project::{self, MANIFEST};
 
 /// The engine the app carries: the one a new project is pinned to (`base.json`).
-pub const ENGINE: &str = "0.10.0";
+pub const ENGINE: &str = "0.11.0";
 
 /// The most characters a project's name has.
 pub const LONGEST_NAME: usize = 64;
@@ -921,7 +924,7 @@ mod tests {
             manifest_text("schooling"),
             "[project]\n\
              name = \"schooling\"        # the project's name\n\
-             zeff = \"0.10.0\"           # the engine this project runs on, exactly\n\
+             zeff = \"0.11.0\"           # the engine this project runs on, exactly\n\
              edition = \"preview\"       # \"2027\" from Zeff 1.0.0\n"
         );
         // A name that reaches past the column keeps its comment, with nothing between.

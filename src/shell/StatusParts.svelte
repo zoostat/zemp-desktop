@@ -11,7 +11,7 @@
   // they are offered Stop here, since Data has no Script menu.
   //
   // With Paper in front and a paper shown, the paper's facts stand after the count of results
-  // (step 13a, with Lite 0.4.1's Paper, which moved them from its own row to the window's
+  // (step 13c, with Lite 0.4.1's Paper, which moved them from its own row to the window's
   // foot): its length, where its tables and figures come from, and where Typst stands.
   import { shown } from "$lite/app/version";
   import type { Doing } from "../data/frames.svelte";

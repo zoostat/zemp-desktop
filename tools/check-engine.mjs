@@ -4,10 +4,14 @@
 // the very compiler:
 //
 //   1. its lock file is Zemp Lite's own for the host (`lite/worker/Cargo.lock`): every crate
-//      at the same version, from the same source, with the same checksum and the same
-//      dependencies, and nothing more but the program itself and the engine's own identity
-//      cases (`zeff-conformance`, a crate of the Zeff repository that `zemp-engine
-//      --selftest` runs; step 5d), which bring no crate with them;
+//      the host rests on at the same version, from the same source, with the same checksum
+//      and the same dependencies, and nothing more but the program itself and the engine's
+//      own identity cases (`zeff-conformance`, a crate of the Zeff repository that
+//      `zemp-engine --selftest` runs; step 5d), which bring no crate with them. From Zeff
+//      0.11.0 Lite's lock file is that of two packages: the host, and the readers' file of
+//      the browser's build (`lite/worker/readers`), which the program does not link, its
+//      engine having its readers inside; what only that package rests on is not the
+//      program's, and is held not to be;
 //   2. the engine is the commit `base.json` names, in the program's manifest and in its lock,
 //      and its identity cases are of that very commit;
 //   3. its release profile is the engine's own, as the Zeff repository and Lite's host write it;
@@ -18,11 +22,14 @@
 //      identity cases, which Lite's host does not link, are built with none;
 //   6. every crate linked into the program is under a permissive licence, and so is every
 //      tool of its build that is not linked;
-//   7. its manifest holds nothing this check does not read: no table but the seven it knows
-//      (so none that sets an option for one crate, patches a crate or replaces one), each
-//      once, no text over several lines (which could show this check a table that is none),
-//      no key written with a dot or in quotes in the release profile, no script of the
-//      build, and Lite's host taken from `../lite/worker` and from nowhere else;
+//   7. its manifest holds nothing this check does not read: no table but the eight it knows
+//      (so none that sets an option for one crate or takes crates from another place),
+//      each once, no text over several lines (which could show this check a table that is
+//      none), no key written with a dot or in quotes in the release profile, no script of
+//      the build, and Lite's host taken from `../lite/worker` and from nowhere else. The
+//      one table that puts a crate in the place of one of crates.io is that of Lite's host,
+//      key for key: the three the Zeff workspace replaces from Zeff 0.11.0, which a package
+//      outside that workspace must repeat, at the engine's own commit;
 //   8. nothing outside the manifest changes how the program is built: no file of settings
 //      for Cargo in the repository, none above it or in Cargo's own folder that sets
 //      anything but what this check knows to be harmless, no file that pins a compiler in
@@ -50,6 +57,11 @@ export const ENGINE = "zeff-engine";
  * program itself, that Lite's host does not link.
  */
 export const CASES = "zeff-conformance";
+/**
+ * The packages of Lite's host's workspace beside the host, which the program does not link:
+ * the readers' file of the browser's build.
+ */
+export const HOSTS_OTHERS = ["zemp-readers"];
 /** The two kinds of Mac the app is built for. */
 export const TARGETS = ["aarch64-apple-darwin", "x86_64-apple-darwin"];
 
@@ -95,15 +107,54 @@ const written = (table) =>
         .join(", ");
 
 /**
+ * The crates a package of a lock file rests on, itself among them, each by its name and
+ * version. A lock file names a dependency by its name alone, or with its version (and its
+ * source) where it holds the name more than once.
+ */
+export function restsOn(lock, from) {
+  const reached = new Set();
+  const still = lock.filter((crate) => crate.name === from);
+  while (still.length > 0) {
+    const crate = still.pop();
+    if (reached.has(key(crate))) continue;
+    reached.add(key(crate));
+    for (const named of crate.dependencies) {
+      const [name, version] = named.split(" ");
+      still.push(
+        ...lock.filter(
+          (one) => one.name === name && (version === undefined || one.version === version),
+        ),
+      );
+    }
+  }
+  return reached;
+}
+
+/**
  * 1. The lock file against Lite's own for the host. A lock file lists, for the package it is
  * the lock file of, also what its tests alone depend on (`testsOnly`); here the host is a
  * crate depended on, and its tests are not built: so of the host's dependencies those, and
- * only those, are not listed here.
+ * only those, are not listed here. What Lite's lock file holds for the other packages of the
+ * host's workspace alone (`HOSTS_OTHERS`) is not the program's.
  */
 export function lockFaults(lock, lites, testsOnly = []) {
   const said = [];
   const ours = new Map(lock.map((crate) => [key(crate), crate]));
-  const theirs = new Map(lites.map((crate) => [key(crate), crate]));
+  const hosts = restsOn(lites, HOST);
+  const others = new Set(HOSTS_OTHERS.flatMap((name) => [...restsOn(lites, name)]));
+  const theirs = new Map();
+  for (const crate of lites) {
+    if (hosts.has(key(crate))) {
+      theirs.set(key(crate), crate);
+    } else if (!others.has(key(crate))) {
+      said.push(
+        `${key(crate)} is in the lock file of Lite's host, and neither the host nor ${HOSTS_OTHERS.join(" nor ")} rests on it: the lock file is not laid out as this check reads it`,
+      );
+    }
+  }
+  if (hosts.size === 0) {
+    said.push(`the lock file of Lite's host holds no package named ${HOST}`);
+  }
   for (const [name, crate] of theirs) {
     const here = ours.get(name);
     if (here === undefined) {
@@ -134,7 +185,9 @@ export function lockFaults(lock, lites, testsOnly = []) {
   const cases = more.filter((name) => name.startsWith(`${CASES} `));
   for (const name of more) {
     if (!own.includes(name) && !cases.includes(name)) {
-      said.push(`${name} is in the engine program's lock file and not in that of Lite's host`);
+      said.push(
+        `${name} is in the engine program's lock file, and Lite's host does not rest on it by its own lock file`,
+      );
     }
   }
   if (own.length !== 1) {
@@ -263,6 +316,22 @@ export function licenceFaults(target, linked, built) {
   return said;
 }
 
+/** The table that puts crates in the place of those of crates.io, in a manifest. */
+export const REPLACED = "patch.crates-io";
+
+/**
+ * 7, its second half. The crates the program's manifest puts in the place of those of
+ * crates.io, against those of Lite's host: the same, each from the same place, or none in
+ * both. (The commit is the engine's: the check of the base holds every commit of the Zeff
+ * repository that the host's manifest names to the one `base.json` names.)
+ */
+export function replacedFaults(program, hosts) {
+  if (written(program) === written(hosts)) return [];
+  return [
+    `the engine program's manifest puts crates in the place of those of crates.io (${written(program)}) otherwise than Lite's host does (${written(hosts)})`,
+  ];
+}
+
 /** The tables the program's manifest holds: this check knows no other. */
 export const TABLES = [
   "[package]",
@@ -271,6 +340,7 @@ export const TABLES = [
   "[lints.clippy]",
   "[[bin]]",
   "[dependencies]",
+  `[${REPLACED}]`,
   "[profile.release]",
 ];
 /** How the program's manifest takes Lite's host: by this line, and by no other. */
@@ -507,6 +577,7 @@ export function faults(facts) {
     }),
     ...settingFaults(facts.settings, facts.environment, facts.pinsOwn),
     ...messageFaults(facts.messages.hosts, facts.messages.programs),
+    ...replacedFaults(facts.replaced.program, facts.replaced.hosts),
   ];
   if (typeof facts.cargo === "string") {
     said.push(
@@ -650,6 +721,7 @@ function main() {
     pinsOwn: ["rust-toolchain", "rust-toolchain.toml", "build.rs"]
       .map((name) => path.join("engine", name))
       .filter((file) => fs.existsSync(path.join(root, file))),
+    replaced: { program: tableOf(manifest, REPLACED), hosts: tableOf(hostsManifest, REPLACED) },
     messages: {
       hosts: hostsMessages(text("lite/worker/js/host.mjs")),
       programs: programsMessages(text("engine/src/serve.rs")),
@@ -719,7 +791,7 @@ function main() {
       ? `${count(arm)} on each kind of Mac`
       : `${count(arm)} on a Mac with Apple's chip, ${count(intel)} on one with Intel's`;
   console.log(
-    `the check of the engine program: its ${facts.lock.length - 2} crates are those of Zemp Lite's host, each at the same version from the same source, with the engine's own identity cases and the program itself; the engine is the commit base.json names, and so are its identity cases; the release profile is the engine's own (${written(facts.profiles.program)}); the compiler is the one the Zeff repository pins (${facts.compilers.pinned}); every crate linked is built with the options Lite's host links it with; ${counted}, every one under a permissive licence; the manifest holds the ${TABLES.length} tables this check reads and no other, and nothing outside it sets anything of the build; the program answers the ${facts.messages.hosts.length} messages of Lite's worker and ${OWN_MESSAGES.length} of its own`,
+    `the check of the engine program: its ${facts.lock.length - 2} crates are those of Zemp Lite's host, each at the same version from the same source, with the engine's own identity cases and the program itself; the engine is the commit base.json names, and so are its identity cases; the release profile is the engine's own (${written(facts.profiles.program)}); the compiler is the one the Zeff repository pins (${facts.compilers.pinned}); every crate linked is built with the options Lite's host links it with; ${counted}, every one under a permissive licence; the manifest holds no table but the ${TABLES.length} this check reads, it puts ${Object.keys(facts.replaced.program ?? {}).length} crates in the place of those of crates.io, as Lite's host does, and nothing outside it sets anything of the build; the program answers the ${facts.messages.hosts.length} messages of Lite's worker and ${OWN_MESSAGES.length} of its own`,
   );
 }
 

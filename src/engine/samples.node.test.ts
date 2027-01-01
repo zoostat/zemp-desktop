@@ -29,7 +29,7 @@ afterEach(() => {
 async function started(disk: OnDisk): Promise<Held> {
   const held = engineWorker({ folder: disk.root });
   open.push({ held, disk });
-  expect(await held.next("ready")).toEqual({ type: "ready", version: "0.10.0" });
+  expect(await held.next("ready")).toEqual({ type: "ready", version: "0.11.0" });
   expect((await asked(held, { type: "open", name: "sample" })).type).toBe("opened");
   expect(held.left).toEqual([]);
   return held;
@@ -63,9 +63,10 @@ async function ranAndKept(
 
 /**
  * The exit code of `zeff run` for each kept script. Lite keeps what the command line printed
- * and said, not how it ended: these are what the command line of Zeff 0.10.0, built at the
- * commit the app pins, ended with on 24 December 2026, each script run as `scripts/main.zeff`
- * of the example's project (and it printed and said the bytes Lite keeps).
+ * and said, not how it ended: these are what the command line of Zeff 0.11.0, built at the
+ * commit the app pins, ended with on 1 January 2027, each script run as `scripts/main.zeff`
+ * of the example's project (and it printed and said the bytes Lite keeps, its closing line
+ * that names the run's record apart).
  */
 const EXIT_CODES: Record<string, number> = {
   plain: 0,
@@ -91,7 +92,7 @@ function digests(file: string): [string, string][] {
 
 describe("Zemp Lite's samples, through the engine program on a real folder", () => {
   it(
-    "the example prints what `zeff run` 0.10.0 printed, byte for byte",
+    "the example prints what `zeff run` 0.11.0 printed, byte for byte",
     { timeout: LONG },
     async () => {
       const disk = example();
@@ -182,7 +183,8 @@ describe("Zemp Lite's samples, through the engine program on a real folder", () 
         expect(done.stderr, name).toBe(lites(`tests/sandbox/expected/${name}.stderr`));
         expect(done.exit_code, name).toBe(0);
         // The second writes a table. Lite keeps no copy of it: the digest is that of the
-        // file the command line of Zeff 0.10.0 wrote for this script on 24 December 2026.
+        // file the command line of Zeff 0.11.0 wrote for this script on 1 January 2027 (the
+        // same bytes as that of 0.10.0 wrote).
         const table = name === "instruments" ? ["output/table_iv.tex"] : [];
         expect(done.written, name).toEqual(table);
         for (const file of table) {

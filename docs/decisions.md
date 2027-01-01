@@ -2972,3 +2972,112 @@ Each choice below is the engineer's and can be overruled.
   *Reason:* building the module a third and a fourth time, on the trial's Macs, would give yet other
   bytes, and a page that no half holds.
 
+
+## 1 January 2027: step 13a, Zeff 0.11.0 carried
+
+- **The step stays what its row says: the engine moved, and what it prints and refuses read.** Two
+  things Lite's host can now be given are left to a step of their own, **13d, Lite's seams taken up**
+  (`[engine]`, after 13a and before 13b): the clock of a project's runs, and the memory a run may use.
+  With them go the zip reader's words, the keeping of a run's files and the cancel flag, which Lite's
+  classes now take from the app around. *Reason:* a clock for the engine program is a design of its
+  own (the time of the Mac and its zone, read with no unsafe code and no new crate, and a way for a
+  test to set it), and each seam taken drops code whose tests must be read again; done inside 13a they
+  would hide what moved by the engine alone. Until 13d the three clock functions end a project's run
+  as before, which a test pins.
+- **The engine program answers Lite's two new messages as a whole engine.** From Zeff 0.11.0 the
+  engine a browser is sent is without its help pages, its sample datasets and its large readers, and
+  is given them as three files (#384, point 2). The engine linked here has all three inside: it says
+  that it waits for none (`engineFiles`) and refuses one given (`supply`) in the engine's own words.
+- **The program's lock file is held to what Lite's host rests on,** not to Lite's lock file crate for
+  crate. *Reason:* Lite's lock file now also holds the crates of the engine built apart for a browser
+  (`wasm-bindgen` and its kin), which the program never links. `check:engine` reads from Lite's lock
+  file the crates the host reaches natively and holds the program's 156 to those, each at the same
+  version from the same source; and it holds the three crates the Zeff workspace puts in place of
+  those of crates.io (`zstd`, `zip`, `web-time`) to the engine's own, at the engine's commit.
+- **A forgotten file is no longer emptied first.** Until 0.11.0 the host's store kept the bytes of a
+  file it was told to forget, and the program emptied the file before; the store now lets them go. The
+  file of the program's own name that makes an empty folder known to the host stays (Lite's point 10).
+- **Eight of Lite's 37 tests of the worker's messages are not run against the program,** each named in
+  `tools/lite-messages.mjs` with its reason, and the tool fails where Lite's file holds a test it
+  neither runs nor names: four give the engine a file of its build, which a whole engine refuses;
+  three are of the budget and the clock, which are step 13d's; one tests a function of Lite's worker
+  script, which the program does not run. The other 29 pass unchanged.
+- **Lite's own rules of a file's kind are used, and the copy is gone.** Which files are edited, which
+  are YAML and a file's colours are Lite's module `file-kinds` (its point 6 for this app), so
+  `src/project/reading.ts` passes them on and the test that held the copy to Lite's source is taken
+  away. A `.typ` file is now read in Typst's colours, as Lite reads it.
+- **The engine's version that Lite's modules show is the one `base.json` names.** Lite's build asks
+  the engine it has just built; this build has no such engine at hand when the page is made, and
+  `check:base` and `check:engine` hold the program to `base.json`. A test holds the two together.
+- **The spelling dictionaries are found by Lite's own tool** (`lite/tools/dictionaries.mjs`, its point
+  5), and the six paths this build led by hand are dropped.
+- **A run through the engine program keeps no run record, and says no closing line.** The command line
+  of 0.11.0 writes `.zeff/runs/<time>/run.json` at every run and ends what it says with `run recorded:
+  .zeff/runs/<time>`. Lite's host at this base writes none (it is Lite's step 24), so the program
+  writes none, and so it cannot give the warning the command line gives from those records (W0704, a
+  file "written by an earlier run"). The tool that keeps the samples' outputs takes the closing line
+  off, as the engine's own tests do, after holding that it is the last line, that there is one, and
+  that the record it names is there. A known issue of 0.1, as it was.
+- **Every kept output was made anew from the command line of 0.11.0 and read.** `zeff new` makes the
+  project of 0.10.0 but for the version's line, and says the same of each of the 28 names. The samples
+  are 12 (`replication` is new) and write 40 files; every one prints otherwise, by four causes read
+  one by one: the headings (`summary: wages`, not the raised dot, #386), the least and greatest of a
+  whole-number variable printed whole, a mean's digits, and the note of a CSV file. The engine's own
+  `expected/` folders and its published digests bear out each.
+- **The tests of the program that said what 0.10.0 did were rewritten to what 0.11.0 does, each
+  against the command line first.** Seven answers moved: a run may write only into `output/` or a
+  folder the project declares (`writable`), so the tests that wrote elsewhere declare the folder; a
+  run that saves over a file it read is refused (Z0718), so the filter's second known case is gone;
+  a name that differs from the disk's in capitals or in how an accent is stored is now told by the
+  engine itself (Z0702), in a run as at the keeping. Sixteen cases of writing, reading and spelling
+  were then run through both, and the two say the same byte for byte.
+- **A file reached under two names is still two files to a run** (a link inside the folder): the
+  command line reads through the link and the program holds two copies. It stays a known issue; it
+  falls away with Lite's point 1.
+- **The lock and New project are the engine's own as text held to the engine's source, and the
+  window's program does not link the engine.** The row of step 13a promised the engine's own
+  functions. Linking them was tried on paper and refused, for five reasons. (1) A workspace that
+  builds the whole engine must put the engine's three crates in place of those of crates.io, and one
+  of them, `web-time`, is used by the window library itself (through `tauri-utils`): a crate of
+  Tauri's would be replaced by a stand-in written for the engine. (2) The engine's lock cannot take
+  the place of the app's: the app must ask whether the folder at a path is still the one it holds
+  (step 4d), which needs the lock's file, and must start the program that names the machine through
+  its one place for starting programs (step 7d). (3) The engine's `zeff new` writes a folder in its
+  place, where the app makes one whole or not at all, beside its place, and the same maker serves a
+  project opened from a zip. (4) Some 150 crates more would be built into the window's program, with
+  a second lock file to hold. (5) A test linking both cannot be built: the two pin `libc` and
+  `serde_json` at different exact versions. So: `src-tauri/core/src/lock.rs` is laid out as the
+  engine's `lock.rs`, item for item with its comments, and `tools/engines-own.mjs` (in `check:core`)
+  fails the routine where an item of the engine's is not there to the letter, where the app's file
+  holds an item that is neither the engine's nor one of seven additions it names, or where one of a
+  new project's three texts is not the engine's. The engine's source is read from Cargo's checkout at
+  the commit `base.json` names. The machine's name is the one item written otherwise (asked for once,
+  its programs started through the app's place), and is held to the engine's text but for those
+  lines. The name's rule and the folder made stay held by what they do, to the command line's own
+  kept answers. And the lock was tried against the real command line of 0.11.0, both ways (below).
+- **The trial of the lock, 1 January 2027, on this Mac.** With the app core's code holding a project:
+  `zeff repl` was refused with Z0722, naming "Zemp Desktop", its process and its time; `zeff unlock`
+  said "a lock in use is not cleared"; and when the app's code let go, the file was empty. With `zeff
+  repl` holding it: the app's code was refused and named "zeff repl", its process and its time. With
+  the console ended by the system and its file left full: the app's code took the project and said
+  whose lock it had cleared. With a lock written as from another machine: the app's code refused and
+  named that machine, `zeff unlock` cleared it, and the app's code then took the project.
+- **Lite's own tests of its host pass on this Mac at the new base:** 56 of the host as a whole and 9
+  of its library, built outside `lite/` (65; they were 60 when the row was written). Between the two bases Lite changed 12 of them
+  and added 5, and made anew or added 59 kept files: the version; a mean's digits; the headings, of a result
+  and of a help page; the names of two reports; 286 functions for 282; the names `reg` has in R and
+  Stata; an example that saved outside `output/`; and, new, the engine built whole, the clock (three)
+  and the budget.
+- **Licences read:** the engine of 0.11.0 brings its readers of Parquet, Excel and Stata files into
+  the program. Twelve crates are new to the app (`atoi_simd`, `calamine`, `codepage`, `debug_unsafe`,
+  `fast-float2`, `lz4_flex`, `parquet`, `ruzstd`, `snap`, `twox-hash`, and the engine's own `zip` and
+  `zstd`), and the program now links others that the window's program or Typst already carried, some
+  at another version. Each is under MIT, Apache-2.0 or a BSD licence, or offers one of them
+  (`byteorder`: Unlicense or MIT; `blake3` and `constant_time_eq`: CC0 or Apache-2.0), and each of the
+  twelve has its own text. `docs/DEPENDENCIES.md` is written anew: 498 things carried.
+- **A project that names another engine gets a step of its own, 27b.** At 0.11.0 a project whose
+  `zeff.toml` names 0.10.0 is refused by a run (Z0710), and the engine advises `zeff engine install
+  0.10.0` or `zeff engine use 0.11.0`, commands a reader of the app does not have; the file can be
+  edited by hand in Code. Lite offers one press that rewrites the line. Desktop gets the same, in a
+  step before the release. *Reason:* the first time the carried engine moves, every project a reader
+  has is such a project. *The owner may overrule: #443 does not name it.*

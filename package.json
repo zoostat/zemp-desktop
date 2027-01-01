@@ -37,7 +37,7 @@
     "pictures": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test tests/browser/pictures.spec.ts --update-snapshots=all",
     "check:rust": "node tools/unsafe-code.mjs && node --test tools/unsafe-code.test.mjs && cd src-tauri && cargo fmt --all --check && cargo clippy --workspace --all-targets --locked --release --features tauri/custom-protocol -- -D warnings && cd ../engine && cargo fmt --check && cargo clippy --all-targets --locked --release -- -D warnings",
     "test:rust": "cd src-tauri && cargo test --workspace --locked --release --features tauri/custom-protocol && cd ../engine && cargo test --locked --release",
-    "check:core": "node tools/check-core.mjs && node --test tools/check-core.test.mjs",
+    "check:core": "node tools/check-core.mjs && node tools/engines-own.mjs && node --test tools/check-core.test.mjs tools/engines-own.test.mjs",
     "build:app": "tauri build --bundles app -- --locked",
     "build:app:intel": "tauri build --no-bundle --target x86_64-apple-darwin -- --locked",
     "check:pack": "node --test tools/pack.test.mjs",

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { asked, engineCommits, faults, lockFaults } from "./check-base.mjs";
 
 const LITE = "6a7aab72f452abe99d917ef1121fcd81c44ca4e0";
-const ZEFF = "80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98";
+const ZEFF = "d0f1e9af3d96ef0fcd3009ebd9fe6c5652df7903";
 
 const cargo = (commit) =>
   [
@@ -18,7 +18,7 @@ const cargo = (commit) =>
 const facts = (changes = {}) => ({
   base: {
     lite: { commit: LITE, version: "0.4.1-dev" },
-    zeff: { commit: ZEFF, version: "0.10.0" },
+    zeff: { commit: ZEFF, version: "0.11.0" },
   },
   recorded: LITE,
   stands: LITE,

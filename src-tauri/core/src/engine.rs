@@ -1224,7 +1224,7 @@ mod tests {
         let project = folder();
         std::fs::write(
             project.path().join("zeff.toml"),
-            "[project]\nname = \"wages\"\nzeff = \"0.10.0\"\nedition = \"preview\"\n",
+            "[project]\nname = \"wages\"\nzeff = \"0.11.0\"\nedition = \"preview\"\n",
         )
         .unwrap();
         let engines = Engines::new(built());
@@ -1240,7 +1240,7 @@ mod tests {
             }
         };
         assert_eq!(ready["type"], "ready");
-        assert_eq!(ready["version"], "0.10.0");
+        assert_eq!(ready["version"], "0.11.0");
         // Its input closed, it goes of itself: long before its time is up.
         let before = Instant::now();
         assert_eq!(engines.end_all(), 0);

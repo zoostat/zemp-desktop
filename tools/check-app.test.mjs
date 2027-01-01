@@ -62,7 +62,7 @@ const KEPT = {
   files: {
     ".gitignore": "# Rebuilt on every run, so not shared.\n",
     "scripts/main.zeff": MAIN,
-    "zeff.toml": '[project]\nname = "wages-panel"\nzeff = "0.10.0"\nedition = "preview"\n',
+    "zeff.toml": '[project]\nname = "wages-panel"\nzeff = "0.11.0"\nedition = "preview"\n',
   },
 };
 const LISTED = ["data", "scripts", "scripts/main.zeff", ".gitignore", "zeff.toml"];
@@ -70,7 +70,7 @@ const LISTED = ["data", "scripts", "scripts/main.zeff", ".gitignore", "zeff.toml
 const facts = {
   version: "0.1.0-dev",
   lite: "0.4.1-dev",
-  engine: "0.10.0",
+  engine: "0.11.0",
   script: "index-AbCd1234.js",
   colours: {
     window: { light: "#ffffff", dark: "#17181c" },
@@ -130,7 +130,7 @@ const startWindow = (listed, open = "No project open") => ({
   making: null,
   unzipping: null,
   columns: listed ? ["Project", "Folder", "Engine", "Opened"] : [],
-  rows: listed ? [["wages-panel", "~/Documents/Zeff/wages", "Zeff 0.10.0", "today, 9:05"]] : [],
+  rows: listed ? [["wages-panel", "~/Documents/Zeff/wages", "Zeff 0.11.0", "today, 9:05"]] : [],
   code: [],
   editor: null,
   notes: [],
@@ -424,7 +424,7 @@ test("a start window that lists what it should not, or not what it should, is to
   );
   assert.deepEqual(unlisted, [
     'the start window, come back: what can be pressed is ["New project","Open folder","Open a zip"], not ["New project","Open folder","Open a zip","wages-panel"]',
-    'the start window, come back: the list of projects is [], not [["wages-panel","~/Documents/Zeff/wages","Zeff 0.10.0"]]',
+    'the start window, come back: the list of projects is [], not [["wages-panel","~/Documents/Zeff/wages","Zeff 0.11.0"]]',
     'the start window, come back: the columns is [], not ["Project","Folder","Engine","Opened"]',
     "the start window, come back: the project was opened nothing, not today at a time",
   ]);
@@ -1119,7 +1119,7 @@ const formWindow = (making, listed, open) => ({
     ...(listed ? ["wages-panel"] : []),
   ],
   rows: listed
-    ? [["wages-panel", "~/Documents/Zeff/wages-panel", "Zeff 0.10.0", "today, 9:05"]]
+    ? [["wages-panel", "~/Documents/Zeff/wages-panel", "Zeff 0.11.0", "today, 9:05"]]
     : [],
   making,
 });
@@ -1555,7 +1555,7 @@ const zipWindow = (listed, open) => ({
     ...(listed ? ["wages-panel"] : []),
   ],
   rows: listed
-    ? [["wages-panel", "~/Documents/Zeff/wages-panel", "Zeff 0.10.0", "today, 9:05"]]
+    ? [["wages-panel", "~/Documents/Zeff/wages-panel", "Zeff 0.11.0", "today, 9:05"]]
     : [],
   unzipping: { ...ZIP_FORM },
 });
@@ -1740,7 +1740,7 @@ test("a form of a zip that does not open, or says otherwise what the zip is and 
   assert.match(
     zipFault((report) => {
       report.form.rows = [
-        ["wages-panel", "~/Documents/Zeff/wages-panel", "Zeff 0.10.0", "today, 9:05"],
+        ["wages-panel", "~/Documents/Zeff/wages-panel", "Zeff 0.11.0", "today, 9:05"],
       ];
     }),
     /^the form of a zip: the list of projects is \[\[.*\]\], not \[\]$/,
@@ -1871,7 +1871,7 @@ test("a zip opened a second time over the first folder, or not in a window of it
     ),
     [
       'the form of a zip, asked for a second time: what can be pressed is ["New project","Open folder","Choose place","Open","Cancel"], not ["New project","Open folder","Choose place","Open","Cancel","wages-panel"]',
-      'the form of a zip, asked for a second time: the list of projects is [], not [["wages-panel","~/Documents/Zeff/wages-panel","Zeff 0.10.0"]]',
+      'the form of a zip, asked for a second time: the list of projects is [], not [["wages-panel","~/Documents/Zeff/wages-panel","Zeff 0.11.0"]]',
     ],
   );
   assert.match(
@@ -1954,7 +1954,7 @@ const PRINTED = "summary · by female\n\n  female   variable     N\n";
 const TOLD = "note: 33 of the 3,911 clusters hold one observation (line 12)\n";
 const EXAMPLE = ["expected", "scripts", "scripts/main.zeff", "zeff.toml"];
 const PROVED =
-  "conformant: 765 of 765 cases match the published results of Zeff 0.10.0 on this machine (ARM64)";
+  "conformant: 765 of 765 cases match the published results of Zeff 0.11.0 on this machine (ARM64)";
 const runFacts = {
   ...facts,
   folder: "/Users/reader/check/example",
@@ -1967,7 +1967,7 @@ const runFacts = {
 };
 const engineOf = (over = {}) => ({
   state: "Ready",
-  version: "Zeff 0.10",
+  version: "Zeff 0.11",
   budget: "A run may use 12,884 MB",
   said: null,
   left: [],
@@ -2054,7 +2054,7 @@ test("a window that does not name its engine, or the memory a run may use, is to
     ranBut((report) => {
       report.project.engine.version = "Zeff 0.9";
     }),
-    ['the engine named at the foot is "Zeff 0.9", not "Zeff 0.10"'],
+    ['the engine named at the foot is "Zeff 0.9", not "Zeff 0.11"'],
   );
   assert.deepEqual(
     ranBut((report) => {
@@ -2135,7 +2135,7 @@ test("an engine program that did not prove itself to the app, or was not asked, 
   // A case that differs from the published result: the program says which, and ends with 1.
   const differing = {
     code: 1,
-    said: "not conformant: 1 of 765 cases differ from the published results of Zeff 0.10.0 on this machine (ARM64)\n  maths/exp: published 9457c494f7a03b4c, this build 9457c494f7a03b4d\n  this program does not reproduce the published results",
+    said: "not conformant: 1 of 765 cases differ from the published results of Zeff 0.11.0 on this machine (ARM64)\n  maths/exp: published 9457c494f7a03b4c, this build 9457c494f7a03b4d\n  this program does not reproduce the published results",
     told: "",
   };
   assert.deepEqual(

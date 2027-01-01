@@ -31,7 +31,7 @@ const RECENTS: Recent[] = [
   {
     folder: "/Users/reader/Documents/Zeff/prices",
     shown: "~/Documents/Zeff/prices",
-    manifest: zeffToml("Prices", "0.11.0"),
+    manifest: zeffToml("Prices", "0.10.0"),
     missing: null,
     opened: Date.UTC(2026, 11, 22, 9, 0),
   },

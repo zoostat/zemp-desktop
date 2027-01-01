@@ -204,7 +204,7 @@ test.describe("the window of a project", () => {
     await expect(page.locator(".cm-line")).toHaveText([
       "[project]",
       'name = "Wages panel"',
-      'zeff = "0.10.0"',
+      'zeff = "0.11.0"',
       'edition = "preview"',
       "",
     ]);

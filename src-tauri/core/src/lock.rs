@@ -1,10 +1,16 @@
 //! The lock of an open project (Engine and Project Specification, section 2, "No duplicate
 //! opening"; Zemp Specification, section 4).
 //!
-//! This is the lock the Zeff engine keeps from 0.11.0, in the engine's own form, so that the
-//! app and the command line keep each other out of a project: the same file, the same lines in
-//! it, the same lock of the operating system. When the app carries that engine (step 13a of
-//! release 0.1) the engine's own function takes this module's place.
+//! This is the lock the Zeff engine keeps from 0.11.0, and it is the engine's own text, so
+//! that the app and the command line keep each other out of a project: the same file, the same
+//! lines in it, the same lock of the operating system. Every item below stands as the engine's
+//! `lock.rs` writes it at the commit the app carries, comments and all, and
+//! `tools/engines-own.mjs` fails the routine where one does not (release 0.1, step 13a). The
+//! window's program does not link the engine itself, which is a program of its own
+//! (`docs/decisions.md`, 1 January 2027). Beside the engine's items stand a few of the app's
+//! own, which that check names one by one: the name the app takes a project under, this app as
+//! a holder, whether a folder is still the one held, the time as the lock writes it, and the
+//! machine's name asked for once, its programs started through the app's one place for that.
 //!
 //! A program that holds a project open keeps `.zeff/open.lock`. The file says who holds it:
 //! the machine, the program, the process and when it was taken. The operating system's own
@@ -19,6 +25,7 @@
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+
 use std::sync::OnceLock;
 
 /// The lock file, in the project's `.zeff/` folder.
@@ -32,7 +39,7 @@ pub const PROGRAM: &str = "Zemp Desktop";
 pub struct Holder {
     /// The machine's name.
     pub machine: String,
-    /// The program, as `zeff repl` or `Zemp Desktop`.
+    /// The program, as `zeff repl` or `Zemp Lite`.
     pub program: String,
     /// The process's number on its machine.
     pub process: u32,
@@ -49,11 +56,6 @@ impl Holder {
             process: std::process::id(),
             since: since.to_string(),
         }
-    }
-
-    /// This app, now.
-    pub fn this_app() -> Holder {
-        Holder::this_process(PROGRAM, &now())
     }
 
     /// The text of the lock file.
@@ -102,6 +104,13 @@ impl Holder {
             "{}, process {}, since {}",
             self.program, self.process, self.since
         )
+    }
+}
+
+impl Holder {
+    /// This app, now.
+    pub fn this_app() -> Holder {
+        Holder::this_process(PROGRAM, &now())
     }
 }
 

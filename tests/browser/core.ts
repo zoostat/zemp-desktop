@@ -559,7 +559,7 @@ export function colour(token: Token, theme: "light" | "dark"): string {
 }
 
 /** A `zeff.toml`, as `zeff new` writes one. */
-export const zeffToml = (name: string, zeff = "0.10.0"): string =>
+export const zeffToml = (name: string, zeff = "0.11.0"): string =>
   `[project]\nname = ${JSON.stringify(name)}\nzeff = "${zeff}"\nedition = "preview"\n`;
 
 /** The versions as the status bar writes them: a patch of 0 is left out. */

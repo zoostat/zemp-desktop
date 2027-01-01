@@ -29,7 +29,7 @@ const WAGES: Recent = {
 const PRICES: Recent = {
   folder: "/Users/reader/Documents/Zeff/prices",
   shown: "~/Documents/Zeff/prices",
-  manifest: zeffToml("Prices", "0.11.0"),
+  manifest: zeffToml("Prices", "0.10.0"),
   missing: null,
   opened: Date.UTC(2026, 11, 22, 9, 0),
 };
@@ -93,13 +93,13 @@ for (const theme of ["light", "dark"] as const) {
       await expect(rows.nth(0).locator("th, td")).toHaveText([
         "Wages panel",
         "~/Documents/Zeff/wages-panel",
-        "Zeff 0.10.0",
+        "Zeff 0.11.0",
         "today, 10:42",
       ]);
       await expect(rows.nth(1).locator("th, td")).toHaveText([
         "Prices",
         "~/Documents/Zeff/prices",
-        "Zeff 0.11.0",
+        "Zeff 0.10.0",
         "yesterday",
       ]);
       // A folder that is no project now is listed by its folder, with why it does not open.
@@ -300,7 +300,7 @@ test.describe("the start window", () => {
       buttons: ["New project", "Open folder", "Open a zip", "Wages panel"],
       making: null,
       columns: ["Project", "Folder", "Engine", "Opened"],
-      rows: [["Wages panel", "~/Documents/Zeff/wages-panel", "Zeff 0.10.0", "today, 10:42"]],
+      rows: [["Wages panel", "~/Documents/Zeff/wages-panel", "Zeff 0.11.0", "today, 10:42"]],
       code: [],
       editor: null,
       status: ["No project open", ...RUNNING],

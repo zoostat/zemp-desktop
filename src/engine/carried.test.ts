@@ -271,7 +271,7 @@ describe("what the program says before anyone listens", () => {
   }
 
   it("is held for the listener Lite sets after it has made its worker, in order", () => {
-    const early = [framed({ type: "ready", version: "0.10.0" }), framed({ type: "codes", id: 1 })];
+    const early = [framed({ type: "ready", version: "0.11.0" }), framed({ type: "codes", id: 1 })];
     const all = new Uint8Array(early.reduce((sum, one) => sum + one.length, 0));
     all.set(early[0] ?? new Uint8Array(0), 0);
     all.set(early[1] ?? new Uint8Array(0), early[0]?.length ?? 0);
@@ -299,7 +299,7 @@ describe("what the program says before anyone listens", () => {
   it("a worker that is ended lets go of what it held for a listener", () => {
     const pipe = new Kept();
     const worker = new Carried(pipe);
-    pipe.says({ type: "ready", version: "0.10.0" });
+    pipe.says({ type: "ready", version: "0.11.0" });
     worker.terminate();
     const heard: unknown[] = [];
     worker.onmessage = (event) => heard.push(event.data);

@@ -78,10 +78,44 @@ export function filesOf(folder) {
   return files;
 }
 
+/** How the closing line of a run begins, which names the run's record (Zeff 0.11.0). */
+export const RECORDED = "run recorded: ";
+
+/**
+ * What a run said, apart from its closing line. From Zeff 0.11.0 every `zeff run` keeps a
+ * record of itself in the engine's own folder of the project and names it in the last line
+ * it says (`run recorded: .zeff/runs/2026-12-19T14-03-22`; the engine's
+ * `docs/spec/zeff_run_record.md`, section 1). The name is the time of the run, so the line is
+ * no part of what a sample must say, and the engine's own tests of its command line set it
+ * aside as this does (`crates/zeff-cli/tests/cli.rs`). Gives what was said without the line,
+ * and the record it names by its path from the project's folder; throws where what was said
+ * does not end with exactly one such line, naming a record by the time it was made.
+ */
+export function closing(said) {
+  const text = said.toString("latin1");
+  const from = text.lastIndexOf("\n", text.length - 2) + 1;
+  const last = text.slice(from);
+  const record = /^run recorded: (\.zeff\/runs\/\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d(?:-\d+)?)\n$/.exec(
+    last,
+  )?.[1];
+  const rest = said.subarray(0, from);
+  const others = rest
+    .toString("latin1")
+    .split("\n")
+    .filter((line) => line.startsWith(RECORDED));
+  if (record === undefined || others.length > 0) {
+    throw new Error(
+      `what the run said does not end with the one line that names its record: ${JSON.stringify(last)}`,
+    );
+  }
+  return { said: rest, record };
+}
+
 /**
  * Run one sample with the command line, in a copy of its folder made for it: how the run
- * ended, what it printed and said, and every file that is there afterwards and was not
- * before, or holds other bytes than before.
+ * ended, what it printed and said (its closing line set aside, and the record that line
+ * names found where it says), and every file that is there afterwards and was not before,
+ * or holds other bytes than before.
  */
 export function run(program, source, name) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "zeff-samples-"));
@@ -91,6 +125,15 @@ export function run(program, source, name) {
     const before = filesOf(folder);
     const ran = spawnSync(program, ["run", SCRIPT], { cwd: folder, maxBuffer: 256 * 1024 * 1024 });
     if (ran.error) throw new Error(`${program} run failed on ${name}: ${ran.error.message}`);
+    let told;
+    try {
+      told = closing(ran.stderr);
+    } catch (why) {
+      throw new Error(`${name}: ${why.message}`, { cause: why });
+    }
+    if (!fs.existsSync(path.join(folder, told.record, "run.json"))) {
+      throw new Error(`${name}: the run named the record ${told.record}, and none is there`);
+    }
     const written = {};
     for (const [file, bytes] of [...filesOf(folder)].sort(([a], [b]) => (a < b ? -1 : 1))) {
       const was = before.get(file);
@@ -104,7 +147,7 @@ export function run(program, source, name) {
       name,
       exit_code: ran.status,
       stdout: of(ran.stdout),
-      stderr: of(ran.stderr),
+      stderr: of(told.said),
       written,
     };
   } finally {

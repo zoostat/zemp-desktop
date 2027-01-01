@@ -20,17 +20,17 @@ import {
   namesFaults,
 } from "./zeff-new.mjs";
 
-const zeff = { version: "0.10.0", commit: "80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98" };
+const zeff = { version: "0.11.0", commit: "d0f1e9af3d96ef0fcd3009ebd9fe6c5652df7903" };
 const kept = () => ({
   made_by: `zeff new ${NAME}`,
-  engine: "0.10.0",
+  engine: "0.11.0",
   commit: zeff.commit,
   name: NAME,
   folders: ["data", "scripts"],
   files: {
     ".gitignore": "data/\n",
     "scripts/main.zeff": "// scripts/main.zeff\n",
-    "zeff.toml": `[project]\nname = "${NAME}"\nzeff = "0.10.0"\nedition = "preview"\n`,
+    "zeff.toml": `[project]\nname = "${NAME}"\nzeff = "0.11.0"\nedition = "preview"\n`,
   },
 });
 const but = (change) => {
@@ -56,9 +56,9 @@ test("the listing kept in the repository is of the engine the app carries", () =
 });
 
 test("a listing of another engine, or of another commit, is told so", () => {
-  assert.deepEqual(listingFaults(kept(), { ...zeff, version: "0.11.0" }), [
-    "tests/kept/zeff-new.json was made by Zeff 0.10.0, and the engine carried is 0.11.0: make it anew with that engine's command line",
-    "the zeff.toml of tests/kept/zeff-new.json does not name the engine 0.11.0",
+  assert.deepEqual(listingFaults(kept(), { ...zeff, version: "0.12.0" }), [
+    "tests/kept/zeff-new.json was made by Zeff 0.11.0, and the engine carried is 0.12.0: make it anew with that engine's command line",
+    "the zeff.toml of tests/kept/zeff-new.json does not name the engine 0.12.0",
   ]);
   assert.deepEqual(listingFaults(kept(), { ...zeff, commit: "0000000" }), [
     `tests/kept/zeff-new.json names the engine's commit ${zeff.commit}, and base.json names 0000000`,
@@ -90,7 +90,7 @@ test("a listing that is not whole is told so", () => {
   assert.deepEqual(
     listingFaults(
       but((listing) => {
-        listing.files["zeff.toml"] = '[project]\nname = "demo"\nzeff = "0.10.0"\n';
+        listing.files["zeff.toml"] = '[project]\nname = "demo"\nzeff = "0.11.0"\n';
       }),
       zeff,
     ),
@@ -131,7 +131,7 @@ test("what a command line makes is held to what is kept, file for file", () => {
     differences(
       kept(),
       other((now) => {
-        now.engine = "0.11.0";
+        now.engine = "0.12.0";
         now.folders.push("output");
         now.files["scripts/main.zeff"] = "// another script\n";
         now.files["analysis.zeff"] = "";
@@ -139,7 +139,7 @@ test("what a command line makes is held to what is kept, file for file", () => {
       }),
     ),
     [
-      "the command line is Zeff 0.11.0, and the listing is of Zeff 0.10.0",
+      "the command line is Zeff 0.12.0, and the listing is of Zeff 0.11.0",
       'the folders made are ["data","scripts","output"], not ["data","scripts"]',
       ".gitignore is kept and was not made",
       "analysis.zeff was made and is not kept",
@@ -167,7 +167,7 @@ test("a folder is read as its folders and its files, each by its path", () => {
 // What the command line says of each name (`tests/kept/zeff-names.json`).
 const names = () => ({
   made_by: "zeff new, a name at a time",
-  engine: "0.10.0",
+  engine: "0.11.0",
   commit: zeff.commit,
   names: NAMES.map((name) => ({
     name,
@@ -210,11 +210,11 @@ test("names of another engine, another list, or not whole, are told so", () => {
   assert.deepEqual(namesFaults(null, zeff), [
     "tests/kept/zeff-names.json is not there, or is not a list of names",
   ]);
-  assert.deepEqual(namesFaults({ engine: "0.10.0", commit: zeff.commit }, zeff), [
+  assert.deepEqual(namesFaults({ engine: "0.11.0", commit: zeff.commit }, zeff), [
     "tests/kept/zeff-names.json is not there, or is not a list of names",
   ]);
-  assert.deepEqual(namesFaults(names(), { ...zeff, version: "0.11.0" }), [
-    "tests/kept/zeff-names.json was made by Zeff 0.10.0, and the engine carried is 0.11.0: make it anew with that engine's command line",
+  assert.deepEqual(namesFaults(names(), { ...zeff, version: "0.12.0" }), [
+    "tests/kept/zeff-names.json was made by Zeff 0.11.0, and the engine carried is 0.12.0: make it anew with that engine's command line",
   ]);
   assert.deepEqual(namesFaults(names(), { ...zeff, commit: "0000000" }), [
     `tests/kept/zeff-names.json names the engine's commit ${zeff.commit}, and base.json names 0000000`,
@@ -269,7 +269,7 @@ test("names of another engine, another list, or not whole, are told so", () => {
 });
 
 test("the name the command line advises is read from what it prints", () => {
-  // As Zeff 0.10.0 prints it: the fault, and under it what to do.
+  // As Zeff 0.11.0 prints it: the fault, and under it what to do.
   const printed = [
     "error: `Wages panel` is not a good project name",
     "  help: write it in lowercase with `_` or `-` between words: `zeff new wages_panel`",

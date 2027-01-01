@@ -1,15 +1,17 @@
 // The chosen column's summary (release 0.1, step 8): which statement is asked for each kind
 // of variable, and the engine's print cut into its cells and no further. The prints are the
-// engine's own, of the dataset `staff` of Zeff 0.10.0.
+// engine's own, of the dataset `staff` of Zeff 0.11.0, as its command line printed them on
+// 1 January 2027: the heading with a colon after its name, and the least and the greatest of
+// a whole-number variable as whole numbers (with three decimals until that release).
 import { describe, expect, it } from "vitest";
 import { figuresOf, summaryAsked } from "./summary";
 
-const AGE = `summary · staff
+const AGE = `summary: staff
 
-  variable       N   missing     mean       sd      min      max
-  age        2,400         0   41.038   11.171   22.000   60.000
+  variable       N   missing     mean       sd   min   max
+  age        2,400         0   41.038   11.171    22    60
 `;
-const REGION = `staff · 2,400 rows × 1 variable
+const REGION = `frame: 2,400 rows × 1 variable
 
   variable   type       non-missing   missing   example
   region     Category         2,400         0   South (4 levels)
@@ -44,8 +46,8 @@ describe("the figures of a summary", () => {
       { head: "missing", cell: "0" },
       { head: "mean", cell: "41.038" },
       { head: "sd", cell: "11.171" },
-      { head: "min", cell: "22.000" },
-      { head: "max", cell: "60.000" },
+      { head: "min", cell: "22" },
+      { head: "max", cell: "60" },
     ]);
     expect(figuresOf(REGION, "region")).toEqual([
       { head: "type", cell: "Category" },

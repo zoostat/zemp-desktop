@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { READ_LIMIT } from "$lite/project/text";
 import {
+  coloursOf,
   editable,
   isYaml,
-  languageOf,
   notText,
   notThere,
   PLAIN,
@@ -18,21 +18,24 @@ import {
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 describe("what a window shows of a file", () => {
-  it("reads a file in the colours Lite gives a file of its kind", () => {
-    expect(languageOf("scripts/main.zeff")).toBe("zeff");
-    expect(languageOf("paper/paper.yml")).toBe("yaml");
-    expect(languageOf("paper/paper.YAML")).toBe("yaml");
+  it("reads a file in the colours Lite gives a file of its kind, by Lite's own rules", () => {
+    expect(coloursOf("scripts/main.zeff")).toBe("zeff");
+    expect(coloursOf("paper/paper.yml")).toBe("yaml");
+    expect(coloursOf("paper/paper.YAML")).toBe("yaml");
     // The plain text the editor edits is read in Zeff's colours too, as in Lite.
     for (const path of ["zeff.toml", "notes.txt", "README.md", "paper/references.bib"]) {
       expect(editable(path)).toBe(true);
-      expect(languageOf(path)).toBe("zeff");
+      expect(coloursOf(path)).toBe("zeff");
     }
     // A file that is only read has none.
     for (const path of ["output/table.tex", "data/wages.csv", "figure.svg", ".gitignore"]) {
       expect(editable(path)).toBe(false);
-      expect(languageOf(path)).toBe("plain");
+      expect(coloursOf(path)).toBe("plain");
     }
+    // A paper's source is read in Typst's colours, and is not edited here (from Lite 0.5).
     expect(isYaml("paper/paper.typ")).toBe(false);
+    expect(editable("paper/paper.typ")).toBe(false);
+    expect(coloursOf("paper/paper.typ")).toBe("typst");
   });
 
   it("shows the text of a file that is text", () => {

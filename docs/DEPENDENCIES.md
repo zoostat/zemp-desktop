@@ -20,9 +20,9 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 
 | Name | Version | Licence | Carried in | Its text |
 | --- | --- | --- | --- | --- |
-| `Zeff` | 0.10.0, commit 80a8f9f | Apache-2.0 | the engine program | its own |
+| `Zeff` | 0.11.0, commit d0f1e9a | Apache-2.0 | the engine program | its own |
 | `Zemp Desktop` | 0.1.0-dev | Apache-2.0 | all of it | its own |
-| `Zemp Lite` | 0.4.1, commit ee6f8e4 | Apache-2.0 | the page and the engine program | its own |
+| `Zemp Lite` | 0.5.0-dev, commit 41b0da1 | Apache-2.0 | the page and the engine program | its own |
 
 ## The compiler's standard library
 
@@ -75,7 +75,7 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 
 ## Crates of the app, of the engine program and of Typst
 
-453 in all.
+467 in all.
 
 | Name | Version | Licence | Carried in | Its text |
 | --- | --- | --- | --- | --- |
@@ -84,8 +84,8 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `ahash` | 0.8.12 | MIT OR Apache-2.0 | the engine program | its own |
 | `aho-corasick` | 1.1.3 | Unlicense OR MIT | Typst, in the page | its own |
 | `aho-corasick` | 1.1.5 | Unlicense OR MIT | both programs | its own |
-| `alloc-no-stdlib` | 3.0.0 | BSD-3-Clause | the app | its own |
-| `alloc-stdlib` | 0.3.0 | BSD-3-Clause | the app | the standard text of BSD-3-Clause |
+| `alloc-no-stdlib` | 3.0.0 | BSD-3-Clause | both programs | its own |
+| `alloc-stdlib` | 0.3.0 | BSD-3-Clause | both programs | the standard text of BSD-3-Clause |
 | `anyhow` | 1.0.105 | MIT OR Apache-2.0 | the app | its own |
 | `approx` | 0.5.1 | Apache-2.0 | Typst, in the page | its own |
 | `arrayref` | 0.3.9 | BSD-2-Clause | Typst, in the page | its own |
@@ -98,42 +98,47 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `arrow-ipc` | 60.0.0 | Apache-2.0 | the engine program | its own |
 | `arrow-schema` | 60.0.0 | Apache-2.0 | the engine program | its own |
 | `arrow-select` | 60.0.0 | Apache-2.0 | the engine program | its own |
+| `atoi_simd` | 0.18.1 | MIT OR Apache-2.0 | the engine program | its own |
 | `az` | 1.2.1 | MIT/Apache-2.0 | Typst, in the page | its own |
 | `base64` | 0.22.1 | MIT OR Apache-2.0 | Typst, in the page | its own |
-| `base64` | 0.23.1 | MIT OR Apache-2.0 | the app | its own |
+| `base64` | 0.23.1 | MIT OR Apache-2.0 | both programs | its own |
 | `biblatex` | 0.12.0 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `bincode` | 1.3.3 | MIT | Typst, in the page | its own |
 | `bit-set` | 0.8.0 | Apache-2.0 OR MIT | Typst, in the page | its own |
 | `bit-vec` | 0.8.0 | Apache-2.0 OR MIT | Typst, in the page | its own |
 | `bitflags` | 2.11.1 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `bitflags` | 2.13.2 | MIT OR Apache-2.0 | both programs | its own |
-| `blake3` | 1.8.7 | CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception | the engine program | its own |
+| `blake3` | 1.8.9 | CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception | the engine program | its own |
 | `block2` | 0.6.2 | MIT | the app | the standard text of MIT |
+| `brotli` | 9.1.5 | BSD-3-Clause AND MIT | the engine program | its own |
 | `brotli` | 9.1.6 | BSD-3-Clause AND MIT | the app | its own |
-| `brotli-decompressor` | 6.4.2 | BSD-3-Clause/MIT | the app | its own |
+| `brotli-decompressor` | 6.4.2 | BSD-3-Clause/MIT | both programs | its own |
 | `bumpalo` | 3.20.2 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `bytemuck` | 1.25.0 | Zlib OR Apache-2.0 OR MIT | Typst, in the page | its own |
 | `byteorder` | 1.5.0 | Unlicense OR MIT | Typst, in the page | its own |
+| `byteorder` | 1.5.1 | Unlicense OR MIT | the engine program | its own |
 | `byteorder-lite` | 0.1.0 | Unlicense OR MIT | Typst, in the page | its own |
 | `bytes` | 1.12.1 | MIT | the engine program | its own |
 | `bytes` | 1.12.2 | MIT | the app | its own |
+| `calamine` | 0.40.0 | MIT | the engine program | its own |
 | `cfb` | 0.14.0 | MIT | the app | its own |
+| `cfb` | 0.17.0 | MIT | the engine program | its own |
 | `cfg-if` | 1.0.0 | MIT/Apache-2.0 | Typst, in the page | its own |
 | `cfg-if` | 1.0.5 | MIT OR Apache-2.0 | both programs | its own |
 | `chinese-number` | 0.7.8 | MIT | Typst, in the page | its own |
 | `chinese-variant` | 1.1.5 | MIT | Typst, in the page | its own |
-| `chrono` | 0.4.45 | MIT OR Apache-2.0 | the engine program | its own |
-| `chrono` | 0.4.46 | MIT OR Apache-2.0 | the app | its own |
+| `chrono` | 0.4.46 | MIT OR Apache-2.0 | both programs | its own |
 | `ciborium` | 0.2.2 | Apache-2.0 | Typst, in the page | its own |
 | `ciborium-io` | 0.2.2 | Apache-2.0 | Typst, in the page | its own |
 | `ciborium-ll` | 0.2.2 | Apache-2.0 | Typst, in the page | its own |
 | `citationberg` | 0.7.0 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `cobs` | 0.3.0 | MIT OR Apache-2.0 | Typst, in the page | its own |
+| `codepage` | 0.1.3 | Apache-2.0 OR MIT | the engine program | its own |
 | `codex` | 0.3.0 | Apache-2.0 | Typst, in the page | its own |
 | `color` | 0.3.3 | Apache-2.0 OR MIT | Typst, in the page | its own |
 | `color_quant` | 1.1.0 | MIT | Typst, in the page | its own |
 | `comemo` | 0.5.1 | MIT OR Apache-2.0 | Typst, in the page | its own |
-| `constant_time_eq` | 0.4.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 | the engine program | its own |
+| `constant_time_eq` | 0.6.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 | the engine program | its own |
 | `cookie` | 0.18.4 | MIT OR Apache-2.0 | the app | its own |
 | `core-foundation` | 0.10.1 | MIT OR Apache-2.0 | the app | its own |
 | `core-foundation-sys` | 0.8.7 | MIT OR Apache-2.0 | both programs | its own |
@@ -143,6 +148,7 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `core_maths` | 0.1.1 | MIT | Typst, in the page | its own |
 | `cpufeatures` | 0.3.1 | MIT OR Apache-2.0 | the engine program, on Intel Macs only | its own |
 | `crc32fast` | 1.5.0 | MIT OR Apache-2.0 | Typst, in the page | its own |
+| `crc32fast` | 1.5.5 | MIT OR Apache-2.0 | the engine program | its own |
 | `crc32fast` | 1.5.6 | MIT OR Apache-2.0 | the app | its own |
 | `crossbeam-channel` | 0.5.17 | MIT OR Apache-2.0 | the app | its own |
 | `crossbeam-deque` | 0.8.6 | MIT OR Apache-2.0 | Typst, in the page | its own |
@@ -153,6 +159,7 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `csv-core` | 0.1.11 | Unlicense/MIT | Typst, in the page | its own |
 | `ctor` | 1.0.15 | Apache-2.0 OR MIT | the app | its own |
 | `data-url` | 0.3.1 | MIT OR Apache-2.0 | Typst, in the page | its own |
+| `debug_unsafe` | 0.1.4 | MIT OR Apache-2.0 | the engine program | its own |
 | `deranged` | 0.3.11 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `deranged` | 0.5.9 | MIT OR Apache-2.0 | the app | its own |
 | `dirs` | 7.0.0 | MIT OR Apache-2.0 | the app | its own |
@@ -163,21 +170,22 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `ecow` | 0.2.6 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `either` | 1.13.0 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `embed_plist` | 1.2.2 | MIT OR Apache-2.0 | the app | its own |
-| `encoding_rs` | 0.8.42 | (Apache-2.0 OR MIT) AND BSD-3-Clause | the engine program | its own |
+| `encoding_rs` | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause | the engine program | its own |
 | `enum-ordinalize` | 4.3.2 | MIT | Typst, in the page | its own |
 | `equivalent` | 1.0.1 | Apache-2.0 OR MIT | Typst, in the page | its own |
 | `equivalent` | 1.0.3 | Apache-2.0 OR MIT | the app | its own |
 | `erased-serde` | 0.4.12 | MIT OR Apache-2.0 | the app | its own |
 | `euclid` | 0.22.14 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `fancy-regex` | 0.16.2 | MIT | Typst, in the page | its own |
+| `fast-float2` | 0.2.4 | MIT OR Apache-2.0 | the engine program | its own |
 | `fast-srgb8` | 1.0.0 | MIT OR Apache-2.0 OR CC0-1.0 | Typst, in the page | its own |
 | `fdeflate` | 0.3.7 | MIT OR Apache-2.0 | the app; Typst, in the page | its own |
 | `fearless_simd` | 0.4.0 | Apache-2.0 OR MIT | Typst, in the page | its own |
 | `flatbuffers` | 25.12.19 | Apache-2.0 | the engine program | the standard text of Apache-2.0 |
-| `flate2` | 1.1.11 | MIT OR Apache-2.0 | the app | its own |
+| `flate2` | 1.1.11 | MIT OR Apache-2.0 | both programs | its own |
 | `flate2` | 1.1.2 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `float-cmp` | 0.9.0 | MIT | Typst, in the page | its own |
-| `fnv` | 1.0.7 | Apache-2.0 / MIT | the app; Typst, in the page | its own |
+| `fnv` | 1.0.7 | Apache-2.0 / MIT | both programs; Typst, in the page | its own |
 | `foldhash` | 0.2.0 | Zlib | Typst, in the page | its own |
 | `font-types` | 0.11.3 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `fontdb` | 0.23.0 | MIT | Typst, in the page | its own |
@@ -262,10 +270,13 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `litemap` | 0.8.3 | Unicode-3.0 | the app | its own |
 | `lock_api` | 0.4.12 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `log` | 0.4.29 | MIT OR Apache-2.0 | Typst, in the page | its own |
+| `log` | 0.4.34 | MIT OR Apache-2.0 | the engine program | its own |
 | `log` | 0.4.35 | MIT OR Apache-2.0 | the app | its own |
+| `lz4_flex` | 0.14.2 | MIT | the engine program | its own |
 | `memchr` | 2.8.0 | Unlicense OR MIT | Typst, in the page | its own |
 | `memchr` | 2.8.3 | Unlicense OR MIT | the engine program | its own |
 | `memchr` | 2.8.4 | Unlicense OR MIT | the app | its own |
+| `memmap2` | 0.9.12 | MIT OR Apache-2.0 | the engine program | its own |
 | `memmap2` | 0.9.5 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `mime` | 0.3.18 | MIT OR Apache-2.0 | the app | its own |
 | `miniz_oxide` | 0.8.5 | MIT OR Zlib OR Apache-2.0 | Typst, in the page | its own |
@@ -298,6 +309,7 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `palette` | 0.7.6 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `parking_lot` | 0.12.3 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `parking_lot_core` | 0.9.10 | MIT OR Apache-2.0 | Typst, in the page | its own |
+| `parquet` | 60.0.0 | Apache-2.0 | the engine program | its own |
 | `pdf-writer` | 0.15.0 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `peniko` | 0.6.1 | Apache-2.0 OR MIT | Typst, in the page | its own |
 | `percent-encoding` | 2.3.2 | MIT OR Apache-2.0 | the app; Typst, in the page | its own |
@@ -322,7 +334,7 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `pxfm` | 0.1.24 | BSD-3-Clause OR Apache-2.0 | Typst, in the page | its own |
 | `quick-error` | 2.0.1 | MIT/Apache-2.0 | Typst, in the page | its own |
 | `quick-xml` | 0.38.3 | MIT | Typst, in the page | its own |
-| `quick-xml` | 0.42.0 | MIT | the app | its own |
+| `quick-xml` | 0.42.0 | MIT | both programs | its own |
 | `rand` | 0.8.6 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `rand_chacha` | 0.3.1 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `rand_core` | 0.6.4 | MIT OR Apache-2.0 | Typst, in the page | its own |
@@ -331,13 +343,10 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `rayon-core` | 1.13.0 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `read-fonts` | 0.39.2 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `regex` | 1.11.1 | MIT OR Apache-2.0 | Typst, in the page | its own |
-| `regex` | 1.13.1 | MIT OR Apache-2.0 | the engine program | its own |
-| `regex` | 1.13.2 | MIT OR Apache-2.0 | the app | its own |
-| `regex-automata` | 0.4.18 | MIT OR Apache-2.0 | the engine program | its own |
-| `regex-automata` | 0.4.19 | MIT OR Apache-2.0 | the app | its own |
+| `regex` | 1.13.2 | MIT OR Apache-2.0 | both programs | its own |
+| `regex-automata` | 0.4.19 | MIT OR Apache-2.0 | both programs | its own |
 | `regex-automata` | 0.4.9 | MIT OR Apache-2.0 | Typst, in the page | its own |
-| `regex-syntax` | 0.8.11 | MIT OR Apache-2.0 | the engine program | its own |
-| `regex-syntax` | 0.8.12 | MIT OR Apache-2.0 | the app | its own |
+| `regex-syntax` | 0.8.12 | MIT OR Apache-2.0 | both programs | its own |
 | `regex-syntax` | 0.8.5 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `resvg` | 0.47.0 | Apache-2.0 OR MIT | Typst, in the page | its own |
 | `rfd` | 0.18.0 | MIT | the app | its own |
@@ -347,27 +356,29 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `rust_decimal` | 1.36.0 | MIT | Typst, in the page | its own |
 | `rustc-hash` | 2.1.1 | Apache-2.0 OR MIT | Typst, in the page | its own |
 | `rustybuzz` | 0.20.1 | MIT | Typst, in the page | its own |
+| `ruzstd` | 0.9.1 | MIT | the engine program | its own |
 | `ryu` | 1.0.19 | Apache-2.0 OR BSL-1.0 | Typst, in the page | its own |
 | `same-file` | 1.0.6 | Unlicense/MIT | the app; Typst, in the page | its own |
 | `scopeguard` | 1.2.0 | MIT OR Apache-2.0 | the engine program; Typst, in the page | its own |
 | `semver` | 1.0.25 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `semver` | 1.0.28 | MIT OR Apache-2.0 | the app | its own |
 | `serde` | 1.0.228 | MIT OR Apache-2.0 | Typst, in the page | its own |
+| `serde` | 1.0.229 | MIT OR Apache-2.0 | the engine program | its own |
 | `serde` | 1.0.230 | MIT OR Apache-2.0 | the app | its own |
 | `serde-untagged` | 0.1.9 | MIT OR Apache-2.0 | the app | its own |
 | `serde_core` | 1.0.228 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `serde_core` | 1.0.229 | MIT OR Apache-2.0 | the engine program | its own |
 | `serde_core` | 1.0.230 | MIT OR Apache-2.0 | the app | its own |
 | `serde_json` | 1.0.138 | MIT OR Apache-2.0 | Typst, in the page | its own |
-| `serde_json` | 1.0.154 | MIT OR Apache-2.0 | both programs | its own |
+| `serde_json` | 1.0.154 | MIT OR Apache-2.0 | the app | its own |
+| `serde_json` | 1.0.157 | MIT OR Apache-2.0 | the engine program | its own |
 | `serde_path_to_error` | 0.1.20 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `serde_spanned` | 0.6.8 | MIT OR Apache-2.0 | Typst, in the page | its own |
-| `serde_spanned` | 1.1.2 | MIT OR Apache-2.0 | the engine program | its own |
-| `serde_spanned` | 1.1.3 | MIT OR Apache-2.0 | the app | its own |
+| `serde_spanned` | 1.1.3 | MIT OR Apache-2.0 | both programs | its own |
 | `serde_with` | 3.25.0 | MIT OR Apache-2.0 | the app | its own |
 | `serde_yaml` | 0.9.34+deprecated | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `serialize-to-javascript` | 0.1.2 | MIT OR Apache-2.0 | the app | its own |
-| `simd-adler32` | 0.3.10 | MIT | the app | its own |
+| `simd-adler32` | 0.3.10 | MIT | both programs | its own |
 | `simd-adler32` | 0.3.7 | MIT | Typst, in the page | its own |
 | `simdutf8` | 0.1.5 | MIT OR Apache-2.0 | the engine program | its own |
 | `simplecss` | 0.2.2 | Apache-2.0 OR MIT | Typst, in the page | its own |
@@ -378,6 +389,7 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `slotmap` | 1.0.7 | Zlib | Typst, in the page | its own |
 | `smallvec` | 1.15.1 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `smallvec` | 1.16.7 | MIT OR Apache-2.0 | the app | its own |
+| `snap` | 1.1.2 | BSD-3-Clause | the engine program | its own |
 | `socket2` | 0.6.7 | MIT OR Apache-2.0 | the app | its own |
 | `spin` | 0.9.8 | MIT | Typst, in the page | its own |
 | `stable_deref_trait` | 1.2.0 | MIT/Apache-2.0 | Typst, in the page | its own |
@@ -409,19 +421,17 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `tinyvec_macros` | 0.1.1 | MIT OR Apache-2.0 OR Zlib | Typst, in the page | its own |
 | `tokio` | 1.55.0 | MIT | the app | its own |
 | `toml` | 0.8.19 | MIT OR Apache-2.0 | Typst, in the page | its own |
-| `toml` | 1.1.8+spec-1.1.0 | MIT OR Apache-2.0 | the engine program | its own |
-| `toml` | 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 | the app | its own |
+| `toml` | 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 | both programs | its own |
 | `toml_datetime` | 0.6.8 | MIT OR Apache-2.0 | Typst, in the page | its own |
-| `toml_datetime` | 1.1.2+spec-1.1.0 | MIT OR Apache-2.0 | the engine program | its own |
-| `toml_datetime` | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | the app | its own |
+| `toml_datetime` | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | both programs | its own |
 | `toml_edit` | 0.22.23 | MIT OR Apache-2.0 | Typst, in the page | its own |
-| `toml_parser` | 1.1.5+spec-1.1.0 | MIT OR Apache-2.0 | the engine program | its own |
-| `toml_parser` | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | the app | its own |
+| `toml_parser` | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | both programs | its own |
 | `toml_writer` | 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 | the app | its own |
 | `tracing` | 0.1.45 | MIT | the app | its own |
 | `tracing-core` | 0.1.37 | MIT | the app | its own |
 | `ttf-parser` | 0.25.1 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `two-face` | 0.4.3 | MIT OR Apache-2.0 | Typst, in the page | its own |
+| `twox-hash` | 2.1.5 | MIT | the engine program | its own |
 | `typed-arena` | 2.0.2 | MIT | Typst, in the page | its own |
 | `typeid` | 1.0.3 | MIT OR Apache-2.0 | the app | its own |
 | `typst` | 0.15.1 | Apache-2.0 | Typst, in the page | the standard text of Apache-2.0 |
@@ -461,6 +471,7 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `utf8_iter` | 1.0.4 | Apache-2.0 OR MIT | Typst, in the page | its own |
 | `utf8_iter` | 1.1.0 | Apache-2.0 OR MIT | the app | its own |
 | `utf_types` | 1.0.0 | Apache-2.0 OR MIT | the app | its own |
+| `uuid` | 1.29.3 | Apache-2.0 OR MIT | the engine program | its own |
 | `uuid` | 1.30.0 | Apache-2.0 OR MIT | the app | its own |
 | `vello_common` | 0.0.8 | Apache-2.0 OR MIT | Typst, in the page | its own |
 | `vello_cpu` | 0.0.8 | Apache-2.0 OR MIT | Typst, in the page | its own |
@@ -474,6 +485,7 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `wasmi_ir` | 1.0.9 | MIT/Apache-2.0 | Typst, in the page | the standard text of Apache-2.0 |
 | `wasmparser` | 0.228.0 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Typst, in the page | the standard text of Apache-2.0 |
 | `web-time` | 1.1.0 | MIT OR Apache-2.0 | the app | its own |
+| `web-time` | 1.99.0 | Apache-2.0 | the engine program | its source's |
 | `weezl` | 0.1.12 | MIT OR Apache-2.0 | Typst, in the page | its own |
 | `window-vibrancy` | 0.8.1 | Apache-2.0 OR MIT | the app | its own |
 | `winnow` | 0.7.1 | MIT | Typst, in the page | its own |
@@ -489,38 +501,38 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `yaml-rust` | 0.4.5 | MIT/Apache-2.0 | Typst, in the page | its own |
 | `yoke` | 0.8.2 | Unicode-3.0 | Typst, in the page | its own |
 | `yoke` | 0.8.4 | Unicode-3.0 | the app | its own |
-| `zeff-columns` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-conformance` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-core` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-data` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-datasets` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-dates` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-diagnostics` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-dist` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-engine` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-glm` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-hash` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-identify` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-ir` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-kernels` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-lsp` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-measure` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-numeric` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-plot` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-publish` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-registry` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-regress` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-results` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-stats` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-syntax` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-text` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-time` | 0.10.0 | Apache-2.0 | the engine program | its source's |
-| `zeff-web` | 0.10.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-columns` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-conformance` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-core` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-data` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-datasets` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-dates` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-diagnostics` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-dist` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-engine` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-glm` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-hash` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-identify` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-ir` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-kernels` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-lsp` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-measure` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-numeric` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-plot` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-publish` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-registry` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-regress` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-results` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-stats` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-syntax` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-text` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-time` | 0.11.0 | Apache-2.0 | the engine program | its source's |
+| `zeff-web` | 0.11.0 | Apache-2.0 | the engine program | its source's |
 | `zemp-desktop` | 0.1.0-dev | Apache-2.0 | the app | its source's |
 | `zemp-desktop-core` | 0.1.0-dev | Apache-2.0 | the app | its source's |
 | `zemp-engine` | 0.1.0-dev | Apache-2.0 | the engine program | its source's |
-| `zemp-paper` | 0.4.1 | Apache-2.0 | Typst, in the page | its source's |
-| `zemp-worker` | 0.4.1 | Apache-2.0 | the engine program | its source's |
+| `zemp-paper` | 0.5.0-dev | Apache-2.0 | Typst, in the page | its source's |
+| `zemp-worker` | 0.5.0-dev | Apache-2.0 | the engine program | its source's |
 | `zerocopy` | 0.7.35 | BSD-2-Clause OR Apache-2.0 OR MIT | Typst, in the page | its own |
 | `zerocopy` | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | the engine program | its own |
 | `zerofrom` | 0.1.8 | Unicode-3.0 | the app; Typst, in the page | its own |
@@ -528,7 +540,9 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `zerotrie` | 0.2.5 | Unicode-3.0 | the app | its own |
 | `zerovec` | 0.11.6 | Unicode-3.0 | Typst, in the page | its own |
 | `zerovec` | 0.11.9 | Unicode-3.0 | the app | its own |
+| `zip` | 9.9.0 | Apache-2.0 | the engine program | its source's |
 | `zlib-rs` | 0.5.1 | Zlib | Typst, in the page | its own |
 | `zmij` | 1.0.23 | MIT | both programs | its own |
+| `zstd` | 0.14.5 | Apache-2.0 | the engine program | its source's |
 | `zune-core` | 0.5.1 | MIT OR Apache-2.0 OR Zlib | Typst, in the page | its own |
 | `zune-jpeg` | 0.5.15 | MIT OR Apache-2.0 OR Zlib | Typst, in the page | its own |

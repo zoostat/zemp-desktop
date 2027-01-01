@@ -1,10 +1,17 @@
 // The engine's own sample projects through the engine program, byte for byte what the released
 // command line prints and writes (release 0.1, step 5d; #443, rule 7: the same results as the
 // browser and the command line). The engine's repository holds one sample project from each
-// of its releases, eleven at Zeff 0.10.0: every function of the first engine on one data
+// of its releases, twelve at Zeff 0.11.0: every function of the first engine on one data
 // file, a data cleaning from a German spreadsheet, a simulation, regressions with their
 // tables exported, a reader's own functions, a panel, thirty-one figures in three formats,
-// tests, instruments, binary outcomes and a causal graph.
+// tests, instruments, binary outcomes, a causal graph, and a study put together from files
+// sent from Stata, R and a workbook, which writes a Parquet file.
+//
+// From Zeff 0.11.0 the command line also keeps a record of each run in the engine's own
+// folder of the project and names it in a closing line, by the time of the run. The record
+// of the samples sets that line aside, as the engine's own tests do (`tools/zeff-samples.mjs`),
+// and the engine program says no such line and keeps no such record: Zemp Lite's host, which
+// the program links, does not keep them yet (a known issue of release 0.1).
 //
 // Each is copied, as the engine's repository has it at the commit the app carries, into a
 // real folder of this computer. The program is started on the folder as the app starts it,
@@ -83,11 +90,11 @@ describe("the engine's own sample projects, through the engine program on a real
     });
     const names = kept.samples.map((one) => one.name);
     expect(names).toEqual(sampleNames(zeffSource()));
-    expect(names).toHaveLength(11);
+    expect(names).toHaveLength(12);
     // Between them they print, say and write: a record of samples that wrote nothing, or
     // said nothing, would hold the program to less than the command line does.
     const written = kept.samples.reduce((sum, one) => sum + Object.keys(one.written).length, 0);
-    expect(written).toBe(39);
+    expect(written).toBe(40);
     expect(kept.samples.every((one) => one.stdout.bytes > 0)).toBe(true);
     expect(kept.samples.some((one) => one.stderr.bytes > 0)).toBe(true);
   });

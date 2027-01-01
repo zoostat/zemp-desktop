@@ -6,30 +6,11 @@
 import { size } from "$lite/app/format";
 import { READ_LIMIT, isText } from "$lite/project/text";
 
-/** The colours Lite's editor reads a file in. */
-export type Language = "zeff" | "yaml" | "plain";
-
-/**
- * Whether Lite's editor opens a file of this name to be edited: scripts and the plain text
- * beside them. This is Lite's own rule, `editable` of `lite/src/app/workspace-state.svelte.ts`,
- * written out here because that module is the whole of Lite's workspace; a test holds the two
- * to one another, letter for letter.
- */
-export function editable(path: string): boolean {
-  return /\.(zeff|toml|txt|md|ya?ml|bib)$/i.test(path);
-}
-
-/** Whether a file is YAML: Lite's own rule, `isYaml` of `lite/src/paper/template.ts`, held the same way. */
-export const isYaml = (path: string): boolean => /\.ya?ml$/i.test(path);
-
-/**
- * The colours a file is read in, as Lite chooses them (`lite/src/app/MarginPane.svelte`):
- * YAML in its own; any other file the editor edits, in Zeff's; and a file that is only read,
- * in none.
- */
-export function languageOf(path: string): Language {
-  return isYaml(path) ? "yaml" : editable(path) ? "zeff" : "plain";
-}
+// Which files the editor opens to be edited, which are YAML, and the colours a file is read
+// in: Lite's own rules, from the small module Lite gave them at its release 0.5 (Desktop's
+// point 6 of `docs/releases/0.1-built.md`). Until then they were written out here, and a test
+// held them to Lite's source letter for letter.
+export { coloursOf, editable, isYaml, type Colours } from "$lite/project/file-kinds";
 
 /**
  * How a text lies on the disk beyond its letters: how its lines end, and whether a byte-order

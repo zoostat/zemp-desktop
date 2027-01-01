@@ -26,7 +26,7 @@ const test = base.extend<{
 });
 
 const text = (said: string): Uint8Array => new TextEncoder().encode(said);
-const TOML = '[project]\nname = "wages"\nzeff = "0.10.0"\nedition = "preview"\n';
+const TOML = '[project]\nname = "wages"\nzeff = "0.11.0"\nedition = "preview"\n';
 /** Every byte there is, once: a file that is no text. */
 const EVERY = Uint8Array.from({ length: 256 }, (_, at) => at);
 const AT = new Date(2026, 11, 23, 12, 0, 0);

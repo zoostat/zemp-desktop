@@ -47,30 +47,26 @@ Every choice of these steps was taken as recommended and can be overruled (`docs
 
 ## 24 to 31 December 2026: steps 5a, 5b and 4g, folded on 31 December
 
-**Step 5a, the engine program** (07406d7, 41a6e5e): the engine is a program of its own, `zemp-engine`:
-Zemp Lite's engine host, linked natively and unchanged on Zeff 0.10.0 from Lite's own lock file, with
-the same options, profile and compiler. It answers every message of Lite's worker and reads a project's
-folder itself, so a data file never passes through a window. Its review was made with the many-agent
-mode, which the owner switched on and gave up by his rule of the same day (24 December); every finding
-was decided (`docs/decisions.md`, "what its review changed"). To know of it: **a run may use three
-eighths of the computer's memory**; **a run's files are written into the folder only when asked, each
-once**; a file that may not be written is never replaced; a project moved away while open is neither
-read nor written, which is said; the program does not grow over a window's life.
+**Step 5a, the engine program** (07406d7, 41a6e5e): the engine is a program of its own, `zemp-engine`: Zemp
+Lite's engine host, linked natively and unchanged from Lite's own lock file, with the same options, profile
+and compiler. It answers every message of Lite's worker and reads a project's folder itself, so a data file
+never passes through a window. Every finding of its review was decided (`docs/decisions.md`, "what its review
+changed"). To know of it: **a run may use three eighths of the computer's memory**; **a run's files are
+written into the folder only when asked, each once**; a file that may not be written is never replaced; a
+project moved away while open is neither read nor written, which is said.
 
-**Known limits of 0.1 found at 5a** (`docs/decisions.md`; `0.1-built.md`, parts 1.9 and 2): `today()`,
-`now()` and `timer()` end a project's run with an internal error, since Lite's host gives it no clock; a
-file reached under two names is two files to a run; **a filter in the Data view runs the script again,
-so after a simulation with no seed it shows another draw (Lite's own, in a browser too; it concerns
-Lite 0.4.1)**; the reading of a large table is not bounded by the budget; on a share that refuses the
-Mac's full flush nothing is written, which step 5e mends. The release is 41 steps.
+**Known limits of 0.1 found at 5a** (`0.1-built.md`, parts 1.9 and 2): `today()`, `now()` and `timer()` end a
+project's run with an internal error (until step 13d); a file reached under two names is two files to a run;
+**a filter in the Data view runs the script again, so after a simulation with no seed it shows another draw
+(Lite's own, in a browser too)**; the reading of a large table is not bounded by the budget.
 
-**Step 5b, the engine in the window** (cf4ada8): each window starts two engine programs, one for runs
-and one for the editor's checks, and ends both with the window. **Run** (Command-Return) shows what a
-script printed, what the engine said and the files it wrote, kept in the folder at once; the script is
-checked as it is typed; the foot names the memory a run may use and the engine's version. Choices that
-can be overruled (`docs/decisions.md`): a check has thirty seconds, a program two seconds to go; what a
-check finds is underlined; results are shown plainly until Output (step 9). Still standing: **Table 1**
-is renamed **Descriptive** (#352 amended), due with Zeff 0.12.0 and so not at 0.1. A slip of mine at 5a: a one-line change of my own was undone with a Git command kept for the owner's yes; nothing else was lost.
+**Step 5b, the engine in the window** (cf4ada8): each window starts two engine programs, one for runs and one
+for the editor's checks, and ends both with the window. **Run** (Command-Return) shows what a script printed,
+what the engine said and the files it wrote, kept in the folder at once; the script is checked as it is typed;
+the foot names the memory a run may use and the engine's version. Choices that can be overruled
+(`docs/decisions.md`): a check has thirty seconds, a program two seconds to go. Still standing: **Table 1** is
+renamed **Descriptive** (#352 amended), due with Zeff 0.12.0 and so not at 0.1. A slip of mine at 5a: a
+one-line change of my own was undone with a Git command kept for the owner's yes; nothing else was lost.
 
 **Step 4g, windows that come and go** (eee76b2 to c79caa8): after step 5b GitHub's check failed now and
 then: the Mac ended the app inside its own web view, where a window is destroyed while something is
@@ -114,22 +110,16 @@ stay on the list of trials before the release.
 
 ## 31 December 2026: steps 6a to 6c, folded on 31 December
 
-**Step 6a, the app's notices** (fa64f23): a tool reads everything the app carries from what is truly
-built, 237 things, refuses a licence that is not permissive or has no text, keeps
-`docs/DEPENDENCIES.md`, and writes the notices the app carries. For the owner: thirteen crates hold no
-licence text in their packages, and the notices give the standard text of the licence each states.
-
-**Step 6b, the app for both kinds of Mac, and its disk image** (3f4616b): `npm run pack` makes the app
-for both kinds of Mac, with its engine program and its notices, sealed with no one's name, and a disk
-image holding it: 19.5 MB to download, 70.8 MB once copied out. `npm run try:image` tries an image as
-a reader would use it; eight faults put into copies of the image were each named. For the owner: the
-image opens as a plain window with the app and the Applications folder in it, without a picture.
-
-**Step 6c, the image built and tried on GitHub** (f0a8b1f, 11c93f9): GitHub's check packs the image
-from the two halves its Macs built, keeps it for thirty days, and tries it on each kind of Mac; green
-in all six jobs. **Step 6d, the first opening, waits for the owner:** an image downloaded as a reader
-downloads one, opened on this Mac, where the Mac asks for his password at **Open Anyway**; the words
-for readers are then written from what is seen. The six steps were given on 31 December.
+**6a, the app's notices** (fa64f23): a tool reads everything the app carries from what is truly built, refuses
+a licence that is not permissive or has no text, keeps `docs/DEPENDENCIES.md` and writes the notices the app
+carries. For the owner: some crates hold no licence text in their packages, and the notices give the standard
+text of the licence each states (35 of 467 crates at step 13a). **6b, the disk image** (3f4616b): `npm run
+pack` makes the app for both kinds of Mac, with its engine program and its notices, sealed with no one's name,
+and a disk image holding it; `npm run try:image` tries an image as a reader would use it. For the owner: the
+image opens as a plain window with the app and the Applications folder in it, without a picture. **6c, the
+image built and tried on GitHub** (f0a8b1f, 11c93f9): GitHub's check packs the image from the two halves its
+Macs built, keeps it for thirty days, and tries it on each kind of Mac. The first opening, 6d, is with step 7
+below.
 
 ## 31 December 2026 to 1 January 2027: steps 7a to 7d and 6d, folded on 1 January
 
@@ -153,17 +143,14 @@ project of more than 1.0 GB is not exported. The words of the View menu; the sid
 is not remembered from one opening to the next; the size of the code is not in View at 0.1. The app
 dragged to Applications is a new copy, and the Mac may ask once more at its first opening.
 
-## 1 January 2027: steps 7e and 8, folded the same day
+## 1 January 2027: steps 7e to 9, folded the same day
 
 **7e.** The real app was read on the Mac's own screen with a home of its own; the owner's settings folder was
-not touched. Corrected in the words: Return presses neither button of the sheet that asks before a window
-closes. Left: after **Save** in the export sheet, a tooltip stays until the pointer moves. **8, Data**
+not touched. Left: after **Save** in the export sheet, a tooltip stays until the pointer moves. **8, Data**
 (040c81d). After a run, Data shows its frames: Lite's Grid and Variables sheet, a tab for each frame and the
 chosen column's summary cut from the engine's own print; **Stop** for rows being kept, sorted or searched,
 **Cancel** for figures being read. *To overrule if he wishes:* Stop ends the engine and the frames with it;
 Data shows the last run's frames only. *Asked of Lite:* `0.1-built.md`, part 2, points 22 to 24.
-
-## 1 January 2027: step 9, Output, folded the same day
 
 **9a** (d2e73fa): the results of a run one under another, each under its statement, byte for byte, with its
 digest; **Show in Code**, **Copy**, **Export**. **9b** (273b498): a plot under its statement as the engine
@@ -196,4 +183,17 @@ in the window's own. *Asked of Lite:* points 29 to 31. **GitHub's trial of the i
 page since 11c, unseen until now: mended (cc38723), and GitHub's check is green, trials and all. *To look at
 before the release:* the Paper module is built with other bytes on each Mac.
 
-**Next.** Step 13a, Zeff 0.11.0 carried, `[engine]`, model 1 at extra-high effort: the owner sets it.
+**13a, Zeff 0.11.0 carried.** The engine is Zeff 0.11.0 and the base Lite's release 0.5 at its step 7
+(41b0da16), unpatched. What a reader sees: headings with a colon (`summary: wages`), the least and greatest of
+a whole-number variable printed whole, 286 functions in Help, and Stata, Parquet and Excel files read. A run
+writes only into `output/` or a folder the project declares, never over a file it read, and a name spelt
+otherwise than on the disk is told by the engine. Every kept output was made anew from the command line of
+0.11.0 and read; 28 of the 52 pictures were retaken and read. The app's lock and a new project's files are the
+engine's own text, held to its source by a check, and the lock was tried against the real command line both
+ways. *To overrule if he wishes:* two steps added to the plan, **13d** (Lite's seams taken up: the clock of a
+project's runs, the memory given to the host, and three more) and **27b** (a project that names another engine
+moved by one press, as Lite does; today the app only refuses it in the engine's words). *Known and left:* no
+run record is kept until Lite's host keeps one; the clock's three functions fail in a project's run until 13d.
+*For the Zeff session:* `0.1-built.md`, part 1.14. *Asked of Lite:* part 2, points 32 to 34.
+
+**Next.** Steps 13d, then 13b, both `[engine]`, model 1 at high effort: the owner sets the effort.

@@ -5,7 +5,7 @@
 // `target/paper`, where `vite.config.ts` finds it. The output is not committed.
 //
 // From Zemp Lite 0.4.1 the module just built sets the pictures of a paper's notation, which
-// Lite's Paper shows in its menus (step 13a): Lite's own tool makes them
+// Lite's Paper shows in its menus (step 13c): Lite's own tool makes them
 // (`lite/tools/math-pictures.mjs`), given this build in the place of Lite's. It asks for the
 // module bound for Node and for the fonts a paper is set in, beside each other under one
 // folder; that folder is `target`, so that all of it lies in `target/paper`, the fonts as a

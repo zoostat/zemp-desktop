@@ -26,7 +26,7 @@ wages
   .summary([wage])
 print("after")
 `;
-const TABLE = "summary · wages\n\n  variable   N    mean\n  wage       4   12.500\n";
+const TABLE = "summary: wages\n\n  variable   N    mean\n  wage       4   12.500\n";
 const NOTE = "note: 2 rows were left out\n";
 const WARNING =
   "warning[Z0412]: `wage` has 1 missing value\n  --> main.zeff:2:1\n  = help: drop it first\n";

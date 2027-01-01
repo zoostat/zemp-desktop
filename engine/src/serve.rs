@@ -25,6 +25,14 @@
 //!   does not know: `keep`, with the paths of files a run wrote, which it writes into the
 //!   folder, and answers with `kept`: the paths written, and those that were not, each with
 //!   the reason. A run by itself writes nothing into the folder.
+//! - The engine is whole here. From Zeff 0.11.0 the engine a browser is sent is without its
+//!   full help pages, its sample datasets and its large readers, and is given them as three
+//!   files (open decision #384, point 2); the engine linked here has all three inside. So
+//!   `engineFiles` answers that none is waited for, `supply` is refused in the engine's own
+//!   words, and a `filed` or a `done` never asks for one.
+//! - The memory an `open` may give (`budget`, from Zemp Lite 0.5) is passed over, and a
+//!   project's run is given no clock, as until that release: the program has a budget of
+//!   its own (see `budget`), and both are taken up at step 13d of release 0.1.
 //! - A filter of the last run's rows is refused where a look has changed the project's files
 //!   since that run: the host would answer it from the files as they are now, beside rows of
 //!   the files as they were.
@@ -339,6 +347,25 @@ impl<'a> Served<'a> {
                 );
                 return;
             }
+            "engineFiles" => {
+                answer(&engine_files(), &[]);
+                return;
+            }
+            "supply" => {
+                match supplied(said.get("which"), body) {
+                    Some(Ok(name)) => answer(
+                        &json!({ "type": "supplied", "which": echoed("which"), "name": name })
+                            .to_string(),
+                        &[],
+                    ),
+                    Some(Err(why)) => refuse(&why),
+                    None => refuse(&format!(
+                        "no such file of the engine: {}",
+                        text(said.get("which"))
+                    )),
+                }
+                return;
+            }
             "explain" => {
                 answer(&zemp_worker::explain(&text(said.get("code"))), &[]);
                 return;
@@ -525,13 +552,8 @@ impl<'a> Served<'a> {
             }
             "remove" => {
                 let path = text(said.get("path"));
-                // The host keeps the bytes of a file it is told to forget: so a file is
-                // emptied first.
-                if self.folder.as_ref().is_some_and(|folder| {
-                    folder.holds_file(&path) && folder::normal(&path).as_deref() != Some(MANIFEST)
-                }) {
-                    project.add_file(&path, b"");
-                }
+                // From Zeff 0.11.0 the host's store lets a forgotten file go with its bytes;
+                // until then it kept them, and the program emptied the file first.
                 let was = project.remove(&path);
                 // What the disk still has at that path is read again at the next look.
                 if let Some(folder) = self.folder.as_mut() {
@@ -711,6 +733,49 @@ impl<'a> Served<'a> {
     }
 }
 
+/// The three files of the engine's build, each by the name the build gives it and whether
+/// the engine is still without it (`engineFiles`): as the worker's script answers, which
+/// reads the help file's count of pages waited for as yes or no. The engine linked here has
+/// all three inside, and waits for none.
+fn engine_files() -> String {
+    use zeff_engine::{data_file, help_file, readers_file};
+    // A registry that could not be built waits for no page: no file would give it one.
+    let pages = zeff_engine::registry::registry().map_or(0, help_file::waiting);
+    json!({
+        "type": "engineFiles",
+        "help": { "name": help_file::name(), "waiting": pages > 0 },
+        "data": { "name": data_file::name(), "waiting": data_file::waiting() },
+        "readers": { "name": readers_file::name(), "waiting": readers_file::waiting() },
+    })
+    .to_string()
+}
+
+/// One of the three files given to the engine (`supply`): the name of the file taken, or the
+/// engine's own words for why it takes none; `None` where `which` names none of the three.
+/// The engine linked here has each inside, so it takes none: bytes that are no such file it
+/// refuses as that, and the file of its own build as one it has inside.
+fn supplied(which: Option<&Value>, file: &[u8]) -> Option<Result<String, String>> {
+    use zeff_engine::{data_file, help_file, readers_file};
+    // Written as a chain, and not as the arms of a `match`: the arms of this module are read
+    // by `tools/check-engine.mjs` as the names of the messages the program answers.
+    let which = which.and_then(Value::as_str)?;
+    if which == "help" {
+        Some(match zeff_engine::registry::registry() {
+            Ok(registry) => help_file::supply(registry, file).map(|_| help_file::name()),
+            Err(_) => Err("the engine's functions could not be listed".to_string()),
+        })
+    } else if which == "data" {
+        Some(data_file::supply(file).map(|_| data_file::name()))
+    } else if which == "readers" {
+        // The readers' file is a WebAssembly file, which a browser starts beside the engine:
+        // the engine here has its readers inside, as a test of this module holds, and a
+        // program has no way to start one.
+        Some(Err(readers_file::Refused::Inside.to_string()))
+    } else {
+        None
+    }
+}
+
 /// The statements of a text as the first message of a run: `{type: "ranges", statements}`.
 fn ranges(script: &str, text: &str) -> String {
     let statements = serde_json::from_str::<Value>(&zemp_worker::statements_json(script, text))
@@ -858,6 +923,77 @@ mod tests {
                     "3: files were to be kept, and the program was started on no folder",
                 ]
             );
+        });
+    }
+
+    #[test]
+    fn the_engine_is_whole_it_waits_for_none_of_its_three_files_and_takes_none() {
+        on_the_engines_stack(|| {
+            let port = Small {
+                head_most: 1 << 20,
+                body_most: 1 << 20,
+                posted: RefCell::new(Vec::new()),
+            };
+            // Asked with no project open, as the worker's script answers them.
+            let mut served = Served::new(&port, None, None);
+            served.hear(&json!({"type": "engineFiles", "id": 1}), &[]);
+            for (id, which) in [(2, "help"), (3, "data"), (4, "readers"), (5, "pages")] {
+                served.hear(
+                    &json!({"type": "supply", "which": which, "id": id}),
+                    b"no file of any build",
+                );
+            }
+            served.hear(&json!({"type": "supply", "id": 6}), &[]);
+            // The files of this very build, which the engine writes from what it has inside.
+            let pages = zeff_engine::help_file::text().unwrap();
+            let data = zeff_engine::data_file::bytes().unwrap();
+            served.hear(
+                &json!({"type": "supply", "which": "help", "id": 7}),
+                pages.as_bytes(),
+            );
+            served.hear(&json!({"type": "supply", "which": "data", "id": 8}), &data);
+            let posted = port.posted.borrow();
+            let files = &posted[0].0;
+            assert_eq!(files["type"], "engineFiles");
+            assert_eq!(files["id"], 1);
+            // Each is named as the build names it: the engine's version, then a digest of
+            // what the file holds.
+            let version = zemp_worker::engine_version();
+            for (which, begins, ends) in [
+                ("help", "zeff-help-", ".txt"),
+                ("data", "zeff-data-", ".bin"),
+                ("readers", "zeff-readers-", ".wasm"),
+            ] {
+                let name = files[which]["name"].as_str().unwrap();
+                let digest = name
+                    .strip_prefix(&format!("{begins}{version}-"))
+                    .and_then(|rest| rest.strip_suffix(ends))
+                    .unwrap_or_else(|| panic!("{name}"));
+                assert_eq!(digest.len(), 16, "{name}");
+                assert!(digest.bytes().all(|one| one.is_ascii_hexdigit()), "{name}");
+                assert_eq!(files[which]["waiting"], false, "{which}");
+            }
+            let said: Vec<String> = posted[1..]
+                .iter()
+                .map(|(head, _)| {
+                    assert_eq!(head["type"], "error", "{head}");
+                    format!("{}: {}", head["id"], head["message"].as_str().unwrap())
+                })
+                .collect();
+            assert_eq!(
+                said,
+                [
+                    "2: this is not a help file of Zeff",
+                    "3: this is not a sample data file of Zeff",
+                    "4: this engine has its readers inside and takes no readers' file",
+                    "5: no such file of the engine: pages",
+                    "6: no such file of the engine: undefined",
+                    "7: this engine has its help pages inside and takes no help file",
+                    "8: this engine has its sample data inside and takes no sample data file",
+                ]
+            );
+            // What the program says of the readers without asking the engine is true of it.
+            assert!(!zeff_engine::readers_file::waiting());
         });
     }
 

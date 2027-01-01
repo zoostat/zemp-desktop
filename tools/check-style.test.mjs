@@ -265,7 +265,7 @@ test("rules 11 to 13: a sentence in a placeholder, a question on a button and a 
         "<p>{refusal.said}</p>",
         "<p>Start</p>",
         "<label>Name</label>",
-        "<span>Zeff 0.10.</span>",
+        "<span>Zeff 0.11.</span>",
       ].join("\n"),
     ),
     [],
@@ -282,7 +282,7 @@ test("rules 11 to 13: a sentence in a placeholder, a question on a button and a 
   ]);
   // In a module's words too; a comment is not drawn, and is not read.
   assert.deepEqual(
-    wordFaults("src/x/said.ts", '// model 1 · high\nexport const said = "Zeff · 0.10";\n'),
+    wordFaults("src/x/said.ts", '// model 1 · high\nexport const said = "Zeff · 0.11";\n'),
     [{ line: 2, rule: 13, said: 'a "·" is drawn: no chain of "·" or "▸" in running text' }],
   );
   assert.deepEqual(ofWords("<!-- Describe ▸ Summary -->\n<p>Ready</p>"), []);

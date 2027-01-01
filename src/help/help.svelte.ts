@@ -89,6 +89,12 @@ export class HelpState {
   helpSearchAsked = $state(false);
   /** A code is explained from Lite's own lines; nothing here opens one from a line yet. */
   readonly raisedNow = null;
+  /**
+   * In a browser the engine comes without the rest of its help pages, which follow in a file
+   * of their own, and Lite's Help says so while a page waits for them (Zeff 0.11.0). The
+   * engine program has every page inside: no page is ever without its rest.
+   */
+  readonly helpRest = null;
   views = $state<{
     help: ViewState["help"];
     panes: { help: { topics: boolean } };
@@ -234,6 +240,9 @@ export class HelpState {
   setRightWidth(width: number): void {
     this.views.right.width = Math.min(Math.max(width, WIDTHS[0]), WIDTHS[1]);
   }
+  /** Lite's "Try again" for the rest of a page, which is never waited for here (`helpRest`). */
+  bringHelp(): void {}
+
   /** Lite's way back to a line that raised a code; there is none while `raisedNow` is none. */
   backToRaised(): Promise<void> {
     return Promise.resolve();

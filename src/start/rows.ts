@@ -11,7 +11,7 @@ export interface Row {
   shown: string;
   /** What the project is called: by its `zeff.toml`, or else by its folder. */
   name: string;
-  /** The engine its `zeff.toml` names, as "Zeff 0.10.0"; empty where it names none. */
+  /** The engine its `zeff.toml` names, as "Zeff 0.11.0"; empty where it names none. */
   engine: string;
   /** When it was last opened: "today, 10:42", "yesterday", "3 November". */
   opened: string;

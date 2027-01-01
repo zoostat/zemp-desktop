@@ -11,18 +11,20 @@ import path from "node:path";
 import { test } from "node:test";
 import { digestOf, digestOfNumber, published, publishedIn, zeffSource } from "../tests/zeff.ts";
 import {
+  closing,
   differences,
   ENGINES_OWN,
   filesOf,
   KEPT,
   keptFaults,
   of,
+  RECORDED,
   run,
   samplesIn,
 } from "./zeff-samples.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const zeff = { version: "0.10.0", commit: "80a8f9f7dcf79d2ac839c11dce7a7a01ba762a98" };
+const zeff = { version: "0.11.0", commit: "d0f1e9af3d96ef0fcd3009ebd9fe6c5652df7903" };
 const bytes = (text) => Buffer.from(text, "utf8");
 
 // Two samples as an engine's repository would have them, and what a command line did with
@@ -35,7 +37,7 @@ const figure = bytes("<svg/>\n");
 const kept = () => ({
   made_by:
     "zeff run scripts/main.zeff, in a copy of each sample project of the engine's repository",
-  engine: "0.10.0",
+  engine: "0.11.0",
   commit: zeff.commit,
   samples: [
     {
@@ -82,7 +84,7 @@ test("a record made by the engine carried, borne out by the samples and the list
 });
 
 test("the digest is the engine's own: of the bytes eight at a time, the last eight filled with zeros", () => {
-  // The engine's published list, at Zeff 0.10.0: what its first sample prints is these bytes.
+  // The engine's published list, at Zeff 0.11.0: what its first sample prints is these bytes.
   assert.equal(digestOf(new Uint8Array(0)), "cbf29ce484222325");
   assert.equal(digestOf(bytes("a")), digestOf(Buffer.from([0x61, 0, 0, 0, 0, 0, 0, 0])));
   assert.notEqual(digestOf(bytes("a")), digestOf(bytes("b")));
@@ -121,17 +123,18 @@ test("the record kept in the repository is borne out by the engine's own reposit
     keptFaults(record, read("base.json").zeff, samplesIn(source), published(source)),
     [],
   );
-  // Eleven samples at Zeff 0.10.0, which between them write thirty-nine files.
-  assert.equal(record.samples.length, 11);
+  // Twelve samples at Zeff 0.11.0, which between them write forty files (eleven and
+  // thirty-nine at 0.10.0: `replication` came with 0.11.0, and writes one).
+  assert.equal(record.samples.length, 12);
   assert.equal(
     record.samples.reduce((sum, one) => sum + Object.keys(one.written).length, 0),
-    39,
+    40,
   );
 });
 
 test("a record of another engine, or of another commit, is told so", () => {
-  assert.deepEqual(faults(kept(), { base: { ...zeff, version: "0.11.0" } }), [
-    "tests/kept/zeff-samples.json was made by Zeff 0.10.0, and the engine carried is 0.11.0: make it anew with that engine's command line",
+  assert.deepEqual(faults(kept(), { base: { ...zeff, version: "0.12.0" } }), [
+    "tests/kept/zeff-samples.json was made by Zeff 0.11.0, and the engine carried is 0.12.0: make it anew with that engine's command line",
   ]);
   assert.deepEqual(faults(kept(), { base: { ...zeff, commit: "5c273c5e" } }), [
     `tests/kept/zeff-samples.json names the engine's commit ${zeff.commit}, and base.json names 5c273c5e`,
@@ -142,7 +145,7 @@ test("a record that is not there, or of other samples than the engine's reposito
   assert.deepEqual(faults(null), [
     "tests/kept/zeff-samples.json is not there, or is not a record of samples",
   ]);
-  assert.deepEqual(faults({ engine: "0.10.0" }), [
+  assert.deepEqual(faults({ engine: "0.11.0" }), [
     "tests/kept/zeff-samples.json is not there, or is not a record of samples",
   ]);
   const more = [...samples(), { name: "tests", stdout: bytes(""), stderr: bytes("") }];
@@ -225,7 +228,7 @@ test("the files kept as written are those the engine published, and no other", (
 });
 
 test("a command line that does what is kept differs in nothing", () => {
-  assert.deepEqual(differences(kept(), "0.10.0", kept().samples), []);
+  assert.deepEqual(differences(kept(), "0.11.0", kept().samples), []);
 });
 
 test("each thing a command line does otherwise than is kept is told", () => {
@@ -234,13 +237,13 @@ test("each thing a command line does otherwise than is kept is told", () => {
     change(all);
     return all;
   };
-  assert.deepEqual(differences(kept(), "0.11.0", kept().samples), [
-    "the command line is Zeff 0.11.0, and the record is of Zeff 0.10.0",
+  assert.deepEqual(differences(kept(), "0.12.0", kept().samples), [
+    "the command line is Zeff 0.12.0, and the record is of Zeff 0.11.0",
   ]);
   assert.deepEqual(
     differences(
       kept(),
-      "0.10.0",
+      "0.11.0",
       ran((all) => (all[0].exit_code = 1)),
     ),
     ["first_engine: exit_code is 1, not 0"],
@@ -249,7 +252,7 @@ test("each thing a command line does otherwise than is kept is told", () => {
   assert.deepEqual(
     differences(
       kept(),
-      "0.10.0",
+      "0.11.0",
       ran((all) => (all[0].stdout = other)),
     ),
     [
@@ -259,7 +262,7 @@ test("each thing a command line does otherwise than is kept is told", () => {
   assert.deepEqual(
     differences(
       kept(),
-      "0.10.0",
+      "0.11.0",
       ran((all) => (all[1].written = {})),
     ),
     ["plots: output/fig1.svg is kept and was not written"],
@@ -267,7 +270,7 @@ test("each thing a command line does otherwise than is kept is told", () => {
   assert.deepEqual(
     differences(
       kept(),
-      "0.10.0",
+      "0.11.0",
       ran((all) => (all[0].written["output/a.csv"] = of(figure))),
     ),
     ["first_engine: output/a.csv was written and is not kept"],
@@ -276,7 +279,7 @@ test("each thing a command line does otherwise than is kept is told", () => {
   assert.deepEqual(
     differences(
       kept(),
-      "0.10.0",
+      "0.11.0",
       ran((all) => (all[1].written["output/fig1.svg"] = changed)),
     ),
     [
@@ -286,7 +289,7 @@ test("each thing a command line does otherwise than is kept is told", () => {
   assert.deepEqual(
     differences(
       kept(),
-      "0.10.0",
+      "0.11.0",
       ran((all) => all.pop()),
     ),
     ["plots is kept and was not run"],
@@ -294,7 +297,7 @@ test("each thing a command line does otherwise than is kept is told", () => {
   assert.deepEqual(
     differences(
       kept(),
-      "0.10.0",
+      "0.11.0",
       ran((all) => all.push({ ...all[0], name: "tests" })),
     ),
     ["tests was run and is not kept"],
@@ -315,6 +318,56 @@ function standIn(script) {
   return { work, source: path.join(work, "source"), program, sample };
 }
 
+/**
+ * What the command line does at the end of a run, from Zeff 0.11.0: it keeps the run's record
+ * in the engine's own folder of the project, and names it in the last line it says.
+ */
+const RECORD = ".zeff/runs/2026-12-19T14-03-22";
+const RECORDS = [
+  `mkdir -p ${RECORD}`,
+  `printf '{}\\n' > ${RECORD}/run.json`,
+  `printf 'run recorded: ${RECORD}\\n' >&2`,
+];
+
+test("the closing line of a run, which names its record by the time, is set aside as the engine's own tests set it", () => {
+  assert.equal(RECORDED, "run recorded: ");
+  assert.deepEqual(closing(bytes(`note: one\nrun recorded: ${RECORD}\n`)), {
+    said: bytes("note: one\n"),
+    record: RECORD,
+  });
+  // A run that said nothing else; and a second run within the same second.
+  assert.deepEqual(closing(bytes(`run recorded: ${RECORD}\n`)), {
+    said: bytes(""),
+    record: RECORD,
+  });
+  assert.equal(closing(bytes(`run recorded: ${RECORD}-2\n`)).record, `${RECORD}-2`);
+  // What was said is kept as its bytes, whatever they are.
+  const odd = Buffer.from([0xff, 0xc3, 0x0a]);
+  assert.deepEqual(
+    closing(Buffer.concat([odd, bytes(`run recorded: ${RECORD}\n`)])).said,
+    Buffer.from(odd),
+  );
+  for (const said of [
+    // No closing line; one that is not the last; two; one with more after the record's name
+    // (a file of a data root that changed, which no sample has); one not ended; and a record
+    // named otherwise than by the time.
+    "",
+    "note: one\n",
+    `run recorded: ${RECORD}\nnote: one\n`,
+    `run recorded: ${RECORD}\nrun recorded: ${RECORD}-2\n`,
+    `run recorded: ${RECORD}; data/wages.csv is not the file the last run read\n`,
+    `note: one\nrun recorded: ${RECORD}`,
+    "run recorded: .zeff/runs/undated\n",
+    "run recorded: output/2026-12-19T14-03-22\n",
+  ]) {
+    assert.throws(
+      () => closing(bytes(said)),
+      /does not end with the one line that names its record/,
+      JSON.stringify(said),
+    );
+  }
+});
+
 test("a run is made in a copy of the sample, and what it printed, said and wrote is gathered", () => {
   const { work, source, program, sample } = standIn(
     [
@@ -322,11 +375,11 @@ test("a run is made in a copy of the sample, and what it printed, said and wrote
       '[ "$1" = run ] && [ "$2" = scripts/main.zeff ] && [ -f zeff.toml ] || exit 64',
       "printf 'mean 2.5\\n'",
       "printf 'note: one\\n' >&2",
-      "mkdir -p output .zeff/runs",
+      "mkdir -p output",
       "printf '<svg/>\\n' > output/fig1.svg",
-      // The engine's own folder is no part of what a run wrote; a data file written over is.
-      "printf 'a run record' > .zeff/runs/1.toml",
       "printf 'wage\\n2\\n' > data/wages.csv",
+      // The engine's own folder is no part of what a run wrote; a data file written over is.
+      ...RECORDS,
       "exit 3",
     ].join("\n"),
   );
@@ -355,7 +408,7 @@ test("a run is made in a copy of the sample, and what it printed, said and wrote
 });
 
 test("a command line that removes a file of the sample, or cannot be started, is refused", () => {
-  const { work, source, program } = standIn("rm data/wages.csv");
+  const { work, source, program } = standIn(["rm data/wages.csv", ...RECORDS].join("\n"));
   try {
     assert.throws(
       () => run(program, source, "wages"),
@@ -364,6 +417,26 @@ test("a command line that removes a file of the sample, or cannot be started, is
     assert.throws(() => run(path.join(work, "nowhere"), source, "wages"), /run failed on wages/);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("a command line that does not name its record last, or names one that is not there, is refused", () => {
+  // The command line of Zeff 0.10.0 said no such line: it is not the engine carried.
+  const silent = standIn("printf 'note: one\\n' >&2");
+  // The line is said, and no record lies where it says.
+  const empty = standIn(RECORDS[2]);
+  try {
+    assert.throws(
+      () => run(silent.program, silent.source, "wages"),
+      /^Error: wages: what the run said does not end with the one line that names its record: "note: one\\n"$/,
+    );
+    assert.throws(
+      () => run(empty.program, empty.source, "wages"),
+      /^Error: wages: the run named the record \.zeff\/runs\/2026-12-19T14-03-22, and none is there$/,
+    );
+  } finally {
+    fs.rmSync(silent.work, { recursive: true, force: true });
+    fs.rmSync(empty.work, { recursive: true, force: true });
   }
 });
 
@@ -380,7 +453,7 @@ test("the tool itself, given a record with a fault put in, ends with 1 and names
     // As it is kept, it has no fault; so the faults below are of what was put in.
     const whole = asked(record);
     assert.equal(whole.status, 0, whole.stderr);
-    assert.match(whole.stdout, /11 samples, .* and 39 files written/);
+    assert.match(whole.stdout, /12 samples, .* and 40 files written/);
 
     const plots = record.samples.find((one) => one.name === "plots");
     const [file] = Object.keys(plots.written);

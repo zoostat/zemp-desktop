@@ -10,6 +10,13 @@
 // purpose: the report of a failure names the machine, which in a browser is "wasm32 browser"
 // and here is this computer, as `zeff report-bug` names it (`DIFFERS`).
 //
+// And some of Lite's tests are not run here, each named with its reason (`LEFT_OUT`). From
+// Zeff 0.11.0 the engine a browser is sent is without its help pages, its sample datasets
+// and its readers, which come as three files of the same build; the engine linked into the
+// program has them inside. So the head written here gives the engine no file where Lite's
+// gives two, and Lite's tests of the three files themselves cannot be run on it: what the
+// program answers in their place is held by a test of its own (`engine/src/serve.rs`).
+//
 // The file put together is written under `engine/target/`, which is not kept, and run by
 // Node's own test runner, each test within two minutes: a test that waits for an answer that
 // never comes fails, and does not hold the routine for good. `LITE_TESTS` is how many tests
@@ -32,13 +39,64 @@ const root = path.resolve(here, "..");
 export const LITES = path.join(root, "lite", "worker", "js", "worker.test.mjs");
 /** The first line of Lite's file that is taken as it is, with everything after it. */
 export const FROM = "const bytes = (text) => new TextEncoder().encode(text);";
-/** What Lite's own head defines, and the head written here defines in its place. */
+/**
+ * What Lite's own head defines, as Lite writes it. The head written here defines each in its
+ * place but `given`, which gives the engine files of its build: nothing kept of Lite's tests
+ * may name it.
+ */
 export const DEFINED = [
-  "function started(t, deviceBytes)",
-  "async function opened(t, deviceBytes)",
+  "function started(t, deviceBytes, clock)",
+  "async function given(",
+  "async function begun(t, deviceBytes, which, clock)",
+  "async function opened(t, deviceBytes, which, clock)",
 ];
 /** How many tests Lite's file holds at the base carried. */
-export const LITE_TESTS = 29;
+export const LITE_TESTS = 37;
+
+const WHOLE =
+  "the engine in the program is whole: it has its help pages, its sample datasets and its readers inside, and is given no file of its build";
+const LATER =
+  "the program takes up the clock and the budget of Zemp Lite 0.5 at step 13d of release 0.1";
+/**
+ * The tests of Lite's file that are not run against the program, each by its whole name,
+ * with the reason. Each must be in Lite's file, once.
+ */
+export const LEFT_OUT = [
+  {
+    name: "the engine is without three files of its build, asks for each by its name, and takes each",
+    why: WHOLE,
+  },
+  {
+    name: "a file that is not the build's is refused in the engine's words, and changes nothing",
+    why: WHOLE,
+  },
+  {
+    name: "a run that wants a file of the build that has not come says so, and goes once the file is there",
+    why: WHOLE,
+  },
+  {
+    name: "a Parquet file or a workbook put into the project wants the readers, and a Stata file is read without them",
+    why: WHOLE,
+  },
+  {
+    name: "a budget the app around the engine gives is the project's, for a run and a filter alike; a project opened without one has the worker's own",
+    why: LATER,
+  },
+  {
+    name: "a project's run reads the clock it is given, afresh at each asking, and each use is noted",
+    why: LATER,
+  },
+  {
+    name: "with no clock set, a project's run reads the device's local wall clock, with no zone",
+    why: LATER,
+  },
+  {
+    name: "the device's clock is the wall's: the instant's count less the zone's offset then, in microseconds",
+    why: "it is a test of a function of Lite's worker script, which the program does not run",
+  },
+];
+/** What the head written here does not define: named only by the tests left out. */
+export const UNDEFINED_HERE = /\bfileOf\b|\bgiven\(|\bfiles\[|\bfiles\./;
 /**
  * How Node's test runner is asked to run the file put together: each test within two minutes,
  * and its outcome written so that its counts can be read.
@@ -112,10 +170,18 @@ function started(t, deviceBytes) {
   return { worker, said, next };
 }
 
+// A worker started and ready. Lite's own gives its engine two files of its build here, the
+// help pages and the sample datasets; the engine in the program has them inside, with its
+// readers, and is given none.
+async function begun(t, deviceBytes) {
+  const one = started(t, deviceBytes);
+  const ready = await one.next("ready");
+  return { ...one, ready };
+}
+
 // A worker with a project open.
 async function opened(t, deviceBytes) {
-  const { worker, said, next } = started(t, deviceBytes);
-  const ready = await next("ready");
+  const { worker, said, next, ready } = await begun(t, deviceBytes);
   const cancel = new SharedArrayBuffer(4);
   worker.postMessage({ type: "open", name: "demo", cancel });
   await next("opened");
@@ -126,10 +192,45 @@ async function opened(t, deviceBytes) {
 }
 
 /**
- * Lite's tests under the head written here: everything of Lite's file from `FROM` on, as it
- * is. Refused where Lite's file is not laid out as this tool reads it.
+ * A file of tests without the tests of those names: each from the line that opens it to the
+ * line that closes it, which is the first `});` at the margin after it. Refused where a name
+ * is not the name of one test, or where a test does not end before the next begins.
  */
-export function composed(text, lites, engine, expected = LITE_TESTS) {
+export function without(text, names) {
+  const lines = text.split("\n");
+  const kept = [];
+  const cut = new Map(names.map((name) => [name, 0]));
+  for (let at = 0; at < lines.length; at += 1) {
+    const name = names.find((one) => lines[at].startsWith(`test(${JSON.stringify(one)}, `));
+    if (name === undefined) {
+      kept.push(lines[at]);
+      continue;
+    }
+    const end = lines.indexOf("});", at);
+    const next = lines.findIndex((line, row) => row > at && line.startsWith("test("));
+    if (end < 0 || (next >= 0 && next < end)) {
+      throw new Error(`Lite's test \`${name}\` does not end where this tool reads its end`);
+    }
+    cut.set(name, cut.get(name) + 1);
+    // The empty line that parts it from the next goes with it.
+    at = lines[end + 1] === "" ? end + 1 : end;
+  }
+  for (const [name, times] of cut) {
+    if (times !== 1) {
+      throw new Error(
+        `Lite's tests of the messages hold the test \`${name}\` ${times} times, not once`,
+      );
+    }
+  }
+  return kept.join("\n");
+}
+
+/**
+ * Lite's tests under the head written here: everything of Lite's file from `FROM` on, as it
+ * is, but for the tests left out. Refused where Lite's file is not laid out as this tool
+ * reads it. `expected` is how many tests Lite's file holds, those left out among them.
+ */
+export function composed(text, lites, engine, expected = LITE_TESTS, leftOut = LEFT_OUT) {
   const at = text.indexOf(`\n${FROM}\n`);
   if (at < 0 || text.indexOf(`\n${FROM}\n`, at + 1) >= 0) {
     throw new Error(`Lite's tests of the messages do not hold the line \`${FROM}\` once`);
@@ -141,16 +242,24 @@ export function composed(text, lites, engine, expected = LITE_TESTS) {
       throw new Error(`the head of Lite's tests of the messages does not define \`${defined}\``);
     }
   }
-  if (/\bWorker\b|worker_threads|\bpkg\b/.test(rest)) {
-    throw new Error("Lite's tests of the messages name a worker thread below their head");
-  }
   const tests = rest.split("\n").filter((line) => line.startsWith("test(")).length;
   if (tests !== expected) {
     throw new Error(
       `Lite's tests of the messages hold ${tests} tests, and ${expected} are expected at this base`,
     );
   }
-  let changed = rest;
+  let changed = without(
+    rest,
+    leftOut.map((one) => one.name),
+  );
+  if (/\bWorker\b|worker_threads|\bpkg\b/.test(changed)) {
+    throw new Error("Lite's tests of the messages name a worker thread below their head");
+  }
+  if (UNDEFINED_HERE.test(changed)) {
+    throw new Error(
+      "Lite's tests of the messages give the engine a file of its build in a test that is not left out",
+    );
+  }
   for (const one of DIFFERS) {
     if (changed.split(one.lites).length !== 2) {
       throw new Error(`Lite's tests of the messages do not hold \`${one.lites}\` once`);
@@ -166,6 +275,9 @@ if (
 ) {
   const tests = process.argv[2] === undefined ? LITES : path.resolve(process.argv[2]);
   const expected = process.argv[3] === undefined ? LITE_TESTS : Number(process.argv[3]);
+  // The tests left out are Lite's own: a file given in the place of Lite's has none of them.
+  const leftOut = tests === LITES ? LEFT_OUT : [];
+  const run = expected - leftOut.length;
   const out = path.join(root, "engine", "target", "lite-messages");
   fs.mkdirSync(out, { recursive: true });
   // Lite's own under its own name; a file given in its place under a name of its own.
@@ -180,6 +292,7 @@ if (
       tests,
       path.join(root, "tests", "engine.ts"),
       expected,
+      leftOut,
     ),
   );
   // Run from within a test of Node's own runner, the runner started here would take itself
@@ -193,13 +306,17 @@ if (
     env: environment,
   });
   process.stdout.write(done.stdout ?? "");
-  const miscounted = countFaults(countsOf(done.stdout ?? ""), expected);
+  const miscounted = countFaults(countsOf(done.stdout ?? ""), run);
   if (done.status !== 0 || miscounted.length > 0) {
     console.error("Zemp Lite's tests of the messages do not pass against the engine program.");
     for (const fault of miscounted) console.error(`  ${fault}`);
     process.exit(done.status || 1);
   }
   console.log(
-    `Zemp Lite's ${expected} tests of its worker's messages pass against the engine program, each as Lite wrote it but for ${DIFFERS.length} line (${DIFFERS.map((one) => one.why).join("; ")}).`,
+    `Zemp Lite's ${run} tests of its worker's messages pass against the engine program, each as Lite wrote it but for ${DIFFERS.length} line (${DIFFERS.map((one) => one.why).join("; ")}).`,
   );
+  if (leftOut.length > 0) {
+    console.log(`${leftOut.length} more of Lite's ${expected} are not run here:`);
+    for (const one of leftOut) console.log(`  "${one.name}": ${one.why}`);
+  }
 }

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+import { dictionaryAliases } from "./lite/tools/dictionaries.mjs";
 
 // One code, two builds (open decision #443, rules 2 and 3). Zemp Lite's build is made in Lite's
 // own repository. This is Desktop's: it takes Lite's code as it stands in `lite/`, at the commit
@@ -13,6 +14,9 @@ import { defineConfig } from "vitest/config";
 const here = (file: string): string => fileURLToPath(new URL(file, import.meta.url));
 const versionOf = (file: string): string =>
   (JSON.parse(readFileSync(here(file), "utf8")) as { version: string }).version;
+/** The engine the base is built on, as `base.json` names it. */
+const engineOf = (file: string): string =>
+  (JSON.parse(readFileSync(here(file), "utf8")) as { zeff: { version: string } }).zeff.version;
 
 /** Where the build says which modules it holds, for `check:bundle`; never part of the app. */
 const MODULES = here("./node_modules/.cache/zemp-desktop/modules.json");
@@ -32,19 +36,15 @@ const comingPage: Plugin = {
 /**
  * Typst, as Zemp Lite's Paper module links it (release 0.1, step 11c). Lite's sources ask for
  * the built module beside them, in `lite/paper/pkg/web/`, for the pictures of the notation
- * that module set at the build, in `lite/paper/pkg/math/` (from Zemp Lite 0.4.1; step 13a),
- * and for the two word lists in their own `node_modules`. Nothing is written in `lite/`: the
- * module and the pictures are built in `target/paper` (`npm run build:paper`), and the word
- * lists are this repository's packages, at Lite's versions. Each is found there, and nothing
- * else is led anywhere.
+ * that module set at the build, in `lite/paper/pkg/math/` (from Zemp Lite 0.4.1; step 13c).
+ * Nothing is written in `lite/`: the module and the pictures are built in `target/paper`
+ * (`npm run build:paper`). Each is found there, and nothing else is led anywhere. (The two
+ * word lists Lite's sources name by their packages, from Zemp Lite 0.5: see `resolve` below.)
  */
 function paperModule(): Plugin {
   const lite = here("./lite/");
   const built = here("./target/paper/pkg/");
-  const led: [RegExp, string][] = [
-    [/^(?:\.\.\/)+(?:paper\/)?pkg\/((?:web|math)\/.+)$/, built],
-    [/^(?:\.\.\/)+node_modules\/(.+)$/, here("./node_modules/")],
-  ];
+  const led: [RegExp, string][] = [[/^(?:\.\.\/)+(?:paper\/)?pkg\/((?:web|math)\/.+)$/, built]];
   return {
     name: "zemp-desktop-paper",
     enforce: "pre",
@@ -54,7 +54,7 @@ function paperModule(): Plugin {
         const rest = as.exec(asked)?.[1];
         if (rest === undefined) continue;
         const file = `${to}${rest}`;
-        if (to === built && !existsSync(file.replace(/\?.*$/, ""))) {
+        if (!existsSync(file.replace(/\?.*$/, ""))) {
           throw new Error("the Paper module is not built: run `npm run build:paper` first");
         }
         return file;
@@ -120,7 +120,13 @@ export default defineConfig({
   resolve: {
     // Lite's modules, by one name. A module of Lite's that imports a package finds it in this
     // repository's `node_modules`, where each is at the version Lite pins (`check:base`).
-    alias: { $lite: here("./lite/src") },
+    // The two word lists of Paper's spelling and their licences, six files that Lite's
+    // sources name by their packages, are led to those packages by Lite's own tool (from Zemp
+    // Lite 0.5; until then this build led six paths of Lite's by hand).
+    alias: [
+      { find: "$lite", replacement: here("./lite/src") },
+      ...dictionaryAliases(import.meta.url),
+    ],
     // One Svelte and one CodeMirror, whichever of the two sources asks.
     dedupe: [
       "svelte",
@@ -145,10 +151,14 @@ export default defineConfig({
   define: {
     __DESKTOP_VERSION__: JSON.stringify(versionOf("./package.json")),
     // What Lite's build defines, given here. Lite's version is the base's own, since Lite's
-    // modules say "Zemp Lite" beside it. The three that follow describe the engine and the
-    // Paper module as a browser fetches them over a network, which Desktop does not do: the
-    // engine is a program of its own (step 5a), and Typst is among the app's own files.
+    // modules say "Zemp Lite" beside it. The engine's version Lite's build asks of the engine
+    // it has just built (from Zemp Lite 0.5); here it is the one `base.json` names, which the
+    // checks of the base and of the engine program hold the program to, and a test holds to
+    // what the program itself says. The four that follow describe the engine and the Paper
+    // module as a browser fetches them over a network, which Desktop does not do: the engine
+    // is a program of its own (step 5a), and Typst is among the app's own files.
     __ZEMP_VERSION__: JSON.stringify(versionOf("./lite/package.json")),
+    __ENGINE_VERSION__: JSON.stringify(engineOf("./base.json")),
     __ENGINE_SHA256__: "null",
     __ENGINE_BYTES__: "null",
     __ZEMP_FACTS__: "null",
