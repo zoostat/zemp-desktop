@@ -32,10 +32,19 @@ async function cursorOn(page: Page, line: number): Promise<void> {
   for (let at = 1; at < line; at += 1) await page.keyboard.press("ArrowDown");
   await page.keyboard.press("End");
 }
+/**
+ * How long the language server is given for its first answers: it is a program that has just
+ * been started, and on GitHub's slower Mac, with every test beside it, it has taken more than
+ * the five seconds an expectation waits by itself (1 January 2027).
+ */
+const ANSWERED = { timeout: 30_000 };
 const started = async (page: Page) =>
   (await engineAsked(page)).filter((one) => one.command === "engine_start").map((one) => one.which);
 
 test.describe("the language server in the editor", () => {
+  // Each of these may wait on the first answer for as long as `ANSWERED` allows.
+  test.slow();
+
   test("offers what may stand at the cursor, and takes the one chosen", async ({
     page,
     project,
@@ -46,7 +55,7 @@ test.describe("the language server in the editor", () => {
     await page.keyboard.type("let few = pay.where(wa");
     const list = page.locator(".cm-tooltip-autocomplete");
     // A variable of the project's own file, which the engine read.
-    await expect(list.getByRole("option").first()).toContainText("wage");
+    await expect(list.getByRole("option").first()).toContainText("wage", ANSWERED);
     await page.waitForTimeout(150);
     await page.keyboard.press("Enter");
     await expect(page.locator(".cm-line").nth(1)).toHaveText(/^let few = pay\.where\(wage\)?$/);
@@ -58,7 +67,7 @@ test.describe("the language server in the editor", () => {
     await opened(page, await project({ [SCRIPT]: `${LOAD}\n`, "data/pay.csv": PAY }));
     await cursorOn(page, 2);
     await page.keyboard.type("mean(");
-    await expect(page.locator(".cm-editor")).toContainText("data.mean(var, by: Vars");
+    await expect(page.locator(".cm-editor")).toContainText("data.mean(var, by: Vars", ANSWERED);
   });
 
   test("says what the word under the pointer is", async ({ page, project }) => {
@@ -70,7 +79,7 @@ test.describe("the language server in the editor", () => {
     );
     await page.locator(".cm-line").nth(1).getByText("mean", { exact: false }).first().hover();
     const card = page.locator(".cm-tooltip-hover");
-    await expect(card).toBeVisible();
+    await expect(card).toBeVisible(ANSWERED);
     await expect(card).toContainText(/Print values|Mean of a variable/);
     expect(faults).toEqual([]);
   });
