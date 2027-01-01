@@ -267,6 +267,14 @@ export const PLACES: readonly Place[] = [
         name: "Paper",
         groups: [
           {
+            name: "Open",
+            items: [
+              deed("Writing", "paper-writing"),
+              deed("Settings", "paper-settings"),
+              deed("References", "paper-references"),
+            ],
+          },
+          {
             name: "Paper",
             items: [
               code("New", "pp"),
@@ -296,6 +304,15 @@ export const COMMON: readonly Menu[] = [
     name: "View",
     groups: [
       { name: "Side pane", items: [deed("Files", "view-files")] },
+      {
+        name: "Paper",
+        items: [
+          deed("Wrap long lines", "paper-wrap"),
+          deed("Spelling", "paper-spelling"),
+          deed("Outline", "paper-outline"),
+          deed("Page", "paper-page"),
+        ],
+      },
       {
         name: "Text size",
         items: [

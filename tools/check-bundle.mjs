@@ -3,11 +3,11 @@
 // every library. The build writes the modules it holds, each with the modules it imports
 // (`vite.config.ts`); this check reads them and fails where:
 //   1. a module comes from outside this repository's sources and packages. The sources are
-//      Desktop's `src/`, and of Zemp Lite its `src/`, its example projects (`examples/`),
-//      which Lite's modules read as text, and the worker, fonts, templates and words of its
-//      Paper module (`paper/`), whose built half lies in `target/paper/pkg/web`. Nothing
+//      Desktop's `src/`, and of Zemp Lite its `src/` and the worker, fonts, templates and
+//      words of its Paper module (`paper/`), whose built half lies in `target/paper/pkg`:
+//      the module in `web`, and the pictures of the notation it set in `math`. Nothing
 //      else of Lite's belongs in this build: not the glue of its engine in a browser
-//      (`worker/`), nor its tests or tools;
+//      (`worker/`), nor its example projects, its tests or its tools;
 //   2. a package is linked from two places, which is two copies of it, or from a place that is
 //      not this repository's own `node_modules`;
 //   3. a package that Zemp Lite's lock file holds is linked at another version than Lite's;
@@ -32,8 +32,8 @@ export const SHARED = ["svelte", "@codemirror/state", "@codemirror/view"];
  * Where a module of the build comes from: Desktop's own source (`own`), Lite's (`lite`), a
  * package (`package`, with its `name` and the folder it is linked from, `dir`), the built half
  * of Lite's Paper module (`typst`), the build itself (`made`), or somewhere else (`outside`).
- * Lite's source, for this build, is its `src`, its example projects and its Paper module,
- * which lie beside its `src`.
+ * Lite's source, for this build, is its `src` and its Paper module, which lies beside its
+ * `src`.
  */
 export function placed(id) {
   // A module the build makes begins with a null character; the page is the build's own input.
@@ -47,9 +47,8 @@ export function placed(id) {
   }
   if (path.isAbsolute(file) || file.startsWith("..")) return { kind: "outside" };
   if (file.startsWith("src/")) return { kind: "own" };
-  if (/^lite\/(src|examples|paper\/(js|fonts|templates|words))\//.test(file))
-    return { kind: "lite" };
-  if (file.startsWith("target/paper/pkg/web/")) return { kind: "typst" };
+  if (/^lite\/(src|paper\/(js|fonts|templates|words))\//.test(file)) return { kind: "lite" };
+  if (/^target\/paper\/pkg\/(web|math)\//.test(file)) return { kind: "typst" };
   return { kind: "outside" };
 }
 

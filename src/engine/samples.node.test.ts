@@ -5,7 +5,7 @@
 // reads it from the disk itself, runs the script, and keeps in the folder what the run wrote
 // when it is asked to, as the page asks after a reader's run. What it prints and says, its
 // exit code, the files it names as written and every file it keeps is held to what Lite keeps
-// (`lite/tests/scripts/`, `lite/examples/scratch/`): what the released command line of the
+// (`lite/tests/scripts/`, `lite/tests/sandbox/`): what the released command line of the
 // engine printed and wrote, to which Lite holds its own worker.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -170,16 +170,16 @@ describe("Zemp Lite's samples, through the engine program on a real folder", () 
   );
 
   it(
-    "the three scripts of the Scratch project print what the command line printed",
+    "the three scripts of the project of Lite's tests print what the command line printed",
     { timeout: LONG },
     async () => {
-      const disk = new OnDisk().copy(path.join(LITE, "examples/scratch"));
+      const disk = new OnDisk().copy(path.join(LITE, "tests/sandbox"));
       const held = await started(disk);
       for (const name of ["main", "instruments", "plots"]) {
         const script = `scripts/${name}.zeff`;
         const done = await asked(held, { type: "run", script, text: disk.text(script) });
-        expect(done.stdout, name).toBe(lites(`examples/scratch/expected/${name}.stdout`));
-        expect(done.stderr, name).toBe(lites(`examples/scratch/expected/${name}.stderr`));
+        expect(done.stdout, name).toBe(lites(`tests/sandbox/expected/${name}.stdout`));
+        expect(done.stderr, name).toBe(lites(`tests/sandbox/expected/${name}.stderr`));
         expect(done.exit_code, name).toBe(0);
         // The second writes a table. Lite keeps no copy of it: the digest is that of the
         // file the command line of Zeff 0.10.0 wrote for this script on 24 December 2026.
@@ -200,7 +200,7 @@ describe("Zemp Lite's samples, through the engine program on a real folder", () 
     "the paper's script writes its table and its figure into the folder, byte for byte the files Lite keeps",
     { timeout: LONG },
     async () => {
-      const disk = new OnDisk().copy(path.join(LITE, "examples/scratch"));
+      const disk = new OnDisk().copy(path.join(LITE, "tests/sandbox"));
       const kept = ["output/returns.typ", "output/schooling.svg"];
       const before = kept.map((file) => disk.read(file) as Uint8Array);
       // The folder has no `output` when the run begins: the program makes it.

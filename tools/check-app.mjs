@@ -573,8 +573,8 @@ export const PAPER = "paper/check.typ";
 /** Its settings, and how they begin. */
 const SETTINGS = "paper/check.yml";
 const SETTINGS_BEGIN = "# The settings of the paper beside this file, check.typ.\n";
-/** What its place says of the setting. */
-export const SET_BY = /^Typst \d+\.\d+\.\d+ · set in \d+ ms$/;
+/** What the status bar says of the setting, part by part. */
+export const SET_BY = [/^Typst \d+\.\d+\.\d+$/, /^set in \d+ ms$/];
 
 /**
  * What is wrong with the report of a start in which the app ran a script (`--check-run`).
@@ -662,7 +662,11 @@ export function runFaults(report, facts) {
     expect("why the paper has no page", paper.failed, null);
     expect("the paper in front", paper.path, PAPER);
     expect("the pages of the paper", paper.pages, 1);
-    if (typeof paper.by !== "string" || !SET_BY.test(paper.by)) {
+    const by = Array.isArray(paper.by) ? paper.by : [];
+    if (
+      by.length !== SET_BY.length ||
+      !SET_BY.every((part, at) => typeof by[at] === "string" && part.test(by[at]))
+    ) {
       said.push(`the window says ${quoted(paper.by)} of the setting of the paper`);
     }
   }

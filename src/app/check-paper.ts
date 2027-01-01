@@ -16,12 +16,15 @@ export const CHECKED_PAPER = "check";
 
 /** What the window shows of a paper that was made and set. */
 export interface PaperSet {
-  /** The paper in front, as its place names it. */
+  /** The paper in front, as the window holds it. */
   path: string | null;
   /** How many of its pages are drawn. */
   pages: number;
-  /** What the place says of the setting: the Typst that set it, and how long it took. */
-  by: string | null;
+  /**
+   * What the status bar says of the setting, part by part: the Typst that set it, and how
+   * long it took. (Lite's Paper said both in its own row until its release 0.4.1.)
+   */
+  by: string[];
   /** Why there is no page, where there is none: in the window's own words. */
   failed: string | null;
 }
@@ -29,14 +32,20 @@ export interface PaperSet {
 /** How long a paper is waited for: less than the app itself waits for the window to say. */
 const PATIENCE = 25_000;
 
-const text = (name: string): string | null =>
-  document
-    .querySelector(`[data-place="paper"] [data-testid="${name}"]`)
-    ?.textContent?.replace(/\s+/g, " ")
-    .trim() ?? null;
+/** The status bar's parts on where Typst stands, as they are shown. */
+const setBy = (): string[] =>
+  [...document.querySelectorAll('footer [data-paper="typst"]')].map((part) =>
+    (part.textContent ?? "").replace(/\s+/g, " ").trim(),
+  );
 
-/** What the window shows of its paper, once a page of it is drawn or the wait is over. */
-export async function paperSet(unmade: string | null): Promise<PaperSet> {
+/**
+ * What the window shows of its paper, once a page of it is drawn and the status bar says it
+ * is set, or the wait is over. `front` gives the paper the window has in front.
+ */
+export async function paperSet(
+  unmade: string | null,
+  front: () => string | null,
+): Promise<PaperSet> {
   const until = Date.now() + PATIENCE;
   for (;;) {
     await tick();
@@ -46,14 +55,15 @@ export async function paperSet(unmade: string | null): Promise<PaperSet> {
       ),
     ].filter((page) => page.complete && page.naturalWidth > 0).length;
     const over = Date.now() > until;
-    if (pages > 0 || over || unmade !== null) {
+    const by = setBy();
+    if ((pages > 0 && by.length > 1) || over || unmade !== null) {
       const failed =
         pages > 0
           ? null
           : (unmade ??
             document.querySelector<HTMLElement>('[data-place="paper"]')?.innerText ??
             "there is no Paper place");
-      return { path: text("paper-path"), pages, by: text("paper-typst"), failed };
+      return { path: front(), pages, by, failed };
     }
     await new Promise((done) => setTimeout(done, 100));
   }

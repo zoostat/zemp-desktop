@@ -67,16 +67,24 @@ test("a build with one copy of each library, at Lite's versions, passes", () => 
 test("where a module comes from is read from its path, whatever follows a question mark", () => {
   assert.deepEqual(placed("src/app/App.svelte?svelte&type=style&lang.css"), { kind: "own" });
   assert.deepEqual(placed("lite/src/editor/Editor.svelte"), { kind: "lite" });
-  // An example project of Lite's, which a module of Lite's reads as text, is Lite's source
-  // too. The glue of Lite's engine in a browser is not: this build has no place for it. And a
+  // Lite's example projects and the project of its tests are not Lite's source for this
+  // build, which reads none of them (until Zemp Lite 0.4.1 its Paper read a sample as text).
+  // Nor is the glue of Lite's engine in a browser: this build has no place for it. And a
   // package linked from Lite's folder is a package linked from the wrong place.
-  assert.deepEqual(placed("lite/examples/scratch/scripts/main.zeff?raw"), { kind: "lite" });
-  // So are the worker, the fonts, the template and the words of Lite's Paper module, whose
-  // built half lies apart; its Rust sources and its tests have no place here.
+  assert.deepEqual(placed("lite/examples/studies/star/scripts/1_the_experiment.zeff?raw"), {
+    kind: "outside",
+  });
+  assert.deepEqual(placed("lite/tests/sandbox/scripts/paper.zeff?raw"), { kind: "outside" });
+  // The worker, the fonts, the template and the words of Lite's Paper module are Lite's
+  // source. Its built half lies apart, the module and the pictures of the notation it set;
+  // its Rust sources and its tests have no place here.
   assert.deepEqual(placed("lite/paper/js/worker.js"), { kind: "lite" });
   assert.deepEqual(placed("lite/paper/templates/article.typ?raw"), { kind: "lite" });
   assert.deepEqual(placed("target/paper/pkg/web/zemp_paper.js"), { kind: "typst" });
+  assert.deepEqual(placed("target/paper/pkg/math/pictures.json?url"), { kind: "typst" });
+  assert.deepEqual(placed("target/paper/pkg/node/zemp_paper.js"), { kind: "outside" });
   assert.deepEqual(placed("lite/paper/pkg/web/zemp_paper.js"), { kind: "outside" });
+  assert.deepEqual(placed("lite/paper/pkg/math/pictures.json?url"), { kind: "outside" });
   assert.deepEqual(placed("lite/paper/src/lib.rs"), { kind: "outside" });
   assert.deepEqual(placed("target/release/other.js"), { kind: "outside" });
   assert.deepEqual(placed("lite/worker/js/host.mjs"), { kind: "outside" });

@@ -5,6 +5,7 @@
 // it. The papers are files of the project's folder. What is typed in them is saved as a
 // script's is, by the window's one `Saving`, so that another program's change is never
 // written over. Typst is the module the app carries, read from the app's own files.
+import type { Command } from "$lite/app/commands";
 import { PAGE_SHARE, pageShare, type PageSize } from "$lite/app/views";
 import { offersOf, type Offer } from "$lite/paper/bar";
 import { NOTHING_TO_RUN, writersOf, type Writer } from "$lite/paper/exports";
@@ -60,7 +61,6 @@ export interface Around {
   running: () => boolean;
   /** Run a script, whole; whether it ran to its end. */
   run: (script: string) => Promise<boolean>;
-  cancel: () => void;
   /** Save a PDF where the reader chooses; where it was saved, or `null` where no place was chosen. */
   save: (name: string, bytes: Uint8Array) => Promise<{ shown: string } | null>;
   /** The files of the folder have changed: the window lists them again. */
@@ -92,6 +92,16 @@ const TOO_OLD =
   "this Mac's web view is older than Typst needs. Update Safari to 16.4 or later, then open the paper again.";
 
 const said = (why: unknown): string => (why instanceof Error ? why.message : String(why));
+
+/**
+ * What Lite's place says of the paper it shows, for the foot of the window it stands in: the
+ * paper's length, the scripts its tables and figures come from, and where Typst stands.
+ */
+export interface PaperFoot {
+  length: string;
+  from: string;
+  typst: string;
+}
 const nameOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
 export class PaperState {
@@ -118,6 +128,13 @@ export class PaperState {
   paperWriters = $state.raw<Writer[]>([]);
   paperOffers = $state.raw<Offer[]>([]);
   paperStale = $state.raw<Stale[]>([]);
+  /** Set by Lite's place while a paper is shown, and shown in the window's status bar. */
+  paperFoot = $state.raw<PaperFoot | null>(null);
+  /**
+   * Set by Lite's place, which in Zemp Lite lists what its bar does among the commands of
+   * ⌘K. This window has no such list yet (step 26), so they are held and not shown.
+   */
+  paperCommands = $state.raw<Command[]>([]);
   views = $state<{
     paper: {
       open: string | null;
@@ -145,20 +162,9 @@ export class PaperState {
   /** The files the page is set from, as they were when it was last looked whether they changed. */
   readonly #seen = byPath<Uint8Array | null>();
 
-  // What Run's button asks (`lite/src/app/foot.ts`): in Paper it is always there to be pressed.
-  readonly lastRun = null;
-  readonly edited = false;
-  readonly refusedRun = null;
-  readonly refusedErrors = 0;
-  readonly checkedSummary = null;
-
   constructor(around: Around) {
     this.#around = around;
     this.papers = around.papers;
-  }
-
-  get running(): boolean {
-    return this.#around.running();
   }
 
   // The files.
@@ -168,15 +174,21 @@ export class PaperState {
     // No more than a tenth of the time goes to listing, however large the folder is.
     if (performance.now() - this.#listed.at >= 10 * this.#listed.took) await this.#list();
     const { folder, saving } = this.#around;
+    let gone = false;
     for (const path of Object.keys(this.buffers)) {
       if (saving.unsaved(path) !== null) continue;
       const typed = saving.typed;
       const bytes = await folder.read(path);
       // What was typed meanwhile is newer than what was read.
       if (typed !== saving.typed) return;
-      if (bytes === null) this.#forget(path);
-      else if (!same(bytes, this.#disk.get(path))) this.#take(path, bytes);
+      if (bytes === null) {
+        this.#forget(path);
+        gone = true;
+      } else if (!same(bytes, this.#disk.get(path))) this.#take(path, bytes);
     }
+    // A file shown here is no longer there, so the list kept is known to be old: it is made
+    // anew at once, however lately it was made, and the file is not said to be being read.
+    if (gone) await this.#list();
     const live = this.paperLive;
     if (live === null) return;
     const changed: string[] = [];
@@ -602,10 +614,13 @@ export class PaperState {
     await this.findWriters();
   }
 
-  /** Run, in Paper: the scripts whose exported files the paper uses, one after another. */
+  /**
+   * Run, in Paper (⌘↵ in the paper's source): the scripts whose exported files the paper
+   * uses, one after another.
+   */
   async run(): Promise<void> {
     const live = this.paperLive;
-    if (this.running) return;
+    if (this.#around.running()) return;
     if (live === null) {
       this.status = "The paper is not set yet, so the files it uses are not known.";
       return;
@@ -623,15 +638,6 @@ export class PaperState {
         return;
       }
     }
-  }
-
-  cancel(): void {
-    this.#around.cancel();
-  }
-
-  /** Lite's Scratch project is given a sample paper; a project of a folder is given nothing. */
-  giveSample(): Promise<void> {
-    return Promise.resolve();
   }
 
   /** The window goes: Typst's worker with it. */

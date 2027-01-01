@@ -234,7 +234,7 @@ const SCENES: Record<
     );
     await places(page).locator('[data-place="paper"]').click();
     await page.getByRole("button", { name: "paper/wages.typ" }).click();
-    await expect(page.getByTestId("paper-from")).toContainText(SCRIPT);
+    await expect(foot(page).locator('[data-paper="from"]')).toContainText(SCRIPT);
     const sheet = page.getByTestId("paper-page").first().locator("img");
     await expect(sheet).toBeVisible({ timeout: 30_000 });
     await expect
@@ -243,7 +243,7 @@ const SCENES: Record<
     await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
     await page.mouse.move(0, 0);
     // How long the setting took is another each time.
-    return [page.getByTestId("paper-typst")];
+    return [foot(page).locator('[data-paper="typst"]')];
   },
   // Output with a plot: under its statement and what it printed, as the engine drew it for
   // the ground the window has.

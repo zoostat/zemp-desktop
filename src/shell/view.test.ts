@@ -7,10 +7,11 @@ import { textItem, TEXTS, themeItem, THEMES } from "./view";
 const view = COMMON.find((menu) => menu.name === "View");
 
 describe("the View menu", () => {
-  it("has the side pane, the sizes of the text and the themes, in that order", () => {
+  it("has the side pane, what Paper shows, the sizes of the text and the themes, in that order", () => {
     expect(view?.groups.map((group) => [group.name, group.items.map((item) => item.name)])).toEqual(
       [
         ["Side pane", ["Files"]],
+        ["Paper", ["Wrap long lines", "Spelling", "Outline", "Page"]],
         ["Text size", ["Standard", "Large", "Larger"]],
         ["Theme", ["As the computer", "Light", "Dark"]],
       ],
@@ -20,7 +21,7 @@ describe("the View menu", () => {
   });
 
   it("names each size and each theme as the window offers it", () => {
-    const [, sizes, themes] = view?.groups ?? [];
+    const [, , sizes, themes] = view?.groups ?? [];
     expect(sizes?.items.map(idOf)).toEqual(TEXTS.map(textItem));
     expect(themes?.items.map(idOf)).toEqual(THEMES.map(themeItem));
     expect(TEXTS.map(textItem)).toEqual(["text-standard", "text-large", "text-larger"]);

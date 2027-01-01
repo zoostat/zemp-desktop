@@ -31,16 +31,18 @@ const comingPage: Plugin = {
 
 /**
  * Typst, as Zemp Lite's Paper module links it (release 0.1, step 11c). Lite's sources ask for
- * the built module beside them, in `lite/paper/pkg/web/`, and for the two word lists in their
- * own `node_modules`. Nothing is written in `lite/`: the module is built in `target/paper`
- * (`npm run build:paper`), and the word lists are this repository's packages, at Lite's
- * versions. Each is found there, and nothing else is led anywhere.
+ * the built module beside them, in `lite/paper/pkg/web/`, for the pictures of the notation
+ * that module set at the build, in `lite/paper/pkg/math/` (from Zemp Lite 0.4.1; step 13a),
+ * and for the two word lists in their own `node_modules`. Nothing is written in `lite/`: the
+ * module and the pictures are built in `target/paper` (`npm run build:paper`), and the word
+ * lists are this repository's packages, at Lite's versions. Each is found there, and nothing
+ * else is led anywhere.
  */
 function paperModule(): Plugin {
   const lite = here("./lite/");
-  const built = here("./target/paper/pkg/web/");
+  const built = here("./target/paper/pkg/");
   const led: [RegExp, string][] = [
-    [/^(?:\.\.\/)+(?:paper\/)?pkg\/web\/(.+)$/, built],
+    [/^(?:\.\.\/)+(?:paper\/)?pkg\/((?:web|math)\/.+)$/, built],
     [/^(?:\.\.\/)+node_modules\/(.+)$/, here("./node_modules/")],
   ];
   return {

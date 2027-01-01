@@ -2909,3 +2909,47 @@ Each choice below is the engineer's and can be overruled.
 - **The paper's facts stand in the status bar** while Paper is in front: its length, where its
   tables and figures come from, and where Typst stands, each fact a part. *Reason:* Lite moved them
   from Paper's own row to the foot of the window it stands in.
+
+## 1 January 2027: step 13c, the base moved to Zemp Lite 0.4.1
+
+- **Lite's two menus are switched off for the visit, in memory.** `main.ts` sets Lite's own switches for
+  the **Paper** and **View** buttons of Paper's bar, which Lite's reader has under Settings, Bars.
+  Nothing is written to the browser's store, and Lite's sources are not touched. *Reason:* it is the
+  one way Lite gives of taking a button from that bar.
+- **What the two menus held, and where it is now.** Writing, Settings and References are a group
+  **Open** of the window's **Paper**, the file shown ticked, each offered where the paper has it. Wrap
+  long lines, Spelling, Outline and Page are a group **Paper** of the window's **View**, shown while
+  Paper is in front with a paper open. New paper, Export PDF and Close were in the window's **Paper**
+  already.
+- **The size of the code is not carried,** though Lite's View has it. *Reason:* it is not in View at
+  0.1 (step 7d), and Code has none either; one size for the code of both is a later choice.
+- **A run is asked for in Paper with ⌘↵ in the source.** Lite's Paper has no **Run** button from 0.4.1:
+  Lite's window has one for every place, and this window has **Run all** in Code. Paper still stays in
+  front, and Output's name still counts the results.
+- **The paper's facts are parts of the status bar,** in Lite's order and Lite's words, each fact a part
+  where Lite joins several with a raised dot, and without the three dots Lite ends "setting the paper"
+  with. *Reason:* the status bar has parts, and names what is going on. The tooltips are Lite's own.
+- **The pictures of the notation are made at the build, in `target/paper`.** Lite keeps them out of its
+  repository and makes them with a tool of its own, which takes the place to write in. `build:paper`
+  binds the Paper module a second time, for Node, gives the tool Lite's fonts by a link, and calls it.
+  Nothing is written in `lite/`. The pictures are 175, in one file of 426 KB, carried with the page.
+- **`check:bundle` no longer counts `lite/examples/` as Lite's source,** and counts `lite/paper/` in
+  its four folders of sources (`js`, `fonts`, `templates`, `words`). *Reason:* nothing of this build
+  reads an example project, so one that came to be read would be a change to look at.
+- **Paper lists the folder anew at once where a file it shows is gone.** It lists at most a tenth of
+  the time, so for a moment a paper taken away by another program was said to be "being read". A unit
+  test of step 11c depended on that moment: it failed four times in six on a busy computer, and once
+  on GitHub (run 53078953669, of ce731d2).
+- **The browser test that asks which to keep holds the window from looking** while the other program
+  writes and the reader types, by telling it that it cannot be seen, and waits until no look it had
+  begun is still going. *Reason:* the window looks every three seconds, and a look that fell between
+  the two took the other program's text and had nothing to ask: so it went once on GitHub's Intel Mac
+  (run 53075829345). The product was right in both orders.
+- **A test reads from Lite's sources every name its three places ask of the window,** and holds each
+  to a member of this app's holder. *Reason:* the holder is handed over under the name of Lite's whole
+  window, so the type checker says nothing of a name it lacks; at 0.4.1 Paper asked two new ones. Two
+  names that Data's frame asks only of a pane at its side, which Data has not, are named as such.
+- **The app's check of itself reads the paper's setting from the status bar,** part by part, and the
+  paper in front from the window. *Reason:* Lite's Paper no longer names either in its own row. The
+  check waits for the page and for the status bar to say the paper is set, as before for the page.
+

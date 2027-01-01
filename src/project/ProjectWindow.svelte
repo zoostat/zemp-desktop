@@ -115,7 +115,10 @@
   import HelpTab from "../help/HelpTab.svelte";
   import { HelpState } from "../help/help.svelte";
   import { Papers } from "$lite/paper/lazy";
+  import { chooseEditing, editing } from "$lite/theme/editing.svelte";
   import { isPaper } from "$lite/paper/place";
+  import { footParts } from "../paper/foot";
+  import { paperDeeds } from "../paper/menu";
   import { PaperState } from "../paper/paper.svelte";
   import PaperTab from "../paper/PaperTab.svelte";
   import {
@@ -253,7 +256,6 @@
     front: () => front("paper"),
     running: () => running !== null || outputBusy,
     run: runForPaper,
-    cancel: stop,
     save: async (name, bytes) => {
       try {
         return await core.sharing.exportResult(name, bytes);
@@ -1086,6 +1088,26 @@
       unable: paper.paperShown.kind === "none" ? "No paper is open." : null,
       does: "Closes the paper. It stays in the project.",
     },
+    // What Lite's Paper has in the two menus of its own bar, while Paper is in front.
+    ...(place === "paper"
+      ? paperDeeds(
+          {
+            path: paper.paperShown.kind === "none" ? null : paper.paperShown.path,
+            settings: paper.paperSettings,
+            references: paper.paperReferences,
+            source: paper.paperSource,
+            wrap: editing.wrap,
+            spelling: editing.spelling,
+            panes: paper.views.panes.paper,
+          },
+          {
+            show: (which) => void paper.showPaperSource(which),
+            wrap: (on) => chooseEditing("wrap", on),
+            spelling: (on) => chooseEditing("spelling", on),
+            pane: (pane, open) => paper.setPane("paper", pane, open),
+          },
+        )
+      : {}),
     "help-home": {
       run: () => void help.showHelpHome(),
       does: "Where Help starts: the engine's language, functions, methods and codes.",
@@ -1481,7 +1503,9 @@
     const checkPaper = (): void =>
       void paper
         .newPaper(CHECKED_PAPER)
-        .then(paperSet)
+        .then((unmade) =>
+          paperSet(unmade, () => (paper.paperShown.kind === "none" ? null : paper.paperShown.path)),
+        )
         .then((set) => {
           checkedPaper = set;
           return report();
@@ -1782,6 +1806,7 @@
           ? STOP_ROWS_DOES
           : CANCEL_FIGURES_DOES}
     ondoing={() => (outputBusy || data.doing?.ends === "stop" ? stop() : void engines.cancel())}
+    paper={place === "paper" ? footParts(paper.paperFoot) : []}
   />
 </div>
 

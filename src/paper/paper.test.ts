@@ -36,7 +36,6 @@ async function made(files: Record<string, string> = {}) {
     front: () => (fronted += 1),
     running: () => false,
     run: (script) => Promise.resolve(ran.push(script) > 0),
-    cancel: () => undefined,
     save: () => Promise.resolve(null),
     changed: () => undefined,
   });

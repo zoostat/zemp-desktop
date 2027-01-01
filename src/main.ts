@@ -5,6 +5,7 @@ import { mount } from "svelte";
 import "$lite/theme/fonts.css";
 import "$lite/theme/base.css";
 import "$lite/theme/controls.css";
+import { bars } from "$lite/theme/bars.svelte";
 import { startClosing } from "$lite/theme/brackets.svelte";
 import { startCodeSize } from "$lite/theme/codesize.svelte";
 import { startEditing } from "$lite/theme/editing.svelte";
@@ -30,6 +31,11 @@ if (!root.hasAttribute("data-too-old")) {
   startClosing();
   startEditing();
   startTextSize();
+  // Lite's Paper has a menu **Paper** and a menu **View** in its own bar; the window has its
+  // own of each name, which hold what those two do (`paper/menu.ts`). Lite's are switched off
+  // by the switch Lite gives its reader for them, for this visit; nothing is kept.
+  bars.paper.paper = false;
+  bars.paper.view = false;
   mount(App, { target });
   // The app has started: from here on a fault is the app's to tell, not `too-old.js`'s.
   root.setAttribute("data-started", "");

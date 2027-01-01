@@ -4,6 +4,13 @@
 // beside its sources; nothing here may be written in `lite/`, so this build is made under
 // `target/paper`, where `vite.config.ts` finds it. The output is not committed.
 //
+// From Zemp Lite 0.4.1 the module just built sets the pictures of a paper's notation, which
+// Lite's Paper shows in its menus (step 13a): Lite's own tool makes them
+// (`lite/tools/math-pictures.mjs`), given this build in the place of Lite's. It asks for the
+// module bound for Node and for the fonts a paper is set in, beside each other under one
+// folder; that folder is `target`, so that all of it lies in `target/paper`, the fonts as a
+// link to Lite's.
+//
 // Usage: node tools/build-paper.mjs
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -21,7 +28,7 @@ function run(command, args, cwd) {
   if (done.status !== 0) process.exit(done.status ?? 1);
 }
 
-function main() {
+async function main() {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const crate = path.join(root, "lite", "paper");
   const built = path.join(root, "target", "paper");
@@ -42,11 +49,37 @@ function main() {
   run(tool.command, ["--target", "web", "--out-dir", out, wasm], root);
   const { size } = fs.statSync(path.join(out, "zemp_paper_bg.wasm"));
   console.log(`The Paper module is built in target/paper/pkg/web: ${size} bytes.`);
+  // The same module bound for Node, which Lite's tool sets the pictures with. It is a
+  // CommonJS module, in a project whose own modules are ES modules.
+  const node = path.join(built, "pkg", "node");
+  fs.rmSync(node, { recursive: true, force: true });
+  run(tool.command, ["--target", "nodejs", "--out-dir", node, wasm], root);
+  fs.writeFileSync(path.join(node, "package.json"), '{ "type": "commonjs" }\n');
+  // The link is taken away as a link and never followed: what it leads to is Lite's.
+  const fonts = path.join(built, "fonts");
+  const there = fs.lstatSync(fonts, { throwIfNoEntry: false });
+  if (there?.isSymbolicLink()) fs.unlinkSync(fonts);
+  else if (there !== undefined)
+    throw new Error("target/paper/fonts is not the link this build makes");
+  fs.symlinkSync(path.join(crate, "fonts"), fonts, "dir");
+  // Lite's tool reads Lite's own list of the pieces: it is asked for only when it is used.
+  const { PicturesError, written } = await import("../lite/tools/math-pictures.mjs");
+  try {
+    const pictures = written(path.join(root, "target"));
+    console.log(
+      `The pictures of the notation are made in target/paper/pkg/math: ${pictures.count} of them, ${pictures.bytes} bytes.`,
+    );
+  } catch (why) {
+    if (!(why instanceof PicturesError)) throw why;
+    throw new Error(`the pictures of the notation could not be made: ${why.message}`, {
+      cause: why,
+    });
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    main();
+    await main();
   } catch (why) {
     console.error(why.message);
     process.exit(1);

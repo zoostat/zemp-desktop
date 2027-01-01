@@ -22,7 +22,7 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | --- | --- | --- | --- | --- |
 | `Zeff` | 0.10.0, commit 80a8f9f | Apache-2.0 | the engine program | its own |
 | `Zemp Desktop` | 0.1.0-dev | Apache-2.0 | all of it | its own |
-| `Zemp Lite` | 0.4.1-dev, commit 6a7aab7 | Apache-2.0 | the page and the engine program | its own |
+| `Zemp Lite` | 0.4.1, commit ee6f8e4 | Apache-2.0 | the page and the engine program | its own |
 
 ## The compiler's standard library
 
@@ -519,8 +519,8 @@ was read for each (`tools/licences.mjs`). What only builds or tests the app, and
 | `zemp-desktop` | 0.1.0-dev | Apache-2.0 | the app | its source's |
 | `zemp-desktop-core` | 0.1.0-dev | Apache-2.0 | the app | its source's |
 | `zemp-engine` | 0.1.0-dev | Apache-2.0 | the engine program | its source's |
-| `zemp-paper` | 0.4.1-dev | Apache-2.0 | Typst, in the page | its source's |
-| `zemp-worker` | 0.4.1-dev | Apache-2.0 | the engine program | its source's |
+| `zemp-paper` | 0.4.1 | Apache-2.0 | Typst, in the page | its source's |
+| `zemp-worker` | 0.4.1 | Apache-2.0 | the engine program | its source's |
 | `zerocopy` | 0.7.35 | BSD-2-Clause OR Apache-2.0 OR MIT | Typst, in the page | its own |
 | `zerocopy` | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | the engine program | its own |
 | `zerofrom` | 0.1.8 | Unicode-3.0 | the app; Typst, in the page | its own |

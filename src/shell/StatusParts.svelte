@@ -9,8 +9,13 @@
   // the frame, what is done with it, and the one way to end it. Figures are cancelled, as a
   // run is. Rows being kept, sorted or searched are not a run, and end only with the engine:
   // they are offered Stop here, since Data has no Script menu.
+  //
+  // With Paper in front and a paper shown, the paper's facts stand after the count of results
+  // (step 13a, with Lite 0.4.1's Paper, which moved them from its own row to the window's
+  // foot): its length, where its tables and figures come from, and where Typst stands.
   import { shown } from "$lite/app/version";
   import type { Doing } from "../data/frames.svelte";
+  import type { FootPart } from "../paper/foot";
   import { resultsSaid, stateSaid } from "./menus";
 
   let {
@@ -26,6 +31,7 @@
     doing,
     doingEnds,
     ondoing,
+    paper = [],
   }: {
     /** The version of Zeff the engine program reports, once it has. */
     engine: string | null;
@@ -47,6 +53,8 @@
     /** What the way to end it does, in words. */
     doingEnds: string;
     ondoing: () => void;
+    /** The facts of the paper in front, each a part; none where Paper is not in front. */
+    paper?: FootPart[];
   } = $props();
 </script>
 
@@ -76,6 +84,9 @@
     >
   {/if}
   <span data-results>{resultsSaid(results)}</span>
+  {#each paper as part (part.of + part.said)}
+    <span data-paper={part.of} title={part.does ?? undefined}>{part.said}</span>
+  {/each}
   <span class="gap"></span>
   {#if engine !== null}
     <span data-engine title={budget ?? undefined} data-budget={budget ?? undefined}

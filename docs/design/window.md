@@ -251,7 +251,8 @@ box opens with are in `methods.json`.
 | Report | Tables | Regression `rt`, Table 1 `ta`, Your own `ot` |
 | Script | Run | Run all, Run from cursor, Stop, Check |
 | | Write code | Function `fn`, Repeat `rp`, Lists `ls`, Messages `ck`, Seed, timer `sd` |
-| Paper | Paper | New `pp`, Cite `cn`, and the commands Lite's Paper has, under Lite's own names. At step 11c: New, Export PDF, Close; Cite comes with step 11b, and Lite's Insert has Citation meanwhile |
+| Paper | Open | Writing, Settings, References: the files of the paper that is open, each where the paper has it, the one shown ticked (step 13c; they were a menu of Lite's own bar) |
+| | Paper | New `pp`, Cite `cn`, and the commands Lite's Paper has, under Lite's own names. At step 11c: New, Export PDF, Close; Cite comes with step 11b, and Lite's Insert has Citation meanwhile |
 | | Equations | The gallery of sixteen ready-made equations (step 11b) |
 
 ### Share, View and Help
@@ -259,7 +260,7 @@ box opens with are in `methods.json`.
 | Menu | Items at 0.1 |
 | --- | --- |
 | Share | Export project (a zip, written by Lite's own writer), Open a zip |
-| View | Side pane: Files (shown or hidden, in this window). Text size: Standard, Large, Larger. Theme: As the computer, Light, Dark. The size and the theme are the whole app's and are kept; the chosen item is ticked (settled at step 7d) |
+| View | Side pane: Files (shown or hidden, in this window). Paper, while a paper is open in front: Wrap long lines, Spelling, Outline, Page, each ticked while it is on (step 13c). Text size: Standard, Large, Larger. Theme: As the computer, Light, Dark. The size and the theme are the whole app's and are kept; the chosen item is ticked (settled at step 7d) |
 | Help | Help home, The language, The functions, The methods, Errors and warnings; from step 28 Using Zemp Desktop; the methods and their codes with the boxes. Help opens as a tab after the four places, closed by the button beside its name (settled at step 11a) |
 
 ### The Mac's own menu bar
@@ -332,8 +333,14 @@ the cursor stands when Code is next opened.
 
 **Paper.** Lite's Paper with #437, and the gallery of ready-made equations, which is Desktop's alone.
 The source of a paper stands at the left and its page at the right, set by the Typst the app carries as
-one types, with no network. **Run** there runs the script whose files the paper uses; Paper stays in
+one types, with no network. ⌘↵ in the source runs the script whose files the paper uses; Paper stays in
 front, and Output's name counts the results. A paper in Code's list of files opens in Paper.
+
+From Lite 0.4.1 (step 13c) the bar over the source has **Insert**, **Find** and **Show in page**, and
+Lite's Paper has no **Run** button of its own. Lite gave that bar two menus as well, **Paper** and
+**View**, which are the names of two menus of this window. A window has one menu of each name: Lite's two
+are switched off, by the switch Lite gives its reader for them, and what they hold is in the window's own
+(the tables above). The size of the code, which Lite's View has, is not carried: it is not in View at 0.1.
 
 ## The command line
 
@@ -360,6 +367,11 @@ Parts, not sentences: Ready (or what is running, with its progress and Cancel), 
 and the engine's version. What the engine is at for Data stands there too, once it has lasted a moment:
 the frame, what is done with it, and **Cancel** for figures being read, or **Stop** for rows being kept,
 sorted or searched, which end only with the engine.
+
+While Paper is in front with a paper open, its facts stand after the count of results, each a part: its
+length ("32 words", "1 table"), where its tables and figures come from ("table from scripts/main.zeff"),
+and where Typst stands ("Typst 0.15.1", "set in 185 ms"). They are Lite's own words, which Lite writes at
+the foot of its window; a part that says more when the pointer rests on it says it there (step 13c).
 
 ## Three choices made here, which the owner may overrule
 

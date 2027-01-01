@@ -190,10 +190,10 @@ into the script, one that fails stays in History. *To overrule if he wishes:* th
 line that failed stays in the line to be put right; each line runs the whole script with it, as the engine
 must.
 
-**13a reached, and split.** Zeff 0.11.0 is tagged, so the engine moves by its tag. Lite carried it in its
-release 0.5, so the base moves to Lite's own (41b0da16, its step 7) and no patch is kept. Lite 0.4.1 reshaped
-Paper, so the base's move to it is **13c**, first, on Zeff 0.10.0: begun in the working folder, not committed.
-*GitHub:* 10 and 11a green; 11c and 12 (14613d9) each failed on the Intel Mac in one test that waited too
-short or out of order (one mended, ce731d2; the other is 13c's).
+**13a reached, and split.** Zeff 0.11.0 is tagged, so the engine moves by its tag; Lite carried it in its
+release 0.5, so the base moves to Lite's own (41b0da16) and no patch is kept. **13c, the base moved to Zemp
+Lite 0.4.1,** came first: on Zeff 0.10.0, with no output of the engine changed. Paper is Lite's new one, run
+with ⌘↵. The Paper test GitHub failed once is made sure of its order. *To overrule if he wishes:* Lite's own
+Paper and View menus are not shown; what they hold is in the window's own. *Asked of Lite:* points 29 to 31.
 
-**Next.** Step 13c, the base moved to Zemp Lite 0.4.1, `[engine]`, model 1 at high effort: the owner sets it.
+**Next.** Step 13a, Zeff 0.11.0 carried, `[engine]`, model 1 at extra-high effort: the owner sets it.

@@ -2022,7 +2022,7 @@ const ranReport = () => ({
     AFTER,
   ),
   engine_programs_after_the_run: [4101, 4102],
-  paper: { path: "paper/check.typ", pages: 1, by: "Typst 0.15.1 · set in 78 ms", failed: null },
+  paper: { path: "paper/check.typ", pages: 1, by: ["Typst 0.15.1", "set in 78 ms"], failed: null },
   identity: { code: 0, said: PROVED, told: "" },
 });
 const ranBut = (change) => {
@@ -2110,14 +2110,23 @@ test("a paper the window did not make or set is told so, in the window's words",
   );
   assert.deepEqual(
     ranBut((report) => {
-      report.paper = { path: "paper/check.typ", pages: 0, by: null, failed: "Typst did not start" };
+      report.paper = { path: "paper/check.typ", pages: 0, by: [], failed: "Typst did not start" };
     }),
     [
       'why the paper has no page is "Typst did not start", not null',
       "the pages of the paper is 0, not 1",
-      "the window says null of the setting of the paper",
+      "the window says [] of the setting of the paper",
     ],
   );
+  // A setting still going on, and one said in another shape, are not a paper set.
+  for (const by of [["Typst 0.15.1", "setting the paper"], ["Typst 0.15.1"], "Typst 0.15.1"]) {
+    assert.deepEqual(
+      ranBut((report) => {
+        report.paper.by = by;
+      }),
+      [`the window says ${JSON.stringify(by)} of the setting of the paper`],
+    );
+  }
 });
 
 test("an engine program that did not prove itself to the app, or was not asked, is told so", () => {
