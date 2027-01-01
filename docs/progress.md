@@ -176,24 +176,24 @@ Lite:* part 2, points 25 and 26.
 
 ## 1 January 2027: steps 10 to 12
 
-**10, Code** (60cd94f): the editor completes names, shows a call's usage and says what a word is; **Run
-all**, **Run from cursor** and **Check** stand over the script; "Code (1)" counts the lines written from
-elsewhere. *For the owner to overrule if he wishes:* an action in Data no longer brings Code to the front;
-what Check says stands until the script changes; Run from cursor checks the whole script first. **11a,
-Help** (c9f1fda): step 11 is split into 11a and **11c, Paper**. Help is a tab after the four places, its
-pages those of the engine carried. Its first page still speaks of Zemp Lite (step 28). **11c, Paper**
-(3e54ec0): Lite's Paper over the project's folder, set by the Typst the app carries, with no network;
-proved also in the Mac's own web view. The app's program grows from 11.8 to 20.7 MB. *To overrule if he
-wishes:* **Run** in Paper leaves Paper in front; Spelling is off until asked for. *Asked of Lite:* part 2,
-point 28. **12, the command line**: one line at the foot of Data, Output and Code; a line that runs goes
-into the script, one that fails stays in History. *To overrule if he wishes:* the place in front stays; a
-line that failed stays in the line to be put right; each line runs the whole script with it, as the engine
-must.
+**10, Code** (60cd94f): the editor completes names, shows a call's usage and says what a word is; **Run all**,
+**Run from cursor** and **Check** stand over the script; "Code (1)" counts the lines written from elsewhere.
+*To overrule if he wishes:* an action in Data no longer brings Code to the front; what Check says stands until
+the script changes; Run from cursor checks the whole script first. **11a, Help** (c9f1fda): step 11 is split
+into 11a and **11c, Paper**. Help is a tab after the four places, its pages those of the engine carried.
+**11c, Paper** (3e54ec0): Lite's Paper over the project's folder, set by the Typst the app carries, with no
+network; proved also in the Mac's own web view. The app's program grows from 11.8 to 20.7 MB. *To overrule if
+he wishes:* **Run** in Paper leaves Paper in front; Spelling is off until asked for. *Asked of Lite:* part 2,
+point 28. **12, the command line**: one line at the foot of Data, Output and Code; a line that runs goes into
+the script, one that fails stays in History. *To overrule if he wishes:* the place in front stays; a line that
+failed stays in the line to be put right; each line runs the whole script with it, as the engine must.
 
 **13a reached, and split.** Zeff 0.11.0 is tagged, so the engine moves by its tag; Lite carried it in its
 release 0.5, so the base moves to Lite's own (41b0da16) and no patch is kept. **13c, the base moved to Zemp
-Lite 0.4.1,** came first: on Zeff 0.10.0, with no output of the engine changed. Paper is Lite's new one, run
-with ⌘↵. The Paper test GitHub failed once is made sure of its order. *To overrule if he wishes:* Lite's own
-Paper and View menus are not shown; what they hold is in the window's own. *Asked of Lite:* points 29 to 31.
+Lite 0.4.1** (4e761d1), came first: on Zeff 0.10.0, with no output of the engine changed. Paper is Lite's new
+one, run with ⌘↵. *To overrule if he wishes:* Lite's own Paper and View menus are not shown; what they hold is
+in the window's own. *Asked of Lite:* points 29 to 31. **GitHub's trial of the image** could not build the
+page since 11c, unseen until now: mended. *To look at before the release:* the Paper module is built with
+other bytes on each Mac.
 
 **Next.** Step 13a, Zeff 0.11.0 carried, `[engine]`, model 1 at extra-high effort: the owner sets it.

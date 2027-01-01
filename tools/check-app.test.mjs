@@ -375,7 +375,7 @@ test("an app built before the page is told so, by the script its windows run", (
     facts,
   );
   assert.deepEqual(said, [
-    'the start window runs the script "index-Older000.js", and the page as built now has "index-AbCd1234.js": the app was built before the page',
+    'the start window runs the script "index-Older000.js", and the page as built with it has "index-AbCd1234.js": the app was built before the page, or with another',
   ]);
 });
 

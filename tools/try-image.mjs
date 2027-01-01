@@ -32,7 +32,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { published, zeffSource } from "../tests/zeff.ts";
-import { halfOf, hostKind } from "./check-app.mjs";
+import { halfOf, hostKind, wordsOf } from "./check-app.mjs";
 import { builtFor, conformant, PROCESSORS } from "./identity.mjs";
 import { KEPT, keptIn, LIBRARYS, NOTICES } from "./notices.mjs";
 import {
@@ -204,6 +204,19 @@ export function halvesToTry(asked, host, translator) {
   };
 }
 
+/** The page's first file as it was built with a half, in the folder `--pages` names. */
+export const pageOf = (pages, half) => path.join(pages, `${half}.html`);
+
+/** Of the halves to be tried, those whose page the folder lacks, each said; none without a folder. */
+export function pagesLacking(pages, halves, exists) {
+  if (pages === null) return [];
+  return halves
+    .filter((half) => !exists(pageOf(pages, half)))
+    .map(
+      (half) => `the page as built with the half for ${half} is not there: ${pageOf(pages, half)}`,
+    );
+}
+
 /**
  * What is wrong with what the engine program inside the app answered, for one half.
  * `version` and `proof` are how `--version` and `--selftest` ended (`code`, `out`, `err`).
@@ -257,14 +270,21 @@ function closed(volume) {
 
 function main() {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-  const words = process.argv.slice(2);
-  const quiet = words.includes("--quiet");
-  const asked = words.includes("--half") ? (words[words.indexOf("--half") + 1] ?? "") : null;
-  const given = words.filter(
-    (word, at) => word !== "--quiet" && word !== "--half" && words[at - 1] !== "--half",
+  const { given, values, flags } = wordsOf(
+    process.argv.slice(2),
+    ["--half", "--pages"],
+    ["--quiet"],
   );
-  if (given.length > 1 || (asked !== null && !(asked in PROCESSORS))) {
-    console.error("usage: node tools/try-image.mjs [the image] [--half arm64|x86_64] [--quiet]");
+  const quiet = flags.includes("quiet");
+  const asked = values.half ?? null;
+  // `--pages` names a folder that holds, for each half, the page's first file as it was built
+  // with that half (`arm64.html`, `x86_64.html`): each half of an image packed from two Macs'
+  // builds carries the page its own Mac built. Without it, the page is this folder's build.
+  const pages = values.pages === undefined ? null : path.resolve(values.pages);
+  if (given.length > 1 || (asked !== null && !(asked in PROCESSORS)) || values.pages === "") {
+    console.error(
+      "usage: node tools/try-image.mjs [the image] [--half arm64|x86_64] [--pages a folder] [--quiet]",
+    );
     process.exit(2);
   }
   const read = (file) => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
@@ -280,6 +300,8 @@ function main() {
     host === "arm64" && ran("/usr/bin/arch", ["-x86_64", "/usr/bin/true"]).ok === true;
   const { halves, untried, fault } = halvesToTry(asked, host, translator);
   if (fault !== undefined) failing([fault]);
+  const lacking = pagesLacking(pages, halves, (file) => fs.existsSync(file));
+  if (lacking.length > 0) failing(lacking);
 
   // The image opened where the Finder does not show it, the app copied out, the image closed.
   const work = path.join(root, "node_modules/.cache/zemp-desktop/try-image");
@@ -400,6 +422,7 @@ function main() {
           within(`${PROGRAMS_IN}/zemp-desktop`),
           "--half",
           half,
+          ...(pages === null ? [] : ["--page", pageOf(pages, half)]),
         ],
         { cwd: root, encoding: "utf8", timeout: 3_600_000, maxBuffer: 64 * 1024 * 1024 },
       );

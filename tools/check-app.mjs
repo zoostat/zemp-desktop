@@ -279,7 +279,7 @@ function windowFaults(which, window, facts) {
   }
   if (window.script !== facts.script) {
     said.push(
-      `${which} runs the script ${quoted(window.script)}, and the page as built now has ${quoted(facts.script)}: the app was built before the page`,
+      `${which} runs the script ${quoted(window.script)}, and the page as built with it has ${quoted(facts.script)}: the app was built before the page, or with another`,
     );
   }
   if (!same(window.refused, [])) {
@@ -1542,10 +1542,34 @@ export function checkViews(root) {
   return { page, core };
 }
 
-/** What the app is built from, read from the repository. */
-async function gather(root) {
+/**
+ * The words a tool was started with, sorted: those that are no option (`given`), the value
+ * after each option that takes one (`values`, by the option's name without its dashes; the
+ * empty text where nothing follows it), and the options that take none (`flags`).
+ */
+export function wordsOf(words, valued, flags = []) {
+  const given = [];
+  const values = {};
+  const set = [];
+  for (let at = 0; at < words.length; at += 1) {
+    const word = words[at];
+    if (valued.includes(word)) {
+      values[word.slice(2)] = words[at + 1] ?? "";
+      at += 1;
+    } else if (flags.includes(word)) set.push(word.slice(2));
+    else given.push(word);
+  }
+  return { given, values, flags: set };
+}
+
+/**
+ * What the app is built from, read from the repository. `index` is the page's first file as
+ * it was built with the app that is checked; the one this folder's own build wrote, where
+ * none is named.
+ */
+async function gather(root, index = path.join(root, "dist/index.html")) {
   const read = (file) => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
-  const page = fs.readFileSync(path.join(root, "dist/index.html"), "utf8");
+  const page = fs.readFileSync(index, "utf8");
   const { TOKENS } = await import(path.join(root, "lite/src/theme/tokens.ts"));
   const { scaleOf } = await import(path.join(root, "lite/src/theme/textsize.ts"));
   return {
@@ -1568,11 +1592,20 @@ async function gather(root) {
 
 async function main() {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-  const words = process.argv.slice(2);
-  const asked = words.includes("--half") ? (words[words.indexOf("--half") + 1] ?? "") : null;
-  const given = words.filter((word, at) => word !== "--half" && words[at - 1] !== "--half");
-  if (given.length > 1 || (asked !== null && !(asked in PROCESSORS))) {
-    console.error("usage: node tools/check-app.mjs [the app's program] [--half arm64|x86_64]");
+  // `--page` names the page's first file as it was built with the app that is checked, where
+  // that is not this folder's own build: the Paper module is not the same, byte for byte, from
+  // one Mac's build to another's, so the page of an app built elsewhere names other files.
+  const { given, values } = wordsOf(process.argv.slice(2), ["--half", "--page"]);
+  const asked = values.half ?? null;
+  const index = values.page === undefined ? undefined : path.resolve(values.page);
+  if (
+    given.length > 1 ||
+    (asked !== null && !(asked in PROCESSORS)) ||
+    (index !== undefined && !fs.existsSync(index))
+  ) {
+    console.error(
+      "usage: node tools/check-app.mjs [the app's program] [--half arm64|x86_64] [--page the page's index.html as built with it]",
+    );
     process.exit(2);
   }
   const file = path.resolve(given[0] ?? path.join(root, "src-tauri/target/release/zemp-desktop"));
@@ -1580,7 +1613,7 @@ async function main() {
     console.error(`the app is not built: ${file} is not there (npm run build:app)`);
     process.exit(1);
   }
-  const built = await gather(root);
+  const built = await gather(root, index);
 
   // The engine program lies beside the app, built for the same processors. Where each is a
   // program for one kind of Mac, as the routine builds them, the engine program is the very

@@ -238,10 +238,16 @@ jobs:
       # Mac with Apple's chip also the app's folder as the builder wrote it and the notices,
       # which are the same on both. The job that packs the disk image takes the two halves,
       # so that what is packed is what was tried. A tar keeps which files are programs.
+      #
+      # With them goes the first file of the page as this Mac built it, which names the page's
+      # other files. The window's program holds the page, and the Paper module in it is not
+      # the same, byte for byte, from one Mac's build to another's; so each half holds the
+      # page its own Mac built, and the trial of the image holds each half to that page.
       - name: Gather this Mac's half of the app
         run: |
-          mkdir -p half/programs
+          mkdir -p half/programs half/page
           cp src-tauri/target/release/zemp-desktop engine/target/release/zemp-engine half/programs/
+          cp dist/index.html half/page/index.html
           if [ "${{ matrix.processor }}" = "arm64" ]; then
             cp -R "src-tauri/target/release/bundle/macos/Zemp Desktop.app" half/
             node tools/notices.mjs --notices half/notices
@@ -322,11 +328,22 @@ jobs:
             halves/arm64/programs/zemp-desktop halves/arm64/programs/zemp-engine \
             halves/x86_64/programs/zemp-desktop halves/x86_64/programs/zemp-engine
 
+      # The first file of the page as each half's Mac built it, for the trial, which holds
+      # each half of the app to the page it was built with.
+      - name: Lay out the page each half was built with
+        run: |
+          mkdir -p packed/pages
+          for kind in arm64 x86_64; do
+            cp "halves/$kind/page/index.html" "packed/pages/$kind.html"
+          done
+
       - name: Keep the disk image with this run, as a trial
         uses: actions/upload-artifact@v7
         with:
           name: zemp-desktop-trial-image
-          path: packed/*.dmg
+          path: |
+            packed/*.dmg
+            packed/pages/
           if-no-files-found: error
           retention-days: 30
 
@@ -371,23 +388,20 @@ jobs:
       - name: Install the pinned tools from the lock file
         run: npm ci
 
-      # Nothing is built here but the page, which the app's check reads to know what the app
-      # must show. The compiler is installed for its Cargo alone, which says where the engine's
-      # published results lie.
+      # Nothing is built here. What the app must show is read from the page as each half of
+      # the app was built with it, which comes with the image. The compiler is installed for
+      # its Cargo alone, which says where the engine's published results lie.
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install
 
-      - name: Build the page
-        run: npm run build
-
-      - name: Take the disk image
+      - name: Take the disk image, and the page each half was built with
         uses: actions/download-artifact@v8
         with:
           name: zemp-desktop-trial-image
           path: image
 
       - name: Try the image as a reader would use it
-        run: node tools/try-image.mjs image/*.dmg
+        run: node tools/try-image.mjs image/*.dmg --pages image/pages
 
       - name: Keep what the app reported where its check of itself failed
         if: failure()

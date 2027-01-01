@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { halfOf } from "./check-app.mjs";
+import { halfOf, wordsOf } from "./check-app.mjs";
 import { LIBRARYS, NOTICES } from "./notices.mjs";
 import {
   appName,
@@ -21,7 +21,15 @@ import {
   packedFiles,
   skeletonFaults,
 } from "./pack.mjs";
-import { engineFaults, halvesToTry, imageFaults, passedAlone, WHAT } from "./try-image.mjs";
+import {
+  engineFaults,
+  halvesToTry,
+  imageFaults,
+  pageOf,
+  pagesLacking,
+  passedAlone,
+  WHAT,
+} from "./try-image.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FACTS = {
@@ -331,6 +339,42 @@ test("the halves tried are those this Mac can run, and a half left out is said",
   assert.equal(
     halvesToTry("x86_64", "arm64", false).fault,
     "the half for Intel's processor needs the system's translator, which this Mac has not",
+  );
+});
+
+test("each half is checked against the page it was built with, where a folder of pages is named", () => {
+  // The words of a start: what is no option, the value after an option, and a flag.
+  assert.deepEqual(
+    wordsOf(
+      ["image.dmg", "--half", "x86_64", "--quiet", "--pages", "pages"],
+      ["--half", "--pages"],
+      ["--quiet"],
+    ),
+    { given: ["image.dmg"], values: { half: "x86_64", pages: "pages" }, flags: ["quiet"] },
+  );
+  assert.deepEqual(wordsOf([], ["--half"]), { given: [], values: {}, flags: [] });
+  // An option with nothing after it has the empty text, which is no half and no folder.
+  assert.deepEqual(wordsOf(["--page"], ["--half", "--page"]), {
+    given: [],
+    values: { page: "" },
+    flags: [],
+  });
+  // A flag the tool does not know is left among what was given, and is refused as too much.
+  assert.deepEqual(wordsOf(["a", "--other"], ["--half"]).given, ["a", "--other"]);
+
+  assert.equal(pageOf("/pages", "arm64"), "/pages/arm64.html");
+  // No folder named: the page is this folder's own build, and nothing can lack.
+  assert.deepEqual(
+    pagesLacking(null, ["arm64", "x86_64"], () => false),
+    [],
+  );
+  assert.deepEqual(
+    pagesLacking("/pages", ["arm64", "x86_64"], () => true),
+    [],
+  );
+  assert.deepEqual(
+    pagesLacking("/pages", ["arm64", "x86_64"], (file) => file.endsWith("arm64.html")),
+    ["the page as built with the half for x86_64 is not there: /pages/x86_64.html"],
   );
 });
 

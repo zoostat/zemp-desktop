@@ -2953,3 +2953,22 @@ Each choice below is the engineer's and can be overruled.
   paper in front from the window. *Reason:* Lite's Paper no longer names either in its own row. The
   check waits for the page and for the status bar to say the paper is set, as before for the page.
 
+## 1 January 2027: the trial of the image, and the page each half was built with
+
+- **Found by GitHub's trial of the image** on 4e761d1 and on 42dc6f1: the trial built the page to know
+  what the app must show, and since step 11c the page cannot be built without the Paper module, which
+  the trial does not build. The trial had not run since step 11a: the three runs between failed
+  before it, each in one test.
+- **The Paper module is not the same, byte for byte, from one Mac's build to another's.** GitHub's Mac
+  with Apple's chip, its Mac with Intel's and this Mac each built it with other bytes, from the same
+  sources with the same locked crates; so the page, which names its files by their bytes, names three
+  of them differently on each. What Typst sets with it is the same: the pictures of the notation are
+  the same file on all three. *Why it differs is not found.* It is named in `0.1-built.md` as a thing
+  to look at before the release.
+- **Each half of the app holds the page its own Mac built,** as it has since step 6c, and the trial now
+  holds each half to that page: the job that builds a half keeps the page's first file with it, the
+  job that packs the image passes both on with the image, and `try-image` gives the app's check the
+  one of the half it tries (`--pages`, and `--page` of `check-app`). The trial builds nothing.
+  *Reason:* building the module a third and a fourth time, on the trial's Macs, would give yet other
+  bytes, and a page that no half holds.
+
