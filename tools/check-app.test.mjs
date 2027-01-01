@@ -9,6 +9,7 @@ import { test } from "node:test";
 import {
   ACTIONS,
   BUDGET,
+  COMMANDS,
   checkViews,
   nativeFaults,
   USUAL_VIEW,
@@ -146,7 +147,7 @@ const projectWindow = (notes) => ({
   where: "~/Documents/Zeff/wages",
   place: "code",
   menus: ["Script", "Share", "View"],
-  buttons: notes.length > 0 ? ["Close", "Run"] : ["Run"],
+  buttons: notes.length > 0 ? ["Close", ...COMMANDS] : COMMANDS,
   columns: [],
   rows: [],
   files: { listed: [...LISTED], open: ["scripts"], chosen: "scripts/main.zeff" },
@@ -936,7 +937,7 @@ test("a project opened twice, or a window that does not say it was asked for aga
   );
   assert.deepEqual(silent, [
     'the project\'s window, asked for again: what it says is [], not ["Already open in this window"]',
-    'the project\'s window, asked for again: what can be pressed is ["Run"], not ["Close","Run"]',
+    'the project\'s window, asked for again: what can be pressed is ["Run all","Run from cursor","Check"], not ["Close","Run all","Run from cursor","Check"]',
   ]);
   assert.equal(
     fault((report) => {
@@ -968,7 +969,7 @@ test("a lock left by a program that had ended must be told of in the window", ()
   const said = faults(good(true, []), { ...facts, listed: true, noted: [CLEARED] });
   assert.deepEqual(said, [
     `the project's window: what it says is [], not ${JSON.stringify([CLEARED])}`,
-    'the project\'s window: what can be pressed is ["Run"], not ["Close","Run"]',
+    'the project\'s window: what can be pressed is ["Run all","Run from cursor","Check"], not ["Close","Run all","Run from cursor","Check"]',
     `the project's window, asked for again: what it says is ["Already open in this window"], not ${JSON.stringify([CLEARED, "Already open in this window"])}`,
   ]);
 });
@@ -1970,7 +1971,7 @@ const engineOf = (over = {}) => ({
   budget: "A run may use 12,884 MB",
   said: null,
   left: [],
-  run: "Run",
+  run: "Run all",
   running: false,
   going: null,
   ends: [],
@@ -1994,7 +1995,7 @@ const runWindow = (engine, over = {}) => ({
   place: "code",
   menus: ["Script", "Share", "View"],
   status: ["0 results"],
-  buttons: ["Run"],
+  buttons: COMMANDS,
   files: { listed: [...EXAMPLE], open: ["scripts"], chosen: "scripts/main.zeff" },
   notes: [],
   saved: "saved",
@@ -2299,10 +2300,10 @@ test("a run that is not shown going, or with nothing to end it, is told so", () 
     wentBut((report) => {
       report.going.engine.going = "scripts/main.zeff: Starting";
       report.going.engine.ends = [];
-      report.going.engine.run = "Run";
+      report.going.engine.run = "Run all";
     }),
     [
-      'the first run: what its button says is "Run", not "Running"',
+      'the first run: what its button says is "Run all", not "Running"',
       'the first run: the window says "scripts/main.zeff: Starting" of where the run is',
       'the first run: what is offered to end it is [], not ["Cancel"]',
     ],

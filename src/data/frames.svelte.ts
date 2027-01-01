@@ -165,15 +165,19 @@ export class Frames {
     for (const wake of this.#waiting.splice(0)) wake();
   }
 
-  /** A run has ended: its frames are the ones shown. */
-  ran(script: string, text: string, outcome: Outcome): void {
+  /**
+   * A run has ended: its frames are the ones shown. `text` is what ran; `whole` is the script
+   * it was of, where that is more (**Run from cursor**): a script is edited since its run
+   * where it is no longer that.
+   */
+  ran(script: string, text: string, outcome: Outcome, whole = text): void {
     const now = performance.now();
     const run = begin(script, text, now, clockOf(Date.now()));
     end(run, outcome, now);
     this.heads = {};
     this.gone = null;
     this.framesBy =
-      outcome.frames.length === 0 ? {} : { [script]: { frames: outcome.frames, text, run } };
+      outcome.frames.length === 0 ? {} : { [script]: { frames: outcome.frames, text: whole, run } };
   }
 
   /** There was no run, or the engine that held the frames has gone. */

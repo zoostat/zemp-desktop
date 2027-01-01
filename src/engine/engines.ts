@@ -39,11 +39,15 @@
 //   latest run, and a run aside of the same script, which Data makes for its figures, takes
 //   their place. And the report of a failure, as `zeff report-bug` builds it (`report`), by
 //   the program for runs, after whatever it is at. Neither is cancelled; Stop ends either.
+// - What the Code place asks (step 10), of the second program, which no run keeps waiting: the
+//   language server's answers as one types (`language.ts`), under the same time as a check;
+//   and what each statement needs (`needs`), for a run from the cursor.
 import { count } from "$lite/app/format";
 import { Engine } from "$lite/engine/engine";
 import type {
   Checked,
   LaidOut,
+  Needs,
   Outcome,
   Ranged,
   Report,
@@ -52,8 +56,11 @@ import type {
   ScreenForm,
   View,
 } from "$lite/engine/messages";
+import type { CompletionItem } from "$lite/app/workspace-state.svelte";
+import type { Shown } from "$lite/help/hover";
 import { NOT_BEGUN } from "$lite/project/session";
 import { Carried, type At, type Budget, type Kept, type Left } from "./carried";
+import { Questions, type Usage } from "./language";
 import { pipeTo, saidOf, type EngineCommands, type Piped, type Which } from "./piped";
 
 /** How long a check may take, in milliseconds, before its program is ended. */
@@ -167,6 +174,8 @@ export class WindowEngines {
   readonly #limit: number;
   readonly #runs: One;
   readonly #checks: One;
+  /** The conversation with the language server of the second program. */
+  readonly #questions: Questions;
   /** The text whose check was given up, and what is said of it. */
   #given: { script: string; text: string; said: string } | null = null;
   /** Resolves when no keeping is in hand. */
@@ -190,7 +199,16 @@ export class WindowEngines {
     this.#runs = new One(commands, "runs", hears);
     // What the second program leaves out, which budget it has and what it is at is the
     // first's to tell; that it has gone is told of either.
-    this.#checks = new One(commands, "checks", hears.gone ? { gone: hears.gone } : {});
+    const checks = new One(commands, "checks", hears.gone ? { gone: hears.gone } : {});
+    this.#checks = checks;
+    this.#questions = new Questions({
+      program: async () => {
+        await checks.ready(name);
+        if (checks.carried === null) throw new Error("the engine program is not there");
+        return checks.carried;
+      },
+      send: (body) => checks.engine.language(body),
+    });
   }
 
   /**
@@ -403,10 +421,80 @@ export class WindowEngines {
    * was given up is not asked again: the answer says why, until the text is another.
    */
   async check(script: string, text: string): Promise<Check> {
-    const given = this.#given;
-    if (given !== null && given.script === script && given.text === text) {
-      return { unchecked: given.said };
+    const asked = await this.#timed(script, text, () => this.#checks.engine.check(script, text));
+    return "answer" in asked ? { checked: asked.answer } : asked;
+  }
+
+  /** What each statement of a text needs to run as it ran, by the second program. */
+  async needs(script: string, text: string): Promise<Needs[]> {
+    const one = this.#checks;
+    try {
+      await one.ready(this.#name);
+      return await one.engine.dependencies(script, text);
+    } catch (why) {
+      throw new Error(one.said(why), { cause: why });
     }
+  }
+
+  /** What may stand at a place of a script (lines and columns from 0); nothing where it cannot be said. */
+  async complete(
+    script: string,
+    text: string,
+    line: number,
+    character: number,
+  ): Promise<CompletionItem[]> {
+    return (
+      (await this.#told(script, text, () =>
+        this.#questions.complete(script, text, line, character),
+      )) ?? []
+    );
+  }
+
+  /** What may follow a name of the script that is bound under the line being written. */
+  async completeLater(
+    script: string,
+    text: string,
+    name: string,
+    line: number,
+  ): Promise<CompletionItem[]> {
+    return (
+      (await this.#told(script, text, () => this.#questions.completeLater(text, name, line))) ?? []
+    );
+  }
+
+  /** What is known of the word at a place of a script. */
+  hover(script: string, text: string, line: number, character: number): Promise<Shown | null> {
+    return this.#told(script, text, () => this.#questions.hover(script, text, line, character));
+  }
+
+  /** The usage of the call a place of a script is in. */
+  usage(script: string, text: string, line: number, character: number): Promise<Usage | null> {
+    return this.#told(script, text, () => this.#questions.usage(script, text, line, character));
+  }
+
+  /** A question of the language server; `null` where it has no answer: the editor works on without. */
+  async #told<T>(script: string, text: string, ask: () => Promise<T>): Promise<T | null> {
+    const asked = await this.#timed(script, text, ask);
+    return "answer" in asked ? asked.answer : null;
+  }
+
+  /**
+   * A question of a text to the second program, within the time a check may take. A text whose
+   * question was not answered in it, or ended the program, is not asked about again.
+   */
+  async #timed<T>(
+    script: string,
+    text: string,
+    ask: () => Promise<T>,
+  ): Promise<{ answer: T } | { unchecked: string }> {
+    const givenUp = (): { unchecked: string } | null => {
+      const given = this.#given;
+      return given !== null && given.script === script && given.text === text
+        ? { unchecked: given.said }
+        : null;
+    };
+    const already = givenUp();
+    if (already !== null) return already;
     const one = this.#checks;
     let late: ReturnType<typeof setTimeout> | null = null;
     let timed = false;
@@ -417,8 +505,11 @@ export class WindowEngines {
         timed = true;
         one.engine.stop();
       }, this.#limit);
-      return { checked: await one.engine.check(script, text) };
+      return { answer: await ask() };
     } catch (why) {
+      // Another question of this very text was given up, and the program with it.
+      const meanwhile = givenUp();
+      if (meanwhile !== null) return meanwhile;
       const again = "It is checked again when its text changes.";
       if (timed) {
         const said = `The check of ${script} was not answered within ${limitSaid(this.#limit)}, and was ended. ${again}`;

@@ -74,6 +74,18 @@
     type Whole,
   } from "../output/results";
   import {
+    ALL_SEEN,
+    CHECK_DOES,
+    fromLine,
+    NOTHING_FROM_HERE,
+    refusedBy,
+    RUN_ALL_DOES,
+    RUN_FROM_DOES,
+    unseenWith,
+    type FromLine,
+    type Unseen,
+  } from "./part";
+  import {
     BEGUN,
     CANCEL_DOES,
     CHECK_AFTER,
@@ -191,9 +203,12 @@
   const data = new Frames({
     engines,
     text: textNow,
+    // A statement written by an action elsewhere goes into the script where it stands in
+    // Code, which stays behind: the place's name says how many lines have come.
     add: async (script, after, statement) => {
-      if (!(await showLine(script))) return false;
+      if (!(await shownInCode(script))) return false;
       inserting = { text: statement, count: ++pointed, after };
+      if (place !== "code") written = unseenWith(written, script, after, statement);
       return true;
     },
     show: async (script, line) => {
@@ -291,11 +306,19 @@
   let place = $state<PlaceName>("code");
   /** How many results have come since Output was last in front. */
   let unseen = $state(0);
+  /** The lines actions elsewhere have written into Code since it was last in front. */
+  let written = $state<Unseen>(ALL_SEEN);
 
-  /** Bring a place to the front. What Output holds has then been seen. */
+  /** Bring a place to the front. What Output holds, or Code was given, has then been seen. */
   function front(next: PlaceName): void {
     place = next;
     if (next === "output") unseen = 0;
+    if (next === "code" && written.last !== null) {
+      // The last of them is brought into view, in the script it was written in.
+      const { script, line } = written.last;
+      written = ALL_SEEN;
+      if (script === chosen) reveal = { line, count: ++pointed };
+    }
     data.shown(next === "data");
     // The editor measures itself where it can be seen: it is told that it now can.
     if (next === "code")
@@ -423,6 +446,11 @@
   /** Show a script in Code, for Data: whether its text is there to be shown and written in. */
   async function showLine(path: string): Promise<boolean> {
     front("code");
+    return shownInCode(path);
+  }
+
+  /** The same, with the place in front left as it is. */
+  async function shownInCode(path: string): Promise<boolean> {
     await show(path);
     await tick();
     return chosen === path && reading?.kind === "text";
@@ -440,14 +468,80 @@
    * is on the disk first, since the engine program reads the folder itself. What the run
    * wrote is in the folder when this ends, and the list of files shows it.
    */
-  async function run(): Promise<void> {
+  const run = (): Promise<void> => runText(null);
+
+  /**
+   * Run from cursor: the statement the cursor is on, or the next under it, and every one after
+   * it, with what they need from above. The whole script is checked first, as the engine
+   * checks before it runs: where that refuses it, the engine's refusal of the whole is what is
+   * shown, and nothing runs.
+   */
+  async function runFromCursor(): Promise<void> {
+    const line = editor?.where()?.line;
+    if (line !== undefined) await runText(line);
+  }
+
+  /** A run from the cursor is being made ready, and the reader has given it up meanwhile. */
+  let preparing = false;
+  let givenUp = false;
+
+  /** The text to run from a line of a script, and the line it begins on; or why there is none. */
+  async function partFrom(
+    script: string,
+    text: string,
+    line: number,
+  ): Promise<FromLine | { refused: Ran } | { nothing: string }> {
+    const checked = await engines.check(script, text);
+    if ("unchecked" in checked) throw new Error(checked.unchecked);
+    if (checked.checked.exitCode !== 0) return { refused: refusedBy(checked.checked) };
+    const needs = await engines.needs(script, text);
+    return fromLine(text, checked.checked.ranges, needs, line) ?? { nothing: NOTHING_FROM_HERE };
+  }
+
+  /** Run the script shown: all of it, or from a line on. */
+  async function runText(line: number | null): Promise<void> {
     const script = chosen;
     if (script === null || reading?.kind !== "text" || !runs(script)) return;
     if (running !== null || outputBusy) return;
-    const text = reading.text;
+    const shown = reading.text;
+    let text = shown;
+    let from: number | null = null;
+    /** What the engine refused of the whole script, where it is to be run from a line. */
+    let refused: Ran | null = null;
     running = script;
     going = BEGUN;
     cancelling = false;
+    if (line !== null) {
+      preparing = true;
+      givenUp = false;
+      // What was typed is on the disk before the script is read: it may use the project's files.
+      try {
+        await saving.idle();
+        const part = await partFrom(script, shown, line);
+        // Cancelled or stopped while the script was read: nothing was begun.
+        if (givenUp) {
+          running = null;
+          cancelling = false;
+          return;
+        }
+        if ("nothing" in part) {
+          running = null;
+          note(part.nothing);
+          return;
+        }
+        if ("refused" in part) refused = part.refused;
+        else ({ text, from } = part);
+      } catch (why) {
+        running = null;
+        results = notRun(script, said(why), line);
+        heard = null;
+        data.none();
+        front("output");
+        return;
+      } finally {
+        preparing = false;
+      }
+    }
     // In a check of the app by itself, the app is told once what the window shows of a run
     // that has come into a loop: a run that is going asks nothing of the app by itself.
     let told = !first.checking;
@@ -467,14 +561,21 @@
       over = true;
       ended(live, ran.outcome, Date.now());
       whole = { stdout: ran.outcome.stdout, stderr: ran.outcome.stderr };
-      results = resultsOf(script, ran, left, cancelling);
-      data.ran(script, text, ran.outcome);
+      results = resultsOf(script, ran, left, cancelling, from);
+      data.ran(script, text, ran.outcome, shown);
       // A run that was stopped leaves no engine; what is said of that is said under it.
       if (!ran.outcome.stopped) answered();
       running = null;
       at = null;
       front("output");
     };
+    if (refused !== null) {
+      // As the engine tells it where the whole script is run: before the first statement.
+      const { stdout, stderr } = refused.outcome;
+      hear(live, { type: "output", stdout, stderr }, Date.now());
+      end(refused);
+      return;
+    }
     try {
       await saving.idle();
       const ran = await engines.run(
@@ -513,7 +614,7 @@
       end(ran);
     } catch (why) {
       if (!over) {
-        results = notRun(script, said(why));
+        results = notRun(script, said(why), from);
         // What was heard of a run that could not be asked for is no run's: nothing is shown of it.
         heard = null;
         data.none();
@@ -673,6 +774,32 @@
    */
   const engineShown = $derived(unlisted[""] === undefined ? engineSaid : null);
 
+  /** The editor of the file shown. */
+  let editor = $state<ReturnType<typeof Editor> | null>(null);
+
+  /** What the editor asks as one types, of the script it shows as it stands at that moment. */
+  function questionsOf(path: string) {
+    const text = (): string => (chosen === path && reading?.kind === "text" ? reading.text : "");
+    return {
+      oncomplete: (line: number, character: number) =>
+        engines.complete(path, text(), line, character),
+      onlater: (name: string, line: number) => engines.completeLater(path, text(), name, line),
+      onhover: (line: number, character: number) => engines.hover(path, text(), line, character),
+      onusage: (line: number, character: number) => engines.usage(path, text(), line, character),
+    };
+  }
+
+  /** Check was pressed, and is not answered yet. */
+  let asking = $state(false);
+  /** Whether the script shown can be checked now, and why not. A run does not stand in its way. */
+  const unableToCheck = $derived(
+    chosen === null || reading?.kind !== "text" || !runs(chosen)
+      ? "The file shown is not a script."
+      : asking
+        ? "The script is being checked."
+        : null,
+  );
+
   /** Whether the script shown can be run now, and why not, where it cannot. */
   const unableToRun = $derived.by((): string | null => {
     if (running !== null) return "A run is going.";
@@ -683,6 +810,39 @@
     }
     return null;
   });
+
+  /**
+   * What **Check** said of a script, in the engine's words: shown over the script while its
+   * text is the one that was checked.
+   */
+  let verdict = $state<{ path: string; text: string; said: string } | null>(null);
+  const verdictShown = $derived(
+    verdict !== null &&
+      verdict.path === chosen &&
+      reading?.kind === "text" &&
+      reading.text === verdict.text
+      ? verdict.said
+      : null,
+  );
+
+  /** Check: the engine's check of the script shown, as `zeff check` makes it. Nothing runs. */
+  async function checkScript(): Promise<void> {
+    const path = chosen;
+    if (path === null || reading?.kind !== "text" || !runs(path) || asking) return;
+    const text = reading.text;
+    asking = true;
+    try {
+      await saving.idle();
+      const answer = await engines.check(path, text);
+      verdict = {
+        path,
+        text,
+        said: "checked" in answer ? answer.checked.said : answer.unchecked,
+      };
+    } finally {
+      asking = false;
+    }
+  }
 
   /** The side pane of the project's files is shown, in Code. It is this window's own. */
   let filesShown = $state(true);
@@ -695,7 +855,17 @@
     "run-all": {
       run: () => void run(),
       unable: unableToRun,
-      does: "Runs the script shown as it stands here, and shows what it prints in Output.",
+      does: RUN_ALL_DOES,
+    },
+    "run-from-cursor": {
+      run: () => void runFromCursor(),
+      unable: unableToRun,
+      does: RUN_FROM_DOES,
+    },
+    check: {
+      run: () => void checkScript(),
+      unable: unableToCheck,
+      does: CHECK_DOES,
     },
     stop: {
       run: stop,
@@ -778,12 +948,18 @@
   /** Cancel: the run that is going is asked to end before its next step. */
   function cancel(): void {
     if (running === null || cancelling) return;
-    cancelling = engines.cancel();
+    if (preparing) givenUp = cancelling = true;
+    else cancelling = engines.cancel();
   }
 
   /** Stop: the engine program for runs is ended at once, whatever it is at. */
   function stop(): void {
     if (running === null && !outputBusy && data.doing?.ends !== "stop") return;
+    // Nothing runs yet: the engine stays, and the run does not begin.
+    if (preparing) {
+      givenUp = cancelling = true;
+      return;
+    }
     // A report that was being built is given up: nothing is shown of it.
     if (problem?.building === true) problem = null;
     engines.stop();
@@ -1084,7 +1260,7 @@
 
 <div class="project" style:--pc="var(--{inFront.line})">
   <header class="top">
-    <Places front={place} unseen={{ output: unseen }} onfront={front} />
+    <Places front={place} unseen={{ output: unseen, code: written.lines }} onfront={front} />
     <span class="gap"></span>
     <!-- The project's name; resting on it says where its folder lies. -->
     <h1 title={here.shown} data-where={here.shown}>{here.name}</h1>
@@ -1199,14 +1375,36 @@
                   type="button"
                   data-kind="tool"
                   data-run
-                  title={outputBusy
-                    ? (unableToRun ?? undefined)
-                    : "Runs this script as it stands here, and shows what it prints."}
-                  disabled={running !== null || outputBusy}
-                  onclick={() => void run()}>{running === chosen ? "Running" : "Run"}</button
+                  title={unableToRun ?? RUN_ALL_DOES}
+                  disabled={unableToRun !== null}
+                  onclick={() => void run()}>{running === chosen ? "Running" : "Run all"}</button
+                >
+                <button
+                  type="button"
+                  data-kind="tool"
+                  data-run-from
+                  title={unableToRun ?? RUN_FROM_DOES}
+                  disabled={unableToRun !== null}
+                  onclick={() => void runFromCursor()}>Run from cursor</button
+                >
+                <button
+                  type="button"
+                  data-kind="tool"
+                  data-check
+                  title={unableToCheck ?? CHECK_DOES}
+                  disabled={unableToCheck !== null}
+                  onclick={() => void checkScript()}>Check</button
                 >
               {/if}
             </header>
+            {#if verdictShown !== null}
+              <section class="verdict" aria-label="What the check says" data-verdict>
+                <pre class="mono" role="status">{verdictShown.replace(/\n+$/, "")}</pre>
+                <button type="button" data-kind="tool" onclick={() => (verdict = null)}
+                  >Close</button
+                >
+              </section>
+            {/if}
             {#if unchecked !== null && unchecked.path === chosen && engineSaid === null}
               <p class="unsaved" data-unchecked>{unchecked.said}</p>
             {/if}
@@ -1241,6 +1439,7 @@
             {:else if reading.kind === "text"}
               {#key chosen}
                 <Editor
+                  bind:this={editor}
                   text={reading.text}
                   label={chosen}
                   language={languageOf(chosen)}
@@ -1253,6 +1452,7 @@
                     if (inserting?.count === count) inserting = null;
                   }}
                   diagnostics={found !== null && found.path === chosen ? found.marks : []}
+                  {...runs(chosen) ? questionsOf(chosen) : {}}
                 />
               {/key}
             {:else if reading.refused}
@@ -1418,6 +1618,24 @@
   .state[data-saved="asked"] {
     color: var(--warning);
     font-weight: 600;
+  }
+  /* What Check said, in the letters of code: the engine's own lines, kept as it broke them. */
+  .verdict {
+    align-items: flex-start;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    gap: 16px;
+    justify-content: space-between;
+    max-height: 40%;
+    overflow: auto;
+    padding: 8px 20px;
+  }
+  .verdict pre {
+    font-size: calc(12.5px * var(--ui-scale, 1));
+    font-variant-ligatures: none;
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
   }
   .unsaved {
     background: var(--warning-soft);

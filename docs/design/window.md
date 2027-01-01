@@ -323,6 +323,11 @@ bar says so, with **Stop**.
 
 **Code.** Lite's editor with the language server. Every action elsewhere writes its statement here.
 **Run all**, **Run from cursor**, **Check**.
+The three stand over the script as well as in the Script menu. **Run from cursor** runs the statement
+at the cursor, or the first one under it, and every one after it, with what they need from above;
+Output then says "Results of scripts/main.zeff from line 4". What **Check** says stands over the script, in the engine's words, until the script changes or it is closed. An action elsewhere leaves
+the reader where they are: the lines are counted beside the name Code, and the last of them is where
+the cursor stands when Code is next opened.
 
 **Paper.** Lite's Paper with #437, and the gallery of ready-made equations, which is Desktop's alone.
 

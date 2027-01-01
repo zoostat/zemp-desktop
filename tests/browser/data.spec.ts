@@ -271,9 +271,10 @@ test.describe("Data", () => {
     await expect(card.getByTestId("edit-statement")).toContainText("Hourly wage");
     const written = ((await card.getByTestId("edit-statement").textContent()) ?? "").trim();
     await card.getByRole("button", { name: "Add to script" }).click();
-    // Code comes to the front with the statement under the one that made the frame, and it is
-    // saved as anything typed is.
-    await expect(place(page, "code")).toHaveAttribute("aria-current", "page");
+    // The statement is under the one that made the frame, in Code, which stays behind and
+    // counts it; and it is saved as anything typed is.
+    await expect(place(page, "code")).toHaveText("Code (1)");
+    await expect(place(page, "data")).toHaveAttribute("aria-current", "page");
     const now = `${TWO}${written}\nprint(1)\n`;
     await expect(page.locator(".cm-line")).toHaveText(now.split("\n"));
     await expect.poll(() => disk.text(SCRIPT)).toBe(now);

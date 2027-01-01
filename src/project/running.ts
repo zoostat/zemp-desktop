@@ -109,6 +109,8 @@ export type How = "ran" | "stopped by an error" | "cancelled" | "stopped" | "not
 export interface Results {
   /** The script that ran. */
   script: string;
+  /** The line it was run from, by **Run from cursor**; `null` where the whole script ran. */
+  from: number | null;
   /** What it printed, as it is. */
   printed: string;
   /** What the engine said, as it is. */
@@ -143,6 +145,7 @@ export function resultsOf(
   ran: Ran,
   left: readonly Left[],
   cancelled = false,
+  from: number | null = null,
 ): Results {
   const { outcome, kept, unkept } = ran;
   const how: How = outcome.stopped
@@ -164,6 +167,7 @@ export function resultsOf(
   }
   return {
     script,
+    from,
     printed: outcome.stdout,
     said: outcome.stderr,
     exit: outcome.exitCode,
@@ -176,9 +180,10 @@ export function resultsOf(
 }
 
 /** The window's results where there was no run. */
-export function notRun(script: string, failed: string): Results {
+export function notRun(script: string, failed: string, from: number | null = null): Results {
   return {
     script,
+    from,
     printed: "",
     said: "",
     exit: null,

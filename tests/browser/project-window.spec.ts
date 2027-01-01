@@ -575,7 +575,7 @@ test.describe("the window of a project", () => {
       where: SHOWN,
       place: "code",
       menus: ["Script", "Share", "View"],
-      buttons: ["Close", "Run"],
+      buttons: ["Close", "Run all", "Run from cursor", "Check"],
       files: {
         listed: ["data", "scripts", "scripts/main.zeff", ".gitignore", "zeff.toml"],
         open: ["scripts"],

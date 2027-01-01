@@ -166,7 +166,12 @@ test.describe("the menu bar of a project's window", () => {
     await expect(word(page, "Script")).toHaveAttribute("aria-expanded", "true");
     const menu = bar(page).getByRole("menu", { name: "Script" });
     // The items that are built, in the design's order, under their group.
-    await expect(menu.getByRole("menuitem")).toHaveText(["Run all", "Stop"]);
+    await expect(menu.getByRole("menuitem")).toHaveText([
+      "Run all",
+      "Run from cursor",
+      "Stop",
+      "Check",
+    ]);
     await expect(menu.getByRole("group")).toHaveAttribute("aria-label", "Run");
     // No name ends in an ellipsis, and none of these opens a box: no code at its right.
     await expect(menu.locator(".code")).toHaveCount(0);
@@ -208,13 +213,12 @@ test.describe("the menu bar of a project's window", () => {
     // Down opens the menu on its first item; the arrows go round it; Escape gives the keys
     // back to the word.
     await page.keyboard.press("ArrowDown");
-    await expect(item(page, "run-all")).toBeFocused();
-    await page.keyboard.press("ArrowDown");
-    await expect(item(page, "stop")).toBeFocused();
-    await page.keyboard.press("ArrowDown");
-    await expect(item(page, "run-all")).toBeFocused();
+    for (const id of ["run-all", "run-from-cursor", "stop", "check", "run-all"]) {
+      await expect(item(page, id)).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+    }
     await page.keyboard.press("End");
-    await expect(item(page, "stop")).toBeFocused();
+    await expect(item(page, "check")).toBeFocused();
     await page.keyboard.press("Home");
     await expect(item(page, "run-all")).toBeFocused();
     await page.keyboard.press("Escape");
@@ -222,11 +226,12 @@ test.describe("the menu bar of a project's window", () => {
     await expect(word(page, "Script")).toBeFocused();
     // Up opens it on its last item; Return on a greyed item does nothing.
     await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
     await expect(item(page, "stop")).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(item(page, "stop")).toBeVisible();
     // Return on Run all runs the script: the menu closes, and Output comes with the result.
-    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Home");
     await page.keyboard.press("Enter");
     await expect(bar(page).getByRole("menu")).toHaveCount(0);
     await expect(results(page).locator("[data-ended]")).toHaveText("ran");

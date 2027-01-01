@@ -10,6 +10,7 @@ import { begin, end, hear } from "$lite/output/run";
 import { engineOver, OnDisk, type Given } from "../../tests/bridge";
 import { drawAll, ENDED_BEFORE, plotsIn, type Drawn } from "../output/plots";
 import { reportable, resultsIn, wholeOf, type Result } from "../output/results";
+import { fromLine, refusedBy } from "../project/part";
 import type { At, Budget, Left } from "./carried";
 import {
   besideNoFile,
@@ -796,6 +797,125 @@ describe("the plots of a run, and the report of a problem (step 9b)", () => {
         ok: false,
         message: "the script ran without an error: there is nothing to report",
       });
+    },
+    LONG,
+  );
+});
+
+describe("what Code asks (step 10)", () => {
+  it(
+    "the language server answers for a script as it stands, and knows the project's files",
+    async () => {
+      const { engines } = await windowOn();
+      await engines.open();
+      const text = 'let pay = import("data/pay.csv")\nprint(mean(pay.wage))\n';
+      expect(await engines.hover(SCRIPT, text, 1, 8)).toMatchObject({
+        kind: "function",
+        card: { name: "mean", does: "Mean of a variable" },
+      });
+      // The frame is known by what is in the project's own file.
+      expect(await engines.hover(SCRIPT, text, 1, 12)).toEqual({
+        kind: "words",
+        text: "pay: Frame\n2 variables",
+      });
+      expect(await engines.usage(SCRIPT, text, 1, 12)).toMatchObject({
+        usage: expect.stringContaining("data.mean(var") as string,
+        active: [0, 4],
+        summary: "Mean of a variable",
+      });
+      const writing = 'let pay = import("data/pay.csv")\nlet few = pay.where(\n';
+      const offered = await engines.complete(SCRIPT, writing, 1, 20);
+      expect(offered.slice(0, 2).map((one) => one.label)).toEqual(["id", "wage"]);
+      // A name bound under the line being written.
+      const later = await engines.completeLater(
+        SCRIPT,
+        'pay.\nlet pay = import("data/pay.csv")\n',
+        "pay",
+        0,
+      );
+      expect(later.map((one) => one.label)).toContain("where");
+    },
+    LONG,
+  );
+
+  it(
+    "the language server answers while a run is going, and again once the system has ended its program",
+    async () => {
+      const { disk, engines } = await windowOn();
+      await engines.open();
+      const { run, pass } = slowRun(engines);
+      await pass;
+      const text = "let n = 1\nprint(n)\n";
+      expect((await engines.hover(SCRIPT, text, 1, 6))?.kind).toBe("words");
+      expect(engines.running).toBe(true);
+      engines.stop();
+      await run;
+      killed(disk.bridge.pid);
+      // A text the program ended at is not asked about again; what is typed next is.
+      let typed = 0;
+      await expect
+        .poll(
+          async () =>
+            (await engines.hover(SCRIPT, `${text}// ${String((typed += 1))}\n`, 1, 6))?.kind,
+          { timeout: 10_000 },
+        )
+        .toBe("words");
+    },
+    LONG,
+  );
+
+  it(
+    "a run from a line prints what the whole run prints for those statements, and names the script's own lines",
+    async () => {
+      const { engines } = await windowOn();
+      await engines.open();
+      const text =
+        'let pay = import("data/pay.csv")\nprint("first")\nlet few = pay\n  .where(wage > 10)\nprint("second")\nprint(few.n_rows())\nlet gone = import("data/none.csv")\n';
+      const checked = await engines.check(SCRIPT, text);
+      if (!("checked" in checked)) throw new Error(checked.unchecked);
+      const part = fromLine(text, checked.checked.ranges, await engines.needs(SCRIPT, text), 6);
+      if (part === null) throw new Error("no statement to run from line 6");
+      expect(part.from).toBe(6);
+      const printed = async (ran: string) => {
+        const run = begin(SCRIPT, ran, 0, "9:05");
+        const { outcome } = await engines.run(SCRIPT, ran, (event) => hear(run, event, 1));
+        end(run, outcome, 2);
+        return resultsIn(run, outcome);
+      };
+      const whole = await printed(text);
+      const some = await printed(part.text);
+      // The frame and its rows kept run with it; the two prints above do not.
+      expect(some.map((one) => one.printed).join("")).not.toMatch(/first|second/);
+      expect(some.map((one) => one.line)).toEqual(
+        whole.map((one) => one.line).filter((line) => line !== 2 && line !== 5),
+      );
+      for (const one of some) {
+        expect([one.printed, one.said]).toEqual(
+          whole
+            .filter((other) => other.line === one.line)
+            .flatMap((other) => [other.printed, other.said]),
+        );
+      }
+      expect(some.at(-1)).toMatchObject({ line: 7, failed: true });
+    },
+    LONG,
+  );
+
+  it(
+    "a script its check refuses comes to what a run of the whole comes to",
+    async () => {
+      const { engines } = await windowOn();
+      await engines.open();
+      const text = 'print("first")\nprint(nothing)\n';
+      const checked = await engines.check(SCRIPT, text);
+      if (!("checked" in checked)) throw new Error(checked.unchecked);
+      const { outcome } = await engines.run(SCRIPT, text);
+      const refused = refusedBy(checked.checked).outcome;
+      expect([refused.exitCode, refused.stdout, refused.stderr]).toEqual([
+        outcome.exitCode,
+        outcome.stdout,
+        outcome.stderr,
+      ]);
     },
     LONG,
   );

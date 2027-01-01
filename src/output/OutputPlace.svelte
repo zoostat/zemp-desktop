@@ -99,7 +99,12 @@
 {#if script !== null && how !== null}
   <section class="results" aria-label="Results" aria-busy={running !== null}>
     <header class="bar">
-      <h2>Results of <span class="mono" data-ran>{script}</span></h2>
+      <h2>
+        Results of <span class="mono" data-ran>{script}</span
+        >{#if running === null && head !== null && head.from !== null}<span data-from
+            >{` from line ${head.from}`}</span
+          >{/if}
+      </h2>
       <p class="read" data-ended={ended} data-how={how}>{how}</p>
       {#if said !== ""}<p class="read did" role="status" data-did>{said}</p>{/if}
     </header>

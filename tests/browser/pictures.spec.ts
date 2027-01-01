@@ -154,6 +154,19 @@ const SCENES: Record<
     await page.mouse.move(0, 0);
     return [];
   },
+  // Code: what Check said of a script, in the engine's words, over it, and the place underlined.
+  "project-check": async (page, project) => {
+    await opened(
+      page,
+      await project({ [SCRIPT]: `${PLOTTED}print(nothing)\n`, "data/pay.csv": PAY }),
+    );
+    await page.locator("button[data-check]").click();
+    await expect(page.locator("[data-verdict] pre")).toContainText("1 error");
+    await expect(page.locator(".cm-lintRange-error")).toHaveCount(1);
+    await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
+    await page.mouse.move(0, 0);
+    return [];
+  },
   // Output with a plot: under its statement and what it printed, as the engine drew it for
   // the ground the window has.
   "project-output-plot": async (page, project) => {

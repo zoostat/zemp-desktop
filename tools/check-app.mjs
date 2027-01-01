@@ -171,6 +171,9 @@ export const OPEN = ["scripts"];
 /** The file a project's window shows when it opens: the script a run starts from. */
 export const SHOWN = "scripts/main.zeff";
 
+/** The three commands over a script that is shown. */
+export const COMMANDS = ["Run all", "Run from cursor", "Check"];
+
 /**
  * The line a project's window types in the file it shows when the app, checking itself, asks
  * it to (`src/project/ProjectWindow.svelte`): the first once the window is open, the second
@@ -513,7 +516,11 @@ function projectFaults(which, window, facts, notes) {
   expect("the file shown", window.code, facts.text.split("\n"));
   expect("what it says", window.notes, notes);
   // Close, where the window has something to say; and Run, of the script it shows.
-  expect("what can be pressed", window.buttons, notes.length > 0 ? ["Close", "Run"] : ["Run"]);
+  expect(
+    "what can be pressed",
+    window.buttons,
+    notes.length > 0 ? ["Close", ...COMMANDS] : COMMANDS,
+  );
   // The engine joins the foot when its program has said which Zeff it is, which may be a
   // moment after the window is drawn; a window whose engine did not start says why.
   if (typeof window.engine?.said === "string") {
@@ -584,7 +591,7 @@ export function runFaults(report, facts) {
   if (window !== null && typeof window === "object") {
     expect("the heading", window.heading, facts.name);
     expect("the files listed", window.files, facts.files);
-    expect("what can be pressed", window.buttons, ["Run"]);
+    expect("what can be pressed", window.buttons, COMMANDS);
     expect("what the window says", window.notes, []);
     expect("the place in front before the run", window.place, "code");
     expect("the menus before the run", window.menus, PLACE_MENUS.code);
@@ -693,7 +700,7 @@ export function goingFaults(report, facts) {
   if (window !== null && typeof window === "object") {
     expect("the heading", window.heading, facts.name);
     expect("the files listed", window.files, facts.files);
-    expect("what can be pressed", window.buttons, ["Run"]);
+    expect("what can be pressed", window.buttons, COMMANDS);
     const engine = window.engine ?? {};
     expect("the engine named at the foot", engine.version, `Zeff ${shown(facts.engine)}`);
     expect("what the window says of its engine", engine.said, null);

@@ -2779,3 +2779,38 @@ Each choice below is the engineer's and can be overruled.
 - **The choice:** it waits at the last opening too, and holds as a fact that the start window went
   (`start_closed_to_quit`). *Reason:* the check then ends with the windows settled, and holds one
   thing more than it did.
+
+## 1 January 2027: step 10, Code
+
+- **The window has a small client of its own for the language server** (`src/engine/language.ts`).
+  *Reason:* Lite's carries the files of a project kept in the browser into its worker; here the
+  engine program reads the folder itself. What is asked and how an answer is read is Lite's. Its
+  questions go to the program for checks, so a run never keeps them waiting, and have a check's
+  thirty seconds; a question that has no answer shows nothing, and the editor works on without.
+- **The errors underlined as one types stay those of the engine's check,** as since step 5b, and not
+  the language server's own notices of the same text. *Reason:* one source, and the check's words are
+  the ones **Check** and a run say.
+- **The hover card has no "Open its page",** since Help comes at step 11.
+- **Run from cursor** runs the statement the cursor is in, or the first under it, and every one after
+  it (#181), with what the engine's own graph says they need from above. The engine keeps nothing
+  between two runs, so what is needed is run again; what is not needed is not. *How:* the script's
+  text is run with its other statements blank, each line where it was. Lite gives the engine program a
+  list of lines and lets it blank the rest, which comes to the same run; done in the window, every later
+  question of that run (its plots, Data's figures, a report) is asked of the text that ran. Functions
+  and `use` lines stay. *Cost:* a file written by a statement left out is read as the folder has it.
+- **The whole script is checked first,** and where the check refuses it nothing runs, as for a run of
+  the whole: a test over the real engine holds the two to the same words and exit code.
+- **Output says where such a run began** ("from line 4"), since its results are not the script's all.
+- **Data calls a script edited since its run** only where the script is another than it was then, not
+  because a part of it ran.
+- **Check** says what `zeff check` says, whole, over the script, until the script changes or it is
+  closed. It may be asked while a run is going.
+- **Run all, Run from cursor and Check are over the script too,** besides the Script menu; the button
+  that said Run says **Run all**, so that one act has one name. This settles what step 7a left open.
+- **An action elsewhere no longer brings Code to the front.** *Reason:* the design counts the lines
+  not yet seen, which has a meaning only where the reader stays in the place they act in. The count is
+  of lines, not of statements, and goes when Code comes to the front, with the cursor at the last
+  statement written. "Show in Code" and "Go to the line" still bring Code to the front.
+- **A script past 1.0 MB is still not shown when next opened** (left by step 4b to this one). It is some
+  25,000 lines; the window says so, and the file is as it was on the disk. *Reason:* the limit holds for
+  every file shown, and no script of this size has been met. To be taken up when one is.

@@ -48,6 +48,7 @@ describe("what the window shows of a run", () => {
     );
     expect(shown).toEqual({
       script: "scripts/main.zeff",
+      from: null,
       printed: "  a   b\n  1   2\n",
       said: "note: 2 rows\n",
       exit: 0,
@@ -116,6 +117,7 @@ describe("what the window shows of a run", () => {
   it("says why there was no run, where there was none", () => {
     expect(notRun("scripts/main.zeff", "Zemp Desktop could not start the Zeff engine.")).toEqual({
       script: "scripts/main.zeff",
+      from: null,
       printed: "",
       said: "",
       exit: null,

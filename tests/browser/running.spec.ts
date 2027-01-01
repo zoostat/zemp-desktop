@@ -113,7 +113,7 @@ test.describe("the engine in a project's window", () => {
     await expect(foot(page).locator("[data-engine]")).toHaveAttribute("title", BUDGET);
     await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
     await expect(foot(page).locator("[data-results]")).toHaveText("0 results");
-    await expect(run(page)).toHaveText("Run");
+    await expect(run(page)).toHaveText("Run all");
     await expect(run(page)).toBeEnabled();
     // One program for the runs and one for the checks, and nothing said of either.
     const starts = (await engineAsked(page)).filter((one) => one.command === "engine_start");
@@ -140,7 +140,7 @@ test.describe("the engine in a project's window", () => {
     await expect(results(page).locator("[data-said]")).toContainText(
       "note: data/pay.csv read as CSV: 3 rows × 2 variables",
     );
-    await expect(run(page)).toHaveText("Run");
+    await expect(run(page)).toHaveText("Run all");
 
     // What is typed is run as it stands, and is on the disk before the engine reads the folder.
     await typeAtEnd(page, "print(pay.nope)\n");
@@ -469,7 +469,7 @@ test.describe("a run that is going", () => {
       /^error\[Z0705\]: the run was cancelled before pass \d+ of this loop\n/,
     );
     // The run is over: nothing is offered to end it, and nothing is said to be going.
-    await expect(run(page)).toHaveText("Run");
+    await expect(run(page)).toHaveText("Run all");
     await expect(page.locator("button[data-cancel], [data-going]")).toHaveCount(0);
     await expect(page.locator("[data-engine-said], [data-stopped]")).toHaveCount(0);
     // A run after it, by the program that was there: nothing was started again.
@@ -492,7 +492,7 @@ test.describe("a run that is going", () => {
     await expect(results(page).locator("[data-ended]")).toHaveAttribute("data-ended", "none");
     await expect(results(page).locator("[data-stopped]")).toHaveText(STOPPED);
     expect(await results(page).locator("[data-printed]").textContent()).toBe("started\n");
-    await expect(run(page)).toHaveText("Run");
+    await expect(run(page)).toHaveText("Run all");
     await expect(page.locator("button[data-cancel], [data-going]")).toHaveCount(0);
     // An engine the reader stopped has not failed: nothing is said of it at the window's head.
     await expect(page.locator("[data-engine-said]")).toHaveCount(0);
@@ -525,7 +525,7 @@ test.describe("a run that is going", () => {
     await expect(page.locator("[data-engine-said]")).toHaveText(ENDED);
     await expect(results(page).locator("[data-how]")).toHaveText("not run");
     await expect(results(page).locator("[data-failed]")).toHaveText(ENDED);
-    await expect(run(page)).toHaveText("Run");
+    await expect(run(page)).toHaveText("Run all");
     await expect(page.locator("button[data-cancel], [data-going]")).toHaveCount(0);
     // A check of the script is answered by the other program, started again: that is no
     // answer of the program for runs, and what is said of that one stands.

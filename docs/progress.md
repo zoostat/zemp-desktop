@@ -47,9 +47,7 @@ Lite's own reader and makes it a new folder, whole or not at all; the most a zip
 which could be lowered. #448, **Create data**, is for Desktop 0.2. A paragraph for the specification is
 in part 1.8.
 
-Every choice of these steps was taken as recommended and can be overruled (`docs/decisions.md`). Not
-seen on the screen, and to be looked at by step 7: the sheet that asks before a window closes, the
-system's own dialogs for a folder and a file, and a menu closed by the click that opened it.
+Every choice of these steps was taken as recommended and can be overruled (`docs/decisions.md`).
 
 ## 24 to 31 December 2026: steps 5a, 5b and 4g, folded on 31 December
 
@@ -76,10 +74,7 @@ script printed, what the engine said and the files it wrote, kept in the folder 
 checked as it is typed; the foot names the memory a run may use and the engine's version. Choices that
 can be overruled (`docs/decisions.md`): a check has thirty seconds, a program two seconds to go; what a
 check finds is underlined; results are shown plainly until Output (step 9). Still standing: **Table 1**
-is renamed **Descriptive** (#352 amended), due with Zeff 0.12.0 and so not at 0.1; and one slip of mine
-at step 5a: I undid a one-line change of my own in `tsconfig.json` with a Git command that discards
-changes, which the standing rules keep for the owner's yes; nothing else was lost by it, and it will not
-be done again.
+is renamed **Descriptive** (#352 amended), due with Zeff 0.12.0 and so not at 0.1. A slip of mine at 5a: a one-line change of my own was undone with a Git command kept for the owner's yes; nothing else was lost.
 
 **Step 4g, windows that come and go** (eee76b2 to c79caa8): after step 5b GitHub's check failed now and
 then: the Mac ended the app inside its own web view, where a window is destroyed while something is
@@ -178,22 +173,26 @@ summary cut from the engine's own print; **Stop** for rows being kept, sorted or
 for figures being read. *For the owner to overrule if he wishes:* Stop ends the engine and the frames
 with it; Data shows the last run's frames only. *Asked of Lite:* `0.1-built.md`, part 2, points 22 to 24.
 
-## 1 January 2027: step 9, Output (9a and 9b)
+## 1 January 2027: step 9, Output, folded the same day
 
-**Step 9 was split in two, and both parts are done and ticked.** *9a* (d2e73fa): Output shows the
-results of a run one under another, each under its statement, byte for byte, with its digest; on a
-result **Show in Code**, **Copy**, **Export**. *9b* (273b498): a plot stands under its statement as
-the engine drew it, and **Export** saves the engine's own SVG; **Stop** at the foot while plots are
-drawn; **Report a problem** where the engine names an error as its own, with nothing sent. GitHub's
-checks then met an older fault (a check's answer took away what was said of an engine the system
-ended) and one of the app's own check; both are mended. **Not explained:** once, on GitHub, the Intel
-half run through Rosetta differed in one identity case, and not again (`0.1-built.md`, part 1.13).
+**9a** (d2e73fa): the results of a run one under another, each under its statement, byte for byte, with
+its digest; **Show in Code**, **Copy**, **Export**. **9b** (273b498): a plot under its statement as the
+engine drew it, **Stop** while plots are drawn, and **Report a problem**, with nothing sent. **Not
+explained:** once, on GitHub, the Intel half run through Rosetta differed in one identity case, and not
+again (`0.1-built.md`, part 1.13). *For the owner to overrule if he wishes:* a note of a statement that
+printed nothing is a result too; the digest is SHA-256 of the printed text (a question for the register,
+part 1.12); Copy takes the print, Export the plot where there is one; no result is chosen until one is
+pressed; Output shows the last run only; a plot is 183 by 110 millimetres. *Asked of Lite:* part 2, points
+25 and 26.
 
-**For the owner to know, and to overrule if he wishes.** A note of a statement that printed nothing is
-a result too, so Lite's example counts 7 results. The digest is SHA-256 of the printed text, since the
-engine gives none (a question for the register, `0.1-built.md`, part 1.12). Copy takes the print;
-Export saves the plot where there is one. No result is chosen until one is pressed. Output shows the
-last run only. A plot is 183 by 110 millimetres; in a dark window it has the engine's own dark ground.
-**Asked of Lite:** `0.1-built.md`, part 2, points 25 and 26 (stopped statements; plots and runs aside).
+## 1 January 2027: step 10, Code
 
-**Next.** Step 10, `[function]` (model 2 · high): Code. The owner sets the model.
+Done and ticked. The editor completes names, shows a call's usage and says what a word is, from the
+engine's language server. **Run all**, **Run from cursor** and **Check** stand over the script and in
+the Script menu. A statement written from Data goes into the script, and "Code (1)" counts its lines
+until Code is opened. *For the owner to overrule if he wishes:* an action in Data no longer brings Code to
+the front; what Check says stands over the script until the script changes; Run from cursor checks the
+whole script first and runs again what the later statements need.
+
+**Next.** Step 11, `[function]`: Paper and Help; then step 12, the command line. The owner asked for
+both on model 2 at high effort, one after the other. Step 13a needs another model.
