@@ -205,7 +205,7 @@ test("a grant to anything but the app's own windows is refused", () => {
 });
 
 const RULE =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src ipc: http://ipc.localhost";
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost";
 const config = (security = {}, rest = {}) => ({
   build: { frontendDist: "../dist", beforeBuildCommand: "npm run build" },
   app: {
@@ -233,7 +233,6 @@ test("a rule that lets the page reach a place outside the app is refused", () =>
     "the page's rule lets img-src reach *",
   ]);
   assert.deepEqual(ruled(RULE.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'")), [
-    "the page's rule lets it run a script that is not the app's own (script-src)",
     "the page's rule lets script-src reach 'unsafe-eval'",
   ]);
   assert.deepEqual(ruled(RULE.replace("default-src 'self'", "default-src 'self' https:")), [
@@ -243,7 +242,7 @@ test("a rule that lets the page reach a place outside the app is refused", () =>
   assert.deepEqual(ruled(`${RULE}; frame-src https://example.org`), [
     "the page's rule has a part this check does not know: frame-src",
   ]);
-  assert.deepEqual(ruled(RULE.replace("script-src 'self'; ", "")), [
+  assert.deepEqual(ruled(RULE.replace("script-src 'self' 'wasm-unsafe-eval'; ", "")), [
     "the page's rule lets it run a script that is not the app's own (script-src)",
   ]);
   assert.deepEqual(ruled(undefined), ["the page has no rule on what it may load"]);

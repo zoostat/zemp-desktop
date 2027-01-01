@@ -568,6 +568,14 @@ export const PLACE_MENUS = {
   paper: ["Share", "View", "Help"],
 };
 
+/** The paper a window makes in a check (`CHECKED_PAPER` of `src/app/check-paper.ts`). */
+export const PAPER = "paper/check.typ";
+/** Its settings, and how they begin. */
+const SETTINGS = "paper/check.yml";
+const SETTINGS_BEGIN = "# The settings of the paper beside this file, check.typ.\n";
+/** What its place says of the setting. */
+export const SET_BY = /^Typst \d+\.\d+\.\d+ · set in \d+ ms$/;
+
 /**
  * What is wrong with the report of a start in which the app ran a script (`--check-run`).
  * `facts` is as for `faults`, of the project run: `files` is what its window lists, `printed`
@@ -645,6 +653,19 @@ export function runFaults(report, facts) {
     expect("how the window stands after the run, at the foot", ran.state, "Ready");
   }
   expect("how the script stands after the run", report.ran?.saved, "saved");
+
+  // The paper it made, set by the Typst the app carries in the Mac's own web view.
+  const paper = report.paper;
+  if (paper === null || typeof paper !== "object") {
+    said.push("the window showed nothing of a paper");
+  } else {
+    expect("why the paper has no page", paper.failed, null);
+    expect("the paper in front", paper.path, PAPER);
+    expect("the pages of the paper", paper.pages, 1);
+    if (typeof paper.by !== "string" || !SET_BY.test(paper.by)) {
+      said.push(`the window says ${quoted(paper.by)} of the setting of the paper`);
+    }
+  }
 
   // The engine the app carries, asked by the app to prove itself where the app is: it ended
   // with 0, said the one sentence, and nothing beside.
@@ -1965,15 +1986,24 @@ async function main() {
       `a script run by the app: engine programs were left after the app quit: ${stillThere.join("; ")}`,
     );
   }
-  // The folder is the example as it was, with the line the check typed in its script and
-  // the lock, emptied: the run wrote nothing in it, and neither did its engine programs.
+  // The folder is the example as it was, with the line the check typed in its script, the
+  // lock, emptied, and the paper the check made with its settings: the run wrote nothing in
+  // it, and neither did its engine programs or the setting of the paper.
   {
+    // The settings are Zemp Lite's own long first text, held to here by its first line.
+    const settings = path.join(exampleAt, SETTINGS);
+    const told = fs.existsSync(settings) ? fs.readFileSync(settings) : Buffer.alloc(0);
+    if (!told.toString("utf8").startsWith(SETTINGS_BEGIN)) {
+      said.push(`a script run by the app: ${SETTINGS} does not begin ${quoted(SETTINGS_BEGIN)}`);
+    }
     const wanted = {
-      folders: [".zeff", ...exampleBefore.folders].sort(),
+      folders: [".zeff", "paper", ...exampleBefore.folders].sort(),
       files: {
         ...exampleBefore.files,
         [SHOWN]: digestOf(Buffer.from(exampleText(SHOWN) + typed(1), "utf8")),
         ".zeff/open.lock": digestOf(Buffer.alloc(0)),
+        [PAPER]: digestOf(Buffer.from("= Introduction\n\n", "utf8")),
+        [SETTINGS]: digestOf(told),
       },
     };
     const now = digests(exampleAt);

@@ -395,7 +395,9 @@ export function engineFaults({ listed, bridge, standIn, headers }) {
 /** What each part of the page's rule may name, beside the app itself and nothing. */
 const MAY_NAME = {
   "default-src": [],
-  "script-src": [],
+  // Typst, which sets a paper, is WebAssembly among the app's own files (step 11c): this lets
+  // the page run such a module, and no text as a script.
+  "script-src": ["'wasm-unsafe-eval'"],
   "style-src": ["'unsafe-inline'"],
   "img-src": ["data:", "blob:"],
   "font-src": [],
@@ -422,7 +424,7 @@ export function reachFaults(config) {
     if (JSON.stringify(parts.get("default-src")) !== JSON.stringify(["'self'"])) {
       said.push("the page's rule does not begin from the app itself alone (default-src 'self')");
     }
-    if (JSON.stringify(parts.get("script-src")) !== JSON.stringify(["'self'"])) {
+    if (parts.get("script-src")?.[0] !== "'self'") {
       said.push("the page's rule lets it run a script that is not the app's own (script-src)");
     }
     for (const [name, sources] of parts) {

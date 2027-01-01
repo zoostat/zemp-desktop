@@ -421,7 +421,7 @@ export async function standIn(page: Page, script: Script, behind?: Bridge): Prom
       }
       const name = new TextDecoder().decode(bytesOf(sent));
       held.asked.push({ command: "export_result", args: { name, bytes: args.length } });
-      if (!/^[^/\\.][^/\\]*\.(txt|svg|md)$/.test(name)) {
+      if (!/^[^/\\.][^/\\]*\.(txt|svg|md|pdf)$/.test(name)) {
         throw {
           code: "ill-asked",
           said: "Zemp Desktop asked for something without saying what the result is to be called.",

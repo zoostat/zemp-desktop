@@ -2022,6 +2022,7 @@ const ranReport = () => ({
     AFTER,
   ),
   engine_programs_after_the_run: [4101, 4102],
+  paper: { path: "paper/check.typ", pages: 1, by: "Typst 0.15.1 · set in 78 ms", failed: null },
   identity: { code: 0, said: PROVED, told: "" },
 });
 const ranBut = (change) => {
@@ -2096,6 +2097,25 @@ test("a window that does not name its engine, or the memory a run may use, is to
     }),
     [
       'the files the engine was not given is ["A file of the folder is not given to the engine."], not []',
+    ],
+  );
+});
+
+test("a paper the window did not make or set is told so, in the window's words", () => {
+  assert.deepEqual(
+    ranBut((report) => {
+      delete report.paper;
+    }),
+    ["the window showed nothing of a paper"],
+  );
+  assert.deepEqual(
+    ranBut((report) => {
+      report.paper = { path: "paper/check.typ", pages: 0, by: null, failed: "Typst did not start" };
+    }),
+    [
+      'why the paper has no page is "Typst did not start", not null',
+      "the pages of the paper is 0, not 1",
+      "the window says null of the setting of the paper",
     ],
   );
 });

@@ -52,6 +52,25 @@ const SUMMARY = 'let pay = import("data/pay.csv")\npay.summary([wage])\nprint(pa
 const FAILS =
   'let pay = import("data/pay.csv")\npay.summary([wage])\nlet gone = import("data/none.csv")\n';
 
+/** A table a paper uses; and the paper. */
+const TABLED =
+  'let w = dataset(wages).where(year == 2019)\nreport([w.reg(wage ~ educ)]).export("output/fit.typ")\n';
+const WRITING = `= Introduction
+
+Does a year of school raise what a person earns? @tbl-fit sets the
+wage on the years of schooling.
+
+#figure(
+  include "/output/fit.typ",
+  caption: [The wage on schooling],
+  kind: table,
+) <tbl-fit>
+
+= Data
+
+The sample is the wages of 2019.
+`;
+
 /** A summary and a plot of the same four rows. */
 const PLOTTED =
   'let pay = import("data/pay.csv")\npay.summary([wage])\npay.plot(x: id, y: wage).points()\n';
@@ -180,6 +199,35 @@ const SCENES: Record<
     await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
     await page.mouse.move(0, 0);
     return [];
+  },
+  // Paper: the source of a paper, and beside it the page as Typst sets it, with the table a
+  // script of the project exported.
+  "project-paper": async (page, project) => {
+    await opened(
+      page,
+      await project({
+        [SCRIPT]: TABLED,
+        "paper/wages.typ": WRITING,
+        "paper/wages.yml": "title: Wages and schooling\n",
+      }),
+    );
+    await page.locator("button[data-run]").click();
+    await expect(places(page).locator('[aria-current="page"]')).toHaveAttribute(
+      "data-place",
+      "output",
+    );
+    await places(page).locator('[data-place="paper"]').click();
+    await page.getByRole("button", { name: "paper/wages.typ" }).click();
+    await expect(page.getByTestId("paper-from")).toContainText(SCRIPT);
+    const sheet = page.getByTestId("paper-page").first().locator("img");
+    await expect(sheet).toBeVisible({ timeout: 30_000 });
+    await expect
+      .poll(() => sheet.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+      .toBeGreaterThan(0);
+    await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
+    await page.mouse.move(0, 0);
+    // How long the setting took is another each time.
+    return [page.getByTestId("paper-typst")];
   },
   // Output with a plot: under its statement and what it printed, as the engine drew it for
   // the ground the window has.

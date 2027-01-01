@@ -3,9 +3,11 @@
 // every library. The build writes the modules it holds, each with the modules it imports
 // (`vite.config.ts`); this check reads them and fails where:
 //   1. a module comes from outside this repository's sources and packages. The sources are
-//      Desktop's `src/`, and of Zemp Lite its `src/` and its example projects (`examples/`),
-//      which Lite's modules read as text. Nothing else of Lite's belongs in this build: not
-//      the glue of its engine in a browser (`worker/`), nor its tests or tools;
+//      Desktop's `src/`, and of Zemp Lite its `src/`, its example projects (`examples/`),
+//      which Lite's modules read as text, and the worker, fonts, templates and words of its
+//      Paper module (`paper/`), whose built half lies in `target/paper/pkg/web`. Nothing
+//      else of Lite's belongs in this build: not the glue of its engine in a browser
+//      (`worker/`), nor its tests or tools;
 //   2. a package is linked from two places, which is two copies of it, or from a place that is
 //      not this repository's own `node_modules`;
 //   3. a package that Zemp Lite's lock file holds is linked at another version than Lite's;
@@ -21,16 +23,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { permissive } from "./licences.mjs";
+import { mayCarry } from "./licences.mjs";
 
 /** The libraries the two sources share, without which the check would have nothing to say. */
 export const SHARED = ["svelte", "@codemirror/state", "@codemirror/view"];
 
 /**
  * Where a module of the build comes from: Desktop's own source (`own`), Lite's (`lite`), a
- * package (`package`, with its `name` and the folder it is linked from, `dir`), the build
- * itself (`made`), or somewhere else (`outside`). Lite's source, for this build, is its `src`
- * and its example projects, which lie beside its `src` and which its modules read as text.
+ * package (`package`, with its `name` and the folder it is linked from, `dir`), the built half
+ * of Lite's Paper module (`typst`), the build itself (`made`), or somewhere else (`outside`).
+ * Lite's source, for this build, is its `src`, its example projects and its Paper module,
+ * which lie beside its `src`.
  */
 export function placed(id) {
   // A module the build makes begins with a null character; the page is the build's own input.
@@ -44,7 +47,9 @@ export function placed(id) {
   }
   if (path.isAbsolute(file) || file.startsWith("..")) return { kind: "outside" };
   if (file.startsWith("src/")) return { kind: "own" };
-  if (file.startsWith("lite/src/") || file.startsWith("lite/examples/")) return { kind: "lite" };
+  if (/^lite\/(src|examples|paper\/(js|fonts|templates|words))\//.test(file))
+    return { kind: "lite" };
+  if (file.startsWith("target/paper/pkg/web/")) return { kind: "typst" };
   return { kind: "outside" };
 }
 
@@ -63,7 +68,7 @@ export function faults(graph, packages, liteLock) {
     }
     if (where.kind === "lite") {
       for (const asked of imports) {
-        if (!["lite", "package", "made"].includes(placed(asked).kind)) {
+        if (!["lite", "package", "made", "typst"].includes(placed(asked).kind)) {
           said.push(
             `a module of Zemp Lite's imports one that is not Lite's: ${id} imports ${asked}`,
           );
@@ -93,7 +98,7 @@ export function faults(graph, packages, liteLock) {
           `${name} is linked at ${here.version}, and Zemp Lite's lock file has ${lites.version}`,
         );
       }
-      if (!permissive(here.licence)) {
+      if (!mayCarry(name, here.licence)) {
         said.push(
           `${name} is under ${here.licence ?? "no licence named"}, which is not permissive`,
         );
@@ -108,7 +113,7 @@ export function faults(graph, packages, liteLock) {
 
 /** How many modules of each kind, and the packages by name. */
 export function counted(graph) {
-  const count = { own: 0, lite: 0, package: 0, made: 0, outside: 0 };
+  const count = { own: 0, lite: 0, package: 0, made: 0, typst: 0, outside: 0 };
   const names = new Set();
   for (const id of Object.keys(graph)) {
     const where = placed(id);

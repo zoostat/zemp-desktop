@@ -265,7 +265,17 @@ export const PLACES: readonly Place[] = [
     menus: [
       {
         name: "Paper",
-        groups: [{ name: "Paper", items: [code("New", "pp"), code("Cite", "cn")] }],
+        groups: [
+          {
+            name: "Paper",
+            items: [
+              code("New", "pp"),
+              code("Cite", "cn"),
+              deed("Export PDF", "paper-pdf"),
+              deed("Close", "paper-close"),
+            ],
+          },
+        ],
       },
     ],
   },

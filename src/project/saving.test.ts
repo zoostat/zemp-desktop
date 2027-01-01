@@ -325,6 +325,35 @@ describe("what a text was typed over", () => {
     expect(core.keeps[3]?.over).toBe(theirs);
   });
 
+  it("is kept of a file that another place shows beside the one in Code, until it is left", async () => {
+    const { core, saving } = made();
+    const PAPER = "paper/paper.typ";
+    saving.read(SCRIPT, bytes("a"));
+    saving.readBeside(PAPER, bytes("p"));
+    // Neither lets the other go: each is typed over what the window saw of it.
+    saving.edit(SCRIPT, "a1", PLAIN);
+    saving.edit(PAPER, "p1", PLAIN);
+    expect(core.keeps.map((put) => put.over)).toEqual([bytes("a"), bytes("p")]);
+    for (const put of core.keeps) put.done();
+    await heard();
+    for (const put of core.asks) put.done();
+    await heard();
+    // Another file shown in Code: the paper's is still known, and nothing is said of it anew.
+    saving.read("notes.md", bytes("n"));
+    saving.edit(PAPER, "p2", PLAIN);
+    expect(core.keeps.at(-1)?.over).toBeUndefined();
+    core.keeps.at(-1)?.done();
+    await heard();
+    core.asks.at(-1)?.done();
+    await heard();
+    // Left, and then read again as another program has it meanwhile: that is what is typed over.
+    saving.leave(PAPER);
+    saving.read(SCRIPT, bytes("a1"));
+    saving.readBeside(PAPER, bytes("theirs"));
+    saving.edit(PAPER, "p3", PLAIN);
+    expect(core.keeps.at(-1)?.over).toEqual(bytes("theirs"));
+  });
+
   it("is said to be nothing where no file was there", () => {
     const { core, saving } = made();
     saving.read("notes.md", null);

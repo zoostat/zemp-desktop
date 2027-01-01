@@ -18,17 +18,14 @@ released; an app that is not signed needs **Open Anyway** in System Settings on 
 with the first routine, GitHub's check (`words`, and `routine` on a Mac) and the design. Question 10 of
 the checklist was answered as recommended; a preview `docs/releases/0.1.html` was found and left.
 
-**Step 2, one code, two builds** (b2f541e): Desktop's own build reads Lite's code from `lite/` as it
-stands and shares one copy of every library with it (`check:base`, `check:bundle`).
+**Step 2, one code, two builds** (b2f541e): Desktop's own build reads Lite's code from `lite/`.
 
 **Step 3, the window on the Mac** (d38b645): an app for the Mac on Tauri 2 and the Mac's own web view:
-the start window, a window and a lock to each project, the menu bar, and a core the page asks through
-its commands alone. For the Zeff session (`0.1-built.md`, part 1.4): five MPL-2.0 crates that come with
-Tauri, and `serde` 1.0.229. To know: the Mac's Writing Tools button appears beside selected text.
+the start window, a window and a lock to each project, the menu bar, and the core. For the Zeff session
+(`0.1-built.md`, part 1.4): five MPL-2.0 crates that come with Tauri, and `serde` 1.0.229.
 
-**Step 4a, a project's folder on disk** (889bb7c): the core answers Lite's six actions on a project's
-files and holds each inside the folder. Limits: Finder tags are not carried over when a file is written
-anew; removing is not yet the Trash; a move is a copy and a removal.
+**Step 4a, a project's folder on disk** (889bb7c): Lite's six actions on a project's files, each held
+inside the folder. Limits: Finder tags go when a file is written anew; removing is not yet the Trash.
 
 **Step 4b, files edited and saved** (0c5b82c): what is typed is written 0.3 seconds after the last key
 and within two seconds at most; a window closes only when what was typed is on the disk, and asks where
@@ -185,13 +182,16 @@ part 1.12); Copy takes the print, Export the plot where there is one; no result 
 pressed; Output shows the last run only; a plot is 183 by 110 millimetres. *Asked of Lite:* part 2, points
 25 and 26.
 
-## 1 January 2027: steps 10 and 11a
+## 1 January 2027: steps 10, 11a and 11c
 
 **10, Code** (60cd94f): the editor completes names, shows a call's usage and says what a word is; **Run
 all**, **Run from cursor** and **Check** stand over the script; "Code (1)" counts the lines written from
 elsewhere. *For the owner to overrule if he wishes:* an action in Data no longer brings Code to the
 front; what Check says stands until the script changes; Run from cursor checks the whole script first.
-**11a, Help**: step 11 is split into 11a and **11c, Paper**. Help is a tab after the four places, its
-pages those of the engine carried. Its first page still speaks of Zemp Lite (step 28).
+**11a, Help** (c9f1fda): step 11 is split into 11a and **11c, Paper**. Help is a tab after the four places, its
+pages those of the engine carried. Its first page still speaks of Zemp Lite (step 28). **11c, Paper**:
+Lite's Paper over the project's folder, set by the Typst the app carries, with no network; proved also
+in the Mac's own web view. The app's program grows from 11.8 to 20.7 MB. *To overrule if he wishes:*
+**Run** in Paper leaves Paper in front; Spelling is off until asked for. *Asked of Lite:* part 2, point 28.
 
-**Next.** Step 11c, Paper, then step 12, both `[function]`, at high effort as he asked; 13a needs model 1.
+**Next.** Step 12, the command line, `[function]`, at high effort as he asked; 13a needs model 1.

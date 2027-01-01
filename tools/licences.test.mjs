@@ -2,7 +2,7 @@
 // all. Run with `check:bundle`; `check:core` rests on the same reading.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PERMISSIVE, permissive } from "./licences.mjs";
+import { mayCarry, PERMISSIVE, permissive, READ } from "./licences.mjs";
 
 test("each licence the project links is permissive, and the others are not", () => {
   for (const licence of PERMISSIVE) assert.equal(permissive(licence), true, licence);
@@ -14,7 +14,6 @@ test("each licence the project links is permissive, and the others are not", () 
     "MPL-2.0",
     "CC0-1.0",
     "Unlicense",
-    "0BSD",
     "BSL-1.0",
     "EPL-2.0",
     "UNLICENSED",
@@ -22,6 +21,17 @@ test("each licence the project links is permissive, and the others are not", () 
   ]) {
     assert.equal(permissive(licence), false, licence);
   }
+});
+
+test("a licence that names a family and no one licence is taken of the packages read, and no other", () => {
+  for (const [name, stated] of Object.entries(READ)) {
+    assert.equal(permissive(stated), false, stated);
+    assert.equal(mayCarry(name, stated), true, name);
+    assert.equal(mayCarry(name, "GPL-3.0-only"), false, name);
+    assert.equal(mayCarry("another", stated), false, stated);
+  }
+  assert.equal(mayCarry("another", "MIT"), true);
+  assert.equal(mayCarry("toString", "(MIT AND BSD)"), false);
 });
 
 test("either of several: one permissive licence among them is enough", () => {

@@ -103,6 +103,8 @@ export class Saving {
    * it was typed over. A file that is not here is known to the core as it is known here.
    */
   readonly #untold = new Set<string>();
+  /** The files another place of the window shows beside the one in Code (Paper, from step 11c). */
+  readonly #beside = new Set<string>();
   /** Who waits to hear that something has changed: each looks again at what it waits for. */
   #waiting: (() => void)[] = [];
   #typed = 0;
@@ -143,24 +145,40 @@ export class Saving {
   /**
    * The window read a file, and shows what it read: `bytes` is what the file holds. What is
    * typed next in the file is typed over that, and the core is told so with the text. A
-   * window shows one file at a time: what it knew of another file, with nothing typed in it
-   * that waits, is let go, and is read again when that file is shown again.
+   * window shows one file at a time in Code: what it knew of another file, with nothing typed
+   * in it that waits, is let go, and is read again when that file is shown again. A file that
+   * another place shows beside it (`readBeside`) is kept.
    *
    * A file with text that waits is not read over: what the window shows of it is what was
    * typed, until the text is on the disk or its reader gives it up.
    */
   read(path: string, bytes: Disk): void {
     if (this.#files.has(path)) return;
-    const known = this.#disk.get(path);
-    if (known === undefined || !sameBytes(known, bytes)) {
-      this.#disk.set(path, bytes);
-      this.#untold.add(path);
-    }
+    this.#saw(path, bytes);
     for (const other of [...this.#disk.keys()]) {
-      if (other === path || this.#files.has(other)) continue;
+      if (other === path || this.#files.has(other) || this.#beside.has(other)) continue;
       this.#disk.delete(other);
       this.#untold.delete(other);
     }
+  }
+
+  /** Another place of the window read a file, and shows it beside the one in Code until `leave`. */
+  readBeside(path: string, bytes: Disk): void {
+    this.#beside.add(path);
+    if (!this.#files.has(path)) this.#saw(path, bytes);
+  }
+
+  /** That place shows the file no longer. */
+  leave(path: string): void {
+    this.#beside.delete(path);
+  }
+
+  /** What a file holds, as the window saw it: the core is told with the next text typed in it. */
+  #saw(path: string, bytes: Disk): void {
+    const known = this.#disk.get(path);
+    if (known !== undefined && sameBytes(known, bytes)) return;
+    this.#disk.set(path, bytes);
+    this.#untold.add(path);
   }
 
   /** Something was typed: `text` is what the file is now to hold. */

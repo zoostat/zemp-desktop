@@ -7,6 +7,8 @@
 export const PERMISSIVE = [
   "MIT",
   "Apache-2.0",
+  // The shortest licence of the BSD family, which asks nothing at all.
+  "0BSD",
   "BSD-2-Clause",
   "BSD-3-Clause",
   "ISC",
@@ -14,6 +16,18 @@ export const PERMISSIVE = [
   "Unicode-3.0",
   "Unicode-DFS-2016",
 ];
+
+/**
+ * Packages whose stated licence names a family and no one licence, each with what it states
+ * and was read to mean: the two word lists of Spelling (step 11c) are SCOWL's, whose own
+ * terms, and those of the lists it was made from, are of the MIT and BSD kind or in the
+ * public domain (`lite/paper/words/SOURCE.md`; the whole text travels in the notices).
+ */
+export const READ = { "dictionary-en": "(MIT AND BSD)", "dictionary-en-gb": "(MIT AND BSD)" };
+
+/** Whether a package or a crate may be carried, by its name and the licence it states. */
+export const mayCarry = (name, licence) =>
+  permissive(licence) || (Object.hasOwn(READ, name) && READ[name] === licence);
 
 /**
  * Whether a licence is permissive. It is read as it is written, brackets and all: where it

@@ -98,6 +98,10 @@ const VIEWS: [(&str, &str); 3] = [
 /// it shows, as its own Run does (`src/app/check-running.ts`).
 const CHECK_RUN: &str = "zemp-desktop:check-run";
 
+/// The name of the event by which a project's window is asked, in a check, to make a paper
+/// and show its page, as New paper of its Paper place does (`src/app/check-paper.ts`).
+const CHECK_PAPER: &str = "zemp-desktop:check-paper";
+
 /// The names of the events by which a project's window is asked, in a check, to end the run
 /// that is going, as its own Cancel and its own Stop do (`src/app/check-running.ts`).
 const CHECK_CANCEL: &str = "zemp-desktop:check-cancel";
@@ -501,6 +505,15 @@ fn run_script(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(), 
         seen["engine"]["ran"].is_string() && seen["engine"]["running"] == false
     })?;
     report["engine_programs_after_the_run"] = json!(shared.engines.started());
+
+    // A paper, made in the project and set by the Typst the app carries, in the Mac's own web
+    // view: what the window says of its page, or why it has none.
+    shared.with(|held| held.drawn.remove(&label));
+    ask(app, &label, CHECK_PAPER)?;
+    report["paper"] = drawn_where(app, &label, "shown the page of a paper", |seen| {
+        seen["paper"].is_object()
+    })?["paper"]
+        .clone();
 
     // The engine the app carries, proved where the app is: the program the window was given
     // runs the engine's own identity cases and holds each to the published result (#443,

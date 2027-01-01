@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
@@ -20,7 +20,7 @@ const MODULES = here("./node_modules/.cache/zemp-desktop/modules.json");
 /**
  * Lite's page "Coming from R or Stata" is made by Lite's build from the engine it carries. Here
  * the module holds nothing, as in Lite's own development server before its engine is built,
- * and the page says so. Desktop's Help is step 11 of release 0.1.
+ * and Help makes the page from the engine in the window (`src/help/coming.ts`).
  */
 const comingPage: Plugin = {
   name: "zemp-coming-from",
@@ -30,21 +30,50 @@ const comingPage: Plugin = {
 };
 
 /**
- * Once the build is written, the modules it holds, each by its path from the repository's
- * root, with the modules each one imports. `check:bundle` reads it: one copy of each shared
- * library, each at Lite's version; nothing from outside the repository's own sources and
- * packages; and every import of a module of Lite's leading to Lite's source or to a package.
+ * Typst, as Zemp Lite's Paper module links it (release 0.1, step 11c). Lite's sources ask for
+ * the built module beside them, in `lite/paper/pkg/web/`, and for the two word lists in their
+ * own `node_modules`. Nothing is written in `lite/`: the module is built in `target/paper`
+ * (`npm run build:paper`), and the word lists are this repository's packages, at Lite's
+ * versions. Each is found there, and nothing else is led anywhere.
  */
-function modulesOfTheBuild(): Plugin {
-  const root = here("./");
-  const short = (id: string): string => (id.startsWith(root) ? id.slice(root.length) : id);
-  const held = new Map<string, string[]>();
+function paperModule(): Plugin {
+  const lite = here("./lite/");
+  const built = here("./target/paper/pkg/web/");
+  const led: [RegExp, string][] = [
+    [/^(?:\.\.\/)+(?:paper\/)?pkg\/web\/(.+)$/, built],
+    [/^(?:\.\.\/)+node_modules\/(.+)$/, here("./node_modules/")],
+  ];
   return {
-    name: "zemp-desktop-modules",
-    apply: "build",
-    buildStart() {
-      held.clear();
+    name: "zemp-desktop-paper",
+    enforce: "pre",
+    resolveId(asked, importer) {
+      if (importer === undefined || !importer.startsWith(lite)) return null;
+      for (const [as, to] of led) {
+        const rest = as.exec(asked)?.[1];
+        if (rest === undefined) continue;
+        const file = `${to}${rest}`;
+        if (to === built && !existsSync(file.replace(/\?.*$/, ""))) {
+          throw new Error("the Paper module is not built: run `npm run build:paper` first");
+        }
+        return file;
+      }
+      return null;
     },
+  };
+}
+
+/** The modules of the build, each with those it imports: of the page, and of its workers. */
+const held = new Map<string, string[]>();
+const short = (id: string): string => {
+  const root = here("./");
+  return id.startsWith(root) ? id.slice(root.length) : id;
+};
+
+/** Note the modules of a bundle: of the page's, or of a worker's, which is built apart. */
+function noted(name: string): Plugin {
+  return {
+    name,
+    apply: "build",
     generateBundle(_options, bundle) {
       for (const file of Object.values(bundle)) {
         if (file.type !== "chunk") continue;
@@ -55,6 +84,21 @@ function modulesOfTheBuild(): Plugin {
         }
       }
     },
+  };
+}
+
+/**
+ * Once the build is written, the modules it holds, each by its path from the repository's
+ * root, with the modules each one imports. `check:bundle` reads it: one copy of each shared
+ * library, each at Lite's version; nothing from outside the repository's own sources and
+ * packages; and every import of a module of Lite's leading to Lite's source or to a package.
+ */
+function modulesOfTheBuild(): Plugin {
+  return {
+    ...noted("zemp-desktop-modules"),
+    buildStart() {
+      held.clear();
+    },
     closeBundle() {
       const sorted = Object.fromEntries([...held].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
       mkdirSync(path.dirname(MODULES), { recursive: true });
@@ -64,7 +108,13 @@ function modulesOfTheBuild(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [svelte(), comingPage, modulesOfTheBuild()],
+  plugins: [svelte(), comingPage, paperModule(), modulesOfTheBuild()],
+  // Typst runs in a module worker of its own, as in Lite: it waits for its WebAssembly before
+  // it listens.
+  worker: {
+    format: "es",
+    plugins: () => [paperModule(), noted("zemp-desktop-worker-modules")],
+  },
   resolve: {
     // Lite's modules, by one name. A module of Lite's that imports a package finds it in this
     // repository's `node_modules`, where each is at the version Lite pins (`check:base`).
@@ -94,8 +144,8 @@ export default defineConfig({
     __DESKTOP_VERSION__: JSON.stringify(versionOf("./package.json")),
     // What Lite's build defines, given here. Lite's version is the base's own, since Lite's
     // modules say "Zemp Lite" beside it. The three that follow describe the engine and the
-    // Paper module as a browser fetches them, which Desktop does not do: the engine is a
-    // program of its own (step 5a), and Paper is step 11.
+    // Paper module as a browser fetches them over a network, which Desktop does not do: the
+    // engine is a program of its own (step 5a), and Typst is among the app's own files.
     __ZEMP_VERSION__: JSON.stringify(versionOf("./lite/package.json")),
     __ENGINE_SHA256__: "null",
     __ENGINE_BYTES__: "null",

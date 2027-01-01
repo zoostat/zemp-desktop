@@ -71,6 +71,14 @@ test("where a module comes from is read from its path, whatever follows a questi
   // too. The glue of Lite's engine in a browser is not: this build has no place for it. And a
   // package linked from Lite's folder is a package linked from the wrong place.
   assert.deepEqual(placed("lite/examples/scratch/scripts/main.zeff?raw"), { kind: "lite" });
+  // So are the worker, the fonts, the template and the words of Lite's Paper module, whose
+  // built half lies apart; its Rust sources and its tests have no place here.
+  assert.deepEqual(placed("lite/paper/js/worker.js"), { kind: "lite" });
+  assert.deepEqual(placed("lite/paper/templates/article.typ?raw"), { kind: "lite" });
+  assert.deepEqual(placed("target/paper/pkg/web/zemp_paper.js"), { kind: "typst" });
+  assert.deepEqual(placed("lite/paper/pkg/web/zemp_paper.js"), { kind: "outside" });
+  assert.deepEqual(placed("lite/paper/src/lib.rs"), { kind: "outside" });
+  assert.deepEqual(placed("target/release/other.js"), { kind: "outside" });
   assert.deepEqual(placed("lite/worker/js/host.mjs"), { kind: "outside" });
   assert.deepEqual(placed("lite/tools/keeper.js"), { kind: "outside" });
   assert.deepEqual(placed("lite/node_modules/style-mod/src/style-mod.js"), {

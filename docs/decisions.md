@@ -2836,3 +2836,27 @@ Each choice below is the engineer's and can be overruled.
   window has and the start window has not.
 - **Licences, in the Mac's Help menu, shows the notices in the Finder** (left by step 6a to this one).
 - **Left to step 28:** Help's first page still speaks of Zemp Lite, and has "Using Zemp Lite".
+
+## 1 January 2027: step 11c, Paper
+
+- **Typst is built from Zemp Lite's sources** at the pinned commit (`lite/paper`), into this
+  repository's own `target/paper`, by Lite's compiler and the tool at the version Lite pins
+  (`tools/build-paper.mjs`). *Reason:* nothing is written in `lite/`, and the page is set by the very
+  Typst of Zemp Lite, so a paper has the same pages in both.
+- **The page may compile WebAssembly of its own files** (`'wasm-unsafe-eval'` in the rule on scripts),
+  and may ask its own files of the app (`'self'` in the rule on connections). *Reason:* Typst is
+  WebAssembly, and its worker reads it and its fonts as files. Neither lets a script be made from text
+  or anything be asked of a network, and `check:core` still refuses every other word.
+- **Every key typed in a paper is saved** as in Code, by the one keeper of the window, which now keeps
+  what it saw of a file shown in a second place as well.
+- **A run asked for in Paper leaves Paper in front,** and Output's name counts its results. *Reason:*
+  the page beside the source is what is being looked at, and it is what changes.
+- **Cite is not in the menu yet.** Lite's Insert has Citation; the menu's own comes with step 11b.
+- **Spelling is off until it is asked for,** as in Zemp Lite, and is then kept on.
+- **Licences.** Three packages for Spelling, at Lite's versions: `nspell` 2.1.5 (MIT; with `is-buffer`
+  2.0.5, MIT), `dictionary-en` 4.0.0 and `dictionary-en-gb` 3.0.0. The two lists state "(MIT AND BSD)",
+  which names no one licence: their text was read (SCOWL's terms and Ispell's, of those two kinds, the
+  rest in the public domain), and they are allowed by name and by those very words alone. `0BSD` joins
+  the licences allowed (a crate of Typst, `roman-numerals-rs`): it asks less than MIT. The type a paper
+  is set in is under the SIL Open Font License, and DejaVu Sans Mono under the terms of Bitstream Vera.
+  Typst's crates, each with its licence, are in `docs/DEPENDENCIES.md` and in the app's notices.

@@ -20,8 +20,9 @@
   // the four places, Data, Output, Code and Paper, and under them the one menu bar, built
   // from one table (`../shell/menus.ts`). The files and the script are Code; what a run came
   // to is Output, which comes to the front when a run ends; the frames a run made are Data
-  // (`../data`, step 8); Paper holds nothing until the step that builds it. Every place stays as it was left while another is in
-  // front. The foot is the status bar of parts.
+  // (`../data`, step 8); Paper is Zemp Lite's, over the papers of the folder (`../paper`, step
+  // 11c). Every place stays as it was left while another is in front. The foot is the status
+  // bar of parts.
   import { onMount, tick, untrack } from "svelte";
   import Editor from "$lite/editor/Editor.svelte";
   import type { Diagnostic } from "$lite/engine/language";
@@ -36,6 +37,7 @@
     CHECK_STOP,
     type Aside,
   } from "../app/check-running";
+  import { CHECK_PAPER, CHECKED_PAPER, paperSet, type PaperSet } from "../app/check-paper";
   import { CHECK_TYPE, typeAtEnd } from "../app/check-typing";
   import { CHECK_VIEW, CHECK_VIEWS } from "../app/check-view";
   import { drawn } from "../app/drawn";
@@ -111,6 +113,10 @@
   import MenuBar from "../shell/MenuBar.svelte";
   import HelpTab from "../help/HelpTab.svelte";
   import { HelpState } from "../help/help.svelte";
+  import { Papers } from "$lite/paper/lazy";
+  import { isPaper } from "$lite/paper/place";
+  import { PaperState } from "../paper/paper.svelte";
+  import PaperTab from "../paper/PaperTab.svelte";
   import {
     COMMON,
     HELP_TAB,
@@ -140,6 +146,7 @@
   import { DiskFolder } from "./disk";
   import { exportedSaid, zipOf } from "./sharing";
   import { entryAt, FIRST, foldersAbove, liesIn, rowsOf, without } from "./listing";
+  import NotSaved from "./NotSaved.svelte";
   import {
     editable,
     languageOf,
@@ -150,18 +157,7 @@
     tooLarge,
     type Reading,
   } from "./reading";
-  import {
-    KEEP_TYPED,
-    KEEP_TYPED_AGAIN_DOES,
-    KEEP_TYPED_DOES,
-    LEAVE_REMOVED,
-    LEAVE_REMOVED_DOES,
-    Saving,
-    SHOW_CHANGED,
-    SHOW_CHANGED_DOES,
-    STAYS,
-    type Saved,
-  } from "./saving";
+  import { Saving, type Saved } from "./saving";
 
   /** How often a window that can be seen looks again at its project's folder, in milliseconds. */
   const LOOK_EVERY = 3000;
@@ -236,6 +232,31 @@
   });
   /** Help: the pages of the engine this window carries, in a tab of its own. */
   const help = new HelpState({ engines: engines.help, front: () => front("help") });
+  /** Paper: the papers of the folder, each typed here and saved as a script is, with its page. */
+  const paper = new PaperState({
+    folder,
+    saving,
+    papers: new Papers(),
+    text: textNow,
+    // A paper's settings, or its references, may be the file Code shows as well.
+    typed: (path, text) => {
+      if (path !== chosen || reading?.kind !== "text" || reading.text === text) return;
+      reading = { ...reading, text };
+      if (fileShown !== null) showAnew(fileShown, text);
+    },
+    front: () => front("paper"),
+    running: () => running !== null || outputBusy,
+    run: runForPaper,
+    cancel: stop,
+    save: async (name, bytes) => {
+      try {
+        return await core.sharing.exportResult(name, bytes);
+      } catch (why) {
+        throw isRefusal(why) ? new Error(why.said) : why;
+      }
+    },
+    changed: () => void again().catch(() => undefined),
+  });
   /**
    * What Data asks of the editor: a line to be shown, or a statement to be written after one.
    * Each asking has a number of its own, by which the editor knows it from the one before.
@@ -313,6 +334,8 @@
   let found = $state<{ path: string; marks: Diagnostic[] } | null>(null);
   /** Why the script shown is not checked, where it is not. */
   let unchecked = $state<{ path: string; said: string } | null>(null);
+  /** In a check of the app by itself: what the window showed of the paper it was asked to make. */
+  let checkedPaper: PaperSet | null = null;
   /** In a check of the app by itself: what the last run aside came to. */
   let aside: Aside | null = null;
   /**
@@ -345,8 +368,9 @@
       if (script === chosen) reveal = { line, count: ++pointed };
     }
     data.shown(next === "data");
-    // The editor measures itself where it can be seen: it is told that it now can.
-    if (next === "code")
+    if (next === "paper") void paper.look().catch(() => undefined);
+    // An editor measures itself where it can be seen: it is told that it now can.
+    if (next === "code" || next === "paper")
       window.requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
   }
 
@@ -463,6 +487,7 @@
     if (text === reading.text) return;
     reading = { ...reading, text };
     saving.edit(chosen, text, reading.form);
+    paper.typedElsewhere(chosen, text);
   }
 
   /** The text of a file as it stands now: as it was typed, or as the disk has it. */
@@ -531,10 +556,36 @@
 
   /** Run the script shown: all of it, or from a line on. */
   async function runText(line: number | null): Promise<void> {
-    const script = chosen;
-    if (script === null || reading?.kind !== "text" || !runs(script)) return;
-    if (running !== null || outputBusy) return;
-    const shown = reading.text;
+    if (chosen === null || reading?.kind !== "text" || !runs(chosen)) return;
+    await runScript(chosen, reading.text, line, true);
+  }
+
+  /**
+   * Run a script for Paper, whose files the paper uses: Paper stays in front, and Output's name
+   * says how many results have come. Whether it ran to its end.
+   */
+  async function runForPaper(script: string): Promise<boolean> {
+    const text = await textNow(script);
+    return text !== null && (await runScript(script, text, null, false));
+  }
+
+  /** Output holds what a run came to: it comes to the front, or its name says so. */
+  function told(come: boolean): void {
+    if (come) front("output");
+    else unseen = reported.length;
+  }
+
+  /**
+   * Run a script, whose text is `shown`: all of it, or from a line on. Output comes to the front
+   * with what it came to where `come` says so. Whether it ran to its end.
+   */
+  async function runScript(
+    script: string,
+    shown: string,
+    line: number | null,
+    come: boolean,
+  ): Promise<boolean> {
+    if (running !== null || outputBusy) return false;
     let text = shown;
     let from: number | null = null;
     /** What the engine refused of the whole script, where it is to be run from a line. */
@@ -553,12 +604,12 @@
         if (givenUp) {
           running = null;
           cancelling = false;
-          return;
+          return false;
         }
         if ("nothing" in part) {
           running = null;
           note(part.nothing);
-          return;
+          return false;
         }
         if ("refused" in part) refused = part.refused;
         else ({ text, from } = part);
@@ -567,15 +618,15 @@
         results = notRun(script, said(why), line);
         heard = null;
         data.none();
-        front("output");
-        return;
+        told(come);
+        return false;
       } finally {
         preparing = false;
       }
     }
     // In a check of the app by itself, the app is told once what the window shows of a run
     // that has come into a loop: a run that is going asks nothing of the app by itself.
-    let told = !first.checking;
+    let toldLoop = !first.checking;
     // Output shows this run from its first statement on: the run before it is not shown
     // under the name of this one.
     const live = $state(begun(script, text, Date.now(), clockOf(Date.now())));
@@ -587,9 +638,15 @@
     problem = null;
     /** The run is over: what it came to is Output's, which comes to the front with it. */
     let over = false;
+    /** The files the run wrote; and whether it ran to its end. */
+    let wrote: string[] = [];
+    let finished = false;
     const end = (ran: Ran): void => {
       if (over) return;
       over = true;
+      finished = !ran.outcome.stopped && ran.outcome.exitCode === 0;
+      // The interface's own folder is not a script's to write in.
+      wrote = (ran.kept?.written ?? []).filter((path) => !liesIn(path, ".zemp"));
       ended(live, ran.outcome, Date.now());
       whole = { stdout: ran.outcome.stdout, stderr: ran.outcome.stderr };
       results = resultsOf(script, ran, left, cancelling, from);
@@ -598,14 +655,14 @@
       if (!ran.outcome.stopped) answered();
       running = null;
       at = null;
-      front("output");
+      told(come);
     };
     if (refused !== null) {
       // As the engine tells it where the whole script is run: before the first statement.
       const { stdout, stderr } = refused.outcome;
       hear(live, { type: "output", stdout, stderr }, Date.now());
       end(refused);
-      return;
+      return false;
     }
     try {
       await saving.idle();
@@ -617,8 +674,8 @@
           hear(live, event, Date.now());
           // The engine answers: what was said of one that had ended is over.
           answered();
-          if (told || event.type !== "pass") return;
-          told = true;
+          if (toldLoop || event.type !== "pass") return;
+          toldLoop = true;
           void tick()
             .then(report)
             .catch(() => undefined);
@@ -649,7 +706,7 @@
         // What was heard of a run that could not be asked for is no run's: nothing is shown of it.
         heard = null;
         data.none();
-        front("output");
+        told(come);
       }
     } finally {
       running = null;
@@ -657,10 +714,13 @@
     }
     try {
       await again();
+      // A paper that uses one of the files the run wrote is set again with it.
+      await paper.wrote(script, shown, wrote);
     } catch {
       // The next look shows what the run wrote.
     }
     if (first.checking && actions !== null) await report();
+    return finished;
   }
 
   /** Show in Code: the script of the run, with the result's statement in sight. */
@@ -894,6 +954,20 @@
       run: () => void runFromCursor(),
       unable: unableToRun,
       does: RUN_FROM_DOES,
+    },
+    pp: {
+      run: () => paper.askNewPaper(),
+      does: "Makes a paper, a Typst file in the folder paper of the project, and opens it.",
+    },
+    "paper-pdf": {
+      run: () => void paper.exportPdf(),
+      unable: paper.paperShown.kind === "none" ? "No paper is open." : null,
+      does: "Saves the paper as a PDF, set by Typst, where you choose.",
+    },
+    "paper-close": {
+      run: () => paper.closePaper(),
+      unable: paper.paperShown.kind === "none" ? "No paper is open." : null,
+      does: "Closes the paper. It stays in the project.",
     },
     "help-home": {
       run: () => void help.showHelpHome(),
@@ -1145,11 +1219,27 @@
     looking = true;
     try {
       await again();
+      if (place === "paper") await paper.look();
       if (first.checking) await report();
     } catch {
       // The next look tries again.
     } finally {
       looking = false;
+    }
+  }
+
+  /** The answers to the same question about a file of the paper, asked above Paper. */
+  async function answerInPaper(path: string, answer: "keep" | "take"): Promise<void> {
+    if (answering) return;
+    answering = true;
+    try {
+      if (answer === "keep") await paper.keepTyped(path);
+      else {
+        await paper.takeTheirs(path);
+        await again();
+      }
+    } finally {
+      answering = false;
     }
   }
 
@@ -1194,7 +1284,7 @@
 
   /** In a check of the app by itself: tell the app what this window shows. */
   async function report(): Promise<void> {
-    await core.checkDrawn({ ...(await drawn()), actions, aside, exported });
+    await core.checkDrawn({ ...(await drawn()), actions, aside, exported, paper: checkedPaper });
   }
 
   /** Ask the core again: anything new to say, and the files as they stand now. */
@@ -1265,6 +1355,15 @@
     window.addEventListener(HELPED, helped);
     const checkRuns = (): void => void run().catch(() => undefined);
     const checkAside = (): void => void runAside().catch(() => undefined);
+    const checkPaper = (): void =>
+      void paper
+        .newPaper(CHECKED_PAPER)
+        .then(paperSet)
+        .then((set) => {
+          checkedPaper = set;
+          return report();
+        })
+        .catch(() => undefined);
     const checkExports = (): void => void exportProject();
     const checkViews = (): void => {
       const next = CHECK_VIEWS[views % CHECK_VIEWS.length];
@@ -1278,6 +1377,7 @@
       window.addEventListener(CHECK_STOP, stop);
       window.addEventListener(CHECK_ASIDE, checkAside);
       window.addEventListener(CHECK_EXPORT, checkExports);
+      window.addEventListener(CHECK_PAPER, checkPaper);
       window.addEventListener(CHECK_VIEW, checkViews);
     }
     // The window's two engine programs are started as it opens: the foot says which Zeff
@@ -1308,9 +1408,11 @@
       window.removeEventListener(CHECK_STOP, stop);
       window.removeEventListener(CHECK_ASIDE, checkAside);
       window.removeEventListener(CHECK_EXPORT, checkExports);
+      window.removeEventListener(CHECK_PAPER, checkPaper);
       window.removeEventListener(CHECK_VIEW, checkViews);
       window.clearTimeout(checkLater);
       engines.close();
+      paper.close();
     };
   });
 </script>
@@ -1408,7 +1510,7 @@
                     data-path={row.path}
                     aria-current={row.path === chosen ? "true" : undefined}
                     style:padding-left="{26 + row.depth * 18}px"
-                    onclick={() => void show(row.path)}
+                    onclick={() => void (isPaper(row.path) ? paper.open(row.path) : show(row.path))}
                   >
                     {row.name}
                   </button>
@@ -1471,31 +1573,13 @@
             {#if unchecked !== null && unchecked.path === chosen && engineSaid === null}
               <p class="unsaved" data-unchecked>{unchecked.said}</p>
             {/if}
-            {#if reading?.kind === "text" && standing?.state === "refused"}
-              <p class="unsaved" role="alert">{standing.said} {STAYS}</p>
-            {:else if reading?.kind === "text" && standing?.state === "asked"}
-              <!-- Another program changed the file while what was typed here waited. Nothing
-                 was written over its change: the reader says which of the two is kept. -->
-              <div class="unsaved asked">
-                <p role="alert">{standing.said}</p>
-                <div class="answers">
-                  <button
-                    type="button"
-                    data-kind="form"
-                    title={standing.gone ? KEEP_TYPED_AGAIN_DOES : KEEP_TYPED_DOES}
-                    disabled={answering}
-                    onclick={() => void keepTyped()}>{KEEP_TYPED}</button
-                  >
-                  <button
-                    type="button"
-                    data-kind="form"
-                    title={standing.gone ? LEAVE_REMOVED_DOES : SHOW_CHANGED_DOES}
-                    disabled={answering}
-                    onclick={() => void takeTheirs()}
-                    >{standing.gone ? LEAVE_REMOVED : SHOW_CHANGED}</button
-                  >
-                </div>
-              </div>
+            {#if reading?.kind === "text"}
+              <NotSaved
+                {standing}
+                {answering}
+                onkeep={() => void keepTyped()}
+                ontake={() => void takeTheirs()}
+              />
             {/if}
             {#if reading === null}
               <!-- The file is being read: its name stands, and nothing under it yet. -->
@@ -1526,12 +1610,15 @@
           {/if}
         </section>
       </div>
-      <section
-        class="place"
-        data-place="paper"
-        aria-label="Paper"
-        hidden={place !== "paper"}
-      ></section>
+      <section class="place paper" data-place="paper" aria-label="Paper" hidden={place !== "paper"}>
+        <PaperTab
+          {paper}
+          {turn}
+          {answering}
+          onkeep={(path) => void answerInPaper(path, "keep")}
+          ontake={(path) => void answerInPaper(path, "take")}
+        />
+      </section>
       {#if helpOpen}
         <section
           class="place helping"
@@ -1630,6 +1717,7 @@
     display: flex;
   }
   .data,
+  .paper,
   .helping {
     display: flex;
     flex-direction: column;
@@ -1716,24 +1804,6 @@
     border-bottom: 1px solid var(--line);
     margin: 0;
     padding: 8px 20px;
-  }
-  /* What the reader is asked, and the two answers beside it; under it where the window is
-     narrow. */
-  .asked {
-    align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 16px;
-  }
-  .asked p {
-    flex: 1 1 24em;
-    margin: 0;
-  }
-  .answers {
-    display: flex;
-    flex: none;
-    flex-wrap: wrap;
-    gap: 8px;
   }
   ul {
     list-style: none;

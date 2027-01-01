@@ -60,6 +60,8 @@ pub enum Kind {
     Svg,
     /// The report of a problem, as `zeff report-bug` builds it.
     Markdown,
+    /// A paper, as Typst sets it (Export PDF, in Paper).
+    Pdf,
 }
 
 impl Kind {
@@ -77,6 +79,7 @@ impl Kind {
             "txt" => Some(Kind::Text),
             "svg" => Some(Kind::Svg),
             "md" => Some(Kind::Markdown),
+            "pdf" => Some(Kind::Pdf),
             _ => None,
         }
     }
@@ -87,6 +90,7 @@ impl Kind {
             Kind::Text => ("Text", &["txt"]),
             Kind::Svg => ("SVG", &["svg"]),
             Kind::Markdown => ("Markdown", &["md"]),
+            Kind::Pdf => ("PDF", &["pdf"]),
         }
     }
 }
@@ -166,6 +170,7 @@ mod tests {
         assert_eq!(Kind::of("main-line-3.txt"), Some(Kind::Text));
         assert_eq!(Kind::of("main-line-7.svg"), Some(Kind::Svg));
         assert_eq!(Kind::of("zeff-bug-report.md"), Some(Kind::Markdown));
+        assert_eq!(Kind::of("paper.pdf"), Some(Kind::Pdf));
         assert_eq!(Kind::of("my.script-line-3.txt"), Some(Kind::Text));
         for name in [
             "main-line-3",

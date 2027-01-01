@@ -20,8 +20,11 @@ import {
   textNames,
   tidy,
   TYPE_LICENCE,
+  TYPE_LICENCES,
+  VERA,
+  whereOf,
 } from "./notices.mjs";
-import { permissive } from "./licences.mjs";
+import { mayCarry, permissive } from "./licences.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FACTS = { version: "0.1.0" };
@@ -101,6 +104,10 @@ test("the standard text given for a package with none is of a licence it offers"
   assert.equal(standardFor("Zlib OR Apache-2.0 OR MIT"), "Apache-2.0");
   assert.equal(standardFor("MIT/Apache-2.0"), "Apache-2.0");
   assert.equal(standardFor("Unlicense OR MIT"), "MIT");
+  assert.equal(standardFor("BSD-2-Clause"), "BSD-2-Clause");
+  assert.equal(standardFor("0BSD OR CC0-1.0"), "0BSD");
+  // A licence with an exception is another licence; one offered beside it is given.
+  assert.equal(standardFor("Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"), "Apache-2.0");
   // None is kept for it; or it asks for several at once, which no one text answers.
   assert.equal(standardFor("Zlib"), null);
   assert.equal(standardFor("Apache-2.0 AND MIT"), null);
@@ -113,7 +120,8 @@ test("the standard text given for a package with none is of a licence it offers"
     assert.ok(permissive(licence), licence);
     const file = licence === "Apache-2.0" ? "LICENSE" : `tools/licence-texts/${licence}.txt`;
     const text = fs.readFileSync(path.join(ROOT, file), "utf8");
-    assert.ok(text.length > 1000, file);
+    // The shortest of them is one paragraph of leave and one of no warranty.
+    assert.ok(text.length > (licence === "0BSD" ? 600 : 1000), file);
     assert.equal(text.includes("{holders}"), licence !== "Apache-2.0", file);
   }
 });
@@ -126,6 +134,19 @@ test("the holders a manifest names are written without their addresses", () => {
   assert.equal(holdersOf([]), null);
   assert.equal(holdersOf(undefined), null);
   assert.equal(holdersOf(["<nobody@example.org>"]), null);
+});
+
+test("where a crate is carried is said of the programs, of the Macs and of Typst", () => {
+  const both = new Set(["the app", "the engine program"]);
+  const macs = new Set(["Apple silicon", "Intel"]);
+  const none = new Set();
+  assert.equal(whereOf(both, macs, false), "both programs");
+  assert.equal(whereOf(both, macs, true), "both programs; Typst, in the page");
+  assert.equal(whereOf(none, none, true), "Typst, in the page");
+  assert.equal(
+    whereOf(new Set(["the app"]), new Set(["Intel"]), false),
+    "the app, on Intel Macs only",
+  );
 });
 
 test("a text is compared and written with one kind of line end and one at its foot", () => {
@@ -155,9 +176,10 @@ test("a licence that is not permissive is refused", () => {
   assert.deepEqual(carriedFaults([crate("silent", { licence: "" })]), [
     "silent 1.0.0 (both programs) is under no licence it states, which is not a permissive licence",
   ]);
-  // Type is carried under its own licence and under no other, a permissive one neither.
+  // Type is carried under its own two licences and under no other, a permissive one neither.
+  assert.deepEqual(carriedFaults([type({ licence: VERA })]), []);
   assert.deepEqual(carriedFaults([type({ licence: "MIT" })]), [
-    'Newsreader as Zemp Lite carries it (the page) is under "MIT", which is not the OFL-1.1 that type is carried under',
+    'Newsreader as Zemp Lite carries it (the page) is under "MIT", which is not one of those type is carried under (OFL-1.1, Bitstream-Vera)',
   ]);
 });
 
@@ -323,7 +345,7 @@ test("the kept list of this repository names only licences that are allowed", ()
   assert.ok(rows.length > 200, `${rows.length} rows`);
   for (const row of rows) {
     assert.ok(
-      row.kind === "type" ? row.licence === TYPE_LICENCE : permissive(row.licence),
+      row.kind === "type" ? TYPE_LICENCES.includes(row.licence) : mayCarry(row.name, row.licence),
       `${row.name} ${row.version}: ${row.licence}`,
     );
   }

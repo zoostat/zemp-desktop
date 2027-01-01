@@ -251,7 +251,7 @@ box opens with are in `methods.json`.
 | Report | Tables | Regression `rt`, Table 1 `ta`, Your own `ot` |
 | Script | Run | Run all, Run from cursor, Stop, Check |
 | | Write code | Function `fn`, Repeat `rp`, Lists `ls`, Messages `ck`, Seed, timer `sd` |
-| Paper | Paper | New `pp`, Cite `cn`, and the commands Lite's Paper has, under Lite's own names |
+| Paper | Paper | New `pp`, Cite `cn`, and the commands Lite's Paper has, under Lite's own names. At step 11c: New, Export PDF, Close; Cite comes with step 11b, and Lite's Insert has Citation meanwhile |
 | | Equations | The gallery of sixteen ready-made equations (step 11b) |
 
 ### Share, View and Help
@@ -331,6 +331,9 @@ the reader where they are: the lines are counted beside the name Code, and the l
 the cursor stands when Code is next opened.
 
 **Paper.** Lite's Paper with #437, and the gallery of ready-made equations, which is Desktop's alone.
+The source of a paper stands at the left and its page at the right, set by the Typst the app carries as
+one types, with no network. **Run** there runs the script whose files the paper uses; Paper stays in
+front, and Output's name counts the results. A paper in Code's list of files opens in Paper.
 
 ## The command line
 

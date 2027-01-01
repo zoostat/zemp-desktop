@@ -155,6 +155,30 @@ jobs:
       - name: Build the bridge of the tests
         run: npm run build:bridge
 
+      # Typst, which sets a paper: Zemp Lite's own Paper module, from the sources of the commit
+      # this repository records, built for the page with Zemp Lite's pinned compiler and its
+      # pinned tool. What is built is kept between runs, apart from the core's, since each
+      # changes without the other.
+      - name: Keep the tool that binds the Paper module between runs
+        id: bindgen
+        uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-0.2.129-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Install that tool at the version Zemp Lite pins
+        if: steps.bindgen.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version '=0.2.129' --locked
+
+      - name: Keep the Paper module's build between runs
+        uses: actions/cache@v6
+        with:
+          path: target/paper/build
+          key: paper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lite/paper/Cargo.lock', 'lite/paper/rust-toolchain.toml', 'lite/paper/.cargo/config.toml') }}
+
+      - name: Build the Paper module
+        run: npm run build:paper
+
       # The engine as a program of its own: Zemp Lite's host, linked natively on the engine
       # carried, with the engine's own release profile.
       - name: Build the engine program

@@ -1,13 +1,14 @@
-// The app's notices (release 0.1, step 6a; Zemp Specification, section 16: "All dependencies
+// The app's notices (release 0.1, step 6a; Typst, step 11c; Zemp Specification, section 16: "All dependencies
 // use permissive licences, whose notices ship with the apps"; the standing rule on
 // dependencies). The app carries others' work: the crates linked into its two programs, the
-// packages of its page, three families of type, and the standard library of its compiler;
+// packages of its page, the crates of Typst, which sets a paper in the page, the families of
+// type of the page and of a paper, and the standard library of its compiler;
 // and it is built on Zemp Lite and carries the Zeff engine. This tool reads every one of
 // them from what is truly built, with the licence it states and the text of that licence,
 // and:
 //
 //   1. refuses a licence that is not permissive (`licences.mjs`; for type, the SIL Open Font
-//      License, under which Zemp Lite carries its three families);
+//      License and the terms of Bitstream Vera, under which Zemp Lite carries its families);
 //   2. refuses a thing carried whose licence text it cannot find. The text is taken from the
 //      thing's own source; for a crate that is part of a larger source (the Zeff engine's
 //      crates, Zemp Lite's host, this repository's own) from the nearest folder above it in
@@ -38,7 +39,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { placed } from "./check-bundle.mjs";
 import { crates } from "./check-core.mjs";
-import { permissive } from "./licences.mjs";
+import { mayCarry } from "./licences.mjs";
 
 /** The kept list, from the repository's folder. */
 export const KEPT = "docs/DEPENDENCIES.md";
@@ -55,8 +56,20 @@ export const PROGRAMS = [
   { folder: "engine", only: [], word: "the engine program" },
 ];
 
-/** The licence under which type is carried, as Zemp Lite carries its three families. */
+/**
+ * Typst, as Zemp Lite's Paper module links it: a part of the page, built for WebAssembly
+ * alone, whatever the Mac.
+ */
+export const TYPST = {
+  folder: "lite/paper",
+  target: "wasm32-unknown-unknown",
+  word: "Typst, in the page",
+};
+
+/** The licences under which type is carried, as Zemp Lite carries its families (its `SOURCE.md`s). */
 export const TYPE_LICENCE = "OFL-1.1";
+export const VERA = "Bitstream-Vera";
+export const TYPE_LICENCES = [TYPE_LICENCE, VERA];
 
 /** The names a file with the text of a licence, or with a notice to be passed on, goes by. */
 const TEXT_NAME = /^(licen[cs]e|copying|notice|unlicense|copyright|patents)([-._ ].*)?$/i;
@@ -67,7 +80,7 @@ export function textNames(names) {
 }
 
 /** The licences whose standard text is kept, in the order one is chosen where several are offered. */
-export const STANDARD = ["Apache-2.0", "MIT", "BSD-3-Clause"];
+export const STANDARD = ["Apache-2.0", "MIT", "BSD-3-Clause", "BSD-2-Clause", "0BSD"];
 
 /**
  * For a thing whose source holds no text: the licence whose standard text is given. Where the
@@ -76,7 +89,7 @@ export const STANDARD = ["Apache-2.0", "MIT", "BSD-3-Clause"];
  * once, which no one standard text answers.
  */
 export function standardFor(licence) {
-  if (typeof licence !== "string" || /\bAND\b|\bWITH\b|[()]/.test(licence)) return null;
+  if (typeof licence !== "string" || /\bAND\b|[()]/.test(licence)) return null;
   const offered = licence
     .split(/\s+OR\s+|\s*\/\s*/)
     .map((one) => one.trim())
@@ -109,7 +122,7 @@ export const KINDS = [
   { kind: "toolchain", heading: "The compiler's standard library" },
   { kind: "type", heading: "Type" },
   { kind: "package", heading: "Packages of the page" },
-  { kind: "crate", heading: "Crates of the app and of the engine program" },
+  { kind: "crate", heading: "Crates of the app, of the engine program and of Typst" },
 ];
 
 const byName = (a, b) =>
@@ -137,10 +150,12 @@ export function carriedFaults(carried) {
   for (const thing of ordered(carried)) {
     const called = `${thing.name} ${thing.version}`;
     const allowed =
-      thing.kind === "type" ? thing.licence === TYPE_LICENCE : permissive(thing.licence);
+      thing.kind === "type"
+        ? TYPE_LICENCES.includes(thing.licence)
+        : mayCarry(thing.name, thing.licence);
     if (!allowed) {
       faults.push(
-        `${called} (${thing.where}) is under ${thing.licence === "" || thing.licence == null ? "no licence it states" : `"${thing.licence}"`}, which is not ${thing.kind === "type" ? `the ${TYPE_LICENCE} that type is carried under` : "a permissive licence"}`,
+        `${called} (${thing.where}) is under ${thing.licence === "" || thing.licence == null ? "no licence it states" : `"${thing.licence}"`}, which is not ${thing.kind === "type" ? `one of those type is carried under (${TYPE_LICENCES.join(", ")})` : "a permissive licence"}`,
       );
     }
     if (thing.texts.length === 0 || thing.texts.some((text) => text.text.trim() === "")) {
@@ -172,14 +187,16 @@ export function listOf(carried, facts) {
     "<!-- Written by `npm run notices:write` (tools/notices.mjs). Not edited by hand. -->",
     "",
     `Everything the app carries, at version ${facts.version}, with the licence each thing states. The app's`,
-    "two programs are built for both kinds of Mac; a crate carried on one kind alone says so. The",
+    "two programs are built for both kinds of Mac; a crate carried on one kind alone says so. Typst,",
+    "which sets a paper, is a part of the page, the same on both. The",
     "routine holds the app to this list (`npm run check:notices`): a thing that arrives, goes or",
     "changes its licence is refused until the list is written again by the tool, after its licence",
     "has been read. The text of every licence travels inside the app, in its notices.",
     "",
     "Licences are permissive only: MIT, Apache-2.0, BSD, ISC, Zlib and Unicode, on at least one of",
-    `the terms a thing offers; type is under the SIL Open Font License (${TYPE_LICENCE}), as Zemp Lite`,
-    "carries it. What only builds or tests the app, and is not in it, is not listed here.",
+    `the terms a thing offers; type is under the SIL Open Font License (${TYPE_LICENCE}) or the terms of`,
+    `Bitstream Vera (${VERA}), as Zemp Lite carries it. What the two word lists of Spelling state`,
+    "was read for each (`tools/licences.mjs`). What only builds or tests the app, and is not in it, is not listed here.",
   ];
   const sorted = ordered(carried);
   for (const { kind, heading } of KINDS) {
@@ -348,10 +365,16 @@ export function noticesOf(carried, facts) {
   return { text: `${lines.join("\n")}\n`, texts: texts.length };
 }
 
-/** Where a set of the words for programs or Macs is all of them, the word for that; else the words. */
-function whereOf(programs, macs) {
+/**
+ * Where a crate is carried: in which programs, on which kind of Mac where not on both, and
+ * whether in Typst. Where a set is all of them there is a word for that.
+ */
+export function whereOf(programs, macs, typst) {
+  if (programs.size === 0) return TYPST.word;
   const which = programs.size === PROGRAMS.length ? "both programs" : [...programs].join(" and ");
-  return macs.size === MACS.length ? which : `${which}, on ${[...macs].join(" and ")} Macs only`;
+  const where =
+    macs.size === MACS.length ? which : `${which}, on ${[...macs].join(" and ")} Macs only`;
+  return typst ? `${where}; ${TYPST.word}` : where;
 }
 
 function cargo(folder, words) {
@@ -413,13 +436,14 @@ function standardText(root, licence, holders) {
   return fs.readFileSync(file, "utf8").replace("{holders}", holders);
 }
 
-/** Every crate linked into either program on either kind of Mac. */
+/** Every crate linked into either program on either kind of Mac, or into Typst in the page. */
 function cratesCarried(root) {
   const cargoHome = process.env.CARGO_HOME ?? path.join(os.homedir(), ".cargo");
   const found = new Map();
-  for (const program of PROGRAMS) {
+  for (const program of [...PROGRAMS, { ...TYPST, only: [] }]) {
     const folder = path.join(root, program.folder);
-    for (const mac of MACS) {
+    const typst = program.folder === TYPST.folder;
+    for (const mac of typst ? [TYPST] : MACS) {
       // Asked for each kind of Mac, so that Cargo reads, and fetches, that Mac's crates alone.
       const told = new Map(
         JSON.parse(
@@ -455,14 +479,23 @@ function cratesCarried(root) {
         const about = told.get(id);
         if (about === undefined)
           throw new Error(`cargo names ${id} in its tree and not in its metadata`);
-        const entry = found.get(id) ?? { ...crate, about, programs: new Set(), macs: new Set() };
-        entry.programs.add(program.word);
-        entry.macs.add(mac.word);
+        const entry = found.get(id) ?? {
+          ...crate,
+          about,
+          programs: new Set(),
+          macs: new Set(),
+          typst: false,
+        };
+        if (typst) entry.typst = true;
+        else {
+          entry.programs.add(program.word);
+          entry.macs.add(mac.word);
+        }
         found.set(id, entry);
       }
     }
   }
-  return [...found.values()].map(({ name, version, licence, about, programs, macs }) => {
+  return [...found.values()].map(({ name, version, licence, about, programs, macs, typst }) => {
     const folder = path.dirname(about.manifest_path);
     let { texts, from } = textsOfCrate(folder, root, cargoHome);
     const holders = holdersOf(about.authors);
@@ -486,7 +519,7 @@ function cratesCarried(root) {
       name,
       version,
       licence,
-      where: whereOf(programs, macs),
+      where: whereOf(programs, macs, typst),
       from: from ?? "none",
       texts,
       standard,
@@ -537,20 +570,34 @@ function typeCarried(root) {
       .filter((name) => /\.(woff2?|ttf|otf)$/.test(name))
       .map((name) => name.split("-")[0]),
   );
-  const kept = path.join(root, "lite", "src", "theme", "fonts");
+  // Zemp Lite keeps the type of the page and the type of a paper apart, each beside its terms.
+  const folders = ["lite/src/theme/fonts", "lite/paper/fonts"];
+  const terms = (family) => [
+    { file: `${family}-OFL.txt`, licence: TYPE_LICENCE },
+    { file: `${family}-LICENSE.txt`, licence: VERA },
+  ];
   return [...families].map((family) => {
-    const file = `${family}-OFL.txt`;
-    const there = fs.existsSync(path.join(kept, file));
+    const kept = folders
+      .flatMap((folder) => terms(family).map((one) => ({ ...one, folder })))
+      .find(({ folder, file }) => fs.existsSync(path.join(root, folder, file)));
     return {
       kind: "type",
       name: family,
       version: "as Zemp Lite carries it",
-      licence: there ? TYPE_LICENCE : "",
-      where: "the page",
+      licence: kept?.licence ?? "",
+      where: kept?.folder === "lite/paper/fonts" ? "the papers it sets" : "the page",
       from: "Zemp Lite's",
-      texts: there ? [{ file, text: fs.readFileSync(path.join(kept, file), "utf8") }] : [],
-      why: there ? undefined : `Zemp Lite keeps no ${file} beside its type`,
-      source: "lite/src/theme/fonts/SOURCE.md",
+      texts:
+        kept === undefined
+          ? []
+          : [
+              {
+                file: kept.file,
+                text: fs.readFileSync(path.join(root, kept.folder, kept.file), "utf8"),
+              },
+            ],
+      why: kept === undefined ? "Zemp Lite keeps no terms of it beside its type" : undefined,
+      source: `${kept?.folder ?? folders[0]}/SOURCE.md`,
     };
   });
 }
@@ -678,7 +725,7 @@ function main() {
   const count = (kind) => carried.filter((thing) => thing.kind === kind).length;
   const standard = carried.filter((thing) => thing.standard != null).length;
   console.log(
-    `the app's notices: ${carried.length} things carried, each under a licence that is allowed and each with the text of its licence: ${count("crate")} crates of the app's two programs on the two kinds of Mac (${standard} of them with the standard text of their licence, their packages holding none), ${count("package")} packages of the page, ${count("type")} families of type, the compiler's standard library, and Zemp Desktop, Zemp Lite and the Zeff engine themselves; ${write ? `${KEPT} is written` : `${KEPT} has every one, and nothing more`}; the notices are ${notices.texts} texts, ${Math.round(Buffer.byteLength(notices.text) / 1024)} KB${into == null ? "" : `, written to ${into}`}`,
+    `the app's notices: ${carried.length} things carried, each under a licence that is allowed and each with the text of its licence: ${count("crate")} crates of the app's two programs on the two kinds of Mac and of Typst (${standard} of them with the standard text of their licence, their packages holding none), ${count("package")} packages of the page, ${count("type")} families of type, the compiler's standard library, and Zemp Desktop, Zemp Lite and the Zeff engine themselves; ${write ? `${KEPT} is written` : `${KEPT} has every one, and nothing more`}; the notices are ${notices.texts} texts, ${Math.round(Buffer.byteLength(notices.text) / 1024)} KB${into == null ? "" : `, written to ${into}`}`,
   );
 }
 

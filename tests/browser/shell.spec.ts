@@ -83,12 +83,12 @@ test.describe("the places of a project's window", () => {
     await expect(files).toBeVisible();
     await expect(file).toBeVisible();
 
-    // Data, Output and Paper hold nothing yet: no file and no list. Data says what brings
-    // something there, in Zemp Lite's words, and the other two say nothing.
+    // Data, Output and Paper hold nothing yet: no file and no list. Data and Paper say what
+    // brings something there, in Zemp Lite's words, and Output says nothing.
     const said = {
       data: /Run the script: the frames it makes are shown here\./,
       output: "",
-      paper: "",
+      paper: /This project has no paper yet\./,
     };
     for (const [name, words] of Object.entries(said)) {
       await place(page, name).click();
@@ -142,14 +142,18 @@ test.describe("the menu bar of a project's window", () => {
     // Code has its Script menu, and every place has Share, View and Help.
     await expect(bar(page).locator("[data-menu]")).toHaveText(["Script", "Share", "View", "Help"]);
     await expect(bar(page).getByRole("menu")).toHaveCount(0);
-    // Output has its Results menu, for the chosen result. Data and Paper have no menu of
-    // their own yet; the bar is as high in each place, so that nothing under it moves.
+    // Output has its Results menu, for the chosen result, and Paper its own. Data has no menu
+    // of its own yet; the bar is as high in each place, so that nothing under it moves.
     const height = (await bar(page).boundingBox())?.height;
+    const OWN: Record<string, string[]> = { output: ["Results"], paper: ["Paper"] };
     for (const name of ["data", "output", "paper"]) {
       await place(page, name).click();
-      await expect(bar(page).locator("[data-menu]")).toHaveText(
-        name === "output" ? ["Results", "Share", "View", "Help"] : ["Share", "View", "Help"],
-      );
+      await expect(bar(page).locator("[data-menu]")).toHaveText([
+        ...(OWN[name] ?? []),
+        "Share",
+        "View",
+        "Help",
+      ]);
       await expect(bar(page)).toBeVisible();
       expect((await bar(page).boundingBox())?.height).toBe(height);
     }
