@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { namesOf, unknownIn } from "$lite/help/coming";
 import { begin, end, hear } from "$lite/output/run";
-import { engineOver, OnDisk, type Given } from "../../tests/bridge";
+import { engineOver, NO_CLOCK, OnDisk, type Given } from "../../tests/bridge";
 import { comingOf } from "../help/coming";
 import { drawAll, ENDED_BEFORE, plotsIn, type Drawn } from "../output/plots";
 import { reportable, resultsIn, wholeOf, type Result } from "../output/results";
@@ -19,6 +19,8 @@ import {
   budgetSaid,
   FILES_CHANGED,
   NOT_HELD,
+  NotKept,
+  One,
   WindowEngines,
   type Hears,
 } from "./engines";
@@ -90,9 +92,15 @@ function watched(core: EngineCommands) {
   };
 }
 
-/** A project on the disk, and the two engines of its window. */
-async function windowOn(files: Given = {}, limit?: number) {
-  const disk = await OnDisk.make({ [SCRIPT]: COUNT, "data/pay.csv": PAY, ...files });
+/**
+ * A project on the disk, and the two engines of its window; with `engineWords`, the engine
+ * programs are started with those words more.
+ */
+async function windowOn(files: Given = {}, limit?: number, engineWords?: string[]) {
+  const disk = await OnDisk.make(
+    { [SCRIPT]: COUNT, "data/pay.csv": PAY, ...files },
+    { engineWords },
+  );
   open.push(disk);
   const watch = watched(engineOver(disk.bridge));
   const lefts: Left[][] = [];
@@ -767,11 +775,11 @@ describe("the plots of a run, and the report of a problem (step 9b)", () => {
   it(
     "builds the report of a failure of the engine's own, as `zeff report-bug` does, and sends it nowhere",
     async () => {
-      const { engines } = await windowOn();
+      // No script brings a failure of the engine's own about by itself. The engine programs
+      // are started here with a clock that cannot be read, and the engine names a clock asked
+      // of such a run as an error of its own making (Z9001).
+      const { engines } = await windowOn({}, undefined, NO_CLOCK);
       await engines.open();
-      // The engine program gives a project's run no clock yet (it is given one at step 13d of
-      // release 0.1), and the engine names a clock asked of such a run as an error of its own
-      // making (Z9001).
       const text = 'let pay = import("data/pay.csv")\nprint(pay.n_rows())\nprint(today())\n';
       const run = begin(SCRIPT, text, 0, "9:05");
       const { outcome } = await engines.run(SCRIPT, text, (event) => hear(run, event, 1));
@@ -987,6 +995,125 @@ describe("what the foot of a window says of the memory a run may use", () => {
       budgetSaid(budget(null, null, "the project's `zeff.toml` could not be read")),
     ).toBeNull();
   });
+});
+
+describe("what Zemp Lite's engine class is given here (step 13d)", () => {
+  /** One program of a window by itself, as the window holds it; ended with its test. */
+  async function oneOn(files: Given = {}) {
+    const { disk, commands } = await windowOn(files);
+    const one = new One(commands, "runs", {});
+    await one.ready(disk.bridge.name);
+    return { disk, one, [Symbol.dispose]: () => one.engine.close() };
+  }
+
+  it(
+    "its keeping is the program's: asked, it keeps a run's files in the folder, and reads none out of the engine",
+    async () => {
+      using held = await oneOn();
+      const { disk, one } = held;
+      const keeps = one.engine.keeps;
+      expect(keeps).not.toBeNull();
+      const outcome = await one.engine.run(SCRIPT, figure("output/figure.svg"));
+      expect(outcome.written).toEqual(["output/figure.svg"]);
+      // A run by itself writes nothing into the folder.
+      expect(disk.what("output/figure.svg")).toBeNull();
+      await keeps?.(outcome.written);
+      expect(disk.text("output/figure.svg")?.includes("<svg xmlns")).toBe(true);
+      // Asked for nothing, it keeps nothing, and that is no failure.
+      await keeps?.([]);
+    },
+    LONG,
+  );
+
+  it(
+    "its keeping fails where a file was not kept, with each such file and its reason, and what was kept stays kept",
+    async () => {
+      using held = await oneOn({ "output/figure.svg": "kept by hand\n" });
+      const { disk, one } = held;
+      disk.readOnly("output/figure.svg");
+      const text = `${figure("output/figure.svg")}pay.save("output/pay.csv")\n`;
+      const outcome = await one.engine.run(SCRIPT, text);
+      expect(outcome.exitCode, outcome.stderr).toBe(0);
+      expect([...outcome.written].sort()).toEqual(["output/figure.svg", "output/pay.csv"]);
+      const failed = await one.engine.keeps?.(outcome.written).then(
+        () => null,
+        (why: unknown) => why,
+      );
+      expect(failed).toBeInstanceOf(NotKept);
+      const { kept, message } = failed as NotKept;
+      expect(kept.written).toEqual(["output/pay.csv"]);
+      expect(kept.unwritten.map((file) => [file.path, file.why])).toEqual([
+        ["output/figure.svg", "read-only"],
+      ]);
+      expect(message).toBe(
+        `output/figure.svg could not be kept in the project's folder: ${kept.unwritten[0]?.said}.`,
+      );
+      expect(disk.text("output/figure.svg")).toBe("kept by hand\n");
+      expect(disk.text("output/pay.csv")).toMatch(/^educ,wage\n/);
+      disk.readOnly("output/figure.svg", false);
+    },
+    LONG,
+  );
+
+  it(
+    "its cancel flag is the carrier's: a run is cancelled and an example stopped by the class itself, which makes no memory to share, though the page could",
+    async () => {
+      // Under Node there is memory to share, as there is not in a Mac's web view: every
+      // making of such memory is counted, and none is made.
+      const page = globalThis as { SharedArrayBuffer: typeof SharedArrayBuffer };
+      const real = page.SharedArrayBuffer;
+      let made = 0;
+      page.SharedArrayBuffer = new Proxy(real, {
+        construct(target, given: [number]) {
+          made += 1;
+          return new target(...given);
+        },
+      });
+      try {
+        using held = await oneOn();
+        const { engine } = held.one;
+        // Nothing is going: there is nothing to cancel, and no example to stop.
+        expect(engine.cancel()).toBe(false);
+        expect(engine.stopExample()).toBe(false);
+        let passed = (): void => undefined;
+        const pass = new Promise<void>((resolve) => (passed = resolve));
+        const run = engine.run(SCRIPT, SLOW, (event) => {
+          if (event.type === "pass") passed();
+        });
+        await pass;
+        expect(engine.cancel()).toBe(true);
+        const outcome = await run;
+        expect(outcome.stdout).toBe("started\n");
+        expect(outcome.stderr).toMatch(
+          /^error\[Z0705\]: the run was cancelled before pass \d+ of this loop\n/,
+        );
+        // The run after it is not asked to end.
+        expect((await engine.run(SCRIPT, COUNT)).stdout).toBe("3\n");
+        // An example, in the same program: stopped by its own flag, and the next one runs.
+        let began = (): void => undefined;
+        const going = new Promise<void>((resolve) => (began = resolve));
+        const example = engine.example(SLOW, () => began(), 72, LONG);
+        await going;
+        expect(engine.stopExample()).toBe(true);
+        expect((await example).stopped).toBe("asked");
+        expect((await engine.example("print(1 + 1)\n")).stdout).toBe("2\n");
+        // And a project opened again has a flag of its own, which cancels its run.
+        await engine.open(held.disk.bridge.name);
+        let again = (): void => undefined;
+        const second = new Promise<void>((resolve) => (again = resolve));
+        const rerun = engine.run(SCRIPT, SLOW, (event) => {
+          if (event.type === "pass") again();
+        });
+        await second;
+        expect(engine.cancel()).toBe(true);
+        expect((await rerun).stderr).toMatch(/^error\[Z0705\]/);
+        expect(made).toBe(0);
+      } finally {
+        page.SharedArrayBuffer = real;
+      }
+    },
+    LONG,
+  );
 });
 
 describe("Cancel and Stop (step 5c)", () => {

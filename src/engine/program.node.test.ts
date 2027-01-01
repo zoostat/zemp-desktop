@@ -789,22 +789,20 @@ describe("the memory a run may use", () => {
   );
 
   it(
-    "is said not to be set where the project's file gives the line no place, and where there is no project's file",
+    "stands however the project's file writes its table, since no line is written into it; and none is said to stand where there is no project's file",
     { timeout: LONG },
     async () => {
+      // Until step 13d the budget was a line written into the engine's copy of the file, and
+      // a file written like this one gave the line no place.
       const inline = 'project = { name = "wages", zeff = "0.11.0", edition = "preview" }\n';
       const disk = onDisk({ "zeff.toml": inline });
       const held = await started(disk, { deviceBytes: 8_000_000 });
-      expect(held.budgets).toEqual([
-        {
-          type: "budget",
-          whose: "browser",
-          megabytes: null,
-          said: "no place was found in `zeff.toml` for the line that sets the budget",
-        },
-      ]);
-      // Lite's own budget stands: half of the eight megabytes, which the import fits in.
-      expect((await ran(held, "print(1)\n")).stdout).toBe("1\n");
+      expect(held.budgets).toEqual([{ type: "budget", whose: "desktop", megabytes: 3, said: "" }]);
+      expect(text((await ran(held, WAGES)).stderr)).toMatch(
+        /error\[Z0704\]: this statement may need .* more than the budget of 3\.0 MB/,
+      );
+      expect(await holds(held, "zeff.toml")).toBe(inline);
+      expect(disk.text("zeff.toml")).toBe(inline);
       disk.write("zeff.toml", "not a project's file");
       expect((await ran(held, "print(1)\n")).exit_code).toBe(1);
       expect(held.budgets.at(-1)).toEqual({
@@ -813,6 +811,84 @@ describe("the memory a run may use", () => {
         megabytes: null,
         said: "the project's `zeff.toml` could not be read",
       });
+    },
+  );
+
+  it(
+    "is what a run, a filter of rows and a report are judged against alike",
+    { timeout: LONG },
+    async () => {
+      const disk = onDisk();
+      const held = await started(disk, { deviceBytes: 8_000_000 });
+      const refused = await ran(held, WAGES);
+      expect(refused.exit_code).toBe(1);
+      expect(text(refused.stderr)).toMatch(/error\[Z0704\]: .* more than the budget of 3\.0 MB/);
+      // A filter of the rows runs that text again.
+      const filtered = await asked(held, { type: "filter", name: "w", condition: "year >= 2010" });
+      expect(filtered.ok).toBe(false);
+      expect(text(filtered.said)).toMatch(/Z0704.* more than the budget of 3\.0 MB/);
+      // And the report of the failure runs it too, and reports that very failure.
+      const report = await asked(held, { type: "report", script: SCRIPT, text: WAGES });
+      expect([report.ok, report.kind, report.code]).toEqual([true, "error", "Z0704"]);
+      expect(text(report.text)).toContain("more than the budget of 3.0 MB");
+      // With the project's own budget, which holds the data, all three go through.
+      await asked(held, put(manifestOf("wages", 'memory = "64MB"\n')));
+      expect((await ran(held, WAGES)).stdout).toBe("18412\n");
+      const kept = await asked(held, { type: "filter", name: "w", condition: "year >= 2010" });
+      expect(kept.ok).toBe(true);
+      const none = await asked(held, { type: "report", script: SCRIPT, text: WAGES });
+      expect([none.ok, none.message]).toEqual([
+        false,
+        "the script ran without an error: there is nothing to report",
+      ]);
+    },
+  );
+
+  it(
+    "is the one named with the project's opening, where one is named, in the place of the program's own; and the project's own comes before both",
+    { timeout: LONG },
+    async () => {
+      const disk = onDisk();
+      const sixteen = 16 * 2 ** 30;
+      const held = await started(disk, { deviceBytes: sixteen });
+      const open = async (more: Record<string, unknown>): Promise<void> => {
+        expect((await asked(held, { type: "open", name: "wages", ...more })).type).toBe("opened");
+      };
+      expect(held.budgets.at(-1)).toMatchObject({ whose: "desktop", megabytes: 6442 });
+      // Two megabytes named: they stand, though the program's own would hold the data.
+      await open({ budget: 2_000_000 });
+      expect(held.budgets.at(-1)).toEqual({
+        type: "budget",
+        whose: "desktop",
+        megabytes: 2,
+        said: "",
+      });
+      expect(text((await ran(held, WAGES)).stderr)).toMatch(
+        /error\[Z0704\]: this statement may need .* more than the budget of 2\.0 MB/,
+      );
+      // The project's own comes first, while its file sets one.
+      const own = manifestOf("wages", 'memory = "64MB"\n');
+      disk.write("zeff.toml", own);
+      expect((await ran(held, WAGES)).stdout).toBe("18412\n");
+      expect(held.budgets.at(-1)).toMatchObject({ whose: "project" });
+      disk.write("zeff.toml", manifestOf("wages"));
+      expect((await ran(held, WAGES)).exit_code).toBe(1);
+      expect(held.budgets.at(-1)).toMatchObject({ whose: "desktop", megabytes: 2 });
+      // Opened again with none named, or with what is no budget: the program's own again.
+      for (const none of [
+        {},
+        { budget: 0 },
+        { budget: "2000000" },
+        { budget: -5 },
+        { budget: 0.5 },
+      ]) {
+        await open(none);
+        expect(held.budgets.at(-1), JSON.stringify(none)).toMatchObject({
+          whose: "desktop",
+          megabytes: 6442,
+        });
+        expect((await ran(held, WAGES)).stdout, JSON.stringify(none)).toBe("18412\n");
+      }
     },
   );
 
@@ -1754,16 +1830,149 @@ describe("what a run may write and read, and how a name is spelt, as `zeff run` 
   );
 });
 
-describe("what differs from `zeff run` in release 0.1, held as it is", () => {
+describe("the clock of a project's runs", () => {
+  /** Lite's own script of its tests of the clock: five statements, five askings of the clock. */
+  const CLOCK = "print(now())\nprint(today())\nlet two = timer(1 + 1)\nprint(two)\nprint(now())\n";
+  /** The day and the time the wall shows here at an instant, with no zone, as the engine prints them. */
+  const wall = (at: Date): { day: string; time: string } => {
+    const two = (n: number): string => String(n).padStart(2, "0");
+    const day = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+    return {
+      day,
+      time: `${day}T${two(at.getHours())}:${two(at.getMinutes())}:${two(at.getSeconds())}`,
+    };
+  };
+
   it(
-    "the clock: `today`, `now` and `timer` end a run, since the program gives a project's run no clock yet",
+    "`today`, `now` and `timer` read the clock that is set, to the microsecond, and each use is noted",
     { timeout: LONG },
     async () => {
-      // From Zemp Lite 0.5 the host takes a clock from whatever holds it, and a browser gives
-      // it one. The engine program takes that up at step 13d of release 0.1; until then a
-      // run here has none, as before.
+      // 27 December 2026, 14:03:22.123456 by the wall, and standing still: whenever it is
+      // asked, and the engine asks it for its own record of a run too, it says the same.
+      const disk = onDisk();
+      const held = await started(disk, { clock: { from: 1_798_380_202_123_456, step: 0 } });
+      const done = await ran(held, CLOCK);
+      expect(done.exit_code, text(done.stderr)).toBe(0);
+      expect(done.stdout).toBe(
+        "2026-12-27T14:03:22.123456\n2026-12-27\n2\n2026-12-27T14:03:22.123456\n",
+      );
+      const said = (done.statements as { stderr: string }[]).map((one) => one.stderr);
+      expect(said[0]).toMatch(
+        /^note\[W0703\]: now\(\) read the clock: 2026-12-27T14:03:22\.123456 \(line 1\)\n/,
+      );
+      expect(said[1]).toMatch(/^note\[W0703\]: today\(\) read the clock: 2026-12-27 \(line 2\)\n/);
+      expect(said[2]).toBe("note: elapsed time 0.000 s (line 3)\n");
+      expect(said[3]).toBe("");
+      expect(said[4]).toMatch(
+        /^note\[W0703\]: now\(\) read the clock: 2026-12-27T14:03:22\.123456 \(line 5\)\n/,
+      );
+      // An example of Help keeps the fixed clock of the engine's examples, so that its page
+      // prints what it says; and the project's clock is not the examples' after it.
+      const example = await asked(held, {
+        type: "example",
+        text: "print(today())\nprint(now())\n",
+        limit: 10_000,
+      });
+      expect([example.exit_code, example.stdout]).toEqual([0, "2026-11-01\n2026-11-01T09:30:00\n"]);
+      expect((await ran(held, "print(now())\n")).stdout).toBe("2026-12-27T14:03:22.123456\n");
+    },
+  );
+
+  it(
+    "the clock is read afresh at each asking: every reading is a whole number of its steps on, and later than the one before",
+    { timeout: LONG },
+    async () => {
+      // From the same moment, a second and a microsecond more at each asking. How often the
+      // engine asks between two calls is its own affair (it times the run and each
+      // statement by the same clock); that each reading is exactly so many steps on is not.
+      const from = 1_798_380_202_123_456;
+      const step = 1_000_001;
+      const disk = onDisk();
+      const held = await started(disk, { clock: { from, step } });
+      /** How many steps on a printed time is: a whole number, or the test fails. */
+      const stepsOn = (printed: string): number => {
+        const [whole, fraction = "0"] = printed.split(".") as [string, string?];
+        const micros = Date.parse(`${whole}Z`) * 1000 + Number(fraction.padEnd(6, "0"));
+        const steps = (micros - from) / step;
+        expect(Number.isInteger(steps), `${printed} is ${steps} steps on`).toBe(true);
+        return steps;
+      };
+      const done = await ran(held, CLOCK);
+      expect(done.exit_code, text(done.stderr)).toBe(0);
+      const printed = text(done.stdout).trimEnd().split("\n");
+      expect(printed.length).toBe(4);
+      expect([printed[1], printed[2]]).toEqual(["2026-12-27", "2"]);
+      const first = stepsOn(printed[0] as string);
+      const last = stepsOn(printed[3] as string);
+      expect(first).toBeGreaterThanOrEqual(0);
+      expect(last).toBeGreaterThan(first);
+      const said = (done.statements as { stderr: string }[]).map((one) => one.stderr);
+      expect(said[0]).toContain(`note[W0703]: now() read the clock: ${printed[0]} (line 1)\n`);
+      // The timer's two ends are two askings, one after the other: one step, 1.000001 s.
+      expect(said[2]).toBe("note: elapsed time 1.000 s (line 3)\n");
+      expect(said[4]).toContain(`note[W0703]: now() read the clock: ${printed[3]} (line 5)\n`);
+      // The next run reads on from there, and so does the project opened again: the clock
+      // is the program's, as the Mac's is.
+      const next = stepsOn(text((await ran(held, "print(now())\n")).stdout).trimEnd());
+      expect(next).toBeGreaterThan(last);
+      expect((await asked(held, { type: "open", name: "wages" })).type).toBe("opened");
+      const again = stepsOn(text((await ran(held, "print(now())\n")).stdout).trimEnd());
+      expect(again).toBeGreaterThan(next);
+    },
+  );
+
+  it(
+    "the last microsecond of a day and the first of the next have each its own day",
+    { timeout: LONG },
+    async () => {
+      // 31 December 2026, 23:59:59.999999; and one microsecond on, where a time is printed
+      // without its fraction of a second, since that is nought.
+      const both = "print(now())\nprint(today())\n";
+      for (const [from, printed] of [
+        [1_798_761_599_999_999, "2026-12-31T23:59:59.999999\n2026-12-31\n"],
+        [1_798_761_600_000_000, "2027-01-01T00:00:00\n2027-01-01\n"],
+      ] as const) {
+        const disk = onDisk();
+        const held = await started(disk, { clock: { from, step: 0 } });
+        const done = await ran(held, both);
+        expect(done.exit_code, text(done.stderr)).toBe(0);
+        expect(done.stdout).toBe(printed);
+      }
+    },
+  );
+
+  it(
+    "with none set, they read the Mac's own day and time, by the wall, with no zone",
+    { timeout: LONG },
+    async () => {
       const disk = onDisk();
       const held = await started(disk);
+      const before = wall(new Date());
+      const done = await ran(held, "print(today())\nprint(now())\nlet two = timer(1 + 1)\n");
+      const after = wall(new Date());
+      expect(done.exit_code, text(done.stderr)).toBe(0);
+      const [day, time] = text(done.stdout).trimEnd().split("\n") as [string, string];
+      expect([before.day, after.day]).toContain(day);
+      // A time is printed without its fraction of a second where that is nought, and with
+      // six digits of it otherwise.
+      expect(time).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{6})?$/);
+      const whole = time.slice(0, 19);
+      expect(whole >= before.time && whole <= after.time, `${before.time} ≤ ${whole}`).toBe(true);
+      const said = (done.statements as { stderr: string }[]).map((one) => one.stderr);
+      expect(said[0]).toContain(`note[W0703]: today() read the clock: ${day} (line 1)`);
+      expect(said[1]).toContain(`note[W0703]: now() read the clock: ${time} (line 2)`);
+      expect(said[2]).toMatch(/^note: elapsed time 0\.\d{3} s \(line 3\)\n$/);
+    },
+  );
+
+  it(
+    "with a clock that cannot be read, the engine names each call as a failure of its own, as it did of every project's run before the program gave it a clock",
+    { timeout: LONG },
+    async () => {
+      // Until step 13d this was every run of a project. It is kept as what a test starts the
+      // program with to come by a failure of the engine's own: no script brings one about.
+      const disk = onDisk();
+      const held = await started(disk, { clock: "none" });
       for (const call of ["today()", "now()", "timer(1 + 1)"]) {
         const done = await ran(held, `print(${call})\n`);
         expect(done.exit_code, call).toBe(2);
@@ -1772,9 +1981,47 @@ describe("what differs from `zeff run` in release 0.1, held as it is", () => {
         );
         expect(text(done.stderr), call).toContain("called in a run that has no clock");
       }
+      // A script that asks no clock runs as under any.
+      expect((await ran(held, "print(1 + 1)\n")).stdout).toBe("2\n");
+      // And an example of Help has the fixed clock of the engine's examples all the same.
+      const example = await asked(held, {
+        type: "example",
+        text: "print(today())\n",
+        limit: 10_000,
+      });
+      expect([example.exit_code, example.stdout]).toEqual([0, "2026-11-01\n"]);
     },
   );
 
+  it(
+    "the zone is the Mac's own, whatever zone the environment the program was started in names",
+    { timeout: LONG },
+    async () => {
+      // The program runs in an environment of its own, which holds no `TZ`: started where
+      // one is set, it reads the same clock as started where none is.
+      const zones = ["Pacific/Kiritimati", "Pacific/Pago_Pago"];
+      const days: string[] = [];
+      const before = wall(new Date());
+      for (const TZ of zones) {
+        const disk = onDisk();
+        const held = await started(disk, { environment: { TZ } });
+        days.push(
+          text((await ran(held, "print(now())\n")).stdout)
+            .trimEnd()
+            .slice(0, 19),
+        );
+      }
+      const after = wall(new Date());
+      // The two zones are twenty-five hours apart: were either read, a time would lie
+      // outside the moments before and after by this Mac's wall.
+      for (const time of days) {
+        expect(time >= before.time && time <= after.time, `${before.time} ≤ ${time}`).toBe(true);
+      }
+    },
+  );
+});
+
+describe("what differs from `zeff run` in release 0.1, held as it is", () => {
   it(
     "a project's file that cannot be read is told in one sentence of Lite's host, whatever is wrong with it",
     { timeout: LONG },
@@ -2054,18 +2301,19 @@ describe("the engine program itself", () => {
     },
   );
 
-  it("asked to prove itself, takes no folder and no memory with the word, and says how it is asked", () => {
+  it("asked to prove itself, takes no folder, no memory and no clock with the word, and says how it is asked", () => {
     // The proof itself, every case of the engine, is asked of the built program by
     // `tools/identity.mjs` and, through the app, by the app's check of itself.
     for (const more of [
       ["--folder", "/no/such/folder"],
       ["--device-bytes", "8000000"],
+      ["--clock", "0,0"],
     ]) {
       const refused = spawnSync(PROGRAM, ["--selftest", ...more], { encoding: "utf8" });
       expect(refused.status).toBe(2);
       expect(refused.stdout).toBe("");
       expect(refused.stderr).toBe(
-        "zemp-engine: `--selftest` is asked alone\nusage: zemp-engine [--folder <the project's folder>] [--device-bytes <bytes>]\n       zemp-engine --selftest\n       zemp-engine --version\n",
+        "zemp-engine: `--selftest` is asked alone\nusage: zemp-engine [--folder <the project's folder>] [--device-bytes <bytes>]\n                   [--clock <microseconds>,<microseconds more at each asking> | --clock none]\n       zemp-engine --selftest\n       zemp-engine --version\n",
       );
     }
   });

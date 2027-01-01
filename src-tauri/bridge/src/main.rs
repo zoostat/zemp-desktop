@@ -41,6 +41,11 @@
 //! under `"hex"`; `engine_take`, answered late, gives what the program wrote as
 //! `{"bytes": …}` in hexadecimal digits, or `{"ended": …}` with what it said as it went; and
 //! `engine_end` ends one. All end with the bridge.
+//!
+//! A test may name another program to be started in the engine program's place, by its whole
+//! path in `ZEMP_DESKTOP_BRIDGE_ENGINE` of the bridge's environment: one that starts the
+//! engine program with a word more, such as the clock a test sets (`tests/bridge.ts`). The
+//! app has no such way, and its core is given none: the bridge alone reads the name.
 
 use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -270,14 +275,27 @@ struct Behind {
     engines: Engines,
 }
 
+/// Where a test names the program to be started in the engine program's place.
+const ENGINE_NAMED: &str = "ZEMP_DESKTOP_BRIDGE_ENGINE";
+
+/// The program the bridge starts as the engine: the one a test names, by a whole path, or
+/// the one that lies beside the bridge, as it lies beside the app.
+fn engine_started(named: Option<std::ffi::OsString>, own: Option<PathBuf>) -> PathBuf {
+    match named.map(PathBuf::from) {
+        Some(named) if named.is_absolute() => named,
+        _ => match own {
+            Some(own) => engine::beside(&own),
+            None => PathBuf::from(engine::PROGRAM),
+        },
+    }
+}
+
 impl Default for Behind {
     fn default() -> Behind {
-        // The engine program lies beside the bridge, as it lies beside the app.
-        let program = match std::env::current_exe() {
-            Ok(own) => engine::beside(&own),
-            Err(_) => PathBuf::from(engine::PROGRAM),
-        };
-        Behind::with_engine(program)
+        Behind::with_engine(engine_started(
+            std::env::var_os(ENGINE_NAMED),
+            std::env::current_exe().ok(),
+        ))
     }
 }
 
@@ -715,6 +733,22 @@ mod tests {
             bytes = &bytes[8 + head + body..];
         }
         heads
+    }
+
+    #[test]
+    fn the_engine_is_the_program_beside_the_bridge_unless_a_test_names_another_by_its_whole_path() {
+        let own = Some(PathBuf::from("/built/release/zemp-desktop-bridge"));
+        let beside = engine::beside(Path::new("/built/release/zemp-desktop-bridge"));
+        assert_eq!(engine_started(None, own.clone()), beside);
+        assert_eq!(
+            engine_started(Some("/tmp/with a clock/engine".into()), own.clone()),
+            PathBuf::from("/tmp/with a clock/engine")
+        );
+        // A name that is no whole path names nothing: the folder the bridge was started in
+        // has no say in which program is the engine.
+        assert_eq!(engine_started(Some("engine".into()), own.clone()), beside);
+        assert_eq!(engine_started(Some("".into()), own), beside);
+        assert_eq!(engine_started(None, None), PathBuf::from(engine::PROGRAM));
     }
 
     #[test]

@@ -31,6 +31,13 @@ export interface Start {
   deviceBytes?: number;
   /** What the program's environment holds beside the test's own, as it is started. */
   environment?: Record<string, string>;
+  /**
+   * The clock of a project's runs, set in the place of the Mac's own: the time of the first
+   * asking and how far it moves at each asking after, in microseconds of the wall clock's
+   * time since 1970, as a test of Zemp Lite sets its worker's; or `"none"`, a clock that
+   * cannot be read, under which a call of `today()` is a failure of the engine's own.
+   */
+  clock?: { from: number; step: number } | "none";
 }
 
 /** How a program ended. */
@@ -47,6 +54,12 @@ export function wordsOf(start: Start): string[] {
   if (start.folder !== undefined) words.push("--folder", start.folder);
   if (start.deviceBytes !== undefined && start.deviceBytes > 0) {
     words.push("--device-bytes", String(start.deviceBytes));
+  }
+  if (start.clock !== undefined) {
+    words.push(
+      "--clock",
+      start.clock === "none" ? "none" : `${start.clock.from},${start.clock.step}`,
+    );
   }
   return words;
 }

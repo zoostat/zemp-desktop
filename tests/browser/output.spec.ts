@@ -8,6 +8,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { NO_CLOCK } from "../bridge";
 import { asked, exportedResults, ZEFF } from "./core";
 import { expect, open, test } from "./project";
 
@@ -41,8 +42,8 @@ const MANY =
   "let wages = dataset(wages)\n" +
   Array.from({ length: 12 }, () => "wages.scatter(educ, log(wage))\n").join("");
 /**
- * A failure the engine names as its own: a run of a project is given no clock by the engine
- * program yet (step 13d of release 0.1 gives it one).
+ * A failure the engine names as its own, where the engine programs are started with a clock
+ * that cannot be read (`NO_CLOCK`): no script brings such a failure about by itself.
  */
 const INTERNAL = 'let pay = import("data/pay.csv")\nprint(pay.n_rows())\nprint(today())\n';
 /**
@@ -529,7 +530,7 @@ test.describe("Output", () => {
     page,
     project,
   }) => {
-    await ran(page, await project({ [SCRIPT]: INTERNAL, "data/pay.csv": PAY }), {
+    await ran(page, await project({ [SCRIPT]: INTERNAL, "data/pay.csv": PAY }, [], NO_CLOCK), {
       resultPlace: "~/Downloads/report.md",
     });
     // The failure is the engine's own: its code begins with Z9.
@@ -580,7 +581,7 @@ test.describe("Output", () => {
   }) => {
     // The script is run, and then run again for the report: a slow computer is given time.
     test.setTimeout(120_000);
-    await ran(page, await project({ [SCRIPT]: SLOW_INTERNAL }));
+    await ran(page, await project({ [SCRIPT]: SLOW_INTERNAL }, [], NO_CLOCK));
     await expect(report(page).locator("[data-how]")).toHaveText("stopped by an error");
     await act(page, "4", "report").click();
     await expect(result(page, "4").locator("[data-report-building]")).toHaveText(

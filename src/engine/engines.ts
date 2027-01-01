@@ -106,8 +106,31 @@ export const FILES_CHANGED =
 /** A sentence's end: what is quoted ends as it ends, and gets no second full stop. */
 const ended = (said: string): string => (/[.!?]$/.test(said) ? said : `${said}.`);
 
-/** One of the two programs: Lite's engine class, and the carrier and the pipe it stands on now. */
-class One {
+/**
+ * What the keeping given to Lite's engine class fails with where a file was not kept. The
+ * class's keeping answers nothing, so that is how it says it: each file that was not written
+ * with its reason, and the whole answer of the program beside.
+ */
+export class NotKept extends Error {
+  constructor(readonly kept: Kept) {
+    super(
+      kept.unwritten
+        .map(
+          (file) => `${file.path} could not be kept in the project's folder: ${ended(file.said)}`,
+        )
+        .join(" "),
+    );
+    this.name = "NotKept";
+  }
+}
+
+/**
+ * One of the two programs: Lite's engine class, and the carrier and the pipe it stands on
+ * now. The class is given here what this app has in the place of a browser's own (`Given` of
+ * `$lite/engine/engine`; step 13d): its cancel flags and the keeping of a run's files. It is
+ * given no budget: the program has its own, a share of the computer's memory.
+ */
+export class One {
   readonly engine: Engine;
   carried: Carried | null = null;
   pipe: Piped | null = null;
@@ -115,19 +138,42 @@ class One {
   changed = false;
 
   constructor(commands: EngineCommands, which: Which, hears: Hears) {
-    this.engine = new Engine(() => {
-      const pipe = pipeTo(commands, which);
-      const carried = new Carried(pipe);
-      carried.onleft = (left) => hears.left?.(left.files);
-      carried.onbudget = (budget) => hears.budget?.(budget);
-      carried.onat = (at) => hears.at?.(at);
-      carried.onchanged = (changed) => (this.changed = changed);
-      carried.ongone = (how) => hears.gone?.(goneSaid(how), which);
-      this.pipe = pipe;
-      this.carried = carried;
-      this.changed = false;
-      return carried;
-    });
+    this.engine = new Engine(
+      () => {
+        const pipe = pipeTo(commands, which);
+        const carried = new Carried(pipe);
+        carried.onleft = (left) => hears.left?.(left.files);
+        carried.onbudget = (budget) => hears.budget?.(budget);
+        carried.onat = (at) => hears.at?.(at);
+        carried.onchanged = (changed) => (this.changed = changed);
+        carried.ongone = (how) => hears.gone?.(goneSaid(how), which);
+        this.pipe = pipe;
+        this.carried = carried;
+        this.changed = false;
+        return carried;
+      },
+      undefined,
+      {
+        // The cancel flag is the carrier's, since a Mac's web view gives a page no memory
+        // to share: the class raises it as it raises a browser's, and Cancel is offered.
+        flag: () => this.carried?.flag() ?? null,
+        // And the keeping is the program's, which writes into the project's folder itself:
+        // whatever of Lite's interface asks the class keeps nothing by reading files out.
+        keep: async (paths) => {
+          const kept = await this.keep([...paths]);
+          if (kept.unwritten.length > 0) throw new NotKept(kept);
+        },
+      },
+    );
+  }
+
+  /**
+   * Keep in the project's folder files that the last run wrote, and say which were written
+   * and which were not, each with its reason.
+   */
+  keep(paths: string[]): Promise<Kept> {
+    if (this.carried === null) return Promise.reject(new Error("the engine program is not there"));
+    return this.carried.keep(paths);
   }
 
   /** The program started, and the project open in it. */
@@ -299,8 +345,7 @@ export class WindowEngines {
     let unkept: string | null = null;
     const keeping = (async (): Promise<void> => {
       try {
-        if (one.carried === null) throw new Error("the engine program is not there");
-        kept = await one.carried.keep(outcome.written);
+        kept = await one.keep(outcome.written);
       } catch (why) {
         unkept = one.said(why);
       }
@@ -486,8 +531,7 @@ export class WindowEngines {
     asked: (ask) => this.#helped(ask),
     example: (text, listener, width, limit) =>
       this.#helped((engine) => engine.example(text, listener, width, limit)),
-    stopExample: () =>
-      this.#checks.engine.stopExample() || (this.#checks.carried?.stopExample() ?? false),
+    stopExample: () => this.#checks.engine.stopExample(),
   };
 
   async #helped<T>(ask: (engine: Engine) => Promise<T>): Promise<T> {
@@ -569,7 +613,7 @@ export class WindowEngines {
   #cancel(): boolean {
     const one = this.#runs;
     if (!one.engine.running) return false;
-    return one.engine.cancel() || (one.carried?.cancel() ?? false);
+    return one.engine.cancel();
   }
 
   /**

@@ -30,9 +30,12 @@
 //!   files (open decision #384, point 2); the engine linked here has all three inside. So
 //!   `engineFiles` answers that none is waited for, `supply` is refused in the engine's own
 //!   words, and a `filed` or a `done` never asks for one.
-//! - The memory an `open` may give (`budget`, from Zemp Lite 0.5) is passed over, and a
-//!   project's run is given no clock, as until that release: the program has a budget of
-//!   its own (see `budget`), and both are taken up at step 13d of release 0.1.
+//! - The memory a run may use. The worker's script gives the host the budget an `open`
+//!   names, and none where it names none. The program gives the host that one too, read as
+//!   the script reads it; and where an `open` names none and the program was started on a
+//!   folder, its own, a share of the computer's memory (see `budget`).
+//! - The clock of a project's runs is the Mac's, read by the program (see `clock`), where
+//!   the worker's script reads the browser's.
 //! - A filter of the last run's rows is refused where a look has changed the project's files
 //!   since that run: the host would answer it from the files as they are now, beside rows of
 //!   the files as they were.
@@ -332,11 +335,31 @@ impl<'a> Served<'a> {
         match kind {
             "open" => {
                 let name = text(said.get("name"));
-                self.project = Some(Host::new(&name));
+                let host = Host::new(&name);
+                // `today()`, `now()` and `timer(…)` of the project read the Mac's clock,
+                // afresh at each asking (`clock`). An example of Help is given none: it
+                // keeps the fixed clock of the engine's own examples.
+                host.read_clock_from(crate::clock::read);
+                // The memory its runs, its filters and its reports may use: the budget the
+                // message names, read as the worker's script reads one (a number above
+                // nought), in whole bytes, and so of one byte at the least; else the
+                // program's own, where it has one.
+                let named = said
+                    .get("budget")
+                    .and_then(Value::as_f64)
+                    .filter(|bytes| *bytes >= 1.0)
+                    .map(|bytes| bytes as u64);
+                let budget = match self.folder.as_mut() {
+                    Some(folder) => {
+                        folder.forget();
+                        folder.opened_with(named);
+                        folder.budget()
+                    }
+                    None => named,
+                };
+                host.give_budget(budget);
+                self.project = Some(host);
                 flags::project_opened(said.get("flag").and_then(Value::as_u64));
-                if let Some(folder) = self.folder.as_mut() {
-                    folder.forget();
-                }
                 self.told_unread = None;
                 self.told_budget = None;
                 self.told_changed = false;
@@ -522,14 +545,15 @@ impl<'a> Served<'a> {
             "file" => {
                 let path = text(said.get("path"));
                 let its_manifest = folder::normal(&path).as_deref() == Some(MANIFEST);
-                let put = match self.folder.as_mut() {
-                    // The project's own file is held with the budget of the desktop app, as
-                    // it is when read from the disk.
-                    Some(folder) if its_manifest => {
-                        project.add_file(&path, &folder.manifest(body.to_vec()))
-                    }
-                    _ => project.add_file(&path, body),
-                };
+                let put = project.add_file(&path, body);
+                // Which budget stands is told from the project's own file, as it is when
+                // the file is read from the disk.
+                if put
+                    && its_manifest
+                    && let Some(folder) = self.folder.as_mut()
+                {
+                    folder.manifest(body);
+                }
                 // What the interface puts in stands until the disk has something else at
                 // that path than it has now: a text the reader has typed, which the app has
                 // not yet written.
@@ -705,24 +729,10 @@ impl<'a> Served<'a> {
                 )),
             },
             "read" => match project.file(&text(said.get("path"))) {
-                Some(bytes) => {
-                    // The project's file as it was given, not the engine's copy of it with
-                    // the budget.
-                    let given = match self.folder.as_ref() {
-                        Some(folder)
-                            if folder::normal(&text(said.get("path"))).as_deref()
-                                == Some(MANIFEST) =>
-                        {
-                            folder.given(&bytes).map(<[u8]>::to_vec)
-                        }
-                        _ => None,
-                    };
-                    answer(
-                        &json!({ "type": "read", "path": echoed("path"), "bytes": true })
-                            .to_string(),
-                        given.as_deref().unwrap_or(&bytes),
-                    );
-                }
+                Some(bytes) => answer(
+                    &json!({ "type": "read", "path": echoed("path"), "bytes": true }).to_string(),
+                    &bytes,
+                ),
                 None => answer(
                     &json!({ "type": "read", "path": echoed("path"), "bytes": null }).to_string(),
                     &[],

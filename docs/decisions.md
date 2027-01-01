@@ -3162,3 +3162,87 @@ Each choice below is the engineer's and can be overruled.
   its title together, when the page's file has been read, and on the Intel Mac this test takes WebKit
   six to seven seconds each time (one to two elsewhere); the test gave the title five seconds and only
   the page's text twenty. The title now has the twenty. Nothing that is asserted changed.
+
+## 1 January 2027: step 13d, Lite's seams taken up
+
+- **The clock of a project's runs is the Mac's, read by the engine program as the command line reads
+  it.** A module of the program (`engine/src/clock.rs`) gives the time: the Mac's local wall-clock
+  time with no zone, in microseconds since 1970-01-01 00:00:00, read afresh at each asking. Lite's
+  host is told to read it with each project opened (`Host::read_clock_from`); the session of Help's
+  examples is told nothing, and keeps the fixed clock of the engine's own examples, so that a page
+  prints what it says. `today()`, `now()` and `timer(…)` now run in a project, and each reading is
+  noted by the engine (W0703). *How it is read:* by the same call of the same crate as `zeff run`
+  (chrono's local time, its zone forgotten), so that the two agree to the letter. *The crate:*
+  `chrono` 0.4.46, MIT or Apache-2.0, with its option `clock` alone, as the command line takes it. It
+  is no crate new to the program: the engine links it already, at this version and with this option,
+  and the lock gains one line, which names it as the program's own. No unsafe code was written.
+- **The zone is the Mac's own, as its settings have it; a `TZ` of the environment is not read.** The
+  program runs in an environment of its own (step 5a), which holds no `TZ`. So a zone set in a
+  terminal is read by `zeff run` there and not by the app. *Reason:* what a run prints is not to turn
+  on the environment the app happened to be started in; and the app, started from the Finder, has no
+  `TZ`. A test starts the program under two zones twenty-five hours apart and reads this Mac's time
+  under both.
+- **A test sets the clock by a word of the program, `--clock <from>,<step>`,** the time of the first
+  asking and the move at each asking after, in microseconds, as Lite's tests set their worker's. The
+  app never gives the word, and it is refused beside `--selftest`. *Why a word:* the program's
+  environment is its own, and a message would be one the page could send.
+- **The tests hold the time to the microsecond, and do not fix how often the engine asks.** The engine
+  times a run and each statement by the same clock (three askings a statement were seen), and that
+  count is its own affair. So the exact times are held with a clock that stands still, and with one
+  that moves each reading must be a whole number of its steps on, and later than the one before.
+- **`--clock none`, and the tests of Report a problem.** Three tests (one of the window's engines, two
+  in a browser) came by a failure of the engine's own making (Z9001) by calling `today()`. With a
+  clock there is no such script: every other place the engine names that failure is a state its
+  checker rules out. So the program can be started with a clock that cannot be read, under which the
+  engine says what it said of every project's run until now; and the bridge of the tests, which is
+  never part of the app, starts a program named in its environment (`ZEMP_DESKTOP_BRIDGE_ENGINE`, a
+  whole path) in the engine's place: a script of the shell's that starts the engine with the word
+  more. The app's core is as it was, and gives the engine its folder and no other word. *Reason:* the
+  tests keep the real engine, the real run and the real report; the other way was to take the engine
+  out of them.
+- **The memory a run may use is given to the host, and `zeff.toml` is written into no more.** The
+  program gives Lite's host its budget with each project opened (`Host::give_budget`): a run, a filter
+  of rows and a report are judged against it alike, and the project's own `memory` comes first, as
+  before. The host now holds the project's file as the disk has it. *Dropped:* the placing of a line
+  in the host's copy of the file (the search for its place, the proof that nothing else read
+  otherwise, twelve tests), the keeping of the file as given, the special answer to whoever read it
+  from the engine, and the saying "no place was found". A file written in a way that gave the line no
+  place (its table on one line) now has the program's budget, where it had a browser's.
+- **The `budget` of Lite's `open` stands in the place of the program's own, for that project.** It is
+  read as Lite's worker reads it, a number above nought, and in whole bytes, so of a byte at the
+  least; anything else names none. The project's own `memory` comes
+  before both; with none named the program's own stands (three eighths of the computer's memory);
+  where the computer's memory is not known and none is named, the host reckons as in a browser. This
+  app's page names none. *Reason:* the app around the engine that names a budget says it with the
+  project, and Lite's own test of the message passes against the program as Lite wrote it. The smaller
+  of the two was weighed and not taken: it would make the message mean another thing here than in
+  Lite. A budget named is told to the page as the app's own, in whole megabytes, and the files held
+  in memory follow it (a quarter).
+- **The plots kept of other scripts are bounded by a quarter of the budget given,** which is Lite's
+  seam as it stands (by the host's measure, eight bytes a cell). Until now they were bounded by a
+  quarter of a browser's budget, 875 MB at most; on a Mac of 16 GB it is now 1.6 GB. With two runs of
+  one script, the files of both programs and those plots all at their most at once, the whole comes
+  to a thirty-second above the computer's memory; the Mac then compresses memory and the app is slow,
+  not wrong. *Kept:* the share of three eighths. A third would hold all of it, and take 700 MB from
+  every run on that Mac for a case not yet met. *To overrule if the owner wishes.*
+- **The zip reader is told the app's name and what its limits are limits of.** Lite's reader now says
+  "Zemp Desktop" and "Zemp Desktop opens from a zip" itself; the rewording of its sentences here is
+  gone. What stays is the way out, said after a sentence that names a limit ("Unzip it in the Finder,
+  and open its folder with Open folder."), found by this app's own phrase. No sentence a reader sees
+  has changed; the four that name the app are now each held from a real zip.
+- **The cancel flag is given to Lite's engine class by the carrier.** The class asks for a flag for
+  each project it opens and each example it runs (`Given.flag`), and the carrier gives one that lies
+  in no shared memory: raised, its value crosses to the program as a frame, at once. A flag is joined
+  to its project or example when the message that opens the one or runs the other is posted: an
+  `open` takes the flag asked for last (the class asks and posts in one breath), an example the one
+  that has waited longest. *Dropped:* the carrier's own `cancel()` and `stopExample()`, and the
+  window's falling back on them: the class now answers Cancel itself, and makes no shared memory even
+  where a page could (a test counts). *Kept:* the carrier's reading of memory that a message brings,
+  since Lite's own tests of its worker's messages bring it and are run against the program as Lite
+  wrote them.
+- **The keeping of a run's files is given to the class; the window keeps by the carrier's own answer
+  all the same.** `engine.keeps` is there, so that whatever of Lite's interface asks it keeps through
+  the program and reads no file out of the engine. The class's keeping answers nothing, so it fails,
+  with each file that was not written and its reason (`NotKept`), where one was not. The window goes
+  on asking the carrier, whose answer says which files were written and which were not and why: that
+  is what it tells the reader.

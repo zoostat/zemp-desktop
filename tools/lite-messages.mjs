@@ -55,8 +55,6 @@ export const LITE_TESTS = 37;
 
 const WHOLE =
   "the engine in the program is whole: it has its help pages, its sample datasets and its readers inside, and is given no file of its build";
-const LATER =
-  "the program takes up the clock and the budget of Zemp Lite 0.5 at step 13d of release 0.1";
 /**
  * The tests of Lite's file that are not run against the program, each by its whole name,
  * with the reason. Each must be in Lite's file, once.
@@ -77,18 +75,6 @@ export const LEFT_OUT = [
   {
     name: "a Parquet file or a workbook put into the project wants the readers, and a Stata file is read without them",
     why: WHOLE,
-  },
-  {
-    name: "a budget the app around the engine gives is the project's, for a run and a filter alike; a project opened without one has the worker's own",
-    why: LATER,
-  },
-  {
-    name: "a project's run reads the clock it is given, afresh at each asking, and each use is noted",
-    why: LATER,
-  },
-  {
-    name: "with no clock set, a project's run reads the device's local wall clock, with no zone",
-    why: LATER,
   },
   {
     name: "the device's clock is the wall's: the instant's count less the zone's offset then, in microseconds",
@@ -163,25 +149,26 @@ import { engineWorker } from ${JSON.stringify(pathToFileURL(engine).href)};
 const here = ${JSON.stringify(path.dirname(lites))};
 
 // The engine program as a worker, what it has said since it was last asked, and a way to wait
-// for a message; ended with its test.
-function started(t, deviceBytes) {
-  const { worker, said, next } = engineWorker({ deviceBytes });
+// for a message; ended with its test. \`clock\`, where a test sets the time of a project's
+// runs: \`{ from, step }\`, in microseconds, as Lite's own head gives it to its worker.
+function started(t, deviceBytes, clock) {
+  const { worker, said, next } = engineWorker({ deviceBytes, clock });
   t.after(() => worker.terminate());
   return { worker, said, next };
 }
 
-// A worker started and ready. Lite's own gives its engine two files of its build here, the
-// help pages and the sample datasets; the engine in the program has them inside, with its
-// readers, and is given none.
-async function begun(t, deviceBytes) {
-  const one = started(t, deviceBytes);
+// A worker started and ready. Lite's own gives its engine files of its build here (\`which\`
+// says which: the help pages and the sample datasets, unless a test names others); the engine
+// in the program has them inside, with its readers, and is given none.
+async function begun(t, deviceBytes, which, clock) {
+  const one = started(t, deviceBytes, clock);
   const ready = await one.next("ready");
   return { ...one, ready };
 }
 
 // A worker with a project open.
-async function opened(t, deviceBytes) {
-  const { worker, said, next, ready } = await begun(t, deviceBytes);
+async function opened(t, deviceBytes, which, clock) {
+  const { worker, said, next, ready } = await begun(t, deviceBytes, which, clock);
   const cancel = new SharedArrayBuffer(4);
   worker.postMessage({ type: "open", name: "demo", cancel });
   await next("opened");

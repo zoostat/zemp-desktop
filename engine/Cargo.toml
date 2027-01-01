@@ -50,6 +50,11 @@ serde_json = "=1.0.157"
 # version. The program asks for none of its options: it is linked with those Lite's host
 # links it with, which were none until Zeff 0.11.0 and are the crate's usual ones since.
 libc = { version = "=0.2.191", default-features = false }
+# For the Mac's local wall-clock time, which the program gives a project's runs as their
+# clock (`src/clock.rs`; step 13d): taken as the Zeff command line takes it, to the letter,
+# so that `today()` and `now()` read here what they read under `zeff run`. The engine links
+# it already, at this version and with this option.
+chrono = { version = "=0.4.46", default-features = false, features = ["clock"] }
 # For the two ways an accent is written, where a file's name is held against the name a disk
 # has for it. The engine links it already, at this version and with these options.
 unicode-normalization = "=0.1.26"

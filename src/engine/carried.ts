@@ -15,9 +15,12 @@
 //   own, and each example another; so a value is sent with the number of what it belongs to,
 //   the project or the example, and that number is written into the `open` and the `example`
 //   message itself (`flag`), so that the two sides never count apart. A Mac's web view gives
-//   a page no memory to share, set apart or not, and Lite's class then brings no flag: the
-//   project has one of the carrier's own all the same, which `cancel()` raises and each new
-//   run lowers, so that a run is cancelled between two steps without any shared memory.
+//   a page no memory to share, set apart or not; so Lite's class is given its flags by the
+//   carrier (`flag()`, which the class asks for each project it opens and each example it
+//   runs: Zemp Lite 0.5, step 7), and raises and lowers them as it does a browser's: a run
+//   is cancelled between two steps without any shared memory. Memory that a message brings
+//   all the same is read as before: Lite's own tests of its worker's messages bring it, and
+//   are run against the program as Lite wrote them (`tools/lite-messages.mjs`).
 // - What the program says and takes of its own, which Lite's worker does not know and Lite
 //   is not given: the files of the project's folder it did not bring into the engine
 //   (`unread`, given to `onleft`); which budget stands for a run (`budget`, given to
@@ -32,7 +35,7 @@
 //
 // The frames and the worker are one module, which imports no other of the app's: the tests of
 // the engine program load it under Node itself, which finds a module only by its whole name.
-import type { WorkerLike } from "$lite/engine/engine";
+import type { CancelFlag, WorkerLike } from "$lite/engine/engine";
 
 // The frames. In a browser a message of Zemp Lite's worker is an object the browser itself
 // passes between the page and the worker. The engine of the desktop app is a program of its
@@ -278,8 +281,8 @@ export interface At {
 
 /**
  * A flag, the number of the project or example it belongs to, and its value as last sent.
- * `shared` is the memory Lite's class brought, where it brought any; `raised` is whether the
- * carrier itself was asked to cancel, which stands until the next run is asked for.
+ * `shared` is the memory its message brought, where it brought any; `raised` is whether the
+ * flag given to Lite's class for it was raised, which stands until the next run is asked for.
  */
 interface Flag {
   of: "run" | "example";
@@ -287,6 +290,15 @@ interface Flag {
   shared: Int32Array | null;
   raised: boolean;
   sent: number | null;
+}
+
+/**
+ * A flag given to Lite's class: whether it is raised, and the flag of the project or of the
+ * example it was asked for, once the message that opens the one or runs the other is posted.
+ */
+interface Given {
+  raised: boolean;
+  flag: Flag | null;
 }
 
 /** A run or an example asked for and not yet answered: the `id` it was asked with, and its flag. */
@@ -300,7 +312,7 @@ const sharedOf = (cancel: unknown): Int32Array | null =>
     ? new Int32Array(cancel)
     : null;
 
-/** A flag of a project or of an example, with Lite's memory where its class brought some. */
+/** A flag of a project or of an example, with the memory its message brought, where it brought some. */
 const flagOf = (of: Flag["of"], number: number, cancel: unknown): Flag => ({
   of,
   number,
@@ -376,6 +388,8 @@ export class Carried implements WorkerLike {
   #exampled = 0;
   /** The flag of the project last opened: a run belongs to the project opened before it. */
   #project: Flag | null = null;
+  /** The flags given to Lite's class whose `open` or `example` has not been posted yet. */
+  #waiting: Given[] = [];
   /** Whether the program last said what it is at, and has said nothing since. */
   #at = false;
   /** The runs and the examples asked for and not yet answered. */
@@ -434,8 +448,13 @@ export class Carried implements WorkerLike {
     if (said.type === "open") {
       this.#projects += 1;
       this.#project = flag;
+      // The class asks for a project's flag and posts its `open` in one breath: the flag
+      // last given is this project's.
+      this.#take(this.#waiting.pop(), flag);
     } else if (said.type === "example") {
       this.#exampled += 1;
+      // An example's flag may have waited, and is the oldest of those given.
+      this.#take(this.#waiting.shift(), flag);
       this.#tell(flag);
       this.#examples.push({ id: said.id, flag });
     } else if (said.type === "run") {
@@ -463,25 +482,36 @@ export class Carried implements WorkerLike {
   }
 
   /**
-   * Ask the run that is going to end before its next step, as Lite's class asks through
-   * shared memory where it has some: the engine answers the run with its own message, and
-   * the project stays as it is. `false` where no run is going.
+   * A cancel flag for Lite's engine class, which asks for one for each project it opens and
+   * for each example it runs, just before it posts the message that opens the one or runs
+   * the other (`Given.flag` of `$lite/engine/engine`). Raised, it asks the run of that
+   * project, or that example, to end before its next step: the engine answers with its own
+   * message, and the project stays as it is. It lies in no shared memory: its value crosses
+   * as a frame. (The class asks an example again under the flag it has only after it has
+   * fetched a file of the engine's build, which it never does here: the engine in the
+   * program is whole.)
    */
-  cancel(): boolean {
-    const [going] = this.#runs;
-    if (this.#ended || going === undefined || going.flag === null) return false;
-    going.flag.raised = true;
-    this.#tell(going.flag);
-    return true;
+  flag(): CancelFlag {
+    const given: Given = { raised: false, flag: null };
+    this.#waiting.push(given);
+    const set = (raised: boolean): void => {
+      given.raised = raised;
+      const flag = given.flag;
+      if (this.#ended || flag === null) return;
+      flag.raised = raised;
+      // Told at once while its run or its example is going; else with the next, before it.
+      if ([...this.#runs, ...this.#examples].some((asked) => asked.flag === flag)) {
+        this.#tell(flag);
+      }
+    };
+    return { raise: () => set(true), lower: () => set(false), shared: null };
   }
 
-  /** Ask the example of Help that is going to end before its next step; `false` where none is. */
-  stopExample(): boolean {
-    const [going] = this.#examples;
-    if (this.#ended || going === undefined || going.flag === null) return false;
-    going.flag.raised = true;
-    this.#tell(going.flag);
-    return true;
+  /** A flag given to Lite's class is that of the project now opened, or of the example now asked for. */
+  #take(given: Given | undefined, flag: Flag | null): void {
+    if (given === undefined || flag === null) return;
+    given.flag = flag;
+    flag.raised = given.raised;
   }
 
   terminate(): void {
@@ -515,8 +545,8 @@ export class Carried implements WorkerLike {
 
   /** Look at the flags from time to time while a run or an example is going. */
   #look(): void {
-    // Only memory that Lite's class writes needs looking at: the carrier's own flag is told
-    // the moment it is raised.
+    // Only memory that a message brought needs looking at: a flag given to Lite's class is
+    // told the moment it is raised.
     const going = [...this.#runs, ...this.#examples].some(
       (asked) => asked.flag !== null && asked.flag.shared !== null,
     );

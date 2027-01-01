@@ -54,8 +54,7 @@ run may use three eighths of the computer's memory**; **a run's files are writte
 each once**; a file that may not be written is never replaced; a project moved away while open is neither read nor
 written, which is said.
 
-**Known limits of 0.1 found at 5a** (`0.1-built.md`, parts 1.9 and 2): `today()`, `now()` and `timer()` end a
-project's run with an internal error (until step 13d); a file reached under two names is two files to a run; **a
+**Known limits of 0.1 found at 5a** (`0.1-built.md`, parts 1.9 and 2): a file reached under two names is two files to a run; **a
 filter in the Data view runs the script again, so after a simulation with no seed it shows another draw (Lite's own,
 in a browser too)**; the reading of a large table is not bounded by the budget.
 
@@ -174,26 +173,27 @@ View menus are not shown; what they hold is in the window's own. *Asked of Lite:
 the image** could not build the page since 11c, unseen until then: mended (cc38723). *To look at before the release:*
 the Paper module is built with other bytes on each Mac.
 
-**13a, Zeff 0.11.0 carried** (72884b8). The engine is Zeff 0.11.0 and the base Lite's release 0.5 at its step 7
-(41b0da16), unpatched. What a reader sees: headings with a colon (`summary: wages`), the least and greatest of a
-whole-number variable printed whole, 286 functions in Help, and Stata, Parquet and Excel files read. A run writes only
-into `output/` or a folder the project declares, never over a file it read, and a name spelt otherwise than on the
-disk is told by the engine. Every kept output was made anew from the command line of 0.11.0 and read. The app's lock
-and a new project's files are the engine's own text, held to its source by a check, and the lock was tried against the
-real command line both ways. *To overrule if he wishes:* two steps added to the plan, **13d** (Lite's seams taken up:
-the clock of a project's runs, the memory given to the host, and three more) and **27b** (a project that names another
-engine moved by one press, as Lite does; today the app only refuses it in the engine's words). *Known and left:* no
-run record is kept until Lite's host keeps one; the clock's three functions fail in a project's run until 13d. *For
-the Zeff session:* `0.1-built.md`, part 1.14. *Asked of Lite:* part 2, points 32 to 35.
+**13a, Zeff 0.11.0 carried** (72884b8, bff9e2d, 1e9a1f3). The engine is Zeff 0.11.0 and the base Lite's release 0.5 at
+its step 7 (41b0da16), unpatched. A reader sees headings with a colon (`summary: wages`), 286 functions in Help, and
+Stata, Parquet and Excel files read. A run writes only into `output/` or a folder the project declares, and never over
+a file it read. Every kept output was made anew from the command line of 0.11.0. GitHub's first check failed on the
+pictures of Paper, by no fault of the app; all 52 were taken again and made steady (150 dots allowed; a picture kept
+only when two of three takes agree), and **GitHub's check is green on all six jobs**, at last with every picture to
+the dot on both Macs. *Not explained:* once, 143 dots on the Intel Mac in one picture of Help; GitHub's check now
+keeps what a Mac drew. *To overrule if he wishes:* step **27b** added to the plan (a project that names another engine
+moved by one press). *Known and left:* no run record is kept until Lite's host keeps one. *For the Zeff session:*
+`0.1-built.md`, part 1.14. *Asked of Lite:* part 2, points 32 to 35.
 
-**GitHub's check of 13a failed on the pictures of Paper, and the pictures were made steady** (bff9e2d). No fault of
-the app. Twenty-four pictures still said "Zeff 0.10" at the foot, by fewer dots (212) than the allowance of 300, so
-this Mac had let them pass; Paper's picture had a part not held that was as wide as its figures; and one picture had
-been kept of a way WebKit draws heavier letters once in a while. All 52 pictures were taken again (25 moved, each
-read). The allowance is now 150 dots, with a test that a version one figure off is caught; a picture is kept only when
-two of three takes agree, and all pictures are always taken. **GitHub's check of that is green on all six jobs**:
-every picture to the dot on the Mac with Apple's chip; on the Intel Mac all but Help in the dark theme in WebKit, 143
-dots off at its first take, within the allowance. *Not explained:* it could not be brought out here, and nothing of
-what that Mac drew was kept; GitHub's check now keeps such pictures, also when every test passes.
+**13d, Lite's seams taken up.** **`today()`, `now()` and `timer()` now run in a project**: they give the day and the
+time the Mac's clock shows, and the engine notes each reading. The engine program reads the clock as the command line
+does; the zone is the Mac's own setting. The memory a run may use is now given to Lite's engine host directly, and
+nothing is written into the engine's copy of `zeff.toml` any more. The zip reader is told the app's name, and Lite's
+engine class is given its cancel flag and the keeping of a run's files, each in the place of code of this app's own.
+Nothing else on the screen has changed. Lite's own tests of its worker's messages: 32 of 37 pass against the program
+as Lite wrote them (29 before). *To overrule if he wishes:* the plots kept of other scripts may now hold up to a
+quarter of a run's budget (1.6 GB on a Mac of 16 GB, where it was 875 MB), and the share of three eighths is kept
+(`docs/decisions.md`, step 13d). *To know:* the tests of **Report a problem** start the engine with a clock that
+cannot be read, since no script brings about a failure of the engine's own any more; the app cannot be started so.
+*For the Zeff session:* part 1.15. *For the Lite session:* part 2, points 36 to 38.
 
-**Next.** Steps 13d, then 13b, both `[engine]`, model 1 at high effort: the owner sets the effort.
+**Next.** Step 13b, then 14, both `[engine]`, model 1 at high effort.

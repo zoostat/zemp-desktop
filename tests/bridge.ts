@@ -29,6 +29,36 @@ export const PROGRAM = fileURLToPath(
   new URL("../src-tauri/target/release/bridge", import.meta.url),
 );
 
+/** The engine program the bridge starts: the one beside it, where `npm run build:engine` leaves a copy. */
+export const ENGINE = path.join(path.dirname(PROGRAM), "zemp-engine");
+
+/**
+ * A program that starts the engine program with words more, after those it is itself started
+ * with, written into `folder` (which is made). The bridge starts the engine by the core's own
+ * code, which gives it the folder and no other word; so a test that wants the engine started
+ * with one names this program in the engine's place (`Bridge.open`; `OnDisk.make` does both
+ * for its `engineWords`). It is a script of the shell's.
+ */
+export function engineWith(words: string[], folder: string): string {
+  const quoted = (word: string): string => `'${word.replaceAll("'", `'\\''`)}'`;
+  fs.mkdirSync(folder, { recursive: true });
+  const program = path.join(folder, "zemp-engine");
+  fs.writeFileSync(
+    program,
+    `#!/bin/sh\nexec ${quoted(ENGINE)} "$@" ${words.map(quoted).join(" ")}\n`,
+    { mode: 0o755 },
+  );
+  return program;
+}
+
+/**
+ * The words that start the engine program with a clock that cannot be read
+ * (`engine/src/clock.rs`). Under it a call of `today()` is a failure of the engine's own
+ * making (Z9001), which no script brings about by itself: how a test comes by one, to
+ * report a problem of.
+ */
+export const NO_CLOCK = ["--clock", "none"];
+
 /** One answer of the bridge, as it writes it: done, refused as the app refuses, or not a question. */
 export type Answer = { ok: unknown } | { refused: Refusal } | { error: string };
 
@@ -87,9 +117,13 @@ export class Bridge {
     return pid;
   }
 
-  /** Start the bridge on a project's folder. It fails, with the app's words, where the app would not open it. */
-  static open(folder: string): Promise<Bridge> {
-    return Bridge.#begin([folder]);
+  /**
+   * Start the bridge on a project's folder. It fails, with the app's words, where the app
+   * would not open it. `engine` is a program the bridge starts in the engine program's
+   * place, by its whole path: one that starts the engine with words more (`engineWith`).
+   */
+  static open(folder: string, engine?: string): Promise<Bridge> {
+    return Bridge.#begin([folder], engine);
   }
 
   /**
@@ -100,14 +134,20 @@ export class Bridge {
     return Bridge.#begin(["--start", place, "--home", home]);
   }
 
-  static #begin(given: string[]): Promise<Bridge> {
+  static #begin(given: string[], engine?: string): Promise<Bridge> {
     if (!fs.existsSync(PROGRAM)) {
       return Promise.reject(
         new Error(`the bridge is not built: ${PROGRAM} is not there (npm run build:bridge)`),
       );
     }
     return new Promise((opened, failed) => {
-      const program = spawn(PROGRAM, given, { stdio: ["pipe", "pipe", "pipe"] });
+      const program = spawn(PROGRAM, given, {
+        stdio: ["pipe", "pipe", "pipe"],
+        env:
+          engine === undefined
+            ? process.env
+            : { ...process.env, ZEMP_DESKTOP_BRIDGE_ENGINE: engine },
+      });
       let bridge: Bridge | null = null;
       const waiting = new Map<number, (answer: Answer) => void>();
       let complained = "";
@@ -419,11 +459,18 @@ export class OnDisk {
 
   /**
    * Make a project and open it. `files` are its files beside its `zeff.toml`, which names it
-   * `name`; the folders above each are made. `folder` is what its folder is called.
+   * `name`; the folders above each are made. `folder` is what its folder is called. With
+   * `engineWords`, the window's engine programs are started with those words more
+   * (`NO_CLOCK`).
    */
   static async make(
     files: Given = {},
-    { name = "Wages panel", folder = "wages-panel", folders = [] as string[] } = {},
+    {
+      name = "Wages panel",
+      folder = "wages-panel",
+      folders = [] as string[],
+      engineWords = undefined as string[] | undefined,
+    } = {},
   ): Promise<OnDisk> {
     const top = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "zemp-desktop-"));
     const root = path.join(top, folder);
@@ -439,7 +486,13 @@ export class OnDisk {
     }
     for (const at of folders) fs.mkdirSync(path.join(root, at), { recursive: true });
     try {
-      return new OnDisk(top, root, await Bridge.open(root));
+      // The program that starts the engine with those words lies beside the project, and
+      // goes with it.
+      const engine =
+        engineWords === undefined
+          ? undefined
+          : engineWith(engineWords, path.join(top, "engine-with"));
+      return new OnDisk(top, root, await Bridge.open(root, engine));
     } catch (why) {
       fs.rmSync(top, { recursive: true, force: true });
       throw why;

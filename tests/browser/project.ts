@@ -60,16 +60,20 @@ export const listed = (page: Page): Promise<(string | null)[]> =>
     .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-path")));
 
 export const test = base.extend<{
-  /** Make a project in a temporary folder; it is closed and taken away when the test ends. */
-  project: (files?: Given, folders?: string[]) => Promise<OnDisk>;
+  /**
+   * Make a project in a temporary folder; it is closed and taken away when the test ends.
+   * With `engineWords`, its window's engine programs are started with those words more
+   * (`NO_CLOCK` of `../bridge`).
+   */
+  project: (files?: Given, folders?: string[], engineWords?: string[]) => Promise<OnDisk>;
   /** A project as the command line makes one (`zeff new`). */
   made: () => Promise<OnDisk>;
 }>({
   // eslint-disable-next-line no-empty-pattern
   project: async ({}, use) => {
     const open: OnDisk[] = [];
-    await use(async (files = {}, folders = []) => {
-      const disk = await OnDisk.make(files, { folders });
+    await use(async (files = {}, folders = [], engineWords = undefined) => {
+      const disk = await OnDisk.make(files, { folders, engineWords });
       open.push(disk);
       return disk;
     });

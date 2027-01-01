@@ -29,6 +29,7 @@
 //! such pool, and takes no notice of the word.
 
 mod budget;
+mod clock;
 mod flags;
 mod flush;
 mod folder;
@@ -51,6 +52,7 @@ use crate::frames::TooLong;
 use crate::serve::{Port, Served};
 
 const USAGE: &str = "usage: zemp-engine [--folder <the project's folder>] [--device-bytes <bytes>]
+                   [--clock <microseconds>,<microseconds more at each asking> | --clock none]
        zemp-engine --selftest
        zemp-engine --version";
 
@@ -62,6 +64,8 @@ struct Started {
     /// The memory the device is to be taken to have; the computer's own, where none is given
     /// and the program was started on a folder.
     device: Option<u64>,
+    /// The clock a test sets, in the place of the Mac's own (`clock`).
+    clock: Option<clock::Set>,
     version: bool,
     /// The engine's identity cases are to be run and held to the published results, and
     /// nothing else done (`selftest`).
@@ -87,12 +91,18 @@ fn started(words: &[String]) -> Result<Started, String> {
                         .map_err(|_| format!("`{bytes}` is no number of bytes"))?,
                 );
             }
+            "--clock" => {
+                let clock = words.next().ok_or("`--clock` sets no clock")?;
+                started.clock = Some(clock::read_word(clock)?);
+            }
             other => return Err(format!("`{other}` is not understood")),
         }
     }
-    // The cases are the engine's own, on data of their own: no folder and no memory of a
-    // device has a part in them, and a word that would be passed over is refused.
-    if started.selftest && (started.folder.is_some() || started.device.is_some()) {
+    // The cases are the engine's own, on data of their own: no folder, no memory of a device
+    // and no clock has a part in them, and a word that would be passed over is refused.
+    if started.selftest
+        && (started.folder.is_some() || started.device.is_some() || started.clock.is_some())
+    {
         return Err("`--selftest` is asked alone".to_string());
     }
     Ok(started)
@@ -222,6 +232,7 @@ fn main() -> ExitCode {
         };
     }
     flags::begin();
+    clock::set(started.clock);
     let (device, folder) = match &started.folder {
         None => (started.device.filter(|bytes| *bytes > 0), None),
         Some(root) => {
@@ -357,9 +368,24 @@ mod tests {
             Ok(Started {
                 folder: Some(PathBuf::from("/a b/wages")),
                 device: Some(4_000_000),
+                clock: None,
                 version: false,
                 selftest: false,
             })
+        );
+        assert_eq!(
+            started(&words(&["--clock", "1798380202000000,1000000"])),
+            Ok(Started {
+                clock: Some(clock::Set::At {
+                    from: 1_798_380_202_000_000,
+                    step: 1_000_000
+                }),
+                ..Started::default()
+            })
+        );
+        assert_eq!(
+            started(&words(&["--clock", "none"])).map(|started| started.clock),
+            Ok(Some(clock::Set::None))
         );
         assert!(started(&words(&["--version"])).unwrap().version);
         assert_eq!(
@@ -437,10 +463,23 @@ mod tests {
             started(&words(&["--fast"])),
             Err("`--fast` is not understood".to_string())
         );
-        // The identity cases need no folder and no memory of a device, and take none.
+        assert_eq!(
+            started(&words(&["--clock"])),
+            Err("`--clock` sets no clock".to_string())
+        );
+        assert_eq!(
+            started(&words(&["--clock", "noon"])),
+            Err(
+                "`noon` is no clock: it is set as `<microseconds>,<microseconds>`, or as `none`"
+                    .to_string()
+            )
+        );
+        // The identity cases need no folder, no memory of a device and no clock, and take
+        // none.
         for with in [
             &["--selftest", "--folder", "/a b/wages"][..],
             &["--device-bytes", "4000000", "--selftest"][..],
+            &["--selftest", "--clock", "0,0"][..],
         ] {
             assert_eq!(
                 started(&words(with)),

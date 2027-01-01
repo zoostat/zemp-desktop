@@ -59,7 +59,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use unicode_normalization::UnicodeNormalization;
 use zemp_worker::Host;
 
-use crate::budget::{self, Budgeted};
+use crate::budget::{self, Own};
 use crate::flush;
 
 /// The engine's own folder inside a project.
@@ -381,12 +381,13 @@ struct Walked {
 /// Which budget stands for a run of the project, as the program tells it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Stands {
-    /// Whose it is: `desktop` (this program's), `project` (the project's own `memory`), or
-    /// `browser` (Lite's host's own, where this program's could not be set).
+    /// Whose it is: `desktop` (this app's: the program's own, or the one given with the
+    /// project's opening), `project` (the project's own `memory`), or `browser` (Lite's
+    /// host's own, where the memory of the computer is not known and none was given).
     pub whose: &'static str,
-    /// The budget in megabytes of a million bytes, where it is this program's.
+    /// The budget in whole megabytes of a million bytes, where it is this app's.
     pub megabytes: Option<u64>,
-    /// Why this program's budget does not stand, where it does not.
+    /// Why this app's budget does not stand, where it does not.
     pub said: String,
 }
 
@@ -399,8 +400,11 @@ pub struct Folder {
     root_is: (u64, u64),
     /// Whether the folder has been looked at since the host was new.
     looked: bool,
-    /// The budget of a run, in megabytes, where the program sets one.
+    /// The budget of a run, in megabytes, where the program has one of its own.
     megabytes: Option<u64>,
+    /// The budget given with the project's opening, in bytes, where one was: it stands in
+    /// the place of the program's own.
+    given: Option<u64>,
     /// The budget the project sets itself, in bytes, where it does.
     own: Option<u64>,
     /// What the host holds from the disk, by path, as it was when read.
@@ -412,8 +416,6 @@ pub struct Folder {
     pending: BTreeSet<String>,
     /// The folders of the disk the host knows of, by path.
     folders: BTreeSet<String>,
-    /// The project's file as it was given, where the host holds it with the budget added.
-    given: Option<Vec<u8>>,
     /// Which budget stands, as the project's file last read has it.
     stands: Option<Stands>,
     /// Whether a look has changed what the host holds since the last run that was not made
@@ -446,12 +448,12 @@ impl Folder {
             root_is: (about.dev(), about.ino()),
             looked: false,
             megabytes: memory.map(budget::megabytes),
+            given: None,
             own: None,
             held: BTreeMap::new(),
             put: BTreeMap::new(),
             pending: BTreeSet::new(),
             folders: BTreeSet::new(),
-            given: None,
             stands: None,
             changed: false,
             ran: None,
@@ -535,10 +537,20 @@ impl Folder {
     /// The most the files held may come to, in bytes: a share of the budget that stands for
     /// a run, the project's own where it sets one.
     fn held_most(&self) -> u64 {
-        match self.own {
-            Some(own) => own / budget::HELD_SHARE,
-            None => budget::held_most(self.megabytes.unwrap_or(BROWSERS_LARGEST / 1_000_000)),
-        }
+        budget::held_most(self.own.or(self.budget()).unwrap_or(BROWSERS_LARGEST))
+    }
+
+    /// A project is opened, with the budget its opening gives, where it gives one: it
+    /// stands for that project in the place of the program's own.
+    pub fn opened_with(&mut self, given: Option<u64>) {
+        self.given = given;
+    }
+
+    /// The budget the host is to be given, in bytes: the one given with the project's
+    /// opening, or the program's own; none where the memory of the computer is not known
+    /// and none was given, and the host then reckons as in a browser.
+    pub fn budget(&self) -> Option<u64> {
+        self.given.or(self.megabytes.map(budget::bytes))
     }
 
     /// Which budget stands for a run, as the project's file last read has it.
@@ -546,68 +558,35 @@ impl Folder {
         self.stands.as_ref()
     }
 
-    /// The text of a `zeff.toml` as the host is to hold it: with the budget of the desktop
-    /// app, where the project sets none (see `budget`). The text as it was given is kept, to
-    /// be given back as it was (`given`).
-    pub fn manifest(&mut self, bytes: Vec<u8>) -> Vec<u8> {
-        self.given = None;
+    /// The project's file is read, as the host is given it: which budget stands for a run is
+    /// told from it. The host holds the file as it is.
+    pub fn manifest(&mut self, bytes: &[u8]) {
         self.own = None;
-        let Some(megabytes) = self.megabytes else {
-            self.stands = Some(Stands {
-                whose: "browser",
-                megabytes: None,
-                said: "the memory of this computer is not known".to_string(),
-            });
-            return bytes;
-        };
-        let stands = |whose, said: &str| {
-            Some(Stands {
-                whose,
-                megabytes: (whose == "desktop").then_some(megabytes),
-                said: said.to_string(),
-            })
-        };
-        let budgeted = match std::str::from_utf8(&bytes) {
-            Ok(text) => budget::with_budget(text, megabytes),
-            Err(_) => Budgeted::NotRead,
-        };
-        match budgeted {
-            Budgeted::Placed(with) => {
-                self.stands = stands("desktop", "");
-                self.given = Some(bytes);
-                with.into_bytes()
-            }
-            Budgeted::Own(own) => {
-                self.own = zeff_engine::budget::parse_size(&own);
-                self.stands = stands("project", "");
-                bytes
-            }
+        let ours = self.budget();
+        self.stands = match budget::own(bytes) {
             // No project's file: the engine says so, and no run is made.
-            Budgeted::NotRead => {
-                self.stands = None;
-                bytes
+            Own::NotRead => None,
+            Own::Sets(_, size) => {
+                self.own = size;
+                Some(Stands {
+                    whose: "project",
+                    megabytes: None,
+                    said: String::new(),
+                })
             }
-            Budgeted::NoPlace => {
-                self.stands = stands(
-                    "browser",
-                    "no place was found in `zeff.toml` for the line that sets the budget",
-                );
-                bytes
-            }
-        }
-    }
-
-    /// The project's file as it was given, where the host holds it with one line more: so
-    /// that whoever reads it from the engine reads the file, and not the engine's copy.
-    /// `held` is what the host holds now.
-    pub fn given(&self, held: &[u8]) -> Option<&[u8]> {
-        let megabytes = self.megabytes?;
-        let given = self.given.as_deref()?;
-        let text = std::str::from_utf8(given).ok()?;
-        match budget::with_budget(text, megabytes) {
-            Budgeted::Placed(with) if with.as_bytes() == held => Some(given),
-            _ => None,
-        }
+            Own::None => Some(match ours {
+                Some(bytes) => Stands {
+                    whose: "desktop",
+                    megabytes: Some(bytes / 1_000_000),
+                    said: String::new(),
+                },
+                None => Stands {
+                    whose: "browser",
+                    megabytes: None,
+                    said: "the memory of this computer is not known".to_string(),
+                },
+            }),
+        };
     }
 
     /// Whether what the host holds has changed since the last run that was not made aside
@@ -640,7 +619,6 @@ impl Folder {
             // What was read of the project stands; a folder that is another now is not read.
             if !self.held.contains_key(MANIFEST) && !self.put.contains_key(MANIFEST) {
                 host.add_file(MANIFEST, b"");
-                self.given = None;
                 self.own = None;
                 self.stands = None;
             }
@@ -813,7 +791,6 @@ impl Folder {
         // project's file could not be read (Z0709).
         if !self.held.contains_key(MANIFEST) && !self.put.contains_key(MANIFEST) {
             host.add_file(MANIFEST, b"");
-            self.given = None;
             self.own = None;
             self.stands = None;
         }
@@ -900,11 +877,9 @@ impl Folder {
             self.held.insert(file.path.clone(), held);
             return;
         }
-        let bytes = if file.path == MANIFEST {
-            self.manifest(bytes)
-        } else {
-            bytes
-        };
+        if file.path == MANIFEST {
+            self.manifest(&bytes);
+        }
         if host.add_file(&file.path, &bytes) {
             self.held.insert(file.path.clone(), held);
             self.note_change(&file.path);
@@ -3002,6 +2977,65 @@ mod tests {
             host.file("kept/b.bin").map(|bytes| bytes.len()),
             Some(100_000)
         );
+    }
+
+    #[test]
+    fn the_budget_that_stands_is_the_projects_own_then_the_one_named_then_the_programs() {
+        const PLAIN: &[u8] =
+            b"[project]\nname = \"wages\"\nzeff = \"0.11.0\"\nedition = \"preview\"\n";
+        const OWN: &[u8] =
+            b"[project]\nname = \"wages\"\nzeff = \"0.11.0\"\nedition = \"preview\"\nmemory = \"64MB\"\n";
+        let disk = OnDisk::new();
+        let told = |folder: &Folder| {
+            folder
+                .stands()
+                .map(|stands| (stands.whose, stands.megabytes, stands.said.clone()))
+        };
+        // The program's own: three eighths of sixteen gibibytes, and a quarter of it held.
+        let mut folder = Folder::new(&disk.0, Some(16 << 30)).unwrap();
+        assert_eq!(folder.budget(), Some(6_442_000_000));
+        folder.manifest(PLAIN);
+        assert_eq!(told(&folder), Some(("desktop", Some(6_442), String::new())));
+        assert_eq!(folder.held_most(), 1_610_500_000);
+        // One named with the project's opening stands in its place, to the byte for the
+        // host, and in whole megabytes as it is told.
+        folder.opened_with(Some(2_500_000));
+        assert_eq!(folder.budget(), Some(2_500_000));
+        folder.manifest(PLAIN);
+        assert_eq!(told(&folder), Some(("desktop", Some(2), String::new())));
+        assert_eq!(folder.held_most(), 625_000);
+        // The project's own comes before both; the host is given the same as before, and
+        // judges by the project's.
+        folder.manifest(OWN);
+        assert_eq!(folder.budget(), Some(2_500_000));
+        assert_eq!(told(&folder), Some(("project", None, String::new())));
+        assert_eq!(folder.held_most(), 16_000_000);
+        // A file that is no project's: nothing stands, and the files are held as before it.
+        folder.manifest(b"not a project's file");
+        assert_eq!(told(&folder), None);
+        assert_eq!(folder.held_most(), 625_000);
+        // Opened again with none named: the program's own.
+        folder.opened_with(None);
+        folder.manifest(PLAIN);
+        assert_eq!(told(&folder), Some(("desktop", Some(6_442), String::new())));
+        // Where the computer's memory is not known and none is named, the host is given
+        // none, and reckons as in a browser; one named stands there too.
+        let mut unknown = Folder::new(&disk.0, None).unwrap();
+        assert_eq!(unknown.budget(), None);
+        unknown.manifest(PLAIN);
+        assert_eq!(
+            told(&unknown),
+            Some((
+                "browser",
+                None,
+                "the memory of this computer is not known".to_string()
+            ))
+        );
+        assert_eq!(unknown.held_most(), BROWSERS_LARGEST / 4);
+        unknown.opened_with(Some(8_000_000));
+        unknown.manifest(PLAIN);
+        assert_eq!(told(&unknown), Some(("desktop", Some(8), String::new())));
+        assert_eq!(unknown.held_most(), 2_000_000);
     }
 
     #[test]

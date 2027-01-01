@@ -123,6 +123,41 @@ test.describe("the engine in a project's window", () => {
     expect(faults).toEqual([]);
   });
 
+  test("`today()` and `now()` print the day and the time this Mac has, and the engine notes each reading of the clock", async ({
+    page,
+    project,
+  }) => {
+    /** The day and the time the wall shows here at an instant, with no zone, as the engine prints them. */
+    const wall = (at: Date): { day: string; time: string } => {
+      const two = (n: number): string => String(n).padStart(2, "0");
+      const day = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+      return {
+        day,
+        time: `${day}T${two(at.getHours())}:${two(at.getMinutes())}:${two(at.getSeconds())}`,
+      };
+    };
+    const disk = await project({ [SCRIPT]: "print(today())\nprint(now())\n" });
+    await opened(page, disk);
+    const before = wall(new Date());
+    await pressRun(page);
+    await expect(results(page).locator("[data-ended]")).toHaveAttribute("data-ended", "0");
+    const after = wall(new Date());
+    const [day = "", time = ""] = (await results(page).locator("[data-printed]").allTextContents())
+      .join("")
+      .trimEnd()
+      .split("\n");
+    expect([before.day, after.day]).toContain(day);
+    // A time is printed without its fraction of a second where that is nought, and with six
+    // digits of it otherwise.
+    expect(time).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{6})?$/);
+    const whole = time.slice(0, 19);
+    expect(whole >= before.time && whole <= after.time, `${before.time} ≤ ${whole}`).toBe(true);
+    // Each reading is noted, since a script that reads the clock prints another thing another day.
+    const said = (await results(page).locator("[data-said]").allTextContents()).join("");
+    expect(said).toContain(`note[W0703]: today() read the clock: ${day} (line 1)`);
+    expect(said).toContain(`note[W0703]: now() read the clock: ${time} (line 2)`);
+  });
+
   test("runs the script shown as it stands, and shows what it printed and what the engine said", async ({
     page,
     project,

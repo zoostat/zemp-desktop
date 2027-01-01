@@ -530,12 +530,18 @@ describe("the cancel flag crosses as its value, with the number of what it belon
     expect(LOOK_EVERY).toBeLessThanOrEqual(50);
   });
 
-  it("a project opened with no shared memory has a flag of the carrier's own, which nothing watches", () => {
+  it("a flag given to Lite's class is the flag of the project opened next, told the moment it is raised, and nothing watches it", () => {
     const { pipe, worker } = carried();
-    worker.postMessage({ type: "open", id: 1, name: "wages", cancel: null });
+    // As the class asks: a flag, and the `open` that brings what the flag shares, which is
+    // nothing.
+    const given = worker.flag();
+    expect(given.shared).toBeNull();
+    worker.postMessage({ type: "open", id: 1, name: "wages", cancel: given.shared });
     expect(pipe.heads()).toEqual([{ type: "open", id: 1, name: "wages", flag: 1 }]);
-    // Nothing is going: there is nothing to cancel.
-    expect(worker.cancel()).toBe(false);
+    // Nothing is going: there is nothing to tell, and the run after it is not asked to end.
+    given.raise();
+    expect(pipe.heads()).toEqual([]);
+    given.lower();
     worker.postMessage({ type: "run", id: 2, script: "s", text: "t" });
     expect(pipe.heads()).toEqual([
       { type: "flag", of: "run", number: 1, value: 0 },
@@ -543,25 +549,33 @@ describe("the cancel flag crosses as its value, with the number of what it belon
     ]);
     // No memory is shared, so no timer looks at any.
     expect(vi.getTimerCount()).toBe(0);
-    // Cancel is told at once, and once.
-    expect(worker.cancel()).toBe(true);
+    // Raised, it is told at once, and once; lowered and raised again, each is told.
+    given.raise();
     expect(pipe.heads()).toEqual([{ type: "flag", of: "run", number: 1, value: 1 }]);
-    expect(worker.cancel()).toBe(true);
+    given.raise();
     expect(pipe.heads()).toEqual([]);
-    // The run has the engine's answer: nothing is going, and nothing is cancelled.
+    given.lower();
+    given.raise();
+    expect(pipe.heads().map((head) => head.value)).toEqual([0, 1]);
+    // The run has the engine's answer: nothing is going, and nothing is told.
     pipe.says({ type: "done", id: 2, exit_code: 1 });
-    expect(worker.cancel()).toBe(false);
-    // The flag is lowered for the run after it, which was not asked to end.
+    given.raise();
+    expect(pipe.heads()).toEqual([]);
+    // The flag is down for the run after it, which was not asked to end: the class lowers it
+    // before it asks, and a run asked for without that is no run to cancel either.
     worker.postMessage({ type: "run", id: 3, script: "s", text: "t" });
     expect(pipe.heads()).toEqual([
       { type: "flag", of: "run", number: 1, value: 0 },
       { type: "run", id: 3, script: "s", text: "t" },
     ]);
-    // A project opened after it has the next number, and its own flag.
+    // A project opened after it has the next number and the flag given for it; the flag of
+    // the project before is the flag of nothing that goes.
     pipe.says({ type: "done", id: 3, exit_code: 0 });
-    worker.postMessage({ type: "open", id: 4, name: "wages", cancel: null });
+    const next = worker.flag();
+    worker.postMessage({ type: "open", id: 4, name: "wages", cancel: next.shared });
     worker.postMessage({ type: "run", id: 5, script: "s", text: "t" });
-    expect(worker.cancel()).toBe(true);
+    given.raise();
+    next.raise();
     expect(pipe.heads().map((head) => [head.type, head.number, head.value])).toEqual([
       ["open", undefined, undefined],
       ["flag", 2, 0],
@@ -570,27 +584,67 @@ describe("the cancel flag crosses as its value, with the number of what it belon
     ]);
   });
 
-  it("the carrier's own Cancel also ends a run whose project brought shared memory", () => {
+  it("a flag given also ends a run whose project brought shared memory, and the memory is not written", () => {
     const { pipe, worker } = carried();
     const { shared, view } = flag();
+    const given = worker.flag();
     worker.postMessage({ type: "open", id: 1, name: "wages", cancel: shared });
     worker.postMessage({ type: "run", id: 2, script: "s", text: "t" });
     pipe.heads();
-    expect(worker.cancel()).toBe(true);
+    given.raise();
     expect(pipe.heads()).toEqual([{ type: "flag", of: "run", number: 1, value: 1 }]);
-    // Lite's own memory was not written: the flag is up by the carrier's asking alone.
+    // The memory was not written: the flag is up by the asking alone.
     expect(Atomics.load(view, 0)).toBe(0);
     vi.advanceTimersByTime(LOOK_EVERY * 5);
     expect(pipe.heads()).toEqual([]);
   });
 
+  it("a project opened with no flag asked for and no memory brought has a flag all the same, which stays down", () => {
+    const { pipe, worker } = carried();
+    worker.postMessage({ type: "open", id: 1, name: "wages", cancel: null });
+    worker.postMessage({ type: "run", id: 2, script: "s", text: "t" });
+    expect(pipe.heads()).toEqual([
+      { type: "open", id: 1, name: "wages", flag: 1 },
+      { type: "flag", of: "run", number: 1, value: 0 },
+      { type: "run", id: 2, script: "s", text: "t" },
+    ]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("the flags given wait for their messages: an `open` takes the one asked for last, an example the one that has waited longest", () => {
+    const { pipe, worker } = carried();
+    // An example's flag is asked for, and before its message is posted a project is
+    // opened, whose flag is asked for and whose `open` is posted in one breath.
+    const example = worker.flag();
+    const project = worker.flag();
+    worker.postMessage({ type: "open", id: 1, name: "wages", cancel: null });
+    worker.postMessage({ type: "example", id: 2, text: "t", cancel: null });
+    worker.postMessage({ type: "run", id: 3, script: "s", text: "t" });
+    pipe.heads();
+    project.raise();
+    expect(pipe.heads()).toEqual([{ type: "flag", of: "run", number: 1, value: 1 }]);
+    example.raise();
+    expect(pipe.heads()).toEqual([{ type: "flag", of: "example", number: 1, value: 1 }]);
+    // One raised before its message is posted is up when the message goes.
+    const early = worker.flag();
+    early.raise();
+    expect(pipe.heads()).toEqual([]);
+    worker.postMessage({ type: "example", id: 4, text: "t", cancel: null });
+    expect(pipe.heads()).toEqual([
+      { type: "flag", of: "example", number: 2, value: 1 },
+      { type: "example", id: 4, text: "t", flag: 2 },
+    ]);
+  });
+
   it("a worker that was ended cancels nothing", () => {
     const { pipe, worker } = carried();
+    const given = worker.flag();
     worker.postMessage({ type: "open", id: 1, name: "wages", cancel: null });
     worker.postMessage({ type: "run", id: 2, script: "s", text: "t" });
     worker.terminate();
     pipe.heads();
-    expect(worker.cancel()).toBe(false);
+    given.raise();
+    given.lower();
     expect(pipe.heads()).toEqual([]);
   });
 
@@ -605,7 +659,7 @@ describe("the cancel flag crosses as its value, with the number of what it belon
     ]);
     worker.postMessage({ type: "example", id: 2, text: "t" });
     worker.postMessage({ type: "example", id: 3, text: "t", cancel: second.shared });
-    // One Lite brought no memory for has a flag all the same, which the carrier raises.
+    // One that brought no memory has a flag all the same.
     expect(pipe.heads()).toEqual([
       { type: "flag", of: "example", number: 2, value: 0 },
       { type: "example", id: 2, text: "t", flag: 2 },
@@ -625,18 +679,24 @@ describe("the cancel flag crosses as its value, with the number of what it belon
 });
 
 describe("stopping an example", () => {
-  it("asks the one that is going, and says so where none is", () => {
+  it("is asked by the flag given for it, while it goes and not after", () => {
     const { pipe, worker } = carried();
-    expect(worker.stopExample()).toBe(false);
-    worker.postMessage({ type: "example", id: 1, text: "t" });
-    worker.postMessage({ type: "example", id: 2, text: "t" });
+    const first = worker.flag();
+    worker.postMessage({ type: "example", id: 1, text: "t", cancel: first.shared });
+    const second = worker.flag();
+    worker.postMessage({ type: "example", id: 2, text: "t", cancel: second.shared });
     pipe.heads();
-    expect(worker.stopExample()).toBe(true);
+    first.raise();
     expect(pipe.heads()).toEqual([{ type: "flag", of: "example", number: 1, value: 1 }]);
+    second.raise();
+    expect(pipe.heads()).toEqual([{ type: "flag", of: "example", number: 2, value: 1 }]);
     for (const id of [1, 2]) pipe.says({ type: "exampleDone", id, exit_code: 0 });
-    expect(worker.stopExample()).toBe(false);
+    first.lower();
+    first.raise();
+    expect(pipe.heads()).toEqual([]);
     worker.terminate();
-    expect(worker.stopExample()).toBe(false);
+    second.raise();
+    expect(pipe.heads()).toEqual([]);
   });
 });
 

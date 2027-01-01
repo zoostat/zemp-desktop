@@ -242,34 +242,64 @@ describe("a zip proved before anything is written", () => {
     );
   });
 
-  it("names this app where Zemp Lite's reader names its own", async () => {
+  it("names this app in every sentence of Zemp Lite's reader that names an app", async () => {
     const zip = await chosen(exported());
+    /** The zip with every entry of its list changed: `at` is where an entry begins. */
+    const listed = (change: (view: DataView, at: number) => void): Chosen => {
+      const bytes = zip.bytes.slice();
+      const view = new DataView(bytes.buffer);
+      for (let at = 0; at + 4 <= bytes.length; at += 1) {
+        if (view.getUint32(at, true) === 0x02014b50) change(view, at);
+      }
+      return { ...zip, bytes };
+    };
     // A zip protected by a password: the first bit of each file's flags, in the zip's list.
-    const locked = zip.bytes.slice();
-    const view = new DataView(locked.buffer);
-    for (let at = 0; at + 4 <= locked.length; at += 1) {
-      if (view.getUint32(at, true) === 0x02014b50) {
-        view.setUint16(at + 8, view.getUint16(at + 8, true) | 1, true);
+    expect(
+      await refused(
+        listed((view, at) => view.setUint16(at + 8, view.getUint16(at + 8, true) | 1, true)),
+      ),
+    ).toBe("That zip is protected by a password. Zemp Desktop does not open it.");
+    // Packed in a way the reader does not read: the method of each entry, in the list.
+    expect(await refused(listed((view, at) => view.setUint16(at + 10, 12, true)))).toMatch(
+      /^That zip holds `wages\/[a-z./]+` packed in a way Zemp Desktop does not read\. Make the zip again in the ordinary way\.$/,
+    );
+    // A name that is not written in UTF-8: its first byte, in the list.
+    expect(await refused(listed((view, at) => view.setUint8(at + 46, 0xff)))).toBe(
+      "That zip holds a file whose name is not written in UTF-8. Zemp Desktop does not open it.",
+    );
+    // One file of several: the number of this file among them, at the list's end.
+    const split = zip.bytes.slice();
+    const end = new DataView(split.buffer);
+    let found = 0;
+    for (let at = 0; at + 4 <= split.length; at += 1) {
+      if (end.getUint32(at, true) === 0x06054b50) {
+        end.setUint16(at + 4, 1, true);
+        found += 1;
       }
     }
-    expect(await refused({ ...zip, bytes: locked })).toBe(
-      "That zip is protected by a password. Zemp Desktop does not open it.",
+    expect(found).toBe(1);
+    expect(await refused({ ...zip, bytes: split })).toBe(
+      "That zip is split over several files, or is of the kind made for more than 4 GB or 65,535 files. Zemp Desktop does not open it.",
     );
-    for (const [there, here] of [
-      [
-        "That zip is split over several files, or is of the kind made for more than 4 GB or 65,535 files. Zemp Lite does not open it.",
-        "That zip is split over several files, or is of the kind made for more than 4 GB or 65,535 files. Zemp Desktop does not open it.",
-      ],
-      [
-        "That zip holds `a.bin` packed in a way Zemp Lite does not read. Make the zip again in the ordinary way.",
-        "That zip holds `a.bin` packed in a way Zemp Desktop does not read. Make the zip again in the ordinary way.",
-      ],
-      [
-        "That zip holds `A.csv` and `a.csv`, which differ only in capitals. Most computers cannot keep both.",
-        "That zip holds `A.csv` and `a.csv`, which differ only in capitals. Most computers cannot keep both.",
-      ],
-    ] as const) {
-      expect(saidHere(there)).toBe(here);
+  });
+
+  it("says the way out after a sentence that names a limit, and after no other", () => {
+    // The reader is told what its limits are limits of, and says so itself; the way out here
+    // is said after.
+    for (const limit of [
+      "That zip unpacks to more than 1.0 GB, the most Zemp Desktop opens from a zip. It is not opened.",
+      "That zip holds 70,000 files and folders, more than the 65,534 Zemp Desktop opens from a zip.",
+    ]) {
+      expect(saidHere(limit)).toBe(
+        `${limit} Unzip it in the Finder, and open its folder with Open folder.`,
+      );
+    }
+    for (const other of [
+      "That zip is protected by a password. Zemp Desktop does not open it.",
+      "That zip holds `A.csv` and `a.csv`, which differ only in capitals. Most computers cannot keep both.",
+      "That zip holds no project: there is no `zeff.toml` in it.",
+    ]) {
+      expect(saidHere(other)).toBe(other);
     }
   });
 

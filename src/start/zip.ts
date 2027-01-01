@@ -77,19 +77,24 @@ export function unframed(given: Uint8Array): Chosen {
 /** The way out for a zip that is more than the app opens as one. */
 const UNZIP_IT = "Unzip it in the Finder, and open its folder with Open folder.";
 
-/** How Zemp Lite's reader names the most a project may hold in a browser. */
-const HELD_THERE = "a project here may hold";
+/** The app's name, as a refusal of Zemp Lite's reader says it. */
+const APP = "Zemp Desktop";
 
 /**
- * A sentence of Zemp Lite's reader as it is said here. The reader names the edition it was
- * written for, and the most a project may hold in a browser; here the app is Zemp Desktop, a
- * project may hold whatever the disk does, and a zip that is too much to be opened as one is
- * unzipped in the Finder.
+ * What the limits are limits of, as the reader's sentences name it after "more than the …"
+ * and "the most …". In a browser they are what a project may hold; here a project may hold
+ * whatever the disk does, and they are what the app opens from a zip.
+ */
+const LIMIT_OF = `${APP} opens from a zip`;
+
+/**
+ * A sentence of Zemp Lite's reader as it is said here. The reader is told the app's name and
+ * what its limits are limits of (Zemp Lite 0.5, step 7), and says both itself; what it
+ * cannot know is the way out here, for a zip that is too much to be opened as one: it is
+ * unzipped in the Finder. That is said after a sentence that names a limit.
  */
 export function saidHere(said: string): string {
-  const here = said.replaceAll("Zemp Lite", "Zemp Desktop");
-  if (!here.includes(HELD_THERE)) return here;
-  return `${here.replace(HELD_THERE, "Zemp Desktop opens from a zip")} ${UNZIP_IT}`;
+  return said.includes(LIMIT_OF) ? `${said} ${UNZIP_IT}` : said;
 }
 
 /** A zip that was proved to hold a project. */
@@ -113,12 +118,17 @@ export interface Proved {
 export async function proved(chosen: Chosen): Promise<Proved> {
   const { limits } = chosen;
   try {
-    const held = await readZip(chosen.bytes, { whole: limits.whole, entries: limits.entries });
+    const held = await readZip(chosen.bytes, {
+      whole: limits.whole,
+      entries: limits.entries,
+      app: APP,
+      limitOf: LIMIT_OF,
+    });
     const { files, folders } = projectOf(held);
     const large = files.find((file) => file.bytes.length > limits.file);
     if (large !== undefined) {
       throw new NotOpened(
-        `That zip holds \`${large.path}\`, which unpacks to ${size(large.bytes.length)}, more than Zemp Desktop opens from a zip in one file (${size(limits.file)}). ${UNZIP_IT}`,
+        `That zip holds \`${large.path}\`, which unpacks to ${size(large.bytes.length)}, more than ${LIMIT_OF} in one file (${size(limits.file)}). ${UNZIP_IT}`,
       );
     }
     return {
