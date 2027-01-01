@@ -35,6 +35,7 @@ mod flags;
 mod flush;
 mod folder;
 mod frames;
+mod hashed;
 mod selftest;
 mod serve;
 

@@ -56,6 +56,8 @@
 //! - `memory.own` of a statement is counted in the words of this machine, eight bytes, where
 //!   a browser's are four: the figure is the larger here.
 
+use std::collections::BTreeSet;
+
 use serde_json::{Value, json};
 use zemp_worker::{Asked, EXAMPLES_SCRIPT, Host, Shown};
 
@@ -63,6 +65,7 @@ use crate::calls;
 use crate::flags;
 use crate::folder::{self, Folder, Left, Stands};
 use crate::frames::TooLong;
+use crate::hashed;
 
 /// Where the answers go.
 pub trait Port {
@@ -92,8 +95,8 @@ const MANIFEST: &str = "zeff.toml";
 const FILES_CHANGED: &str = "the project's files have changed since this run: run the script again";
 
 /// The messages that need a project, each with what the worker says of one that came before a
-/// project was opened. The last is the program's own.
-const OF_A_PROJECT: [(&str, &str); 16] = [
+/// project was opened. The last two are the program's own.
+const OF_A_PROJECT: [(&str, &str); 17] = [
     ("file", "a file was sent"),
     ("remove", "a file was to be forgotten"),
     ("run", "a run was asked for"),
@@ -110,6 +113,7 @@ const OF_A_PROJECT: [(&str, &str); 16] = [
     ("vars", "the bindings were asked for"),
     ("report", "a report was asked for"),
     ("keep", "files were to be kept"),
+    ("hashed", "a text was to be run with its hashes"),
 ];
 
 /// The page the engine's help has under `name`, as data: a message of type `helpData` whose
@@ -260,6 +264,8 @@ pub struct Served<'a> {
     /// The folder the program was started on, where it was started on one.
     folder: Option<Folder>,
     project: Option<Host>,
+    /// The paths at which the page has put a file into the project, since it was opened.
+    given: BTreeSet<String>,
     /// The session of the last example of Help, and the text it ran.
     example: Option<(Host, String)>,
     /// What was last told of the files left out of the folder, and of the budget.
@@ -277,6 +283,7 @@ impl<'a> Served<'a> {
             platform: format!("{} {}", std::env::consts::ARCH, std::env::consts::OS),
             folder,
             project: None,
+            given: BTreeSet::new(),
             example: None,
             told_unread: None,
             told_budget: None,
@@ -393,6 +400,7 @@ impl<'a> Served<'a> {
                 };
                 host.give_budget(budget);
                 self.project = Some(host);
+                self.given.clear();
                 flags::project_opened(said.get("flag").and_then(Value::as_u64));
                 self.told_unread = None;
                 self.told_budget = None;
@@ -572,7 +580,7 @@ impl<'a> Served<'a> {
         // what reads a file from the engine (`read`), looks at nothing.
         if matches!(
             kind,
-            "run" | "check" | "dependencies" | "language" | "help" | "vars" | "report"
+            "run" | "check" | "dependencies" | "language" | "help" | "vars" | "report" | "hashed"
         ) {
             self.look();
         }
@@ -602,6 +610,9 @@ impl<'a> Served<'a> {
                 // that path than it has now: a text the reader has typed, which the app has
                 // not yet written.
                 if put {
+                    if let Some(normal) = folder::normal(&path) {
+                        self.given.insert(normal);
+                    }
                     if let Some(folder) = self.folder.as_mut() {
                         folder.put_by_page(&path);
                     }
@@ -664,6 +675,25 @@ impl<'a> Served<'a> {
                     folder.ran(&written);
                 }
                 answer(&done, &[]);
+            }
+            "hashed" => {
+                // The text run apart, on a copy of what the host holds now, with the hash of
+                // each statement's result: what the parity check compares (`hashed`).
+                let mut paths = self.given.clone();
+                if let Some(folder) = self.folder.as_ref() {
+                    paths.extend(folder.paths().map(str::to_string));
+                }
+                let budget = self.folder.as_ref().and_then(Folder::budget);
+                answer(
+                    &hashed::hashed(
+                        project,
+                        paths.iter().map(String::as_str),
+                        &script,
+                        &ran,
+                        budget,
+                    ),
+                    &[],
+                );
             }
             "keep" => {
                 let Some(folder) = self.folder.as_mut() else {
@@ -1094,6 +1124,66 @@ mod tests {
                     json!({"type": "calls", "statements": [], "calls": [], "faults": 0, "id": id})
                 );
             }
+        });
+    }
+
+    #[test]
+    fn a_text_is_run_with_its_hashes_on_the_files_the_page_put_and_not_before_a_project() {
+        on_the_engines_stack(|| {
+            let port = Small {
+                head_most: 1 << 20,
+                body_most: 1 << 20,
+                posted: RefCell::new(Vec::new()),
+            };
+            let text = "let pay = import(\"data/pay.csv\")\npay.mean(wage)\n";
+            let asking = |id: u64| json!({"type": "hashed", "script": "scripts/main.zeff", "text": text, "id": id});
+            let mut served = Served::new(&port, None, None);
+            served.hear(&asking(1), &[]);
+            served.hear(&json!({"type": "open", "name": "demo", "id": 2}), &[]);
+            // Before the file is there the run fails, and says which file.
+            served.hear(&asking(3), &[]);
+            served.hear(
+                &json!({"type": "file", "path": "data/pay.csv", "id": 4}),
+                b"id,wage\n1,12\n2,20\n",
+            );
+            served.hear(&asking(5), &[]);
+            served.hear(&asking(6), &[]);
+            let posted = port.posted.borrow();
+            let of = |id: u64| {
+                &posted
+                    .iter()
+                    .find(|(head, _)| head["id"] == id)
+                    .unwrap_or_else(|| panic!("no answer to {id}"))
+                    .0
+            };
+            assert_eq!(of(1)["type"], "error");
+            assert_eq!(
+                of(1)["message"],
+                "a text was to be run with its hashes before a project was opened"
+            );
+            assert_eq!(of(3)["type"], "hashed");
+            assert_eq!(of(3)["exitCode"], 1, "{}", of(3));
+            assert!(
+                of(3)["stderr"].as_str().unwrap().contains("data/pay.csv"),
+                "{}",
+                of(3)
+            );
+            // With the file the page put, each statement has its hash, and the mean is said.
+            let ran = of(5);
+            assert_eq!(ran["type"], "hashed");
+            assert_eq!(ran["script"], "scripts/main.zeff");
+            assert_eq!(ran["exitCode"], 0, "{ran}");
+            let statements = ran["statements"].as_array().unwrap();
+            assert_eq!(statements.len(), 2);
+            assert_eq!(statements[1]["line"], 2);
+            assert_eq!(statements[1]["stdout"], "16\n");
+            for statement in statements {
+                assert_eq!(statement["hash"].as_str().unwrap().len(), 64, "{statement}");
+            }
+            // Asked again, the same answer but for the asking's number.
+            let mut again = of(6).clone();
+            again["id"] = json!(5);
+            assert_eq!(&again, ran);
         });
     }
 

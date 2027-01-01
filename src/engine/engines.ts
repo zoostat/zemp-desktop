@@ -188,6 +188,12 @@ export class One {
     return this.carried.calls(text);
   }
 
+  /** A text run apart with the hash of each statement's result (`Carried.hashed`). */
+  hashed(script: string, text: string): Promise<unknown> {
+    if (this.carried === null) return Promise.reject(new Error("the engine program is not there"));
+    return this.carried.hashed(script, text);
+  }
+
   /** The program started, and the project open in it. */
   async ready(name: string): Promise<void> {
     if (this.engine.project !== name) await this.engine.open(name);
@@ -580,6 +586,22 @@ export class WindowEngines {
     try {
       await one.ready(this.#name);
       return await one.calls(text);
+    } catch (why) {
+      throw new Error(one.said(why), { cause: why });
+    }
+  }
+
+  /**
+   * The text of a script run apart with the hash of each statement's result (step 15): what
+   * the parity check compares, and nothing the window shows. Asked of the second program, on
+   * a copy of the project in memory, so that the window's last run, its frames and its
+   * plots, stays as it is and nothing is written.
+   */
+  async hashed(script: string, text: string): Promise<unknown> {
+    const one = this.#checks;
+    try {
+      await one.ready(this.#name);
+      return await one.hashed(script, text);
     } catch (why) {
       throw new Error(one.said(why), { cause: why });
     }

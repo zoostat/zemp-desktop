@@ -928,7 +928,7 @@ test("a message one side answers and the other does not is told, from both sides
   assert.deepEqual(messageFaults(HOSTS_MESSAGES, [...programs, "dance"]), [
     "the engine program answers the message `dance`, which is neither Lite's worker's nor listed as its own",
   ]);
-  assert.deepEqual(OWN_MESSAGES, ["calls", "helpData", "keep"]);
+  assert.deepEqual(OWN_MESSAGES, ["calls", "hashed", "helpData", "keep"]);
   assert.deepEqual(
     messageFaults(HOSTS_MESSAGES, HOSTS_MESSAGES),
     OWN_MESSAGES.map(

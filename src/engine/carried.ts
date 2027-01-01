@@ -28,8 +28,10 @@
 //   which is given `null` once the program says anything else); whether the project's files
 //   have changed since the last run (`changed`, given to `onchanged`); the keeping of
 //   files a run wrote (`keep`, asked through `keep()`); a page of the engine's help as
-//   data (`helpData`, asked through `helpData()`; step 13b); and a text of Zeff read into
-//   its calls by the engine's own parser (`calls`, asked through `calls()`; step 14a).
+//   data (`helpData`, asked through `helpData()`; step 13b); a text of Zeff read into its
+//   calls by the engine's own parser (`calls`, asked through `calls()`; step 14a); and a
+//   text run apart with the hash of each statement's result, which only the parity check
+//   asks (`hashed`, asked through `hashed()`; step 15).
 //
 // A text that is no sound text (half of a pair of code units, which a page can hold and no
 // file can) crosses with U+FFFD in the place of each half, as a browser gives it to Lite's
@@ -353,6 +355,9 @@ const OWN_HELP = "zemp-help-";
 /** The same, of a text read into its calls. */
 const OWN_CALLS = "zemp-calls-";
 
+/** The same, of a text run with the hash of each statement's result. */
+const OWN_HASHED = "zemp-hashed-";
+
 export class Carried implements WorkerLike {
   // Lite's two listeners. Lite's class makes its worker first and sets the listeners after,
   // and a pipe may give what the program has said already at the moment it is made: so a
@@ -429,6 +434,13 @@ export class Carried implements WorkerLike {
   readonly #reading = new Map<
     string,
     { resolve: (read: unknown) => void; reject: (error: Error) => void }
+  >();
+
+  /** The texts asked to be run with their hashes and not yet answered, by their `id`. */
+  #hashings = 0;
+  readonly #hashing = new Map<
+    string,
+    { resolve: (ran: unknown) => void; reject: (error: Error) => void }
   >();
 
   constructor(pipe: Pipe, every: number = LOOK_EVERY) {
@@ -537,6 +549,23 @@ export class Carried implements WorkerLike {
     this.#readings += 1;
     return new Promise<unknown>((resolve, reject) => {
       this.#reading.set(id, { resolve, reject });
+      this.#pipe.send(frame);
+    });
+  }
+
+  /**
+   * The text of a script run apart, on a copy of the project in memory, with the hash of
+   * each statement's result: the program's message as it gave it, which
+   * `src/boxes/parity.ts` reads. Nothing of the window's last run is touched, and nothing is
+   * written. Asked by the parity check alone (step 15); a project must be open.
+   */
+  hashed(script: string, text: string): Promise<unknown> {
+    if (this.#ended) return Promise.reject(new Error("the engine program has ended"));
+    const id = `${OWN_HASHED}${this.#hashings + 1}`;
+    const frame = framed({ type: "hashed", script, text, id });
+    this.#hashings += 1;
+    return new Promise<unknown>((resolve, reject) => {
+      this.#hashing.set(id, { resolve, reject });
       this.#pipe.send(frame);
     });
   }
@@ -722,6 +751,14 @@ export class Carried implements WorkerLike {
       } else asked?.resolve(said);
       return;
     }
+    if (typeof said.id === "string" && said.id.startsWith(OWN_HASHED)) {
+      const asked = this.#hashing.get(said.id);
+      this.#hashing.delete(said.id);
+      if (said.type !== "hashed") {
+        asked?.reject(new Error(typeof said.message === "string" ? said.message : "not answered"));
+      } else asked?.resolve(said);
+      return;
+    }
     if (said.bytes === true) said.bytes = frame.body;
     this.#answered(said);
     this.#hears(said);
@@ -755,10 +792,12 @@ export class Carried implements WorkerLike {
       ...this.#keeping.values(),
       ...this.#helping.values(),
       ...this.#reading.values(),
+      ...this.#hashing.values(),
     ];
     this.#keeping.clear();
     this.#helping.clear();
     this.#reading.clear();
+    this.#hashing.clear();
     for (const one of waiting) one.reject(new Error(why));
   }
 

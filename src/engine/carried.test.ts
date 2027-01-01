@@ -425,6 +425,43 @@ describe("the files a run wrote are kept when the page asks", () => {
     await expect(worker.calls("print(1)\n")).rejects.toThrow("the engine program has ended");
   });
 
+  it("a text is asked to be run with its hashes by a question of the carrier's own", async () => {
+    const { pipe, worker, heard, failed } = carried();
+    const one = worker.hashed("scripts/main.zeff", "print(1)\n");
+    const refused = worker.hashed("scripts/main.zeff", "print(2)\n");
+    expect(pipe.heads()).toEqual([
+      { type: "hashed", script: "scripts/main.zeff", text: "print(1)\n", id: "zemp-hashed-1" },
+      { type: "hashed", script: "scripts/main.zeff", text: "print(2)\n", id: "zemp-hashed-2" },
+    ]);
+    // The answers come in another order than the askings, and each finds its own.
+    pipe.says({
+      type: "error",
+      id: "zemp-hashed-2",
+      message: "a text was to be run with its hashes before a project was opened",
+    });
+    const said = {
+      type: "hashed",
+      id: "zemp-hashed-1",
+      script: "scripts/main.zeff",
+      exitCode: 0,
+      stdout: "1\n",
+      stderr: "",
+      statements: [{ line: 1, stdout: "1\n", stderr: "", hash: "a".repeat(64) }],
+    };
+    pipe.says(said);
+    expect(await one).toEqual(said);
+    await expect(refused).rejects.toThrow("before a project was opened");
+    // Lite hears of none of it, and a run asked of a program that has ended is not waited for.
+    expect(heard).toEqual([]);
+    expect(failed).toEqual([]);
+    const waiting = worker.hashed("scripts/main.zeff", "print(3)\n");
+    worker.terminate();
+    await expect(waiting).rejects.toThrow("the engine program was ended");
+    await expect(worker.hashed("scripts/main.zeff", "print(3)\n")).rejects.toThrow(
+      "the engine program has ended",
+    );
+  });
+
   it("a refusal of the program is the keeping's failure, in the program's words", async () => {
     const { pipe, worker, heard, failed } = carried();
     const asked = worker.keep(["output/a.svg"]);

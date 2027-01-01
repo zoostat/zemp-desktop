@@ -3673,3 +3673,50 @@ Each choice below is the engineer's and can be overruled.
   second copy under `src` would be two tables to keep alike; one named file keeps the rule that
   nothing from outside the sources and the packages slips into the app.
 - **No dependency added.**
+
+## 2 January 2027: step 15, parity
+
+- **The engine's hash of a result comes from a message of the engine program's own, `hashed`**
+  (`engine/src/hashed.rs`), which only the parity check asks. It runs a text by the engine's own
+  run with the hashes taken (`hash_results`, which `zeff run` sets for its record) and gives each
+  statement with the line it begins on, what it printed, what it said and the hash of its result.
+  *Reason:* the plan asks that two results be compared "by the engine's hash of each". Lite's
+  host runs a script without the hashes, as a window has no use for them and the hash of a large
+  frame costs the time of writing it; and the host is Lite's, which Desktop does not edit. The
+  engine is linked by the program already (`helpData`, `calls`), so nothing is added to it.
+- **The hashed run is made apart**: on a copy of the project in the engine's in-memory file
+  system, made from the files the host holds at that moment. It writes nothing into the host or
+  the folder, and the window's last run, with its frames and plots, stays as it is. *Reason:* a
+  check must not change what it checks; and a message that could write into a reader's folder
+  outside the keeping of files (step 6) would be a hazard in the app's own program.
+- **The hash is the very one `zeff run` records.** Held in the program's tests by four hashes the
+  released Zeff 0.11.0 wrote into the record of the same text, digit for digit.
+- **What the hash holds differs by the kind of result, and the check says so where it is read**
+  (`src/boxes/parity.ts`). Read in the source of Zeff 0.11.0 (`result_schema`, `printed`) and held
+  on the real engine: a number, a frame and a fit are held beyond what they print; a printed
+  table, which a summary is, is held as its cells of text with its title and headings. Two data
+  files alike but for one figure (30 and 30.0000003) give two means that both print `24.75` and
+  have two hashes, two regressions whose printed tables are the same to the last character and
+  have two hashes, and two summaries that print `24.750` and have one hash. So for the box of
+  step 14, parity by the hash is parity by the print, its title and its headings. The check is
+  built as the plan words it; whether a table should be the same result on more than its print is
+  a question of Zeff's, put to the register (`docs/releases/0.1-built.md`, part 1.18), and not
+  settled here.
+- **A case is a code, the lines the box is opened under, the choices made in it, and the same
+  line as a person types it** (`src/boxes/parity.cases.ts`). The choices are made by the very
+  calls the dialog makes for a click, a tick, a typed value, a tab (`choose` of `parity.ts`), on a
+  box opened as a window opens it, so that what is checked is what a reader's clicks write. A
+  choice that cannot be made, or that changes nothing, fails the case: it is not passed over.
+  The typed lines are written by hand and in a person's way (a first value by its place, where
+  the box names it), not copied from what the box writes.
+- **Both runs must end well, and something must be compared by the hash.** The statements from
+  the box's line on are compared one by one: the count, each hash, what each printed and what
+  each said (its notes and warnings). Results that have no hash at all are not held to be the
+  same by their prints alone.
+- **The routine fails for a box with no case** (`faultsOf`, in the unit tests): every code of
+  `BUILT` has a case, no case is of a code whose box is not built, and no two cases of a code
+  have one name. Each later step that builds a box adds its case in the same commit.
+- **Four cases for Summary statistics:** nothing chosen; two variables and two statistics, ticked
+  in another order than they are written; by groups and weighted, with the kind of weight from
+  More options; made on another frame, with a variable taken out again.
+- **No dependency added.**

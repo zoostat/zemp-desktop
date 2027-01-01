@@ -902,6 +902,17 @@ impl Folder {
         self.folders.retain(|held| !within(held, &path));
     }
 
+    /// Every path at which the host holds a file of the project, as this folder knows it:
+    /// what was read from the disk, what the page put, and what a run wrote and nobody has
+    /// kept yet.
+    pub fn paths(&self) -> impl Iterator<Item = &str> {
+        self.held
+            .keys()
+            .chain(self.put.keys())
+            .chain(self.pending.iter())
+            .map(String::as_str)
+    }
+
     /// The page has put a file into the host at `path`: a text its reader has typed, which
     /// the app has not yet written, or has. It stands until the disk has something else
     /// there than it has now.

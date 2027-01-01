@@ -113,6 +113,14 @@ and **Run**. **Insert** writes the lines and leaves the cursor on an empty line 
 **Run** writes them and runs the script, and Output comes to the front. A click outside the box
 does not close it.
 
+Parity (step 15). Every box that is built has its cases in `src/boxes/parity.cases.ts`: the lines
+it is opened under, the choices made in it, and the same line as a person types it. The box's lines
+and the typed line are run by the real engine, and their statements are compared one by one: by the
+engine's hash of each result, by what each printed and by what each said. A box with no case fails
+the routine. The hash is the one `zeff run` records. It holds a number, a frame and a fit beyond
+what they print, and a printed table, which a summary is, as its cells of text: for a table, the
+same result is the same print.
+
 ## The four ways a box opens
 
 1. **From a menu.** The box opens on the frame, the fit or the graph in front, with the variables chosen

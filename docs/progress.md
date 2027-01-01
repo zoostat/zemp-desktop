@@ -158,41 +158,42 @@ must.
 
 **13c, the base moved to Zemp Lite 0.4.1** (4e761d1), before 13a. Paper is Lite's new one, run with ⌘↵. *To overrule
 if he wishes:* Lite's own Paper and View menus are not shown. *Asked of Lite:* points 29 to 31. *To look at before the
-release:* the Paper module is built with other bytes on each Mac.
-
-**13a, Zeff 0.11.0 carried** (72884b8, bff9e2d, 1e9a1f3). The engine is Zeff 0.11.0 and the base Lite's release 0.5 at
-its step 7 (41b0da16), unpatched. A reader sees headings with a colon (`summary: wages`), 286 functions in Help, and
-Stata, Parquet and Excel files read. A run writes only into `output/` or a folder the project declares. All 52
-pictures were taken again and made steady (150 dots allowed); GitHub's check is green. *Not explained:* once, 143 dots
-on the Intel Mac in one picture of Help. *To overrule if he wishes:* step **27b** added to the plan (a project that
-names another engine moved by one press). *Known and left:* no run record is kept until Lite's host keeps one. *For
-the Zeff session:* part 1.14. *Asked of Lite:* part 2, points 32 to 35.
+release:* the Paper module is built with other bytes on each Mac. **13a, Zeff 0.11.0 carried** (72884b8, bff9e2d,
+1e9a1f3). The engine is Zeff 0.11.0 and the base Lite's release 0.5 at its step 7 (41b0da16), unpatched. A reader sees
+headings with a colon (`summary: wages`), 286 functions in Help, and Stata, Parquet and Excel files read. A run writes
+only into `output/` or a folder the project declares. All 52 pictures were taken again and made steady (150 dots
+allowed); GitHub's check is green. *Not explained:* once, 143 dots on the Intel Mac in one picture of Help. *To
+overrule if he wishes:* step **27b** added to the plan (a project that names another engine moved by one press).
+*Known and left:* no run record is kept until Lite's host keeps one. *For the Zeff session:* part 1.14. *Asked of
+Lite:* part 2, points 32 to 35.
 
 **13d, Lite's seams taken up** (6aa35a9; GitHub's check green). **`today()`, `now()` and `timer()` now run in a
 project**, by the Mac's clock, and the engine notes each reading. The memory a run may use is given to Lite's engine
 host directly; nothing else on the screen has changed. *To overrule if he wishes:* the plots kept of other scripts may
 now hold up to a quarter of a run's budget (1.6 GB on a Mac of 16 GB, where it was 875 MB). *To know:* the tests of
 **Report a problem** start the engine with a clock that cannot be read; the app cannot be started so. *For the Zeff
-session:* part 1.15. *For the Lite session:* points 36 to 38.
+session:* part 1.15. *For the Lite session:* points 36 to 38. **13b, the arguments read as data** (eacecb6; GitHub's
+check green). The ground for the boxes: the engine program gives a function's help page as data, held for 679 names;
+all 286 functions are read whole. **All 84 codes that name a function are found in Zeff 0.11.0; none waits for a later
+release.** *For the Zeff session:* part 1.16. *For the Lite session:* point 39.
 
-**13b, the arguments read as data** (eacecb6; GitHub's check green). Nothing to see yet: the ground for the boxes. The
-engine program gives a function's help page as data, held for 679 names; all 286 functions are read whole. **All 84
-codes that name a function are found in Zeff 0.11.0; none waits for a later release.** *For the Zeff session:* part
-1.16. *For the Lite session:* point 39.
+**14, the box generator**, in five parts (42d609f, 0c5e1d7, 0a8ae1e, 20e4d61, 2884c2c; GitHub's checks of the first
+four green). A line is read by the engine's own parser, so the app has no grammar of Zeff of its own; a box's state is
+its line, and it changes one argument and leaves every other character as written. **14c: the first box can be used.**
+In Data, **Describe › Summary** opens it, 720 by 440: a click puts a variable into the outlined slot, the statement
+stands at the foot and is checked by the engine at every change. **Insert** writes the line into Code, **Run** writes
+and runs it, Esc writes nothing. All 83 function boxes are drawn in a test; the other menu items come with steps 17 to
+25. *To overrule if he wishes:* a click outside the box does not close it; the list is 180 wide (the mock-up drew
+220); one variable alone is written bare (`vars: age`); what a fit or a graph method is called on is a text field; a
+first regression is `m1`; only the other side of a formula is greyed in the list. *Moved in the plan:* a method's
+needed lines to step 16, the companions after a fit to step 23. *For the Zeff session:* part 1.17. *For the Lite
+session:* points 40 and 41.
 
-**14, the box generator**, split into 14a, 14b, 14d, 14e and 14c. **14a** (42d609f): a line is read by the engine's
-own parser, so the app has no grammar of Zeff of its own; a box changes one argument and leaves every other character
-as written. **14b** (0c5e1d7): each argument has its control by its type alone. **14d** (0a8ae1e): a box's state is
-its line. **14e** (20e4d61): the layout is the owner's mock-up's, a tab named after the function and **More options**.
-**14c, the box on screen** (2 January 2027): **the first box can be used.** In Data, **Describe › Summary** opens it,
-720 by 440: the frame's variables at the left with their type words, a click puts one into the outlined slot, the
-statement is written at the foot and checked by the engine at every change, with the engine's own words where it
-refuses. **Insert** writes the line into Code, **Run** writes and runs it, Esc writes nothing. All 83 function boxes
-are drawn in a test; the other menu items come with steps 17 to 25. *To overrule if he wishes:* a click outside the
-box does not close it; the list is 180 wide (rule 3; the mock-up drew 220); one variable alone is written bare (`vars:
-age`) where the mock-up wrote brackets; what a fit or a graph method is called on is a text field; a first regression
-is `m1`; only the other side of a formula is greyed in the list. *Moved in the plan:* the lines a method needs above
-its own to step 16, the companions after a fit to step 23. *For the Zeff session:* part 1.17. *For the Lite session:*
-points 40 and 41.
+**15, parity** (2 January 2027). Nothing new to see: the check behind every box. A box's lines and the same line typed
+by hand are run by the real engine and compared, statement by statement, by the engine's hash of each result and by
+what each printed. The four cases of Summary statistics pass; a box with no case fails the routine. **For the owner to
+decide, in a Zeff session (part 1.18):** the engine's hash holds a number and a regression beyond what they print, and
+a summary table only as it prints. Two summaries whose means are 24.75 and 24.750000075 both print `24.750` and have
+one hash. For that box "the same result" is the same printed table. *For the Lite session:* point 42.
 
-**Next.** Step 15, parity, `[engine]`, model 1 at high effort.
+**Next.** Step 16, opening a box, `[engine]`, model 1 at high effort.
