@@ -193,7 +193,7 @@ release 0.5, so the base moves to Lite's own (41b0da16) and no patch is kept. **
 Lite 0.4.1** (4e761d1), came first: on Zeff 0.10.0, with no output of the engine changed. Paper is Lite's new
 one, run with ⌘↵. *To overrule if he wishes:* Lite's own Paper and View menus are not shown; what they hold is
 in the window's own. *Asked of Lite:* points 29 to 31. **GitHub's trial of the image** could not build the
-page since 11c, unseen until now: mended. *To look at before the release:* the Paper module is built with
-other bytes on each Mac.
+page since 11c, unseen until now: mended (cc38723), and GitHub's check is green, trials and all. *To look at
+before the release:* the Paper module is built with other bytes on each Mac.
 
 **Next.** Step 13a, Zeff 0.11.0 carried, `[engine]`, model 1 at extra-high effort: the owner sets it.
