@@ -116,17 +116,14 @@ from one table of every menu of the design. **7b, Share** (b8bb2e5): **Export pr
 **Open a zip** shows the start window with the choice of a zip. **7c** (4667783): `npm run check:style` holds the
 rules of the plain style a tool can read; pictures of the window are kept and held. **7d, View** (f6700ec): **Files**
 shows or hides the side pane; three sizes of text; the theme kept and worn by every window. **6d** (f4f7061): the
-owner opened the downloaded image on this Mac; the words for readers are `docs/first-opening.md`.
-
-**Two faults found by GitHub's trials of the disk image, both mended** (dcb42e8): the check took an older report of a
-window for the one after a line was typed; and, rarely, a window went on showing a run whose engine program the system
-had ended. Every program the app starts is now started in one place, one at a time, and a tool holds it.
+owner opened the downloaded image on this Mac; the words for readers are `docs/first-opening.md`. **Two faults found
+by GitHub's trials of the disk image, both mended** (dcb42e8): the check took an older report of a window for the one
+after a line was typed; and, rarely, a window went on showing a run whose engine program the system had ended.
 
 **For the owner to know, and to overrule if he wishes.** A run that ends brings Output to the front; a window opens on
 Code; **Cancel** is at the foot and **Stop** in the Script menu. The zip leaves out what the list of files leaves out;
 a project of more than 1.0 GB is not exported. The words of the View menu; the side pane's being shown is not
-remembered from one opening to the next; the size of the code is not in View at 0.1. The app dragged to Applications
-is a new copy, and the Mac may ask once more at its first opening.
+remembered from one opening to the next; the size of the code is not in View at 0.1.
 
 ## 1 January 2027: steps 7e to 9, folded the same day
 
@@ -135,14 +132,13 @@ touched. Left: after **Save** in the export sheet, a tooltip stays until the poi
 After a run, Data shows its frames: Lite's Grid and Variables sheet, a tab for each frame and the chosen column's
 summary; **Stop** for rows being kept, sorted or searched, **Cancel** for figures being read. *To overrule if he
 wishes:* Stop ends the engine and the frames with it; Data shows the last run's frames only. *Asked of Lite:* part 2,
-points 22 to 24.
-
-**9a** (d2e73fa): the results of a run one under another, each under its statement, byte for byte, with its digest;
-**Show in Code**, **Copy**, **Export**. **9b** (273b498): a plot under its statement as the engine drew it, **Stop**
-while plots are drawn, and **Report a problem**, with nothing sent. **Not explained:** once, on GitHub, the Intel half
-run through Rosetta differed in one identity case, and not again (`0.1-built.md`, part 1.13). *To overrule if he
-wishes:* the digest is SHA-256 of the printed text (part 1.12); Copy takes the print, Export the plot where there is
-one; Output shows the last run only; a plot is 183 by 110 millimetres. *Asked of Lite:* part 2, points 25 and 26.
+points 22 to 24. **9a** (d2e73fa): the results of a run one under another, each under its statement, byte for byte,
+with its digest; **Show in Code**, **Copy**, **Export**. **9b** (273b498): a plot under its statement as the engine
+drew it, **Stop** while plots are drawn, and **Report a problem**, with nothing sent. **Not explained:** once, on
+GitHub, the Intel half run through Rosetta differed in one identity case, and not again (`0.1-built.md`, part 1.13).
+*To overrule if he wishes:* the digest is SHA-256 of the printed text (part 1.12); Copy takes the print, Export the
+plot where there is one; Output shows the last run only; a plot is 183 by 110 millimetres. *Asked of Lite:* part 2,
+points 25 and 26.
 
 ## 1 January 2027: steps 10 to 12
 
@@ -190,10 +186,14 @@ hand are run by the real engine and compared, statement by statement, by the eng
 each printed. The four cases of Summary statistics pass; a box with no case fails the routine. **For the owner to
 decide, in a Zeff session (part 1.18):** the engine's hash holds a number and a regression beyond what they print, and
 a summary table only as it prints. Two summaries whose means are 24.75 and 24.750000075 both print `24.750` and have
-one hash. For that box "the same result" is the same printed table. *For the Lite session:* point 42. **16a, a box on
-what is already written** (2 January 2027; step 16 split into 16a to 16d). Nothing to see yet. A `?` typed inside a
-call is taken out by the engine, the call around it found, and only that call rewritten; `staff.summary()` and
-`m1.summary()` open their two different boxes, as the engine tells them apart. *To overrule if he wishes:* a function
-several codes share opens the first of them (`add` opens New variable).
+one hash. For that box "the same result" is the same printed table. *For the Lite session:* point 42.
 
-**Next.** Step 16b, opening a box from Code (`?su` and `f(?)`), `[engine]`, model 1 at high effort.
+**16, opening a box**, split into 16a to 16d. **16a** (215f316): a `?` typed inside a call is taken out by the engine,
+the call around it found, and only that call rewritten; `staff.summary()` and `m1.summary()` open their two different
+boxes. **16b** (2 January 2027): **in Code, `?su` on an empty line opens the box of Summary statistics**, with a short
+list of codes under the mark; **a `?` inside a call opens that call's box**, filled from it. Insert writes in place of
+what was typed, Undo takes it back, Esc leaves the script as it was. *To overrule if he wishes:* a function several
+codes share opens the first of them (`add` opens New variable); the box opens at the second letter, without Return;
+Esc takes `?su` out of the line again.
+
+**Next.** Step 16c, **Change** on a result in Output, `[engine]`, model 1 at high effort.

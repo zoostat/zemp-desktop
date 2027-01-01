@@ -145,6 +145,8 @@ interface Given {
    * written. Without it the lines are written under the script's last line.
    */
   replaces?: Span;
+  /** The lines are new ones: the cursor is left on the line under them, not at their end. */
+  fresh?: boolean;
 }
 
 export class OpenBox {
@@ -163,6 +165,7 @@ export class OpenBox {
   /** How many characters of the script stand after the box's lines. */
   readonly #after: number;
   readonly #ends: string;
+  readonly #fresh: boolean;
 
   box: Box;
   tab = $state<Tab>("first");
@@ -188,6 +191,7 @@ export class OpenBox {
     this.first = writtenIn(given.box);
     this.#after = given.box.reading.text.length - given.to;
     this.#ends = given.ends ?? "";
+    this.#fresh = given.fresh ?? false;
     void this.#check();
   }
 
@@ -223,12 +227,15 @@ export class OpenBox {
    * line that asked for the box, a statement already written): the stretch, by its places in
    * the script as the editor holds it, and what is written there. The script then holds
    * `text`. Every character outside the stretch stays as it was, and inside it every
-   * character the box did not change. `null` where the lines are written under the script.
+   * character the box did not change. The cursor is left at `cursor` of the script so
+   * written: on the line under new lines (rule 5), at the end of a statement that was
+   * rewritten. `null` where the lines are written under the script.
    */
-  get put(): (Span & { lines: string; ends: string }) | null {
-    return this.replaces === null
-      ? null
-      : { ...this.replaces, lines: this.lines, ends: this.#ends };
+  get put(): (Span & { lines: string; ends: string; cursor: number }) | null {
+    if (this.replaces === null) return null;
+    const lines = this.lines;
+    const cursor = this.replaces.from + lines.length + (this.#fresh ? 1 : 0);
+    return { ...this.replaces, lines, ends: this.#ends, cursor };
   }
 
   /** The statement the box builds, as it is written. */
@@ -520,7 +527,8 @@ async function openedNew(
   const box = boxOn(reading, call.written.from, read, family, start.own);
   const { from, to, line, replaces } = placed;
   const ends = placed.written.slice(to - from);
-  return new OpenBox({ asks, method, read, box, script, from, to, line, ends, replaces });
+  const fresh = true;
+  return new OpenBox({ asks, method, read, box, script, from, to, line, ends, replaces, fresh });
 }
 
 /**

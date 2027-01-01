@@ -147,6 +147,8 @@ describe("a box opened by a question mark typed inside a call", () => {
         "let s1 = staff.summary(age, ?, stats: [mean])",
       );
       expect(inserted(open)).toBe(open.text);
+      // The cursor is left at the end of the statement, before what follows it on its line.
+      expect(inserted(open).slice(open.put?.cursor)).toBe("  // why?\nprint(s1)\n");
       // The box is filled from what the brackets hold.
       const slots = open.slots.map((one) => `${one.id}: ${one.holds.map((h) => h.text).join(" ")}`);
       expect(slots[0]).toBe("vars: age");
@@ -237,6 +239,8 @@ describe("a box opened in place of a line that asks for it by its code", () => {
       expect(open.put?.ends).toBe("\n");
       expect(inserted(open)).toBe(`${STAFF}staff.summary()\n\nstaff.head(3)\n`);
       expect(inserted(open)).toBe(open.text);
+      // The cursor is left at the start of the line under the box's lines (rule 5).
+      expect(inserted(open).slice(0, open.put?.cursor)).toBe(`${STAFF}staff.summary()\n`);
       await open.click("age");
       await settled(open);
       expect(inserted(open)).toBe(`${STAFF}staff.summary(vars: age)\n\nstaff.head(3)\n`);

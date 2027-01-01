@@ -3,12 +3,23 @@
 // box needs of it (`Around`), as it gives Data and Paper theirs.
 //
 // A box opened from a menu is a new statement under the script that Code shows, made on the
-// frame in front where its method is made on a frame. The three other ways a box opens are
-// step 16's; the codes whose boxes are built are listed in `BUILT`, and each later step adds
-// its own with its parity case.
+// frame in front where its method is made on a frame. A box asked for from Code (step 16b)
+// stands where it was asked for: in place of `?su` typed on a line of its own, or on the
+// call a `?` was typed in, and Esc takes what was typed out again. The codes whose boxes
+// are built are listed in `BUILT`, and each later step adds its own with its parity case.
 import type { Deed } from "../shell/menus";
+import { callAround, givenPlace, readAsked } from "./asked";
+import type { Span } from "./calls";
 import { methodOf, type Method } from "./methods";
-import { NotOpened, openedUnder, type Asks, type OpenBox } from "./open.svelte";
+import {
+  methodOfCall,
+  NotOpened,
+  openedAt,
+  openedOn,
+  openedUnder,
+  type Asks,
+  type OpenBox,
+} from "./open.svelte";
 import type { Listed } from "./variables";
 
 /** The codes whose boxes are built, and so stand in their menus. */
@@ -18,6 +29,14 @@ export const BUILT: readonly string[] = ["su"];
 export const NO_SCRIPT = "Open a script in Code first. A box writes its line there.";
 /** Why a box made on a frame cannot be opened before the script has run. */
 export const NO_FRAME = "Run the script first. This is made on its data.";
+/** Why nothing was written where the script is no longer the one the box was opened on. */
+export const CHANGED = "The script was changed while the box was open. Nothing was written.";
+
+/** The editor that shows a script: its text, and a stretch of it written anew as one edit. */
+export interface InEditor {
+  text(): string | null;
+  put(was: string, from: number, to: number, insert: string, cursor: number): boolean;
+}
 
 /** What the boxes need of the window. */
 export interface Around {
@@ -44,6 +63,8 @@ export interface Around {
     ends: string,
     below: number,
   ): Promise<boolean>;
+  /** The editor that shows a script now; `null` where Code shows another file, or none. */
+  editor(script: string): InEditor | null;
   /** Run a script, whose text is given, and show what it came to. */
   run(script: string, text: string): Promise<unknown>;
   /** Show the help page of a name. */
@@ -56,6 +77,8 @@ export interface Around {
 export interface Shown {
   open: OpenBox;
   script: string;
+  /** What was typed in Code to ask for the box, which Esc takes out again. */
+  typed?: Span;
 }
 
 export class Boxes {
@@ -128,6 +151,82 @@ export class Boxes {
     }
   }
 
+  /** Why a method's box cannot be opened from Code now; `null` where it can. */
+  #refused(method: Method, script: string): string | null {
+    if (!BUILT.includes(method.code)) return `${method.title} has no box yet.`;
+    const busy = this.#around.busy();
+    if (busy !== null) return busy;
+    if (method.on === "frame" && this.#around.frames(script).names.length === 0) return NO_FRAME;
+    return null;
+  }
+
+  /**
+   * `?` and a code were typed on a line of their own in Code (the second way a box opens):
+   * the box of the code opens in place of that line.
+   */
+  async askCode(script: string, code: string, line: number): Promise<void> {
+    const method = methodOf(code);
+    const text = this.#around.editor(script)?.text() ?? null;
+    if (method === null || text === null || this.shown !== null) return;
+    try {
+      const refused = this.#refused(method, script);
+      if (refused !== null) throw new NotOpened(refused);
+      const { front } = this.#around.frames(script);
+      const on = method.on === "frame" ? front : null;
+      const open = await openedAt(this.#around.asks(script), method, text, line, on);
+      this.#show({ open, script, typed: open.replaces ?? undefined }, text);
+    } catch (why) {
+      this.#around.note(why instanceof Error ? why.message : String(why));
+    }
+  }
+
+  /**
+   * `?` was typed at a place of a script in Code, on a line that holds something (the third
+   * way a box opens): where the engine finds it inside a call, the box of that call opens on
+   * it. Anywhere else it is a character typed, and nothing is said.
+   */
+  async askMark(script: string, at: number): Promise<void> {
+    const text = this.#around.editor(script)?.text() ?? null;
+    if (text === null || this.shown !== null) return;
+    const asks = this.#around.asks(script);
+    try {
+      const asked = readAsked(await asks.asked(text, at), text, at);
+      const call = asked === null ? null : callAround(asked.reading, asked.at);
+      if (asked === null || call === null) return;
+      if (asked.reading.faults === 0) {
+        const { method } = await methodOfCall(asks, asked.reading, call);
+        const refused = this.#refused(method, script);
+        if (refused !== null) throw new NotOpened(refused);
+      }
+      const open = await openedOn(asks, asked.reading, call, text, (place) =>
+        givenPlace(asked, place),
+      );
+      // The option the mark stood for is the one in front, and its slot the active one.
+      const asksFor = asked.argument;
+      if (asksFor !== null) {
+        if (!open.layout.front.some((field) => field.name === asksFor)) open.tab = "more";
+        open.chosen = open.slots.find((slot) => slot.field === asksFor)?.id ?? null;
+      }
+      this.#show({ open, script, typed: { from: at, to: at + 1 } }, text);
+    } catch (why) {
+      this.#around.note(why instanceof Error ? why.message : String(why));
+    }
+  }
+
+  /** A box asked for from Code is shown, where the editor still holds the text it was opened on. */
+  #show(shown: Shown, text: string): void {
+    if (this.shown !== null || this.#around.editor(shown.script)?.text() !== text) return;
+    this.variables = [];
+    this.shown = shown;
+  }
+
+  /** What was typed in Code to ask for the box is taken out again: the script is as it was. */
+  #untyped(shown: Shown): void {
+    const typed = shown.typed;
+    if (typed === undefined) return;
+    this.#around.editor(shown.script)?.put(shown.open.script, typed.from, typed.to, "", typed.from);
+  }
+
   /** The variables of a frame are asked for the list of the open box. */
   async list(frame: string | null): Promise<void> {
     const count = ++this.#listed;
@@ -141,13 +240,17 @@ export class Boxes {
 
   /** Esc, Cancel and the cross: nothing is written, and the script is as it was. */
   cancel(): void {
+    const shown = this.shown;
     this.shown = null;
+    if (shown !== null) this.#untyped(shown);
   }
 
   /** Help: the box is closed, and the page of its function is shown. */
   help(): void {
-    const name = this.shown?.open.method.page ?? null;
+    const shown = this.shown;
+    const name = shown?.open.method.page ?? null;
     this.shown = null;
+    if (shown !== null) this.#untyped(shown);
     if (name !== null) this.#around.help(name);
   }
 
@@ -158,12 +261,24 @@ export class Boxes {
     const { open, script } = shown;
     await open.settled();
     if (open.unable !== null || (run && this.#around.busy() !== null)) return;
-    const { after, lines, ends, below } = open.written;
     const text = open.text;
+    const put = open.put;
     this.shown = null;
-    if (!(await this.#around.write(script, after, lines, ends, below))) {
-      this.#around.note(`The line could not be written in ${script}.`);
-      return;
+    if (put !== null) {
+      // In place of what was typed, or of the statement as it stood: one edit of the editor.
+      const written = this.#around
+        .editor(script)
+        ?.put(open.script, put.from, put.to, `${put.lines}${put.ends}`, put.cursor);
+      if (written !== true) {
+        this.#around.note(CHANGED);
+        return;
+      }
+    } else {
+      const { after, lines, ends, below } = open.written;
+      if (!(await this.#around.write(script, after, lines, ends, below))) {
+        this.#around.note(`The line could not be written in ${script}.`);
+        return;
+      }
     }
     if (run) await this.#around.run(script, text);
   }

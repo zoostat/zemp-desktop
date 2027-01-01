@@ -51,7 +51,8 @@
     type View,
   } from "../core/core";
   import BoxDialog from "../boxes/BoxDialog.svelte";
-  import { Boxes } from "../boxes/boxes.svelte";
+  import { CodeAsks } from "../boxes/asking";
+  import { Boxes, BUILT } from "../boxes/boxes.svelte";
   import { asksOf } from "../boxes/open.svelte";
   import DataPlace from "../data/DataPlace.svelte";
   import {
@@ -267,9 +268,23 @@
     },
     busy: () => engineBusy,
     write: writeLines,
+    editor: (script) => (script === chosen && place === "code" ? codeAsks : null),
     run: (script, text) => runScript(script, text, null, true),
     help: (name) => void help.showHelp(name),
     note,
+  });
+  /**
+   * What the editor of a script is given, through Lite's hook for the app around it (step
+   * 16b): `?` and a code typed on an empty line, and `?` typed inside a call, ask for a box.
+   */
+  const codeAsks = new CodeAsks({
+    code: (code, line) => {
+      if (chosen !== null) void boxes.askCode(chosen, code, line);
+    },
+    mark: (at) => {
+      if (chosen !== null) void boxes.askMark(chosen, at);
+    },
+    built: () => BUILT,
   });
   // The list of an open box is of the frame its call is made on.
   $effect(() => {
@@ -1812,6 +1827,7 @@
                     }
                   }}
                   diagnostics={found !== null && found.path === chosen ? found.marks : []}
+                  added={runs(chosen) ? codeAsks.extension : undefined}
                   {...runs(chosen) ? questionsOf(chosen) : {}}
                 />
               {/key}

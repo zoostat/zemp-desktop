@@ -3766,3 +3766,38 @@ Each choice below is the engineer's and can be overruled.
   script, with an empty line under it where none stands there (rule 5). Numbered names move on
   past those of the whole script.
 - **No dependency added.**
+
+## 2 January 2027: step 16b, a box asked for from Code
+
+- **Desktop gives Lite's editor one extension through its hook** (`added`; `src/boxes/asking.ts`),
+  for the files that run: Lite's own `typed` for the character `?`, a state of the editor for a
+  line that asks by a code, the list under it as a tooltip of the editor, and a key for Esc.
+  *Reason:* the plan asks that it be done through the hook, and not by watching the text from
+  outside; the list moves with the text and closes with the cursor by the editor's own means.
+- **The mark is let into the text, and the box opens over it.** The hook never takes the
+  character. What was typed to ask (`?su`, or the mark in a call) stays in Code behind the box;
+  **Insert** writes over it and Esc takes it out. *Reason:* the design says that Insert "puts the
+  box's lines in place of `?lg`"; and whether a mark stands in a call is the engine's to say,
+  which it cannot do before the hook must answer.
+- **Esc in the box takes out what was typed to ask, and nothing else**: the whole of `?su`, or
+  the mark alone (`f(a, ?)` is left as `f(a, )`, which is what stood there before the mark was
+  typed). *Reason:* the owner's rule 5, "Esc puts the script back as it was". The owner may
+  overrule (the other reading leaves `?su` in the line).
+- **A code is taken as soon as its two letters are typed**, with capitals read as small letters;
+  no Return is asked. A click on a row of the list writes the code, as typing it does.
+- **The list shows every code that begins with the letters typed**, all 86 after the mark alone
+  (it scrolls, eight rows in sight), each with the name its menu has. A code whose box is not
+  built yet is greyed and cannot be clicked; typed, the window's notes say "… has no box yet."
+  At the release every code has its box or is greyed with its release (step 25).
+- **The box writes into the editor as one edit of its own**, which Undo takes back by itself, and
+  only where the editor still holds the text the box was opened on: else nothing is written and
+  the notes say that the script was changed while the box was open.
+- **Where the cursor is left:** on the empty line under new lines (rule 5), and at the end of a
+  statement that was rewritten.
+- **A mark in a call whose function has no box says so in the notes** and stays as typed; a mark
+  in brackets that are no call's (a function's head, a list) says nothing.
+- **The option a mark stands for is put in front** (`weights: ?` opens the box with the slot of
+  `weights` outlined, on More options where the option is there).
+- **The list's look is a style sheet of its own** (`src/boxes/codes.css`), so that the check of
+  the plain style reads it: the theme's one shadow, as a menu has, and its colours by name.
+- **No dependency added**: the editor's packages are those the page already has for step 4d.

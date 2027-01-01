@@ -145,6 +145,16 @@ told by its function's name and, where two functions share one (`summary` of a f
 by the engine's language server; a function several codes share opens the first of them. The box's
 lines are the statement the call stands in, written back where it stood.
 
+From Code (step 16b). Only a `?` that is typed asks; one that is pasted, or brought back by Undo,
+does not. On an empty line the list stands under the mark, each code with its method's name, those
+without a box greyed; a click on a row writes the code. Two letters that are a code open the box at
+once; two that are none are said to be none. Esc closes the list and leaves what was typed. While
+the box is open, what was typed stays in Code behind it. **Insert** writes the box's lines in its
+place as one edit, which Undo takes back by itself, and leaves the cursor on the empty line under
+new lines, or at the end of a statement that was rewritten. Esc in the box takes out what was typed
+to ask: `?su`, or the mark alone. A `?` in a call of a function that has no box is left as typed,
+and the window's notes say that no box is made for it.
+
 A code whose function comes in a later Zeff than the one the app carries is shown greyed, with its
 release.
 
