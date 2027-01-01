@@ -35,6 +35,9 @@
 //!   `record` is the record `zeff help <name> --format json` prints outside a project, to the
 //!   letter; or, for a name nothing has, `record` null and the engine's sentence (`message`).
 //!   It needs no project, and a project's own functions are not among its pages.
+//! - A text of Zeff read into its calls, from which a box reads a line (see `calls`):
+//!   `calls`, with a `text`, is answered by a message of that type. It needs no project and
+//!   runs nothing: it is the engine's reading of the text, and no check of it.
 //! - The memory a run may use. The worker's script gives the host the budget an `open`
 //!   names, and none where it names none. The program gives the host that one too, read as
 //!   the script reads it; and where an `open` names none and the program was started on a
@@ -56,6 +59,7 @@
 use serde_json::{Value, json};
 use zemp_worker::{Asked, EXAMPLES_SCRIPT, Host, Shown};
 
+use crate::calls;
 use crate::flags;
 use crate::folder::{self, Folder, Left, Stands};
 use crate::frames::TooLong;
@@ -433,6 +437,12 @@ impl<'a> Served<'a> {
             }
             "helpData" => {
                 answer(&help_data(&text(said.get("name"))), &[]);
+                return;
+            }
+            "calls" => {
+                // A text alone is read: anything else is none.
+                let read = said.get("text").and_then(Value::as_str).unwrap_or("");
+                answer(&calls::calls(read), &[]);
                 return;
             }
             // Each index, and a page of either, under a type of its own.
@@ -1052,6 +1062,36 @@ mod tests {
                         .as_str()
                         .unwrap()
                         .starts_with(&format!("no function or package is called `{name}`"))
+                );
+            }
+        });
+    }
+
+    #[test]
+    fn a_text_is_read_into_its_calls_with_no_project_and_a_message_without_a_text_reads_none() {
+        on_the_engines_stack(|| {
+            let port = Small {
+                head_most: 1 << 20,
+                body_most: 1 << 20,
+                posted: RefCell::new(Vec::new()),
+            };
+            let mut served = Served::new(&port, None, None);
+            let text = "let m = staff.reg(pay ~ tenure, se: robust)\n";
+            served.hear(&json!({"type": "calls", "text": text, "id": 1}), &[]);
+            served.hear(&json!({"type": "calls", "id": 2}), &[]);
+            served.hear(&json!({"type": "calls", "text": 7, "id": 3}), &[]);
+            let posted = port.posted.borrow();
+            assert_eq!(posted.len(), 3);
+            // What `calls` gives, with the asking's number and nothing else.
+            let mut whole: Value = serde_json::from_str(&calls::calls(text)).unwrap();
+            whole["id"] = json!(1);
+            assert_eq!(posted[0].0, whole);
+            assert_eq!(posted[0].0["calls"][0]["name"], "reg");
+            assert_eq!(posted[0].0["statements"][0]["binds"]["name"], "m");
+            for (at, id) in [(1, 2), (2, 3)] {
+                assert_eq!(
+                    posted[at].0,
+                    json!({"type": "calls", "statements": [], "calls": [], "faults": 0, "id": id})
                 );
             }
         });

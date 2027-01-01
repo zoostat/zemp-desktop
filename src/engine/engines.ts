@@ -182,6 +182,12 @@ export class One {
     return this.carried.helpData(name);
   }
 
+  /** A text of Zeff read into its calls (`Carried.calls`). */
+  calls(text: string): Promise<unknown> {
+    if (this.carried === null) return Promise.reject(new Error("the engine program is not there"));
+    return this.carried.calls(text);
+  }
+
   /** The program started, and the project open in it. */
   async ready(name: string): Promise<void> {
     if (this.engine.project !== name) await this.engine.open(name);
@@ -560,6 +566,20 @@ export class WindowEngines {
     try {
       await one.ready(this.#name);
       return await one.helpData(name);
+    } catch (why) {
+      throw new Error(one.said(why), { cause: why });
+    }
+  }
+
+  /**
+   * A text of Zeff read into its calls by the engine's own parser (step 14a): what a box
+   * reads a line from. Asked of the second program, which answers while the first runs.
+   */
+  async calls(text: string): Promise<unknown> {
+    const one = this.#checks;
+    try {
+      await one.ready(this.#name);
+      return await one.calls(text);
     } catch (why) {
       throw new Error(one.said(why), { cause: why });
     }

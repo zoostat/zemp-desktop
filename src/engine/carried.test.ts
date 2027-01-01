@@ -402,6 +402,29 @@ describe("the files a run wrote are kept when the page asks", () => {
     await expect(worker.helpData("glm")).rejects.toThrow("the engine program has ended");
   });
 
+  it("a text is asked to be read into its calls by a question of the carrier's own", async () => {
+    const { pipe, worker, heard, failed } = carried();
+    const one = worker.calls("staff.head(3)\n");
+    const refused = worker.calls("");
+    expect(pipe.heads()).toEqual([
+      { type: "calls", text: "staff.head(3)\n", id: "zemp-calls-1" },
+      { type: "calls", text: "", id: "zemp-calls-2" },
+    ]);
+    // The answers come in another order than the askings, and each finds its own.
+    pipe.says({ type: "error", id: "zemp-calls-2", message: "unknown message" });
+    const said = { type: "calls", id: "zemp-calls-1", statements: [], calls: [], faults: 0 };
+    pipe.says(said);
+    expect(await one).toEqual(said);
+    await expect(refused).rejects.toThrow("unknown message");
+    // Lite hears of none of it, and a reading asked of a program that has ended is not waited for.
+    expect(heard).toEqual([]);
+    expect(failed).toEqual([]);
+    const waiting = worker.calls("print(1)\n");
+    worker.terminate();
+    await expect(waiting).rejects.toThrow("the engine program was ended");
+    await expect(worker.calls("print(1)\n")).rejects.toThrow("the engine program has ended");
+  });
+
   it("a refusal of the program is the keeping's failure, in the program's words", async () => {
     const { pipe, worker, heard, failed } = carried();
     const asked = worker.keep(["output/a.svg"]);

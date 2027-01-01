@@ -13,7 +13,8 @@
 //      engine having its readers inside; what only that package rests on is not the
 //      program's, and is held not to be;
 //   2. the engine is the commit `base.json` names, in the program's manifest and in its lock,
-//      and its identity cases are of that very commit;
+//      and its identity cases and its parser, which the program names to read a line into
+//      its calls (step 14a), are of that very commit;
 //   3. its release profile is the engine's own, as the Zeff repository and Lite's host write it;
 //   4. the compiler is the one the Zeff repository pins for that engine, and it is the one in use;
 //   5. on each kind of Mac, every crate linked into the program is built with the options
@@ -35,7 +36,7 @@
 //      anything but what this check knows to be harmless, no file that pins a compiler in
 //      the program's own folder, and no variable of the environment that does any of it;
 //   9. the messages the program answers are those Lite's worker answers, name for name,
-//      and its own (`keep`, and `helpData` from step 13b) besides.
+//      and its own (`keep`, `helpData` from step 13b and `calls` from step 14a) besides.
 //
 // Usage: node tools/check-engine.mjs [the repository's folder]
 import { spawnSync } from "node:child_process";
@@ -57,6 +58,11 @@ export const ENGINE = "zeff-engine";
  * program itself, that Lite's host does not link.
  */
 export const CASES = "zeff-conformance";
+/**
+ * The engine's lexer and parser, which the host links as the engine's own and the program
+ * names besides, to read a text into its calls (`engine/src/calls.rs`; step 14a).
+ */
+export const PARSER = "zeff-syntax";
 /**
  * The packages of Lite's host's workspace beside the host, which the program does not link:
  * the readers' file of the browser's build.
@@ -203,10 +209,10 @@ export function lockFaults(lock, lites, testsOnly = []) {
 
 /**
  * 2. The engine's commit, in the base, the manifest and the lock; and the commit of its
- * identity cases, which are held to the same. `manifest` and `cases` are the commits the
- * program's manifest takes the two crates at.
+ * identity cases and of its parser, which are held to the same. `manifest`, `cases` and
+ * `parser` are the commits the program's manifest takes the three crates at.
  */
-export function commitFaults({ base, manifest, cases, lock }) {
+export function commitFaults({ base, manifest, cases, parser, lock }) {
   const said = [];
   if (!/^[0-9a-f]{40}$/.test(base ?? "")) {
     return [`base.json names no commit of the engine (${base ?? "nothing"})`];
@@ -215,6 +221,7 @@ export function commitFaults({ base, manifest, cases, lock }) {
   for (const [crate, taken, what] of [
     [ENGINE, manifest, "the engine"],
     [CASES, cases, "the engine's identity cases"],
+    [PARSER, parser, "the engine's parser"],
   ]) {
     if (taken !== base) {
       said.push(
@@ -509,7 +516,7 @@ export function settingFaults(files, environment, pinsOwn = []) {
 }
 
 /** The program's own messages: what it answers and Lite's worker does not. */
-export const OWN_MESSAGES = ["helpData", "keep"];
+export const OWN_MESSAGES = ["calls", "helpData", "keep"];
 
 /** The names of the messages Lite's worker script answers, as it writes them. */
 export function hostsMessages(script) {
@@ -573,6 +580,7 @@ export function faults(facts) {
       base: facts.base,
       manifest: facts.commit,
       cases: facts.casesCommit,
+      parser: facts.parserCommit,
       lock: facts.lock,
     }),
     ...settingFaults(facts.settings, facts.environment, facts.pinsOwn),
@@ -713,6 +721,7 @@ function main() {
     base: JSON.parse(text("base.json")).zeff?.commit,
     commit: takenAt(ENGINE),
     casesCommit: takenAt(CASES),
+    parserCommit: takenAt(PARSER),
     manifest,
     hostsPlace: path.join(real(root), "lite", "worker", "Cargo.toml"),
     settings: [...settings.values()],

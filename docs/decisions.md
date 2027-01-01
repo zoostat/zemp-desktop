@@ -3311,3 +3311,87 @@ Each choice below is the engineer's and can be overruled.
   notices, 24 of a package, 2 of a code, and one name nothing has. Each is kept by the kind of its page
   and the SHA-256 of its record written without spaces, so two records have one digest where they hold
   the same data in the same order. The tool is part of the routine's check of the engine's identity.
+
+## 1 January 2027: step 14 split; step 14a, a call read and written back
+
+- **Step 14 is split into 14a, 14b and 14c before it is begun.** Its row asked for three things of
+  different kinds at once: a reading of Zeff, the model of a box (its controls, its state, its
+  statement), and a dialog on the screen. 14a is the reading and the writing back; 14b the controls
+  and the statement; 14c the box on screen. All three are `[engine]` steps at the same level as the
+  row had. *Reason:* the handbook's rule that a step too large is split in the checklist and not
+  pushed through; and each part has a test of its own kind that can fail by itself.
+- **A line is read by the engine's own parser, and the app holds no grammar of Zeff.** The engine
+  program answers a message of its own, `calls`, with a `text`: it parses the text with the crate
+  the engine reads every script by and gives every call in it by its places: the statement it stands
+  in and the name that statement binds, what the call is made on, the function's name and where it
+  is written, and each argument with its kind (given by its place, an option, a definition, spread)
+  and its name. *Reason:* the design's rule is that a call read into a box and written back leaves
+  the script as it was, byte for byte, and that a box cannot submit a line the engine reads
+  otherwise than the box did. A reader written in the page would be a second grammar, right on
+  every line one thought of and wrong on one nobody did (a comma inside a text in quotation marks,
+  a formula, a block, a comment). Lite's own reader of Zeff, which colours the editor, "goes by
+  shape alone" in its own words and gives no tree. The language server's messages give no tree
+  either.
+- **One package more, and nothing with it:** `zeff-syntax` 0.11.0, the engine's lexer and parser,
+  a crate of the Zeff repository taken at the engine's own commit (Apache-2.0, as the engine). It
+  was linked already, as the engine's own; the program now names it to call it. The engine check
+  holds, as for `zeff-conformance`, that it is of the commit `base.json` names.
+- **The message needs no project and runs nothing.** It is the engine's reading of a text and no
+  check of it: the errors of reading are counted (`faults`), and a text with one is read as far as
+  it is sound. The whole text is read, the bodies of a script's own functions with it; a call
+  inside one stands in no statement. The page asks it of the second program, which answers while
+  the first runs, by an asking of the carrier's own (`calls()`), as a help page is asked.
+- **A place is counted as the page counts.** The engine counts in bytes of UTF-8 and a page in the
+  units of UTF-16; the program gives the page's count, so that no part of the page converts. Held
+  on lines with letters of two bytes and of two units.
+- **The tree keeps no place for the two dots of what is spread** (`..more`): the program finds them
+  before the value, with nothing but white space between.
+- **The page holds the reading to the text before anything is built on it** (`readCalls`,
+  `src/boxes/calls.ts`): every place in the text and in what holds it, the arguments in order
+  between the two brackets with one comma between two and nothing else but white space and
+  comments, an option written `name: value` and a definition `name = value`. What does not fit is
+  refused in a sentence. *Reason:* a box that trusted places it had not looked at would cut a line
+  in the wrong place without a sound.
+- **A line is changed by cuts at those places and nowhere else**, so what a box does not change
+  stays as written: spaces, line breaks, comments. The changes are of one argument: its value
+  written anew; an argument put in; an argument taken out.
+  - An option the line has is changed in place.
+  - One it lacks is put after the last written argument that stands before it in the order of the
+    function's arguments, as step 13b reads them. **It is never put before a value given by its
+    place**, whatever the page lists first (`print(x, ..., sep: Str)`): the language refuses a value
+    given by place after a named one (Language Reference, section 3.1, "Calls"; Z0409). A definition
+    stands where the function takes its definitions, so `by:` goes before them in `add`, as the
+    function's usage writes it.
+  - Beside an argument that begins a line of its own, the new one is given a line of its own with the
+    same indent; else it follows a comma and a space.
+  - An argument is taken out with the comma that set it apart. A comma that closes the list stays.
+    **A comment is never taken out with an argument**: it is the reader's, and it stays where it
+    was. The only argument taken out leaves the two brackets with nothing between.
+- **After a change the engine reads the text again.** The places of a reading are of one text; no
+  part of the page moves them along. *Reason:* the reading takes a few thousandths of a second,
+  and places moved by hand are the fault this step exists to avoid.
+- **What a change writes is not judged by the page.** A value is any text but an empty one; whether
+  it is Zeff is the engine's to say, from step 14c as the statement is built.
+- **Two rules of the language that the next step builds on**, met in the test and read in the
+  Language Reference (section 3.1, "Calls" and "Methods"). An argument given by its place is the
+  function's argument at that place in the engine's order, whatever the page says of how it is
+  usually written: `raw.head(5)` gives `n`, which the page writes `n: Int = 10`. And `x.f(a)` is the
+  same call as `f(x, a)`: what a call is made on is the function's first argument, and a method may
+  be written as a function (`plot(wages, x: educ)`). `dist.`, `power.` and `spec.` before a name are
+  no values but families of functions.
+- **The test, in figures** (Zeff 0.11.0). 1,545 texts: the 14 scripts of the engine's 12 sample
+  projects, the specification's sample script, and every example and every "common mistake" of the
+  286 functions' help pages. 2,445 statements, 4,242 calls, 5,776 arguments. One text has an error
+  of reading, and it is an example of a mistake. Every argument written back with its own value
+  gives its text, byte for byte. Every argument taken out is read by the engine as the same call
+  without it, and put back as the call it was; in 5,771 cases putting back gives the very text, and
+  in 5 it does not, each a call that holds a comment or one argument on lines of its own. Of 4,235
+  calls of the engine's functions, 15 do not fit their function's arguments by the language's rule,
+  and all 15 are examples of a mistake. 1,764 options were taken out and set again, each coming
+  back where the line had it.
+- **The row of 14a says where its tests are.** The changes on lines written several ways are tested
+  against the real engine program, which reads each result again, and not against readings kept
+  in a file; the tests without an engine hold what is refused and the changes on one line whose
+  reading is the engine's, kept and held to it.
+- **For step 16:** `?` inside a call (`staff.kruskal_test(productivity, ?)`) is no Zeff, and the
+  engine counts it a fault. The `?` is taken out before the line is read.

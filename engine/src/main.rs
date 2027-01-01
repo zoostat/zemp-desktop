@@ -29,6 +29,7 @@
 //! such pool, and takes no notice of the word.
 
 mod budget;
+mod calls;
 mod clock;
 mod flags;
 mod flush;

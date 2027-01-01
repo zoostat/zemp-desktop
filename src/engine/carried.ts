@@ -27,8 +27,9 @@
 //   `onbudget`); what the program is at before work that may be long (`at`, given to `onat`,
 //   which is given `null` once the program says anything else); whether the project's files
 //   have changed since the last run (`changed`, given to `onchanged`); the keeping of
-//   files a run wrote (`keep`, asked through `keep()`); and a page of the engine's help as
-//   data (`helpData`, asked through `helpData()`; step 13b).
+//   files a run wrote (`keep`, asked through `keep()`); a page of the engine's help as
+//   data (`helpData`, asked through `helpData()`; step 13b); and a text of Zeff read into
+//   its calls by the engine's own parser (`calls`, asked through `calls()`; step 14a).
 //
 // A text that is no sound text (half of a pair of code units, which a page can hold and no
 // file can) crosses with U+FFFD in the place of each half, as a browser gives it to Lite's
@@ -349,6 +350,9 @@ const OWN = "zemp-keep-";
 /** The same, of a page of the help asked as data. */
 const OWN_HELP = "zemp-help-";
 
+/** The same, of a text read into its calls. */
+const OWN_CALLS = "zemp-calls-";
+
 export class Carried implements WorkerLike {
   // Lite's two listeners. Lite's class makes its worker first and sets the listeners after,
   // and a pipe may give what the program has said already at the moment it is made: so a
@@ -418,6 +422,13 @@ export class Carried implements WorkerLike {
   readonly #helping = new Map<
     string,
     { resolve: (found: HelpData) => void; reject: (error: Error) => void }
+  >();
+
+  /** The texts asked to be read into their calls and not yet answered, by their `id`. */
+  #readings = 0;
+  readonly #reading = new Map<
+    string,
+    { resolve: (read: unknown) => void; reject: (error: Error) => void }
   >();
 
   constructor(pipe: Pipe, every: number = LOOK_EVERY) {
@@ -510,6 +521,22 @@ export class Carried implements WorkerLike {
     this.#helpings += 1;
     return new Promise<HelpData>((resolve, reject) => {
       this.#helping.set(id, { resolve, reject });
+      this.#pipe.send(frame);
+    });
+  }
+
+  /**
+   * A text of Zeff read into its calls by the engine's own parser: the program's message as
+   * it gave it, which `src/boxes/calls.ts` reads and holds to the text. It needs no project
+   * and runs nothing.
+   */
+  calls(text: string): Promise<unknown> {
+    if (this.#ended) return Promise.reject(new Error("the engine program has ended"));
+    const id = `${OWN_CALLS}${this.#readings + 1}`;
+    const frame = framed({ type: "calls", text, id });
+    this.#readings += 1;
+    return new Promise<unknown>((resolve, reject) => {
+      this.#reading.set(id, { resolve, reject });
       this.#pipe.send(frame);
     });
   }
@@ -687,6 +714,14 @@ export class Carried implements WorkerLike {
       } else asked?.resolve({ record: said.record, message: null });
       return;
     }
+    if (typeof said.id === "string" && said.id.startsWith(OWN_CALLS)) {
+      const asked = this.#reading.get(said.id);
+      this.#reading.delete(said.id);
+      if (said.type !== "calls") {
+        asked?.reject(new Error(typeof said.message === "string" ? said.message : "not answered"));
+      } else asked?.resolve(said);
+      return;
+    }
     if (said.bytes === true) said.bytes = frame.body;
     this.#answered(said);
     this.#hears(said);
@@ -716,9 +751,14 @@ export class Carried implements WorkerLike {
 
   /** Nothing the carrier asked for itself will be answered any more. */
   #unkept(why: string): void {
-    const waiting = [...this.#keeping.values(), ...this.#helping.values()];
+    const waiting = [
+      ...this.#keeping.values(),
+      ...this.#helping.values(),
+      ...this.#reading.values(),
+    ];
     this.#keeping.clear();
     this.#helping.clear();
+    this.#reading.clear();
     for (const one of waiting) one.reject(new Error(why));
   }
 

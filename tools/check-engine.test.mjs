@@ -68,7 +68,13 @@ version = "0.11.0"
 source = "${ZEFFS}"
 dependencies = [
  "itoa",
+ "zeff-syntax",
 ]
+
+[[package]]
+name = "zeff-syntax"
+version = "0.11.0"
+source = "${ZEFFS}"
 
 [[package]]
 name = "zemp-worker"
@@ -171,8 +177,9 @@ test("a lock file is read package by package", () => {
       version: "0.11.0",
       source: ZEFFS,
       checksum: null,
-      dependencies: ["itoa"],
+      dependencies: ["itoa", "zeff-syntax"],
     },
+    { name: "zeff-syntax", version: "0.11.0", source: ZEFFS, checksum: null, dependencies: [] },
     {
       name: "zemp-worker",
       version: "0.4.1-dev",
@@ -389,16 +396,20 @@ test("the crates put in the place of those of crates.io are those of Lite's host
 });
 
 test("the engine is the commit the base names, in the manifest and in the lock", () => {
-  const taken = { base: COMMIT, manifest: COMMIT, cases: COMMIT, lock: ours() };
+  const taken = { base: COMMIT, manifest: COMMIT, cases: COMMIT, parser: COMMIT, lock: ours() };
   assert.deepEqual(commitFaults(taken), []);
   const other = "1".repeat(40);
   assert.deepEqual(commitFaults({ ...taken, manifest: other }), [
     `the engine program's manifest takes the engine at ${other}, and base.json names ${COMMIT}`,
   ]);
-  assert.deepEqual(commitFaults({ ...taken, base: other, manifest: other, cases: other }), [
-    `the engine program's lock file takes zeff-engine from ${ZEFFS}, not from the commit base.json names`,
-    `the engine program's lock file takes zeff-conformance from ${ZEFFS}, not from the commit base.json names`,
-  ]);
+  assert.deepEqual(
+    commitFaults({ ...taken, base: other, manifest: other, cases: other, parser: other }),
+    [
+      `the engine program's lock file takes zeff-engine from ${ZEFFS}, not from the commit base.json names`,
+      `the engine program's lock file takes zeff-conformance from ${ZEFFS}, not from the commit base.json names`,
+      `the engine program's lock file takes zeff-syntax from ${ZEFFS}, not from the commit base.json names`,
+    ],
+  );
   assert.deepEqual(commitFaults({ ...taken, base: "main", manifest: "main" }), [
     "base.json names no commit of the engine (main)",
   ]);
@@ -408,8 +419,16 @@ test("the engine is the commit the base names, in the manifest and in the lock",
 });
 
 test("the engine's identity cases are of the engine's very commit, in the manifest and in the lock", () => {
-  const taken = { base: COMMIT, manifest: COMMIT, cases: COMMIT, lock: ours() };
+  const taken = { base: COMMIT, manifest: COMMIT, cases: COMMIT, parser: COMMIT, lock: ours() };
   const other = "1".repeat(40);
+  // And so is the parser the program reads a line by: a parser of another commit would read a
+  // line otherwise than the engine that runs it.
+  assert.deepEqual(commitFaults({ ...taken, parser: other }), [
+    `the engine program's manifest takes the engine's parser at ${other}, and base.json names ${COMMIT}`,
+  ]);
+  assert.deepEqual(commitFaults({ ...taken, parser: undefined }), [
+    `the engine program's manifest takes the engine's parser at no commit, and base.json names ${COMMIT}`,
+  ]);
   // Cases of another commit would hold the program to another engine's published results.
   assert.deepEqual(commitFaults({ ...taken, cases: other }), [
     `the engine program's manifest takes the engine's identity cases at ${other}, and base.json names ${COMMIT}`,
@@ -545,6 +564,7 @@ test("the faults of all the facts are told together, and none where there is non
     base: COMMIT,
     commit: COMMIT,
     casesCommit: COMMIT,
+    parserCommit: COMMIT,
     profiles: { program: PROFILE, zeffs: PROFILE, lites: PROFILE },
     compilers: { pinned: "1.99.1", zeffs: "1.99.1", inUse: "rustc 1.99.1 (58cf8f9c3 2026-10-01)" },
     manifest: MANIFEST,
@@ -908,10 +928,14 @@ test("a message one side answers and the other does not is told, from both sides
   assert.deepEqual(messageFaults(HOSTS_MESSAGES, [...programs, "dance"]), [
     "the engine program answers the message `dance`, which is neither Lite's worker's nor listed as its own",
   ]);
-  assert.deepEqual(messageFaults(HOSTS_MESSAGES, HOSTS_MESSAGES), [
-    "`helpData` is listed as a message of the engine program's own, and the program does not answer it",
-    "`keep` is listed as a message of the engine program's own, and the program does not answer it",
-  ]);
+  assert.deepEqual(OWN_MESSAGES, ["calls", "helpData", "keep"]);
+  assert.deepEqual(
+    messageFaults(HOSTS_MESSAGES, HOSTS_MESSAGES),
+    OWN_MESSAGES.map(
+      (own) =>
+        `\`${own}\` is listed as a message of the engine program's own, and the program does not answer it`,
+    ),
+  );
   assert.deepEqual(messageFaults([...HOSTS_MESSAGES, "keep"], programs), [
     "`keep` is listed as a message of the engine program's own, and Lite's worker answers it too",
   ]);

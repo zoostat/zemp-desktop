@@ -87,13 +87,10 @@ it. For the owner: while a run goes, the results of the run before stay on the s
 sets the results as a report.
 
 **Step 5d, the identity checks inside the app** (1a33229 to 8768d33): `zemp-engine --selftest` runs the engine's own
-765 identity cases inside the program the app carries, and every one matches the result published with Zeff 0.10.0, on
-both kinds of Mac: here, also through Apple's translator, and on GitHub's two Macs, one a real Intel Mac. The engine's
-eleven sample projects give, byte for byte, what the released command line gives. GitHub's check has a third job,
-`intel`, the whole routine on an Intel Mac. Found and mended: built for Intel the program kept the memory of every
-run, which one more word to the Mac's allocator ends; a test of timing now measures the speed of the Mac it runs on.
-Question 2 is answered as it was taken: one installer for both kinds of Mac. Known and left: where a window's engine
-is started on a folder already gone, the window says the engine's ending too (step 7).
+identity cases inside the program the app carries, and every one matches the published result, on both kinds of Mac:
+here, also through Apple's translator, and on GitHub's two Macs, one a real Intel Mac. The engine's sample projects
+give, byte for byte, what the released command line gives. GitHub's check has a third job, `intel`, the whole routine
+on an Intel Mac. Question 2 is answered as it was taken: one installer for both kinds of Mac.
 
 **Step 5e, writing where a disk refuses the full flush** (85074ae): a project on a share that refuses the Mac's full
 flush can be written to, by the app's writer and by the engine program; the plain flush is asked where the full one is
@@ -108,27 +105,22 @@ share; both stay on the list of trials before the release.
 **6a, the app's notices** (fa64f23): a tool reads everything the app carries from what is truly built, refuses a
 licence that is not permissive or has no text, keeps `docs/DEPENDENCIES.md` and writes the notices the app carries.
 For the owner: some crates hold no licence text in their packages, and the notices give the standard text of the
-licence each states (35 of 467 crates at step 13a). **6b, the disk image** (3f4616b): `npm run pack` makes the app for
-both kinds of Mac, with its engine program and its notices, sealed with no one's name, and a disk image holding it;
-`npm run try:image` tries an image as a reader would use it. For the owner: the image opens as a plain window with the
-app and the Applications folder in it, without a picture. **6c, the image built and tried on GitHub** (f0a8b1f,
-11c93f9): GitHub's check packs the image from the two halves its Macs built, keeps it for thirty days, and tries it on
-each kind of Mac. The first opening, 6d, is with step 7 below.
+licence each states. **6b, the disk image** (3f4616b): `npm run pack` makes the app for both kinds of Mac, sealed with
+no one's name, and a disk image holding it. For the owner: the image opens as a plain window, without a picture.
+**6c** (f0a8b1f, 11c93f9): GitHub's check packs the image, keeps it for thirty days, and tries it on each kind of Mac.
 
 ## 31 December 2026 to 1 January 2027: steps 7a to 7d and 6d, folded on 1 January
 
 **7a** (64b86f1): a project's window has Data, Output, Code and Paper at its top and one menu bar under them, built
-from one table of every menu of the design. **7b, Share** (b8bb2e5): **Export project** saves the project as one zip,
-by Zemp Lite's own writer; **Open a zip** shows the start window with the choice of a zip. **7c** (4667783): `npm run
-check:style` holds the rules of the plain style a tool can read; pictures of the window are kept and held. **7d,
-View** (f6700ec): **Files** shows or hides the side pane; three sizes of text; the theme as the computer, light or
-dark, kept and worn by every window. **6d** (f4f7061): the owner opened the downloaded image on this Mac; the words
-for readers are `docs/first-opening.md`.
+from one table of every menu of the design. **7b, Share** (b8bb2e5): **Export project** saves the project as one zip;
+**Open a zip** shows the start window with the choice of a zip. **7c** (4667783): `npm run check:style` holds the
+rules of the plain style a tool can read; pictures of the window are kept and held. **7d, View** (f6700ec): **Files**
+shows or hides the side pane; three sizes of text; the theme kept and worn by every window. **6d** (f4f7061): the
+owner opened the downloaded image on this Mac; the words for readers are `docs/first-opening.md`.
 
 **Two faults found by GitHub's trials of the disk image, both mended** (dcb42e8): the check took an older report of a
 window for the one after a line was typed; and, rarely, a window went on showing a run whose engine program the system
-had ended, because its other engine program held the first one's pipe open. Every program the app starts is now
-started in one place, one at a time, and a tool holds it.
+had ended. Every program the app starts is now started in one place, one at a time, and a tool holds it.
 
 **For the owner to know, and to overrule if he wishes.** A run that ends brings Output to the front; a window opens on
 Code; **Cancel** is at the foot and **Stop** in the Script menu. The zip leaves out what the list of files leaves out;
@@ -190,10 +182,17 @@ budget (1.6 GB on a Mac of 16 GB, where it was 875 MB); the share of three eight
 know:* the tests of **Report a problem** start the engine with a clock that cannot be read; the app cannot be started
 so. *For the Zeff session:* part 1.15. *For the Lite session:* points 36 to 38.
 
-**13b, the arguments read as data.** Nothing to see yet: the ground for the boxes. The engine program gives a
-function's help page as data, the very record of the command line, held for 679 names against what the command line of
-Zeff 0.11.0 gave. The page reads each argument's name, type, allowed words, default and text; all 286 functions are
-read with nothing left unread. **All 84 codes that name a function are found in Zeff 0.11.0; none waits for a later
-release.** *For the Zeff session:* part 1.16. *For the Lite session:* point 39.
+**13b, the arguments read as data** (eacecb6). Nothing to see yet: the ground for the boxes. The engine program gives
+a function's help page as data, the very record of the command line, held for 679 names. The page reads each
+argument's name, type, allowed words, default and text; all 286 functions are read whole. **All 84 codes that name a
+function are found in Zeff 0.11.0; none waits for a later release.** *For the Zeff session:* part 1.16. *For the Lite
+session:* point 39.
 
-**Next.** Step 14, the box generator, `[engine]`, model 1 at high effort.
+**14, the box generator, split** into 14a, 14b and 14c before it was begun (a reading of Zeff, the controls, the box
+on screen). **14a, a call read and written back.** Nothing to see yet. A line of the script is read by the engine's
+own parser, so the app has no grammar of Zeff of its own; a box then changes one argument and leaves every other
+character as written, comments and line breaks with it. Held on 1,545 texts (the engine's samples and every example of
+every help page): 5,776 arguments, each written back byte for byte. *For the Zeff session:* part 1.17. *For the Lite
+session:* point 40.
+
+**Next.** Step 14b, the controls and the statement, `[engine]`, model 1 at high effort.

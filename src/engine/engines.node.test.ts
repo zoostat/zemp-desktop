@@ -10,6 +10,7 @@ import { namesOf, unknownIn } from "$lite/help/coming";
 import { begin, end, hear } from "$lite/output/run";
 import { engineOver, NO_CLOCK, OnDisk, type Given } from "../../tests/bridge";
 import { readFunction } from "../boxes/arguments";
+import { callOf, optionSet, readCalls } from "../boxes/calls";
 import { comingOf } from "../help/coming";
 import { drawAll, ENDED_BEFORE, plotsIn, type Drawn } from "../output/plots";
 import { reportable, resultsIn, wholeOf, type Result } from "../output/results";
@@ -981,6 +982,27 @@ describe("what Help asks (step 11)", () => {
       const none = await engines.helpData("no_such_name");
       expect(none.record).toBe(null);
       expect(none.message).toContain("no function or package is called `no_such_name`");
+    },
+    LONG,
+  );
+
+  it(
+    "a line is read into its calls by the engine, and one option of it is changed (step 14a)",
+    async () => {
+      const { engines } = await windowOn();
+      const line = "let m = staff.reg(pay ~ tenure, se: robust) // the first model\n";
+      const reading = readCalls(await engines.calls(line), line);
+      expect(reading.faults).toBe(0);
+      const reg = callOf(reading, 0);
+      expect(reg?.name).toBe("reg");
+      if (reg === null) throw new Error("the statement is no call");
+      // The order of the arguments is the engine's page, asked of the same program.
+      const slots = readFunction((await engines.helpData("reg")).record).arguments;
+      const changed = optionSet(reading, reg, "level", "0.9", slots);
+      expect(changed).toBe(
+        "let m = staff.reg(pay ~ tenure, se: robust, level: 0.9) // the first model\n",
+      );
+      expect(readCalls(await engines.calls(changed), changed).faults).toBe(0);
     },
     LONG,
   );

@@ -66,6 +66,14 @@ A box does not keep settings of its own: it reads them from a line of Zeff and w
 - **A call read into a box and written back unchanged leaves the script as it was**, byte for byte.
   This is tested on every statement of the samples and of the help pages' examples (steps 14 and 15).
 
+How it is done (step 14a). The line is read by the engine's own parser, through the engine program,
+which gives every call by its places in the text; the app has no grammar of Zeff of its own. A box
+changes the line by cuts at those places and nowhere else, so every character it does not change
+stays: spaces, line breaks and comments. A new option goes after the written arguments that stand
+before it in the function's order and never before a value given by its place; beside arguments
+written on lines of their own it gets a line of its own. An option taken out goes with its comma;
+a comment beside it stays. After each change the engine reads the line again.
+
 ## The four ways a box opens
 
 1. **From a menu.** The box opens on the frame, the fit or the graph in front, with the variables chosen
