@@ -2879,3 +2879,33 @@ Each choice below is the engineer's and can be overruled.
   in each place so that one need not leave it.
 - **Lite's words with a colon (`:vars`, `:save`) are not taken,** nor its completion by Tab. *Reason:* the
   step asks for neither.
+
+## 1 January 2027: step 13a reached, and split
+
+- **Zeff 0.11.0 is carried by its tag.** `v0.11.0` was made on 26 December 2026 (d0f1e9af), so the
+  owner's word for a commit in its place is not needed.
+- **Lite's host on that engine is Lite's own: no patch is kept here.** Lite carried Zeff 0.11.0 in its
+  release 0.5 (its step 3, 5984a06). The base moves there and not to a patched 6a7aab72. *Reason:* a
+  patch would have to cover the interface too. Every heading the engine prints changed (#386), and
+  seven modules of Lite's that this window uses read those headings; patching them here would be
+  mending Lite twice, differently.
+- **The base moves to 41b0da16, Lite's release 0.5 at its step 7,** at step 13a. It is the newest commit
+  before Lite's redesign of its look (its steps 8 to 14: the theme switch, the screens, Help rebuilt)
+  that GitHub's check has passed whole. *Reason:* it holds what this app asked of Lite (the clock of a
+  project's runs; the hook in the editor that step 16 needs; the memory a run may use; the keeping of
+  a run's files; a cancel flag) at little cost: of the 239 files of Lite's that this window reaches, 16
+  change and 4 are new from the commit of Lite's step 3. Lite's redesign changes 93 and adds 68, and is
+  taken when Lite 0.5 is released (step 29a). Counted from Lite's sources, by the files this app's
+  imports reach.
+- **Step 13a is split: 13c, the base moved to Zemp Lite 0.4.1, comes first,** on Zeff 0.10.0.
+  *Reason:* between the base and Lite's tag `v0.4.1` the host changes in its tests alone, so every
+  kept output of the engine stays byte for byte; what moves is Paper, which Lite reshaped (28 files
+  changed and 26 new of those this window reaches). Done apart, the move of the base is proved to
+  move nothing of the engine's, and whatever moves at 13a moves by the engine.
+- **One menu of each name.** Lite 0.4.1 gave Paper's bar two menus, **Paper** and **View**, which are
+  the names of two of the window's own. What they hold is carried in the window's menus, and Lite's
+  two are switched off in its bar by Lite's own switch (Settings, Bars, in Zemp Lite). *Reason:* two
+  menus of one name on one screen cannot be told apart. *The owner may overrule.*
+- **The paper's facts stand in the status bar** while Paper is in front: its length, where its
+  tables and figures come from, and where Typst stands, each fact a part. *Reason:* Lite moved them
+  from Paper's own row to the foot of the window it stands in.

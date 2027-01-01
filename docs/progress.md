@@ -133,23 +133,19 @@ for readers are then written from what is seen. The six steps were given on 31 D
 
 ## 31 December 2026 to 1 January 2027: steps 7a to 7d and 6d, folded on 1 January
 
-**Step 7a** (64b86f1): a project's window has Data, Output, Code and Paper at its top and one menu
-bar under them, built from one table that holds every menu of the design. **Step 7b, Share**
-(b8bb2e5): **Export project** saves the whole project as one zip, written by Zemp Lite's own writer;
-**Open a zip** shows the start window with the choice of a zip. **Step 7c** (4667783): `npm run
-check:style` holds the rules of the plain style that a tool can read; pictures of the window are kept
-and held in the browser tests. **Step 7d, View** (f6700ec): **Files** shows or hides the side pane;
-**Standard**, **Large**, **Larger** set the size of the text; **As the computer**, **Light**, **Dark**
-set the theme, kept in the app's settings and worn by every window and its title bar. **Step 6d**
-(f4f7061): the owner opened the downloaded image on this Mac; the words for readers are
-`docs/first-opening.md`.
+**7a** (64b86f1): a project's window has Data, Output, Code and Paper at its top and one menu bar under them,
+built from one table of every menu of the design. **7b, Share** (b8bb2e5): **Export project** saves the
+project as one zip, by Zemp Lite's own writer; **Open a zip** shows the start window with the choice of a zip.
+**7c** (4667783): `npm run check:style` holds the rules of the plain style a tool can read; pictures of the
+window are kept and held. **7d, View** (f6700ec): **Files** shows or hides the side pane; three sizes of text;
+the theme as the computer, light or dark, kept and worn by every window. **6d** (f4f7061): the owner opened
+the downloaded image on this Mac; the words for readers are `docs/first-opening.md`.
 
-**Two faults found by GitHub's trials of the disk image, both mended** (dcb42e8). (1) *The check's
-own:* it took an older report of a window for the one after a line was typed. (2) *The app's, rare,
-from step 5b:* where the system ended a window's engine program in mid-run, about one window in a
-hundred went on showing the run, because its other engine program, started in the same instant, held
-the first one's pipe open. Every program the app starts is now started in one place, one at a time;
-two tests fail without that, and a tool holds it. The pictures' allowance is 300 dots of 900,000.
+**Two faults found by GitHub's trials of the disk image, both mended** (dcb42e8): the check took an older
+report of a window for the one after a line was typed; and, rarely, a window went on showing a run whose
+engine program the system had ended, because its other engine program held the first one's pipe open. Every
+program the app starts is now started in one place, one at a time, and a tool holds it. The pictures'
+allowance is 300 dots of 900,000.
 
 **For the owner to know, and to overrule if he wishes.** A run that ends brings Output to the front; a
 window opens on Code; **Cancel** is at the foot and **Stop** in the Script menu. The zip leaves out what the list of files leaves out; a
@@ -159,26 +155,24 @@ dragged to Applications is a new copy, and the Mac may ask once more at its firs
 
 ## 1 January 2027: steps 7e and 8, folded the same day
 
-**Step 7e.** The real app was read on the Mac's own screen with a home of its own; the owner's
-settings folder was not touched. Found and corrected in the words: Return presses neither button of
-the sheet that asks before a window closes. Left: after **Save** in the export sheet, a tooltip stays
-until the pointer moves. **Step 8, Data** (040c81d). After a run, Data shows its frames: Lite's Grid
-and Variables sheet, a tab for each frame at the foot and, beside the tabs, the chosen column's
-summary cut from the engine's own print; **Stop** for rows being kept, sorted or searched, **Cancel**
-for figures being read. *For the owner to overrule if he wishes:* Stop ends the engine and the frames
-with it; Data shows the last run's frames only. *Asked of Lite:* `0.1-built.md`, part 2, points 22 to 24.
+**7e.** The real app was read on the Mac's own screen with a home of its own; the owner's settings folder was
+not touched. Corrected in the words: Return presses neither button of the sheet that asks before a window
+closes. Left: after **Save** in the export sheet, a tooltip stays until the pointer moves. **8, Data**
+(040c81d). After a run, Data shows its frames: Lite's Grid and Variables sheet, a tab for each frame and the
+chosen column's summary cut from the engine's own print; **Stop** for rows being kept, sorted or searched,
+**Cancel** for figures being read. *To overrule if he wishes:* Stop ends the engine and the frames with it;
+Data shows the last run's frames only. *Asked of Lite:* `0.1-built.md`, part 2, points 22 to 24.
 
 ## 1 January 2027: step 9, Output, folded the same day
 
-**9a** (d2e73fa): the results of a run one under another, each under its statement, byte for byte, with
-its digest; **Show in Code**, **Copy**, **Export**. **9b** (273b498): a plot under its statement as the
-engine drew it, **Stop** while plots are drawn, and **Report a problem**, with nothing sent. **Not
-explained:** once, on GitHub, the Intel half run through Rosetta differed in one identity case, and not
-again (`0.1-built.md`, part 1.13). *For the owner to overrule if he wishes:* a note of a statement that
-printed nothing is a result too; the digest is SHA-256 of the printed text (a question for the register,
-part 1.12); Copy takes the print, Export the plot where there is one; no result is chosen until one is
-pressed; Output shows the last run only; a plot is 183 by 110 millimetres. *Asked of Lite:* part 2, points
-25 and 26.
+**9a** (d2e73fa): the results of a run one under another, each under its statement, byte for byte, with its
+digest; **Show in Code**, **Copy**, **Export**. **9b** (273b498): a plot under its statement as the engine
+drew it, **Stop** while plots are drawn, and **Report a problem**, with nothing sent. **Not explained:** once,
+on GitHub, the Intel half run through Rosetta differed in one identity case, and not again (`0.1-built.md`,
+part 1.13). *To overrule if he wishes:* a note of a statement that printed nothing is a result too; the digest
+is SHA-256 of the printed text (part 1.12); Copy takes the print, Export the plot where there is one; no
+result is chosen until pressed; Output shows the last run only; a plot is 183 by 110 millimetres. *Asked of
+Lite:* part 2, points 25 and 26.
 
 ## 1 January 2027: steps 10 to 12
 
@@ -196,4 +190,10 @@ into the script, one that fails stays in History. *To overrule if he wishes:* th
 line that failed stays in the line to be put right; each line runs the whole script with it, as the engine
 must.
 
-**Next.** Step 13a, Zeff 0.11.0 carried, `[engine]`, model 1 at extra-high effort: the owner sets it.
+**13a reached, and split.** Zeff 0.11.0 is tagged, so the engine moves by its tag. Lite carried it in its
+release 0.5, so the base moves to Lite's own (41b0da16, its step 7) and no patch is kept. Lite 0.4.1 reshaped
+Paper, so the base's move to it is **13c**, first, on Zeff 0.10.0: begun in the working folder, not committed.
+*GitHub:* 10 and 11a green; 11c and 12 (14613d9) each failed on the Intel Mac in one test that waited too
+short or out of order (one mended, ce731d2; the other is 13c's).
+
+**Next.** Step 13c, the base moved to Zemp Lite 0.4.1, `[engine]`, model 1 at high effort: the owner sets it.
