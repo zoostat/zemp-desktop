@@ -3081,3 +3081,56 @@ Each choice below is the engineer's and can be overruled.
   edited by hand in Code. Lite offers one press that rewrites the line. Desktop gets the same, in a
   step before the release. *Reason:* the first time the carried engine moves, every project a reader
   has is such a project. *The owner may overrule: #443 does not name it.*
+- **GitHub's check of this step failed on one scene, and what stood behind it (1 January 2027).** On both
+  of GitHub's Macs the pictures of Paper were 302 to 342 dots from those kept, over the allowance of 300;
+  every other test passed there, and the whole routine had passed here. Three things stood behind it,
+  none a fault of the app. *One:* the status bar names the engine's version, so 24 pictures kept since
+  step 13c said "Zeff 0.10" where the window now says "Zeff 0.11": 212 to 216 dots, under the allowance,
+  so this Mac let them pass. Only the scenes whose tests failed had been taken again. *Two:* in Paper's
+  picture the part that says how long the setting took is not held, and its grey box was as wide as its
+  figures: up to seven dots another on GitHub's Macs. Every difference those Macs had ever shown for
+  Paper was a multiple of 18 dots, the height of that box, up to 126. *Three:* one picture taken at this
+  step, Output in WebKit, had been kept of WebKit's other way with a heavier weight (below), 278 dots
+  from what GitHub's Macs drew.
+- **All the pictures are taken when any is, and the ones that moved are the files that changed.** `npm
+  run pictures` takes all 52; taking only the failing scenes' is what left the 24 behind. At this mend 25
+  moved against the commit of the step and each was read: the 24 by the version at the foot (two of them
+  also by the line numbers, below), Paper's four among them also by the box; and Output in WebKit by its
+  statements.
+- **The pictures' allowance is 150 dots of 900,000, where it was 300.** *Reason:* the allowance was set
+  at step 7c against the 91 dots GitHub's Macs had drawn otherwise, 126 later. Those dots are now traced
+  to the tests' own doing and mended (the box, and the line numbers below); against the pictures kept
+  before this step GitHub's Macs otherwise drew not one dot another. The least true change met is the
+  version with one figure another, 212 dots, and the picture kept of WebKit's other way was 278: three
+  hundred let both through. A test now holds that the version with one figure another is not the picture
+  kept; it fails at 300 (tried).
+- **The editor's lines are measured again before a picture.** Found in WebKit: the numbers of two lines
+  drawn one dot lower on one take and not on the next, 52 to 91 dots of a picture, in a third to a half
+  of the takes of Code. *Cause:* the editor (CodeMirror 6.43.15, in Lite) measures its lines when the
+  page's fonts first come and after that only when its text comes to another height, which in a script
+  shorter than its pane is never. Where a face comes after that first measure, the first line stays
+  measured a quarter of a dot too high (22.64 for 22.39), and the numbers under it sit a quarter of a dot
+  low. A reader does not see it. The picture tests now ask for every font of the page by name and make
+  the window one dot taller and back, after which each number is as high as its line: not once in the 576
+  takes of those scenes in WebKit since. *For Lite:* `0.1-built.md`, part 2, point 35.
+- **Paper's part that is not held has one width in the picture.** The scene gives the part that says how
+  long the setting took one width before the picture, so that what is not held is the same two boxes on
+  every Mac.
+- **WebKit's two ways with a heavier weight: a picture is kept when two of three takes agree, and held by
+  asking again.** The statements of Output, the name of the open file and whatever else is set a little
+  heavier are drawn by WebKit in one of two ways, 40 to 350 dots of a picture apart. *What was found of
+  the cause:* before each picture Playwright (1.65.1) adds a style sheet to the page and takes it away,
+  for WebKit alone, to bring its animations in step; after every picture WebKit's fonts not in use are
+  found forgotten; and which way a picture comes out goes with how its takes fall about that. It was not
+  traced further. *Measured, the 52 pictures held eight times over with the Mac busy, nine such rounds:*
+  the tool's own way, two takes one after the other, landed on the one way in 1,841 of 1,872 takes in
+  WebKit (95 in 100 in the scenes of Output), and that is the way GitHub's Macs draw; a single take made
+  straight after the fonts are asked for landed on the other four times in ten, and three takes in a row
+  no better. *Tried and not kept, since none cured it:* two frames let pass, the fonts held in memory, a
+  copy of each font made by script, and the page server letting the browser keep its files (it says
+  `no-cache`). *Chosen:* the tool's own way stays; when pictures are taken each is taken three times and
+  kept only where two takes are the same dot for dot (six takings in a row then gave the same 52 files,
+  but for two dots of one picture in Chromium); and a page is held to its picture by asking again for up
+  to ten seconds, since the tool, once its first take is off, goes by two takes that agree with each
+  other and fails on them. With that and the allowance of 150: 496 of 496 under load, one first take in
+  416 off and asked again.

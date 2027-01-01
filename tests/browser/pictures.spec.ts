@@ -7,8 +7,11 @@
 // accent, bars and panes neutral, results set as a report, figures in black.
 //
 // Taken again, when the window is meant to look otherwise: `npm run pictures`, and the new
-// pictures are read by eye before they are kept.
-import { readdirSync } from "node:fs";
+// pictures are read by eye before they are kept. All of them are taken, never only the
+// scenes a test failed on: the pictures that moved are then the files that changed. (At
+// step 13a only the failing scenes were taken again, and twenty-four pictures were left
+// showing the engine's version of before at the foot, by fewer dots than the allowance.)
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import type { Recent } from "../../src/core/core";
@@ -84,10 +87,61 @@ const bar = (page: Page) => page.getByRole("menubar", { name: "Menus" });
 type Project = Parameters<typeof open>[1];
 type Make = (files?: Record<string, string>, folders?: string[]) => Promise<Project>;
 
-/** A project's window, opened and with its engine there. */
+/**
+ * Every font file of the app there: each face the page declares is asked for by name, used
+ * yet or not, so that none comes later and moves what has been measured by then (below).
+ */
+async function fontsThere(page: Page): Promise<void> {
+  const faces = await page.evaluate(async () => {
+    await Promise.all([...document.fonts].map((face) => face.load().catch(() => undefined)));
+    await document.fonts.ready;
+    return [...document.fonts].map(
+      (face) => `${face.family} ${face.weight} ${face.style}: ${face.status}`,
+    );
+  });
+  // The app's own: the text's two, the code's three and the paper's one.
+  expect(faces.length).toBeGreaterThanOrEqual(6);
+  expect(faces.filter((face) => !face.endsWith(": loaded"))).toEqual([]);
+}
+
+/**
+ * The editor's measure of its lines, taken again with every font there. The editor measures
+ * its lines when the page's fonts first come, and after that only when its text comes to
+ * another height; in a script shorter than its pane that is never. Where a face comes after
+ * that first measure, the first line stays measured a quarter of a dot too high and the
+ * numbers of the lines under it sit a quarter of a dot low: in WebKit two of them are then
+ * drawn one dot lower, some fifty to ninety dots of a picture, on one take and not on the
+ * next (measured on 1 January 2027; GitHub's Intel Mac showed the same). A reader does not
+ * see it, and a window made one dot taller and back mends it, as here: after it each
+ * line's number is as high as its line, and stays so (576 takes).
+ */
+async function measured(page: Page): Promise<void> {
+  const even = (): Promise<boolean> =>
+    page.evaluate(() => {
+      const high = (part: Element): number => part.getBoundingClientRect().height;
+      const lines = [...document.querySelectorAll(".cm-content > .cm-line")].map(high);
+      // The first is the editor's own, unseen: the widest number, to size the column by.
+      const numbers = [...document.querySelectorAll(".cm-lineNumbers .cm-gutterElement")]
+        .slice(1)
+        .map(high);
+      return (
+        lines.length > 0 &&
+        lines.length === numbers.length &&
+        lines.every((line, at) => Math.abs(line - (numbers[at] ?? 0)) < 0.01)
+      );
+    });
+  await page.setViewportSize({ width: SIZE.width, height: SIZE.height + 1 });
+  await expect.poll(even).toBe(true);
+  await page.setViewportSize(SIZE);
+  await expect.poll(even).toBe(true);
+}
+
+/** A project's window, opened and with its engine there, its fonts and its editor settled. */
 async function opened(page: Page, disk: Project): Promise<void> {
   await open(page, disk);
   await expect(foot(page).locator("[data-engine]")).toHaveText(ZEFF);
+  await fontsThere(page);
+  await measured(page);
 }
 
 /** A project's window with its script run, and Data in front with its rows there. */
@@ -242,8 +296,18 @@ const SCENES: Record<
       .toBeGreaterThan(0);
     await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
     await page.mouse.move(0, 0);
-    // How long the setting took is another each time.
-    return [foot(page).locator('[data-paper="typst"]')];
+    // Which Typst set the paper, and how long the setting took: the second is another each
+    // time, and as wide as its figures. It is the last part before the bar's gap, and is
+    // given one width, so that what is not held is the same two boxes in every picture
+    // (GitHub's Macs drew its edge up to seven dots off, 126 dots of the picture).
+    const typst = foot(page).locator('[data-paper="typst"]');
+    const took = typst.last();
+    await expect(took).toHaveText(/^set in \d+ ms$/);
+    await took.evaluate((part: HTMLElement) => {
+      part.style.display = "inline-block";
+      part.style.inlineSize = "6rem";
+    });
+    return [typst];
   },
   // Output with a plot: under its statement and what it printed, as the engine drew it for
   // the ground the window has.
@@ -291,6 +355,46 @@ const UNHELD = "#808080";
 /** Whether the pictures are being taken again (`npm run pictures`), and not held. */
 const taking = (mode: string): boolean => mode === "all" || mode === "changed";
 
+type Unheld = ReturnType<Page["locator"]>[];
+
+// WebKit's two ways with a heavier weight, and what is done about it (measured on 1 January
+// 2027). The statements of Output, the name of the open file and whatever else is set a little
+// heavier are drawn by WebKit in one of two ways, 40 to 350 dots of a picture apart. What was
+// found of the cause: before each picture the tool adds a style sheet to the page and takes it
+// away, its way of bringing WebKit's animations in step, and after every picture WebKit's
+// fonts not in use are found forgotten; which way a picture comes out goes with how its takes
+// fall about that. The tool's own way of taking a picture, two takes one after the other,
+// lands on the one way 98 times in 100 (95 in the scenes of Output), and that is the way
+// GitHub's Macs draw too. A single take, made straight after every font is asked for, lands on
+// the other four times in ten, and three in a row no better. So the tool's own way is kept;
+// but once in a while it lands on the other, and a picture was kept so at step 13a, 278 dots
+// from what GitHub's Macs drew. So a picture is kept only when two of three takes of it are
+// the same dot for dot, and the page is held to a picture by asking again until it is that
+// picture.
+
+/** The takes a picture is chosen from, when pictures are taken. */
+const TAKES = 3;
+
+/** The page held to a picture kept of it: asked again until it is that picture, or failed. */
+async function holds(page: Page, picture: string, unheld: Unheld = []): Promise<void> {
+  await expect(async () => {
+    await expect(page).toHaveScreenshot(picture, { mask: unheld, maskColor: UNHELD });
+  }).toPass({ timeout: 10_000 });
+}
+
+/** A picture taken anew: what two of three takes show, dot for dot. */
+async function takes(page: Page, picture: string, file: string, unheld: Unheld): Promise<void> {
+  const seen: Buffer[] = [];
+  for (let take = 0; take < TAKES; take += 1) {
+    await expect(page).toHaveScreenshot(picture, { mask: unheld, maskColor: UNHELD });
+    seen.push(readFileSync(file));
+  }
+  const kept = seen.find((one, at) => seen.some((other, it) => it !== at && other.equals(one)));
+  if (kept === undefined)
+    throw new Error(`${picture}: no two of ${TAKES} takes are the same. Take the pictures again.`);
+  writeFileSync(file, kept);
+}
+
 for (const theme of THEMES) {
   test.describe(`the pictures of the window, ${theme}`, () => {
     test.use({ colorScheme: theme });
@@ -300,7 +404,7 @@ for (const theme of THEMES) {
         page.on("pageerror", (error) => faults.push(error.message));
         const unheld = await scene(page, project);
         // The fonts are the app's own: no picture is taken in a font that stands in for them.
-        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        await fontsThere(page);
         expect(
           await page.evaluate(() =>
             ["13px 'Atkinson Hyperlegible Next'", "13px 'JetBrains Mono'"].map((font) =>
@@ -308,9 +412,16 @@ for (const theme of THEMES) {
             ),
           ),
         ).toEqual([true, true]);
-        // How far this computer's drawing is from the picture kept, said for whoever reads
-        // the run: the count of dots that differ at all. It decides nothing here.
-        if (!taking(testInfo.config.updateSnapshots)) {
+        if (taking(testInfo.config.updateSnapshots)) {
+          await takes(
+            page,
+            `${name}-${theme}.png`,
+            `${folder}${name}-${theme}-${testInfo.project.name}.png`,
+            unheld,
+          );
+        } else {
+          // How far this computer's drawing is from the picture kept, said for whoever
+          // reads the run: the count of dots that differ at all. It decides nothing here.
           const differing = await expect(page)
             .toHaveScreenshot(`${name}-${theme}.png`, {
               mask: unheld,
@@ -327,48 +438,70 @@ for (const theme of THEMES) {
           console.log(
             `the picture ${name}-${theme}, ${testInfo.project.name}: ${differing} from the one kept`,
           );
+          await holds(page, `${name}-${theme}.png`, unheld);
         }
-        await expect(page).toHaveScreenshot(`${name}-${theme}.png`, {
-          mask: unheld,
-          maskColor: UNHELD,
-        });
         expect(faults).toEqual([]);
       });
     }
   });
 }
 
+/** A change to the page made by a rule of style. */
+const styled =
+  (content: string) =>
+  async (page: Page): Promise<void> => {
+    await page.addStyleTag({ content });
+  };
+
 // The comparison bites: the very thing the rules are against, a bar in a pastel of its own,
 // is not the picture kept; nor is a result drawn as a rounded card; nor is the window with
-// one word more in its menu bar, or with one hairline in another colour.
-for (const [what, style, scene] of [
+// one word more in its menu bar, or with one hairline in another colour. Nor is the window
+// whose foot names the engine's version with one figure another: some 212 dots, the least
+// true change met so far, which the allowance let through until step 13a.
+for (const [what, changed, scene] of [
   [
     "a word added to the menu bar",
-    '[role="menubar"] [data-menu="Share"]::after { content: " View"; }',
+    styled('[role="menubar"] [data-menu="Share"]::after { content: " View"; }'),
     "project-code",
   ],
   [
     "a hairline in another colour",
-    '[role="menubar"] { border-bottom-color: rgb(200 60 60) !important; }',
+    styled('[role="menubar"] { border-bottom-color: rgb(200 60 60) !important; }'),
     "project-code",
   ],
   [
     "a bar in a pastel of its own",
-    '[role="menubar"] { background: rgb(240 245 255) !important; }',
+    styled('[role="menubar"] { background: rgb(240 245 255) !important; }'),
     "project-code",
   ],
   [
     "a result drawn as a card",
-    ".results .result { border: 1px solid rgb(120 120 120) !important; border-radius: 12px !important; margin: 12px !important; }",
+    styled(
+      ".results .result { border: 1px solid rgb(120 120 120) !important; border-radius: 12px !important; margin: 12px !important; }",
+    ),
     "project-output",
+  ],
+  [
+    "the engine's version with one figure another",
+    async (page: Page): Promise<void> => {
+      await foot(page)
+        .locator("[data-engine]")
+        .evaluate((part) => {
+          part.textContent = (part.textContent ?? "").replace(/\d$/, (figure) =>
+            String((Number(figure) + 9) % 10),
+          );
+        });
+      await expect(foot(page).locator("[data-engine]")).not.toHaveText(ZEFF);
+    },
+    "project-code",
   ],
 ] as const) {
   test(`${what} is not the picture kept`, async ({ page, project }, testInfo) => {
     test.skip(taking(testInfo.config.updateSnapshots), "the pictures are being taken again");
     await SCENES[scene]?.(page, project);
-    await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    await expect(page).toHaveScreenshot(`${scene}-light.png`);
-    await page.addStyleTag({ content: style });
+    await fontsThere(page);
+    await holds(page, `${scene}-light.png`);
+    await changed(page);
     await expect(
       expect(page).toHaveScreenshot(`${scene}-light.png`, { timeout: 2000 }),
     ).rejects.toThrow(/\d+ pixels \(ratio 0\.\d+ of all image pixels\) are different/);

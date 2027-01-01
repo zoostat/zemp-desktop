@@ -16,10 +16,15 @@ export default defineConfig({
   // and browser, taken at one dot for each point of the page. A picture is held to the one
   // kept dot by dot. A dot counts as another where its colour is a little other (`threshold`,
   // of 1): little enough that the palest pastel on a bar is one, which the usual 0.2 lets
-  // through. Three hundred dots of the 900,000 may be another: the edges of letters differ
-  // between one Mac's way of drawing them and another's, by 91 dots at most on GitHub's Macs
-  // and by none on the Mac the pictures were taken on, while one word more in the menu bar
-  // is some 900 dots and one hairline in another colour some 1,200 (each a test there).
+  // through. A hundred and fifty dots of the 900,000 may be another. It was three hundred
+  // until step 13a, set against the 91 dots GitHub's Macs had drawn otherwise (126 later).
+  // Those dots were traced on 1 January 2027 to the tests' own doing and mended there (a
+  // part not held that was as wide as its figures, and the editor's lines measured before a
+  // font had come), while the least true change met was the engine's version at the foot
+  // with one figure another, 212 dots, which three hundred let through on the Mac the
+  // pictures are taken on, as it nearly did a picture kept of WebKit's other way with a
+  // heavier weight (278). One word more in the menu bar is some 900 dots and one hairline
+  // in another colour some 1,200 (each a test there, with the version's figure).
   // A picture that is not kept is a failure, here as on GitHub's Macs: one is made only
   // by `npm run pictures`.
   updateSnapshots: "none",
@@ -30,7 +35,7 @@ export default defineConfig({
       animations: "disabled",
       caret: "hide",
       threshold: 0.02,
-      maxDiffPixels: 300,
+      maxDiffPixels: 150,
     },
   },
   use: {
