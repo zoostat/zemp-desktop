@@ -149,6 +149,8 @@ export interface Given {
 export interface Matched {
   /** The function's arguments in its order, what it is called on first; those for any number of values left out. */
   given: Given[];
+  /** Those of them a value given by its place may be, in the order of the places. */
+  places: Given[];
   /** The definitions written, where the function takes them. */
   definitions: Written[];
   /** The values given by place after the function's own, where it takes any number. */
@@ -178,9 +180,8 @@ export function matched(call: Call, read: FunctionRead, family = false): Matched
   }));
   const takesDefinitions = all.some((one) => one.further && one.type.definition);
   const takesFurther = all.some((one) => one.further && !one.type.definition);
-  const found: Matched = { given, definitions: [], further: [], kept: [] };
-  /** The arguments a value given by place may be. */
   const byPlace = takesFurther ? given.filter((one) => !one.argument.named) : given;
+  const found: Matched = { given, places: byPlace, definitions: [], further: [], kept: [] };
   let place = 0;
   if (call.receiver !== null && !family) {
     const first = byPlace[0];

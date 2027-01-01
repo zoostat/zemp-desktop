@@ -70,7 +70,8 @@ How it is done (step 14a). The line is read by the engine's own parser, through 
 which gives every call by its places in the text; the app has no grammar of Zeff of its own. A box
 changes the line by cuts at those places and nowhere else, so every character it does not change
 stays: spaces, line breaks and comments. A new option goes after the written arguments that stand
-before it in the function's order and never before a value given by its place; beside arguments
+before it in the function's order, and never before a value given by its place or a definition
+(`aggregate(mean_pay = mean(pay), by: region)`, as every line the engine ships is written); beside arguments
 written on lines of their own it gets a line of its own. An option taken out goes with its comma;
 a comment beside it stays. After each change the engine reads the line again.
 
@@ -80,6 +81,14 @@ its slots from that, so a term such as `log(age)` is one term. A value its contr
 tick given an expression, a number field given a column) is kept as it is written and shown so. A
 call's arguments are matched to the function's as the language matches them: by place in the
 function's order, what the call is made on first, or by name.
+
+How a box changes its line (step 14d). The state of a box is the line itself: each change of a
+control changes the text, the engine reads it again, and the box is opened anew on it. A value given
+by its place is never moved into another argument's place: taken out, the values after it are given
+their names (`chi2_test(training, offer)` without its first variable is `chi2_test(b: offer)`). A
+numbered name is one more than the highest the script has of that name, and `m1` where it has none.
+A changed name is changed in the box's own lines after it and in no other line. A line the box
+needs is lacking where the script makes no such name above the box.
 
 ## The four ways a box opens
 

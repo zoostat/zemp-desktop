@@ -133,31 +133,28 @@ is a new copy, and the Mac may ask once more at its first opening.
 **7e.** The real app was read on the Mac's own screen with a home of its own; the owner's settings folder was not
 touched. Left: after **Save** in the export sheet, a tooltip stays until the pointer moves. **8, Data** (040c81d).
 After a run, Data shows its frames: Lite's Grid and Variables sheet, a tab for each frame and the chosen column's
-summary cut from the engine's own print; **Stop** for rows being kept, sorted or searched, **Cancel** for figures
-being read. *To overrule if he wishes:* Stop ends the engine and the frames with it; Data shows the last run's frames
-only. *Asked of Lite:* `0.1-built.md`, part 2, points 22 to 24.
+summary; **Stop** for rows being kept, sorted or searched, **Cancel** for figures being read. *To overrule if he
+wishes:* Stop ends the engine and the frames with it; Data shows the last run's frames only. *Asked of Lite:* part 2,
+points 22 to 24.
 
 **9a** (d2e73fa): the results of a run one under another, each under its statement, byte for byte, with its digest;
 **Show in Code**, **Copy**, **Export**. **9b** (273b498): a plot under its statement as the engine drew it, **Stop**
 while plots are drawn, and **Report a problem**, with nothing sent. **Not explained:** once, on GitHub, the Intel half
 run through Rosetta differed in one identity case, and not again (`0.1-built.md`, part 1.13). *To overrule if he
-wishes:* a note of a statement that printed nothing is a result too; the digest is SHA-256 of the printed text (part
-1.12); Copy takes the print, Export the plot where there is one; no result is chosen until pressed; Output shows the
-last run only; a plot is 183 by 110 millimetres. *Asked of Lite:* part 2, points 25 and 26.
+wishes:* the digest is SHA-256 of the printed text (part 1.12); Copy takes the print, Export the plot where there is
+one; Output shows the last run only; a plot is 183 by 110 millimetres. *Asked of Lite:* part 2, points 25 and 26.
 
 ## 1 January 2027: steps 10 to 12
 
 **10, Code** (60cd94f): the editor completes names, shows a call's usage and says what a word is; **Run all**, **Run
-from cursor** and **Check** stand over the script; "Code (1)" counts the lines written from elsewhere. *To overrule if
-he wishes:* an action in Data no longer brings Code to the front; what Check says stands until the script changes; Run
-from cursor checks the whole script first. **11a, Help** (c9f1fda): step 11 is split into 11a and **11c, Paper**. Help
-is a tab after the four places, its pages those of the engine carried. **11c, Paper** (3e54ec0): Lite's Paper over the
-project's folder, set by the Typst the app carries, with no network; proved also in the Mac's own web view. The app's
-program grows from 11.8 to 20.7 MB. *To overrule if he wishes:* **Run** in Paper leaves Paper in front; Spelling is
-off until asked for. *Asked of Lite:* part 2, point 28. **12, the command line**: one line at the foot of Data, Output
-and Code; a line that runs goes into the script, one that fails stays in History. *To overrule if he wishes:* the
-place in front stays; a line that failed stays in the line to be put right; each line runs the whole script with it,
-as the engine must.
+from cursor** and **Check** stand over the script. *To overrule if he wishes:* an action in Data no longer brings Code
+to the front; Run from cursor checks the whole script first. **11a, Help** (c9f1fda): a tab after the four places, its
+pages those of the engine carried. **11c, Paper** (3e54ec0): Lite's Paper over the project's folder, set by the Typst
+the app carries, with no network. The app's program grows from 11.8 to 20.7 MB. *To overrule if he wishes:* **Run** in
+Paper leaves Paper in front; Spelling is off until asked for. *Asked of Lite:* part 2, point 28. **12, the command
+line**: one line at the foot of Data, Output and Code; a line that runs goes into the script, one that fails stays in
+History. *To overrule if he wishes:* the place in front stays; each line runs the whole script with it, as the engine
+must.
 
 **13c, the base moved to Zemp Lite 0.4.1** (4e761d1), before 13a. Paper is Lite's new one, run with ⌘↵. *To overrule
 if he wishes:* Lite's own Paper and View menus are not shown. *Asked of Lite:* points 29 to 31. *To look at before the
@@ -165,12 +162,11 @@ release:* the Paper module is built with other bytes on each Mac.
 
 **13a, Zeff 0.11.0 carried** (72884b8, bff9e2d, 1e9a1f3). The engine is Zeff 0.11.0 and the base Lite's release 0.5 at
 its step 7 (41b0da16), unpatched. A reader sees headings with a colon (`summary: wages`), 286 functions in Help, and
-Stata, Parquet and Excel files read. A run writes only into `output/` or a folder the project declares, and never over
-a file it read. GitHub's first check failed on the pictures of Paper, by no fault of the app; all 52 were taken again
-and made steady (150 dots allowed), and GitHub's check is green. *Not explained:* once, 143 dots on the Intel Mac in
-one picture of Help. *To overrule if he wishes:* step **27b** added to the plan (a project that names another engine
-moved by one press). *Known and left:* no run record is kept until Lite's host keeps one. *For the Zeff session:*
-`0.1-built.md`, part 1.14. *Asked of Lite:* part 2, points 32 to 35.
+Stata, Parquet and Excel files read. A run writes only into `output/` or a folder the project declares. All 52
+pictures were taken again and made steady (150 dots allowed); GitHub's check is green. *Not explained:* once, 143 dots
+on the Intel Mac in one picture of Help. *To overrule if he wishes:* step **27b** added to the plan (a project that
+names another engine moved by one press). *Known and left:* no run record is kept until Lite's host keeps one. *For
+the Zeff session:* part 1.14. *Asked of Lite:* part 2, points 32 to 35.
 
 **13d, Lite's seams taken up** (6aa35a9; GitHub's check green). **`today()`, `now()` and `timer()` now run in a
 project**, by the Mac's clock, and the engine notes each reading. The memory a run may use is given to Lite's engine
@@ -187,13 +183,17 @@ session:* part 1.16. *For the Lite session:* point 39.
 **14, the box generator, split** into 14a, 14b, 14d and 14c (a reading of Zeff, the controls, the statement, the box
 on screen). **14a, a call read and written back** (42d609f). Nothing to see yet. A line of the script is read by the
 engine's own parser, so the app has no grammar of Zeff of its own; a box changes one argument and leaves every other
-character as written. Held on 1,545 texts (the engine's samples and every example of every help page): 5,776
-arguments, each written back byte for byte. *For the Zeff session:* part 1.17. *For the Lite session:* point 40.
+character as written. Held on 1,545 shipped texts: 5,776 arguments, each written back byte for byte. *For the Zeff
+session:* part 1.17. *For the Lite session:* point 40.
 
-**14b, the control of each argument** (2 January 2027). Nothing to see yet. Each argument has its control by its type
-alone, by the design's table; the 373 arguments of the 86 methods each have the control chosen by eye. The engine says
-what a value is (a name, a list, a formula with its terms); a value its control cannot show is kept as written. In the
-shipped texts 6,638 values are read into their controls and every one is written back to the letter. *To overrule if
-he wishes:* what a fit or a graph method is called on is a text field, not a choice as for frames.
+**14b, the control of each argument** (0c5e1d7). Nothing to see yet. Each argument has its control by its type alone,
+by the design's table; the 373 arguments of the 86 methods each have the control chosen by eye. A value its control
+cannot show is kept as written. *To overrule if he wishes:* what a fit or a graph method is called on is a text field,
+not a choice as for frames.
 
-**Next.** Step 14d, the statement of a box, `[engine]`, model 1 at high effort.
+**14d, the statement of a box** (2 January 2027). Nothing to see yet. A box's state is its line: each change of a
+control changes the text and nothing else. Every control of the 83 function boxes was given a value and set back, the
+lines byte for byte as they were. A new option now goes after the definitions, as every shipped line is written. *To
+overrule if he wishes:* on a script with no model yet a new regression is `m1`; the design's table writes `m2`.
+
+**Next.** Step 14c, the box on screen, `[engine]`, model 1 at high effort.

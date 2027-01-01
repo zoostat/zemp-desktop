@@ -3468,3 +3468,72 @@ Each choice below is the engineer's and can be overruled.
   fits. A box is opened on one function and does not meet the question.
 - **No new message and no new package.** The engine program's `calls` answers with more; the
   engine check's list of own messages stands.
+
+## 2 January 2027: step 14d, the statement of a box
+
+- **The state of a box is the line, and nothing beside it** (`src/boxes/statement.ts`). A box is a
+  call of the script as the engine read it, matched to its function's arguments (step 14b). Each
+  change of a control is a change of the text by the cuts of step 14a; the text is then read again
+  by the engine and the box is opened anew on it. *Reason:* the design's rule that a box keeps no
+  settings of its own, and that what the foot shows is what runs.
+- **A box finds its call again by the place its function's name is written at.** A change gives
+  the new text and that place in it; a change before the name (what the call is made on, the name
+  the result is kept under, lines written above) moves it by what was cut. *Reason:* the count of a
+  call among the calls changes when a value is given that is itself a call; the place of the name
+  does not.
+- **What setting one argument does** (`argumentSet`), by how the argument stands in the line:
+  - Written, and given a value: the value is written in its place.
+  - Written, and given nothing or its default: it is taken out, with its comma.
+  - Not written, and given nothing or its default: the line stays as it is. **An option at its
+    default is not written**, which is the design's rule; the default is the one the engine's page
+    gives, compared as it is written.
+  - Not written, and given a value: by its place where the page writes it by its place and that
+    place is the next one free; else by its name, where the order of the function's arguments puts
+    it.
+- **A value given by its place is never moved into another argument's place.** Taken out, each
+  value given by place after it is given its name: `staff.chi2_test(training, offer)` without its
+  first variable is `staff.chi2_test(b: offer)`. Where a value after it has no name (one of any
+  number of values, as in `print("a", "b")`), the change is refused. *Reason:* the language reads
+  values by place in the function's order; to close the gap would make `offer` the first variable
+  without a word. Put back, the first variable returns by its place and the other keeps its name
+  (`chi2_test(training, b: offer)`): the same call, written otherwise. A box does not take a name
+  away that it cannot know it gave.
+- **What a call is made on is changed in place and cannot be taken out.** It is written as given:
+  a box that gives `a + b` there writes a line the engine reads otherwise, and that is found by
+  opening the box anew on the line, which says what each argument now is (`saidOf`). Step 14c shows
+  a change that did not take as a change refused.
+- **A definition** is added after the last the line has, changed in its name, its value or both
+  (what is not changed stays as written, the spaces about its `=` with it), and taken out with its
+  comma.
+- **An option stands after the definitions: step 14a's rule corrected.** Step 14a put a new option
+  where the function's page lists it, which for `add`, `update` and `aggregate` is before the
+  definitions (`data.add(by: Vars, name = Column, ...)`). Every line the engine ships writes it the
+  other way: of the 68 calls in the shipped texts that have both, 68 write the definitions first
+  (`aggregate(mean_pay = mean(pay), by: region)`), and so do the lines of the design's own table. A
+  new option is now put after the definitions as it is after the values given by place, and a new
+  definition before the options. *Reason:* a box should write a line as every example the reader
+  has seen writes it. Step 14a's test of the shipped texts now takes those 68 calls in, where it
+  had left them out: 1,836 options taken out and put back, where it was 1,767.
+- **The name the result is kept under** (`nameSet`). A name changed is changed in the `let`, and
+  in the box's own lines after it: a line that is the name alone (`m2`) and a call made on it
+  (`m2.vif()`), up to a line that makes the name anew. No other line of the script is touched. A
+  statement with no name gets `let name = ` before it; a name cleared takes `let name = ` away.
+- **A numbered name moves on to one more than the highest the script has of that name**
+  (`nextName`): `m3` where the script has `m1` and `m2`, which is the design's example, and `m1`
+  where it has none, though the design's table writes `m2` for a regression, the table being the
+  lines of the first example project, where `m1` is the model before it. A name that ends in no
+  number is kept as it is, taken or not. *The owner may wish otherwise;* it is the plainest reading
+  of "a numbered name moves on".
+- **The lines a box needs** (`lacking`, `needed`) are read by the engine as the script is. A line
+  that makes a name is lacking where the script makes no such name above the box; **a name the
+  script already makes is not made again, whatever makes it there**. The lacking lines are written
+  above the first of the box's own lines, in the order the table gives them.
+- **Held on the 86 methods.** Each of the 83 boxes that are one function's call is opened on its
+  own lines, and every control of it is given a value, given its old value back, and where the
+  line writes it, taken out and put back; the engine reads every line without a fault, the
+  argument says what it was given and no other argument says anything else. 358 controls are
+  given a value and set back: the lines are then as they were, byte for byte, every time. 127
+  values are taken out and put back: 112 give the very lines again and 15 the same call written
+  otherwise, as above. The 70 values a method is called on are changed and refuse to be taken
+  out. Each box takes the lines it needs above its own (116 lines, 33 besides the frame), once.
+- **No message, package or file of the program changed.**

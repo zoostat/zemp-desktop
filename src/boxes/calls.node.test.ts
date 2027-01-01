@@ -199,11 +199,11 @@ describe("every statement of the samples and of the help pages' examples", () =>
               (place === 0 ||
                 (ranks[options[place - 1] as number] as number) < (ranks[at] as number)),
           );
-          // The function's own order: its definitions, where it takes them, after its options.
+          // Nothing spread, and the definitions before the options, as every such line is written.
           const plain = call.args.every(
             (arg, at) =>
               arg.kind !== "spread" &&
-              (arg.kind !== "definition" || options.every((option) => option < at)),
+              (arg.kind !== "definition" || options.every((option) => option > at)),
           );
           if (!ordered || !plain) continue;
           for (const at of options) {
@@ -242,7 +242,7 @@ describe("every statement of the samples and of the help pages' examples", () =>
         engines: 4235,
         others: 7,
         misfits: 15,
-        options: 1767,
+        options: 1836,
       });
       expect(counted.faulty).toEqual(["the help of where, its mistake"]);
     },
@@ -336,11 +336,11 @@ describe("one option of a call changed, on lines written several ways", () => {
       'print( // nothing yet\nsep: ", ")\n',
     ],
     [
-      "an option goes before the definitions, as the function writes them",
+      "an option goes after the definitions, as every line the engine ships writes them",
       "staff.add(share = pay / sum(pay))\n",
       "add",
       set("by", "team"),
-      "staff.add(by: team, share = pay / sum(pay))\n",
+      "staff.add(share = pay / sum(pay), by: team)\n",
     ],
     [
       "on lines of their own, a line of its own",

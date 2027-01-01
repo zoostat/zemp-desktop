@@ -142,7 +142,7 @@ function gap(text: string, from: number, to: number): Gap {
 }
 
 /** A piece of text without its comments and the white space around it. */
-const bare = (piece: string): string => piece.replace(/\/\/[^\n]*/g, "").trim();
+export const bare = (piece: string): string => piece.replace(/\/\/[^\n]*/g, "").trim();
 
 /**
  * Hold what the engine program gave for `text` to the text, and give it as a reading. Every
@@ -519,16 +519,15 @@ export interface Slot {
 /**
  * Where a written argument stands in the order of the function's arguments. An argument
  * given by its place stands before every option, whatever the function's page lists first
- * (`print(x, ..., sep: Str)`): an option is never put before one. A definition stands where
- * the function takes its definitions; an option the function does not have, after all.
+ * (`print(x, ..., sep: Str)`): an option is never put before one. Nor before a definition,
+ * though the page lists an option first (`data.add(by: Vars, name = Column, ...)`): every
+ * line the engine ships writes its definitions before its options, 68 calls of 68 (step
+ * 14d). An option the function does not have stands after all.
  */
-function rank(arg: Written, slots: readonly Slot[]): number {
+export function rank(arg: Written, slots: readonly Slot[]): number {
   if (arg.kind === "option") {
     const at = slots.findIndex((slot) => slot.named && slot.name === arg.name);
     return at < 0 ? slots.length : at;
-  }
-  if (arg.kind === "definition") {
-    return slots.findIndex((slot) => slot.further && slot.type.definition);
   }
   return -1;
 }
