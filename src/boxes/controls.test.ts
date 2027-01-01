@@ -295,7 +295,7 @@ describe("a value read into its control and written back", () => {
       expect([control.kind, found]).toEqual([control.kind, { kind: "written", text }]);
       expect(writtenOf(found)).toBe(text);
     }
-    // A word among the ticks that is none of theirs; a formula of one side.
+    // A word among the ticks that is none of theirs.
     const list = "[n, median]";
     expect(
       shownOf(
@@ -309,10 +309,22 @@ describe("a value read into its control and written back", () => {
         }),
       ).kind,
     ).toBe("written");
+  });
+
+  it("shows a formula with nothing before its sign, and writes an empty side so that it is Zeff", () => {
     const side = "~ x";
     const sided: Shape = { kind: "formula", left: [], right: [at(side, "x")] };
-    expect(shownOf({ kind: "formula" }, ...whole(side, sided)).kind).toBe("written");
-    expect(shownOf({ kind: "instruments" }, ...whole(side, sided)).kind).toBe("written");
+    const formula = shownOf({ kind: "formula" }, ...whole(side, sided));
+    expect(formula).toEqual({ kind: "formula", outcome: [], terms: [{ text: "x", minus: false }] });
+    expect(writtenOf(formula)).toBe(side);
+    const instruments = shownOf({ kind: "instruments" }, ...whole(side, sided));
+    expect(instruments).toMatchObject({ kind: "instruments", instrumented: [] });
+    expect(writtenOf(instruments)).toBe(side);
+    // Nothing after the sign is not Zeff: the constant alone stands there.
+    const pay = [{ text: "pay", minus: false }];
+    expect(writtenOf({ kind: "formula", outcome: pay, terms: [] })).toBe("pay ~ 1");
+    expect(writtenOf({ kind: "instruments", instrumented: pay, instruments: [] })).toBe("pay ~ 1");
+    expect(writtenOf({ kind: "formula", outcome: [], terms: [] })).toBe("~ 1");
   });
 
   it("is written as a person would write it, where a box writes it anew", () => {

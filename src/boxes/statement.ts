@@ -183,6 +183,57 @@ function placeTaken(box: Box, at: number): string {
   return changed(taken, names);
 }
 
+/**
+ * The values a line gives after the function's own, where the function takes any number
+ * (`fit.test(age == 0, distance == 0)`), as they are written, commas and all; `null` where
+ * the line gives none.
+ */
+export function furtherOf(box: Box): string | null {
+  const { further } = box.match;
+  const [first, last] = [further[0], further[further.length - 1]];
+  if (first === undefined || last === undefined) return null;
+  return box.reading.text.slice(first.from, last.to);
+}
+
+/**
+ * The text with those values written anew, all of them as one text with its commas, or
+ * taken out. They stand after the function's own values, which must all be given: a value
+ * written there before them would be read as one of those.
+ */
+export function furtherSet(box: Box, written: string | null): Change {
+  const { reading, call, read, match } = box;
+  if (!read.arguments.some((one) => one.further && !one.type.definition)) {
+    throw new Misread(`\`${read.name}\` takes no values beside its own`);
+  }
+  const value = valueOf(written);
+  const { further } = match;
+  const [first, last] = [further[0], further[further.length - 1]];
+  if (first !== undefined && last !== undefined) {
+    if (value !== null) return cut(box, [{ from: first.from, to: last.to, put: value }]);
+    // Taken out as one argument would be: the values from the first to the last, as one.
+    const at = call.args.indexOf(first);
+    const merged: Written = { ...first, to: last.to, value: { from: first.from, to: last.to } };
+    const one: Call = {
+      ...call,
+      args: [...call.args.slice(0, at), merged, ...call.args.slice(call.args.indexOf(last) + 1)],
+    };
+    const calls = reading.calls.map((each) => (each === call ? one : each));
+    return inside(box, argumentTaken({ ...reading, calls }, one, at));
+  }
+  if (value === null) return inside(box, reading.text);
+  const lacking = match.places.find((one) => one.value === null);
+  if (lacking !== undefined) {
+    throw new Misread(
+      `\`${call.name}\` is not given \`${lacking.argument.name}\`, which stands before its further values`,
+    );
+  }
+  let before = 0;
+  call.args.forEach((arg, place) => {
+    if (arg.kind === "place") before = place + 1;
+  });
+  return inside(box, argumentPut(reading, call, before, value));
+}
+
 /** A definition as it is written: `name = value`. */
 function definition(name: string, value: string): string {
   if (name.trim() === "" || value.trim() === "") {

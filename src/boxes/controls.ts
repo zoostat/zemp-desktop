@@ -269,7 +269,8 @@ export function shownOf(control: Control, reading: Reading, value: Span & { shap
         listed: true,
       };
     case "formula":
-      return shape.kind === "formula" && shape.left.length > 0
+      // A formula with nothing before its sign is one all the same, its outcome not yet given.
+      return shape.kind === "formula"
         ? { kind: "formula", outcome: signed(shape.left), terms: signed(shape.right) }
         : written;
     case "terms":
@@ -278,7 +279,7 @@ export function shownOf(control: Control, reading: Reading, value: Span & { shap
         ? { kind: "terms", terms: [{ text, minus: false }] }
         : written;
     case "instruments":
-      return shape.kind === "formula" && shape.left.length > 0
+      return shape.kind === "formula"
         ? {
             kind: "instruments",
             instrumented: signed(shape.left),
@@ -306,6 +307,13 @@ const summed = (terms: readonly Signed[]): string =>
     })
     .join("");
 
+/**
+ * The two sides of a formula about its sign. Nothing before the sign is written so (`~ a + b`),
+ * which the engine reads; nothing after it is not Zeff, and is written `1`, the constant alone.
+ */
+const sided = (left: readonly Signed[], right: readonly Signed[]): string =>
+  `${left.length === 0 ? "" : `${summed(left)} `}~ ${right.length === 0 ? "1" : summed(right)}`;
+
 /** The value a control shows, written as Zeff. */
 export function writtenOf(shown: Shown): string {
   switch (shown.kind) {
@@ -327,11 +335,11 @@ export function writtenOf(shown: Shown): string {
         : `[${shown.names.join(", ")}]`;
     }
     case "formula":
-      return `${summed(shown.outcome)} ~ ${summed(shown.terms)}`;
+      return sided(shown.outcome, shown.terms);
     case "terms":
       return summed(shown.terms);
     case "instruments":
-      return `${summed(shown.instrumented)} ~ ${summed(shown.instruments)}`;
+      return sided(shown.instrumented, shown.instruments);
     case "number":
     case "text":
     case "written":

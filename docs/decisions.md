@@ -3537,3 +3537,72 @@ Each choice below is the engineer's and can be overruled.
   otherwise, as above. The 70 values a method is called on are changed and refuse to be taken
   out. Each box takes the lines it needs above its own (116 lines, 33 besides the frame), once.
 - **No message, package or file of the program changed.**
+
+## 2 January 2027: step 14c split; step 14e, the box laid out
+
+- **Step 14c is split into 14e and 14c.** 14e is what a box shows, with nothing drawn: its tabs,
+  what each argument is drawn as, its slots and what a click on a variable does to the line. 14c is
+  the dialog itself. Both are `[engine]` steps at the level the row had. *Reason:* the rule that a
+  step too large is split; and what a click does can be held on every slot of the 86 methods by the
+  engine, with no screen, where a fault is found at once.
+- **The layout follows the owner's mock-up of Zemp Desktop 0.1** (23 December 2026, kept outside
+  the repositories), which draws a box as: its title, its code and what it is made on in the head;
+  one tab named after the function and **More options**; the list of variables beside the fields;
+  the statement; **Keep as**, Cancel, Insert and Run in the foot. Step 14e takes from it what is a
+  rule and no drawing.
+- **The first tab and More options** (`layoutOf`, `src/boxes/layout.ts`). On the first tab: the
+  arguments the page writes by their place, the options that are the function's own, every
+  argument a variable is put into, and the options the line wrote when the box was opened. Under
+  More options: the options the function shares with others that the line did not write; in the 86
+  methods these are `weight_type`, `level`, `alternative` and once `se`, in 16 boxes. **An option
+  set under More options stays there while the box is open**: what the line wrote at the opening
+  is what counts, and the window keeps it (`writtenIn`). *Reason:* a control that jumped to the
+  other tab as it was set would be lost from under the hand.
+- **A field that takes a variable or something written is a slot while it holds a plain name or
+  nothing**, and a text field once it holds an expression: `Var | Expr`, `Var | Formula`,
+  `Var | Str`, `Var | Float`, and a column of values (`Column<Float>`), which inside a verb is a
+  variable or an expression of variables. This is the mock-up's rule. 18 fields of the 86 methods
+  are such slots.
+- **The slots** (`slotsOf`). A variable, several variables and a list of terms have one slot; a
+  formula has two, its outcome (one) and its terms (several); instruments have two, each of
+  several. A value that slots cannot show (a formula kept under a name, an outcome of two terms) is
+  shown as it is written.
+- **What a click on a variable does** (`put`, `taken`). Into a slot of one, the variable stands
+  instead of what it held. In a slot of several, it is put in at the end, or taken out where it is
+  there already. A click on what a slot holds takes that out. Each is one change of the line by
+  step 14d.
+  - **A formula is written anew from its slots**: `pay ~ tenure + age`, with one space about each
+    sign. A term that is no plain name (`log(age)`, `- 1`) is kept as a term and can be taken out.
+  - **With no terms yet, the constant alone stands after the sign** (`pay ~ 1`), since nothing
+    there is not Zeff; the first term put in stands instead of it.
+  - **With no outcome, the terms stay** (`~ tenure + age`), which the engine reads, and says of it
+    what is missing. *Reason:* taking the outcome out to choose another must not lose the terms.
+    Step 14b's reading of a value now shows such a formula by its slots, where it kept it as
+    written.
+  - With nothing on either side the argument is taken out.
+- **One variable is written bare and several between brackets** (`by: site`,
+  `by: [site, region]`), whatever the line had: the lines the engine ships write one variable bare
+  in 144 places of 166. The real Zeff 0.11.0 was asked in a scratch copy of a shipped sample:
+  `reliability(…, reverse: eng4)` checks with no problem and prints the same figures as
+  `reverse: [eng4]`. Two of the design's own lines write one variable between brackets
+  (`duplicates([employee])`, `reverse: [eng4]`); a box leaves them so until that slot is changed.
+- **Which slot a click goes to** (`firstSlot`, `slotAfter`): the first empty one, or else the first
+  of several. A slot of one, once filled, passes on to the next empty slot; a slot of several stays
+  chosen, to take the next variable.
+- **A name a slot cannot take** (`refusedBy`) is what stands on the other side of its formula. The
+  engine's page says of a `Var` nothing of the types it takes, so nothing else is known to be
+  refused and nothing else is greyed: a name greyed wrongly could not be chosen at all, and the
+  engine's check says in its own words what it does refuse. *The owner may wish more greyed;* that
+  needs the engine to say which types an argument takes.
+- **Any number of values after the function's own are one field** (`Layout.further`,
+  `furtherSet` of `statement.ts`): `fit.test(age == 0, distance == 0)` shows `age == 0,
+  distance == 0` as one text, written anew or taken out as a whole. *Reason:* the box of `te`
+  would else have had nothing to set. They are written only where the function's own values are all
+  given, since a value written before them would be read as one of those.
+- **Held on the 86 methods.** 83 boxes laid out on their own lines: 57 show the list of variables,
+  16 have More options, 8 a table of definitions; 268 fields stand on first tabs and 27 under More
+  options; nothing of any line is without a control. Each of the 124 slots is given a variable
+  from the list and has it taken out again, and each of the 123 things the slots hold is taken out
+  in its turn; the engine reads every line without a fault, and the slot then holds what it
+  should. Put in and taken out, the lines are the very lines in 122 slots; in the two others one
+  variable has lost its brackets, as above.

@@ -22,6 +22,8 @@ import {
   definitionPut,
   definitionSet,
   definitionTaken,
+  furtherOf,
+  furtherSet,
   lacking,
   movedOn,
   nameOf,
@@ -213,6 +215,34 @@ describe("a change of a box's line, written by eye", () => {
       "staff.add(senior = tenure > 10)\n",
     ],
     ["staff.add(bonus = 1)\n", "add", (box) => definitionTaken(box, 0), "staff.add()\n"],
+    // Any number of values after the function's own: one text, written anew or taken out.
+    [
+      "m.test(age == 0, distance == 0)\n",
+      "test",
+      (box) => furtherSet(box, "age == 0"),
+      "m.test(age == 0)\n",
+    ],
+    ["m.test(age == 0, distance == 0)\n", "test", (box) => furtherSet(box, null), "m.test()\n"],
+    ["m.test()\n", "test", (box) => furtherSet(box, "a == 0, b == 0"), "m.test(a == 0, b == 0)\n"],
+    ["m.test()\n", "test", (box) => furtherSet(box, " "), "m.test()\n"],
+    [
+      'print("a", "b", "c", sep: "-")\n',
+      "print",
+      (box) => furtherSet(box, '"z"'),
+      'print("a", "z", sep: "-")\n',
+    ],
+    [
+      'print("a", "b", "c", sep: "-")\n',
+      "print",
+      (box) => furtherSet(box, null),
+      'print("a", sep: "-")\n',
+    ],
+    [
+      'print("a", sep: "-")\n',
+      "print",
+      (box) => furtherSet(box, '"b", "c"'),
+      'print("a", "b", "c", sep: "-")\n',
+    ],
     // The name to keep the result under.
     ["staff.head()\n", "head", (box) => nameSet(box, "top"), "let top = staff.head()\n"],
     ["  staff.head()\n", "head", (box) => nameSet(box, " top "), "  let top = staff.head()\n"],
@@ -261,6 +291,8 @@ describe("a change of a box's line, written by eye", () => {
     const without = await after(scatter, argumentSet(scatter, "x", null));
     expect(["x", "y", "alpha"].map((name) => saidOf(without, name))).toEqual([null, "pay", "0.5"]);
     expect(nameOf(scatter)).toBe(null);
+    const test = await open("m.test(age == 0,  distance == 0)\n", "test");
+    expect([furtherOf(test), furtherOf(box)]).toEqual(["age == 0,  distance == 0", null]);
     // What is written otherwise than it reads is found out so: a sum is not what is called on.
     const sum = await after(box, argumentSet(box, "data", "a + b"));
     expect(saidOf(sum, "data")).toBe("b");
@@ -283,6 +315,12 @@ describe("a change of a box's line, written by eye", () => {
     refused.push([
       () => argumentSet(print, "x", null),
       "argument 1 of `print` cannot be taken out: a value after it is given by its place and has no name",
+    ]);
+    refused.push([() => furtherSet(reg, "1"), "`reg` takes no values beside its own"]);
+    const unsaid = await open('print(sep: "-")\n', "print");
+    refused.push([
+      () => furtherSet(unsaid, '"b"'),
+      "`print` is not given `x`, which stands before its further values",
     ]);
     const add = await open("staff.add(bonus = 1)\n", "add");
     refused.push(

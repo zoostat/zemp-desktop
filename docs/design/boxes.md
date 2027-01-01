@@ -90,6 +90,17 @@ numbered name is one more than the highest the script has of that name, and `m1`
 A changed name is changed in the box's own lines after it and in no other line. A line the box
 needs is lacking where the script makes no such name above the box.
 
+How a box is laid out (step 14e), after the owner's mock-up of 23 December 2026. The first tab is
+named after the function and holds the arguments given by their place, the function's own options,
+every argument a variable is put into, and the options the line wrote when the box was opened. More
+options holds the options the function shares with others that the line did not write; one set
+there stays there while the box is open. A field that takes a variable or an expression is a slot
+while it holds a plain name or nothing. A click on a variable puts it into a slot of one, and into
+or out of a slot of several. A formula with no terms yet reads `pay ~ 1`, and with no outcome
+`~ tenure + age`. One variable is written bare and several between brackets. Only what stands on the
+other side of a formula is greyed in the list: the engine does not say which types an argument
+takes. Any number of values after the function's own (`fit.test(a == 0, b == 0)`) are one field.
+
 ## The four ways a box opens
 
 1. **From a menu.** The box opens on the frame, the fit or the graph in front, with the variables chosen
