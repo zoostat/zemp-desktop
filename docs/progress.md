@@ -186,11 +186,14 @@ engine moved by one press, as Lite does; today the app only refuses it in the en
 run record is kept until Lite's host keeps one; the clock's three functions fail in a project's run until 13d. *For
 the Zeff session:* `0.1-built.md`, part 1.14. *Asked of Lite:* part 2, points 32 to 35.
 
-**GitHub's check of 13a failed on the pictures of Paper, and the pictures were made steady.** No fault of the app.
-Twenty-four pictures still said "Zeff 0.10" at the foot, by fewer dots (212) than the allowance of 300, so this Mac
-had let them pass; Paper's picture had a part not held that was as wide as its figures; and one picture had been kept
-of a way WebKit draws heavier letters once in a while. All 52 pictures were taken again (25 moved, each read). The
-allowance is now 150 dots, with a test that a version one figure off is caught; a picture is kept only when two of
-three takes agree, and all pictures are always taken, not the failing ones.
+**GitHub's check of 13a failed on the pictures of Paper, and the pictures were made steady** (bff9e2d). No fault of
+the app. Twenty-four pictures still said "Zeff 0.10" at the foot, by fewer dots (212) than the allowance of 300, so
+this Mac had let them pass; Paper's picture had a part not held that was as wide as its figures; and one picture had
+been kept of a way WebKit draws heavier letters once in a while. All 52 pictures were taken again (25 moved, each
+read). The allowance is now 150 dots, with a test that a version one figure off is caught; a picture is kept only when
+two of three takes agree, and all pictures are always taken. **GitHub's check of that is green on all six jobs**:
+every picture to the dot on the Mac with Apple's chip; on the Intel Mac all but Help in the dark theme in WebKit, 143
+dots off at its first take, within the allowance. *Not explained:* it could not be brought out here, and nothing of
+what that Mac drew was kept; GitHub's check now keeps such pictures, also when every test passes.
 
 **Next.** Steps 13d, then 13b, both `[engine]`, model 1 at high effort: the owner sets the effort.

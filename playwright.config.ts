@@ -24,7 +24,9 @@ export default defineConfig({
   // with one figure another, 212 dots, which three hundred let through on the Mac the
   // pictures are taken on, as it nearly did a picture kept of WebKit's other way with a
   // heavier weight (278). One word more in the menu bar is some 900 dots and one hairline
-  // in another colour some 1,200 (each a test there, with the version's figure).
+  // in another colour some 1,200 (each a test there, with the version's figure). Since then
+  // GitHub's Intel Mac has once drawn Help 143 dots otherwise at a first take, which is not
+  // explained (`docs/decisions.md`, step 13a): the allowance stands between that and 212.
   // A picture that is not kept is a failure, here as on GitHub's Macs: one is made only
   // by `npm run pictures`.
   updateSnapshots: "none",

@@ -3134,3 +3134,31 @@ Each choice below is the engineer's and can be overruled.
   to ten seconds, since the tool, once its first take is off, goes by two takes that agree with each
   other and fails on them. With that and the allowance of 150: 496 of 496 under load, one first take in
   416 off and asked again.
+- **GitHub's check of the mend passed, on all six jobs (commit bff9e2d).** On each of its two Macs 476
+  of 476 browser tests. The Mac with Apple's chip drew all 52 pictures with not one dot another than
+  those kept. The Intel Mac drew 51 so, and Help in the dark theme, in WebKit, 143 dots otherwise at
+  its first take: within the allowance of 150, so the test passed there.
+- **The 143 dots are not explained; what was tried, and what is known.** Help's picture had never
+  differed before, on either of GitHub's Macs or here. Tried on this Mac, with the tests as they stand:
+  the picture held 120 times with ten at once, and the page taken 144 times singly straight after its
+  fonts were asked for: not one dot another. The page was also taken at each moment of its opening,
+  three times over. Once, at the first moment after its title showed, the four names set in the heavier
+  of the two faces for code (the name in the trail, the heading, the package's name and the open page's
+  name in the list) were each 125 to 464 dots another, 876 in all; from the next moment on, nothing.
+  *My reading, not proved:* on the slower Mac one such name was still drawn the other way when the
+  first take was made. It is no change of the app. *Left as it is:* the allowance stays at 150, between
+  this figure and the least true change met (212); a first take beyond the allowance is asked again for
+  ten seconds, and a drawing that stayed beyond it would fail the check, with its picture kept.
+- **GitHub's check keeps what a Mac drew where a picture is not the one kept, also when every test
+  passes.** *Reason:* a count of dots says how far and not what, and of the 143 nothing was left to
+  read: the check kept a Mac's pictures only where a test failed. The tool leaves what it drew, the
+  picture kept and where the two differ under `test-results/` in a test that passes too (seen here). A
+  step of each Mac's job now keeps those of the picture tests for 14 days, under the name
+  `pictures-drawn-` and the job's; where every picture is the one kept it keeps nothing.
+- **The title of Help's page for those who come from R or Stata is waited for as long as the page.**
+  GitHub's check of the commit that recorded step 13c (696ab2b) failed on the Intel Mac in this one
+  test, in WebKit: the title was not there five seconds after the link was pressed. It passed on the
+  other Mac, in Chromium, and here 80 times of 80 with eight at once. *Cause:* Lite shows a page and
+  its title together, when the page's file has been read, and on the Intel Mac this test takes WebKit
+  six to seven seconds each time (one to two elsewhere); the test gave the title five seconds and only
+  the page's text twenty. The title now has the twenty. Nothing that is asserted changed.

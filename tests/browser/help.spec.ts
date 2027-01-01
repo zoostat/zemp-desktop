@@ -91,7 +91,9 @@ test.describe("Help in a project's window", () => {
     await opened(page, await project({ [SCRIPT]: "print(1)\n" }));
     await choose(page, "help-home");
     await help(page).getByText("Coming from R or Stata").first().click();
-    await expect(title(page)).toHaveText("Coming from R or Stata");
+    // A page and its title come together, when the page's file has been read: on GitHub's
+    // Intel Mac that takes WebKit five seconds and more, so the title is given the page's time.
+    await expect(title(page)).toHaveText("Coming from R or Stata", { timeout: 20_000 });
     await expect(help(page)).toContainText("t.test", { timeout: 20_000 });
     expect(asked).toEqual([]);
   });

@@ -275,6 +275,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # Where every test passed and yet a picture was not, dot for dot, the one kept (the
+      # run says so, with the count), what this Mac drew is kept too, beside the picture kept
+      # and where the two differ: a count of dots says how far, and not what. On 1 January
+      # 2027 the Intel Mac drew Help 143 dots otherwise, once, and nothing was left to read.
+      - name: Keep what this Mac drew where a picture was not the one kept
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-drawn-${{ matrix.name }}
+          path: test-results/pictures-the-pictures-of-*/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
       # Where the app's check of itself failed, the reports the app wrote are kept, with the
       # folders it was given.
       - name: Keep what the app reported where its check of itself failed
