@@ -3,7 +3,7 @@
   // "The four places"): the results of the run, set as a report. One result under another with
   // a rule between them, each under the statement that made it; what the engine printed and
   // what it said, to the byte; the chosen one marked by a bar at its left. On a result: Show
-  // in Code, Copy and Export. What the results are is `results.ts`; what the run came to as a
+  // in Code, Change (step 16c: the box of its statement, on its line), Copy and Export. What the results are is `results.ts`; what the run came to as a
   // whole, and what became of its files, is `../project/running.ts`.
   //
   // A plot stands under its statement as the engine drew it, in the window's light or dark
@@ -33,6 +33,7 @@
     problem,
     onchoose,
     onshow,
+    onalter,
     oncopy,
     onexport,
     onreport,
@@ -57,6 +58,8 @@
     problem: Problem | null;
     onchoose: (id: string) => void;
     onshow: (result: Result) => void;
+    /** Change: the box of the result's statement is asked for. */
+    onalter: (result: Result) => void;
     oncopy: (result: Result) => void;
     onexport: (result: Result) => void;
     onreport: (result: Result) => void;
@@ -149,6 +152,16 @@
                 : "Shows the statement in Code."}
               onclick={() => onshow(result)}>Show in Code</button
             >
+            {#if result.of === "statement"}
+              <button
+                type="button"
+                data-kind="tool"
+                data-act="change"
+                disabled={running !== null}
+                title="Opens the box of this statement, on its line."
+                onclick={() => onalter(result)}>Change</button
+              >
+            {/if}
             <button
               type="button"
               data-kind="tool"

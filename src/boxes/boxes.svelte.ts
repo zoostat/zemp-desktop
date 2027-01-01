@@ -9,7 +9,7 @@
 // are built are listed in `BUILT`, and each later step adds its own with its parity case.
 import type { Deed } from "../shell/menus";
 import { callAround, givenPlace, readAsked } from "./asked";
-import type { Span } from "./calls";
+import { callOf, readCalls, type Span } from "./calls";
 import { methodOf, type Method } from "./methods";
 import {
   methodOfCall,
@@ -17,6 +17,7 @@ import {
   openedAt,
   openedOn,
   openedUnder,
+  UNREAD,
   type Asks,
   type OpenBox,
 } from "./open.svelte";
@@ -29,6 +30,10 @@ export const BUILT: readonly string[] = ["su"];
 export const NO_SCRIPT = "Open a script in Code first. A box writes its line there.";
 /** Why a box made on a frame cannot be opened before the script has run. */
 export const NO_FRAME = "Run the script first. This is made on its data.";
+/** Why **Change** opens no box where the statement is no longer the one that ran. */
+export const RAN_OTHER = "The script has changed since this ran. Run it again first.";
+/** Why **Change** opens no box on a statement that is no call. */
+export const NO_CALL = "No box is made for this statement.";
 /** Why nothing was written where the script is no longer the one the box was opened on. */
 export const CHANGED = "The script was changed while the box was open. Nothing was written.";
 
@@ -65,6 +70,8 @@ export interface Around {
   ): Promise<boolean>;
   /** The editor that shows a script now; `null` where Code shows another file, or none. */
   editor(script: string): InEditor | null;
+  /** Bring a script to the front in Code, and give its editor; `null` where it cannot be shown. */
+  show(script: string): Promise<InEditor | null>;
   /** Run a script, whose text is given, and show what it came to. */
   run(script: string, text: string): Promise<unknown>;
   /** Show the help page of a name. */
@@ -213,6 +220,48 @@ export class Boxes {
     }
   }
 
+  /**
+   * **Change** on a result (the fourth way a box opens): the box of the statement that made
+   * it opens on its line, where the script still holds that statement there.
+   */
+  async change(
+    script: string,
+    ran: { line: number; end: number; statement: string },
+  ): Promise<void> {
+    if (this.shown !== null) return;
+    try {
+      const busy = this.#around.busy();
+      if (busy !== null) throw new NotOpened(busy);
+      const text = await this.#around.text(script);
+      if (text === null) throw new NotOpened(NO_SCRIPT);
+      if (
+        text
+          .split("\n")
+          .slice(ran.line - 1, ran.end)
+          .join("\n") !== ran.statement
+      ) {
+        throw new NotOpened(RAN_OTHER);
+      }
+      const asks = this.#around.asks(script);
+      const reading = readCalls(await asks.calls(text), text);
+      if (reading.faults > 0) throw new NotOpened(UNREAD);
+      const at = reading.statements.findIndex(
+        (one) => text.slice(0, one.from).split("\n").length === ran.line,
+      );
+      const call = at < 0 ? null : callOf(reading, at);
+      if (call === null) throw new NotOpened(NO_CALL);
+      const { method } = await methodOfCall(asks, reading, call);
+      const refused = this.#refused(method, script);
+      if (refused !== null) throw new NotOpened(refused);
+      const open = await openedOn(asks, reading, call);
+      if (this.shown !== null) return;
+      this.variables = [];
+      this.shown = { open, script };
+    } catch (why) {
+      this.#around.note(why instanceof Error ? why.message : String(why));
+    }
+  }
+
   /** A box asked for from Code is shown, where the editor still holds the text it was opened on. */
   #show(shown: Shown, text: string): void {
     if (this.shown !== null || this.#around.editor(shown.script)?.text() !== text) return;
@@ -265,10 +314,16 @@ export class Boxes {
     const put = open.put;
     this.shown = null;
     if (put !== null) {
-      // In place of what was typed, or of the statement as it stood: one edit of the editor.
-      const written = this.#around
-        .editor(script)
-        ?.put(open.script, put.from, put.to, `${put.lines}${put.ends}`, put.cursor);
+      // In place of what was typed, or of the statement as it stood: one edit of the editor,
+      // which Code shows first where the box was opened from elsewhere.
+      const editor = this.#around.editor(script) ?? (await this.#around.show(script));
+      const written = editor?.put(
+        open.script,
+        put.from,
+        put.to,
+        `${put.lines}${put.ends}`,
+        put.cursor,
+      );
       if (written !== true) {
         this.#around.note(CHANGED);
         return;

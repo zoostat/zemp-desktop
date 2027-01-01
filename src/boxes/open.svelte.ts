@@ -501,7 +501,7 @@ export function openedAt(
 }
 
 /** Why a script that the engine cannot read takes no box. */
-const UNREAD = "The engine cannot read the script as it stands. Mend it in Code first.";
+export const UNREAD = "The engine cannot read the script as it stands. Mend it in Code first.";
 
 /** A new box: its method's call with nothing set, placed in a script whose other lines are `above`. */
 async function openedNew(

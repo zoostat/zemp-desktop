@@ -6,8 +6,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { engineOver, OnDisk } from "../../tests/bridge";
 import { WindowEngines } from "../engine/engines";
+import { callOf, readCalls } from "./calls";
 import { methodOf } from "./methods";
-import { asksOf, openedUnder, type Asks, type OpenBox } from "./open.svelte";
+import { asksOf, openedOn, openedUnder, type Asks, type OpenBox } from "./open.svelte";
 import { placedUnder } from "./opening";
 import { CASES } from "./parity.cases";
 import { choose, differing, NotChosen, readHashed, type Hashed, type ParityCase } from "./parity";
@@ -90,6 +91,53 @@ describe("parity: a box's statement and the same line typed by hand", () => {
     },
     LONG,
   );
+});
+
+describe("parity: a box opened by Change and inserted unchanged", () => {
+  /** The box of the statement that begins on a line of a script, as **Change** opens it. */
+  async function changing(script: string, line: number): Promise<OpenBox> {
+    const reading = readCalls(await asks.calls(script), script);
+    const at = reading.statements.findIndex(
+      (one) => script.slice(0, one.from).split("\n").length === line,
+    );
+    const call = at < 0 ? null : callOf(reading, at);
+    if (call === null) throw new Error(`line ${line} is no call`);
+    const open = await openedOn(asks, reading, call);
+    await open.settled();
+    await expect.poll(() => open.waiting, { timeout: 20_000 }).toBe(false);
+    return open;
+  }
+
+  for (const one of CASES) {
+    it(
+      `${one.code}, ${one.what}: leaves the script as it was`,
+      async () => {
+        // The line as the box wrote it, and the same line as a person typed it.
+        const written = (await boxOf(one)).text;
+        const typed = placedUnder(scriptOf(one), one.typed.join("\n")).text;
+        for (const script of [written, typed]) {
+          const line = scriptOf(one).split("\n").length;
+          const open = await changing(script, line);
+          expect(open.method.code).toBe(one.code);
+          expect(open.line).toBe(line);
+          expect(open.verdict, open.statement).toEqual({ kind: "read", errors: [], warnings: [] });
+          // The text the box is open on, and the text once its lines are written where the
+          // statement stood, are the script: byte for byte. The same text is the same run.
+          const put = open.put;
+          expect(put).not.toBeNull();
+          if (put === null) continue;
+          expect(open.text).toBe(script);
+          const after = script.slice(0, put.from) + put.lines + put.ends + script.slice(put.to);
+          expect(after).toBe(script);
+          // And its run gives the same results, from the first line, by the engine's hash.
+          const [was, now] = [await hashed(script), await hashed(after)];
+          expect(differing(was, now, 1), open.statement).toBeNull();
+          expect(now.statements.find((each) => each.line === line)?.hash).toMatch(/^[0-9a-f]{64}$/);
+        }
+      },
+      LONG,
+    );
+  }
 });
 
 describe("parity: what the check tells apart, on the real engine", () => {

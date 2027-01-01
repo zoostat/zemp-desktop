@@ -155,6 +155,13 @@ new lines, or at the end of a statement that was rewritten. Esc in the box takes
 to ask: `?su`, or the mark alone. A `?` in a call of a function that has no box is left as typed,
 and the window's notes say that no box is made for it.
 
+Change (step 16c). Every result that stands under a statement has **Change** beside **Show in
+Code**. The box opens over Output, on the statement as the script holds it now, and only where the
+lines that ran still stand on their lines: else the notes say that the script has changed since it
+ran. The box's statement is the line as it was typed, spaces and all, and only what is changed in
+the box is written anew. **Run** writes the line and runs the script, and Output shows the new
+result; **Insert** writes it and brings Code to the front with the cursor at the statement's end.
+
 A code whose function comes in a later Zeff than the one the app carries is shown greyed, with its
 release.
 

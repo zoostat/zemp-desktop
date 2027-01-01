@@ -61,10 +61,8 @@ in a browser too)**; the reading of a large table is not bounded by the budget.
 **Step 5b, the engine in the window** (cf4ada8): each window starts two engine programs, one for runs and one for the
 editor's checks, and ends both with the window. **Run** (Command-Return) shows what a script printed, what the engine
 said and the files it wrote, kept in the folder at once; the script is checked as it is typed; the foot names the
-memory a run may use and the engine's version. Choices that can be overruled (`docs/decisions.md`): a check has thirty
-seconds, a program two seconds to go. Still standing: **Table 1** is renamed **Descriptive** (#352 amended), due with
-Zeff 0.12.0 and so not at 0.1. A slip of mine at 5a: a one-line change of my own was undone with a Git command kept
-for the owner's yes; nothing else was lost.
+memory a run may use and the engine's version. To overrule if he wishes: a check has thirty seconds, a program two to
+go. Still standing: **Table 1** is renamed **Descriptive** (#352 amended), due with Zeff 0.12.0 and so not at 0.1.
 
 **Step 4g, windows that come and go** (eee76b2 to c79caa8): after step 5b GitHub's check failed now and then: the Mac
 ended the app inside its own web view, where a window is destroyed while something is still on its way to its page.
@@ -192,8 +190,10 @@ one hash. For that box "the same result" is the same printed table. *For the Lit
 the call around it found, and only that call rewritten; `staff.summary()` and `m1.summary()` open their two different
 boxes. **16b** (2 January 2027): **in Code, `?su` on an empty line opens the box of Summary statistics**, with a short
 list of codes under the mark; **a `?` inside a call opens that call's box**, filled from it. Insert writes in place of
-what was typed, Undo takes it back, Esc leaves the script as it was. *To overrule if he wishes:* a function several
-codes share opens the first of them (`add` opens New variable); the box opens at the second letter, without Return;
-Esc takes `?su` out of the line again.
+what was typed, Undo takes it back, Esc leaves the script as it was. **16c** (2 January): **Change** beside a result
+in Output opens its box on the line that made it; inserted unchanged, the script is as it was. *To overrule if he
+wishes:* a function several codes share opens the first of them (`add` opens New variable); the box opens at the
+second letter, without Return; Esc takes `?su` out of the line again; every result of a statement has Change, and one
+with no box says so at the click.
 
-**Next.** Step 16c, **Change** on a result in Output, `[engine]`, model 1 at high effort.
+**Next.** Step 16d, a box from a menu with what Data has chosen and the lines it needs, `[engine]`, model 1 at high effort.

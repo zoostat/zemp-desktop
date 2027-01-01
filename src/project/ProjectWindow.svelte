@@ -269,6 +269,11 @@
     busy: () => engineBusy,
     write: writeLines,
     editor: (script) => (script === chosen && place === "code" ? codeAsks : null),
+    show: async (script) => {
+      if (!(await showLine(script))) return null;
+      await tick();
+      return codeAsks.text() === null ? null : codeAsks;
+    },
     run: (script, text) => runScript(script, text, null, true),
     help: (name) => void help.showHelp(name),
     note,
@@ -916,6 +921,14 @@
     const script = heard?.script;
     if (script === undefined || result.line === null) return;
     if (await showLine(script)) reveal = { line: result.line, count: ++pointed };
+  }
+
+  /** Change: the box of the statement that made the result, on its line. */
+  async function changeResult(result: Result): Promise<void> {
+    const script = heard?.script;
+    if (script === undefined || result.line === null || result.end === null) return;
+    const { line, end, statement } = result;
+    await boxes.change(script, { line, end, statement });
   }
 
   /** Copy: what the result printed, or what the engine said where it printed nothing. */
@@ -1697,6 +1710,7 @@
           {problem}
           onchoose={(id) => (chosenResult = id)}
           onshow={(result) => void showResult(result)}
+          onalter={(result) => void changeResult(result)}
           oncopy={(result) => void copyResult(result)}
           onexport={(result) => void exportResult(result)}
           onreport={(result) => void reportProblem(result)}

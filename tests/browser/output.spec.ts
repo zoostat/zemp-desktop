@@ -538,6 +538,7 @@ test.describe("Output", () => {
     expect(await failed.locator("[data-said]").textContent()).toMatch(/^error\[Z9001\]: /);
     await expect(failed.getByRole("button")).toHaveText([
       "Show in Code",
+      "Change",
       "Copy",
       "Export",
       "Report a problem",
@@ -612,6 +613,7 @@ test.describe("Output", () => {
     await ran(page, await project({ [SCRIPT]: THREE, "data/pay.csv": PAY }));
     await expect(result(page, "5").getByRole("button")).toHaveText([
       "Show in Code",
+      "Change",
       "Copy",
       "Export",
     ]);

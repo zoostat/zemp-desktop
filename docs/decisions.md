@@ -3801,3 +3801,28 @@ Each choice below is the engineer's and can be overruled.
 - **The list's look is a style sheet of its own** (`src/boxes/codes.css`), so that the check of
   the plain style reads it: the theme's one shadow, as a menu has, and its colours by name.
 - **No dependency added**: the editor's packages are those the page already has for step 4d.
+
+## 2 January 2027: step 16c, Change on a result
+
+- **Every result under a statement has Change**, between Show in Code and Copy; a result that is
+  of no statement (the engine's check, what was printed after the last) has none. It is off
+  while a run is going. *Reason:* which statements have a box is known only by asking the
+  engine, and asking for every result of every run would cost more than saying so at the click.
+- **Where no box opens the window's notes say why:** "No box is made for `print`.", "No box is
+  made for this statement." (a statement that is no call), "… has no box yet.", and "The script
+  has changed since this ran. Run it again first."
+- **The statement must still stand where it ran.** The lines of the result are compared, to the
+  letter, with the same lines of the script as it stands; a script edited elsewhere still takes
+  the box. *Reason:* the result shown is of those lines; a box opened on another statement that
+  has come to stand there would change what the reader did not point at.
+- **The box opens over Output and Code is not brought forward for it.** **Run** writes and runs
+  with Output in front, where the new result comes; **Insert** brings Code forward, since the
+  line is written as an edit of the editor (one that Undo takes back, as from Code), and leaves
+  the cursor at the end of the statement.
+- **The box is opened on the script as the editor holds it**, which the window keeps for every
+  script whether or not Code shows it; the check that nothing changed meanwhile is the editor's
+  own at the writing.
+- **Parity of Change** is held for every case of the parity list, on the line as the box writes
+  it and on the line as a person types it: the box opened by Change and inserted unchanged gives
+  the script back byte for byte, and the run of that text has the same hashes from its first
+  line. A later step's case is held by this with no more written.
