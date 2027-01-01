@@ -68,6 +68,11 @@ export interface Around {
     ends: string,
     below: number,
   ): Promise<boolean>;
+  /**
+   * The variables chosen in Data now, of the frame in front of a script; none where Data is
+   * not the place in front (the menus that open a box stand in Data's own bar).
+   */
+  picked(script: string): string[];
   /** The editor that shows a script now; `null` where Code shows another file, or none. */
   editor(script: string): InEditor | null;
   /** Bring a script to the front in Code, and give its editor; `null` where it cannot be shown. */
@@ -151,8 +156,15 @@ export class Boxes {
       if (text === null) throw new NotOpened(NO_SCRIPT);
       const { front } = this.#around.frames(script);
       const on = method.on === "frame" ? front : null;
+      // The variables chosen in Data go into their slots, as clicks on them in the box's
+      // list would put them; one that no slot takes is left out, and nothing is said of it.
+      const picked = on === null ? [] : this.#around.picked(script);
+      const open = await openedUnder(this.#around.asks(script), method, text, on);
+      for (const variable of picked) await open.click(variable);
+      open.mistyped = null;
+      if (this.shown !== null) return;
       this.variables = [];
-      this.shown = { open: await openedUnder(this.#around.asks(script), method, text, on), script };
+      this.shown = { open, script };
     } catch (why) {
       this.#around.note(why instanceof Error ? why.message : String(why));
     }

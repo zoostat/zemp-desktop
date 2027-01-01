@@ -424,6 +424,56 @@ export function lacking(script: Reading, before: number, need: Reading): string[
   return found;
 }
 
+/**
+ * The names a piece of Zeff names as values: every word of it that is not inside quotes or
+ * a comment, is not a member of something (after a dot) and is not the name of an option
+ * (before a colon).
+ */
+export function namedIn(piece: string): Set<string> {
+  const plain = piece.replace(/"(?:[^"\\\n]|\\.)*"|\/\/[^\n]*/g, '""');
+  const found = new Set<string>();
+  for (const one of plain.matchAll(/[A-Za-z_][A-Za-z0-9_]*/g)) {
+    const before = plain[one.index - 1] ?? "";
+    const after = plain.slice(one.index + one[0].length).trimStart();
+    if (/[A-Za-z0-9_.]/.test(before)) continue;
+    if (after.startsWith(":") && !after.startsWith("::")) continue;
+    found.add(one[0]);
+  }
+  return found;
+}
+
+/** The statements that are a box's own, in the text it is open on. */
+export function ownOf(box: Box): Statement[] {
+  const [, at] = statementOf(box);
+  return box.reading.statements.slice(at - box.own.before, at + box.own.after + 1);
+}
+
+/**
+ * The lines of `need` a box's own lines need now and the script lacks above them (rule 7):
+ * a line of `need` that makes a name is needed where the box's lines name it, or a needed
+ * line does, and neither the script above nor the box's own lines make that name. So the
+ * lines follow what the box writes: one that names `m1` no more needs no `m1`.
+ */
+export function neededBy(box: Box, need: Reading): string[] {
+  const own = ownOf(box);
+  const first = own[0];
+  if (first === undefined) return [];
+  const made = new Set(namesOf(box.reading, first.from));
+  const wanted = new Set<string>();
+  for (const one of own) {
+    if (one.binds !== null) made.add(one.binds.name);
+    for (const name of namedIn(writtenAt(box.reading, one.value ?? one))) wanted.add(name);
+  }
+  const found: string[] = [];
+  for (const one of [...need.statements].reverse()) {
+    if (one.binds === null || !wanted.has(one.binds.name) || made.has(one.binds.name)) continue;
+    made.add(one.binds.name);
+    found.unshift(writtenAt(need, one));
+    for (const name of namedIn(writtenAt(need, one.value ?? one))) wanted.add(name);
+  }
+  return found;
+}
+
 /** The text with the lines a box needs and the script lacks written above the box's own. */
 export function needed(box: Box, need: Reading): Change {
   const [, at] = statementOf(box);

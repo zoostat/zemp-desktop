@@ -224,6 +224,31 @@ test.describe("the box of Summary statistics", () => {
     await expect.poll(() => disk.text(SCRIPT)).toBe(`${now}print(1)`);
   });
 
+  test("opens with the variable chosen in Data in its slot", async ({ page, project }) => {
+    const disk = await project({ [SCRIPT]: BEFORE });
+    await ranToData(page, disk);
+    // A column is chosen in Data, by its head: its summary stands beside the tabs.
+    await page
+      .getByRole("region", { name: "Data", exact: true })
+      .getByRole("grid")
+      .getByRole("columnheader", { name: "tenure", exact: true })
+      .getByRole("button")
+      .first()
+      .click();
+    await expect(page.getByRole("region", { name: "Summary" }).locator("dl")).toBeVisible();
+    await opened(page);
+    await expect(statement(page)).toHaveText("staff.summary(vars: tenure)");
+    await expect(slot(page, "vars").locator(".held")).toHaveText(["tenure"]);
+    await expect(variable(page, "tenure")).toHaveClass(/used/);
+    // The slot takes several, and is still the outlined one.
+    await expect(slot(page, "vars")).toHaveClass(/active/);
+    await variable(page, "age").click();
+    await expect(statement(page)).toHaveText("staff.summary(vars: [tenure, age])");
+    await page.keyboard.press("Escape");
+    await expect(box(page)).toHaveCount(0);
+    expect(disk.text(SCRIPT)).toBe(BEFORE);
+  });
+
   test("writes its line and runs it by Run, with the result in Output", async ({
     page,
     project,

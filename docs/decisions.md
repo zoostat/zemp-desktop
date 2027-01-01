@@ -3826,3 +3826,37 @@ Each choice below is the engineer's and can be overruled.
   it and on the line as a person types it: the box opened by Change and inserted unchanged gives
   the script back byte for byte, and the run of that text has the same hashes from its first
   line. A later step's case is held by this with no more written.
+
+## 2 January 2027: step 16d, what Data has chosen and what a method needs
+
+- **The variable chosen in Data is put into the box by the box's own click**, before the box is
+  shown: into the first slot to fill, left out where that slot cannot take it, with nothing said.
+  *Reason:* one rule for what a slot takes, whoever puts it there.
+- **One variable at 0.1.** Lite's viewer tells the app the one column whose summary it shows; the
+  stretch of cells a reader drags over is not told (asked of Lite, point 43). The boxes take a
+  list, so more need nothing new here.
+- **Only from a menu**, as the design says, and the menus of the methods stand in Data's own
+  bar, so Data is in front whenever this happens. A box asked for from Code opens with nothing
+  set.
+- **The lines a box needs are worked out from its lines, each time they are read**, and are not a
+  part of the box's state: the example project's first line and the method's `need`, each
+  needed where the box's own lines name what it makes, or a needed line does, and no line above
+  the box (nor the box's own) makes that name. *Reason:* rule 7 says "a line the box needs", and
+  what a box needs changes as it is filled: a box made on the frame in front names no other
+  frame; Compare two fits names its second fit only when the reader gives it; a box made on
+  another fit no longer needs the example's.
+- **Which names a line names is read from its writing** (`namedIn`): its words outside quotes
+  and comments that stand after no dot and before no colon. *Reason:* the engine's reading gives
+  the calls and not every name; the lines are the design's own and a word too many only matters
+  where it is one of the few names the table's lines make.
+- **The needed lines are part of the text the engine checks and of what Insert writes**, above
+  the box's own lines; what the engine says of them is said in the box with the rest.
+- **They are said under "Writes first"**, above the statement, each statement on one line (a
+  graph's eight lines cut short, whole in its tooltip).
+- **The lines are the example project's**, as the table has them: they run in any project
+  (`dataset(staff)` is the engine's own), and where a project has another `staff` the engine
+  says what is wrong. The owner may wish another rule for projects of his readers' own.
+- **Only a new box writes them.** A box opened on a written call, by `?` inside it or by Change,
+  writes that call alone, as #443 says of it.
+- **A frame's box still asks for a run first** where the script has made no frame (step 14c):
+  the list of variables is the run's.

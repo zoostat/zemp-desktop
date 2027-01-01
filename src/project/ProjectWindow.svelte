@@ -268,6 +268,12 @@
     },
     busy: () => engineBusy,
     write: writeLines,
+    picked: (script) => {
+      const held = data.chosen;
+      return place === "data" && held !== null && held.frame.script === script
+        ? [held.variable.name]
+        : [];
+    },
     editor: (script) => (script === chosen && place === "code" ? codeAsks : null),
     show: async (script) => {
       if (!(await showLine(script))) return null;

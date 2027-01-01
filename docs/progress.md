@@ -24,19 +24,15 @@ lock to each project, the menu bar, and the core. For the Zeff session (`0.1-bui
 that come with Tauri, and `serde` 1.0.229.
 
 **Step 4a, a project's folder on disk** (889bb7c): Lite's six actions on a project's files, each held inside the
-folder. Limits: Finder tags go when a file is written anew; removing is not yet the Trash.
-
-**Step 4b, files edited and saved** (0c5b82c): what is typed is written 0.3 seconds after the last key and within two
-seconds at most; a window closes only when what was typed is on the disk, and asks where a file cannot be written. A
-fault of the window library was met and worked round (part 1.5).
-
-**Step 4c, New project** (33055cf): **New project** (Command-N) makes what `zeff new` makes, in Documents/Zeff unless
-another place is chosen. Not seen here: the Mac asking whether the app may write in the documents folder. Two findings
-for the Zeff session are in part 1.6.
-
-**Step 4d, changes outside noticed** (79cfae8): a window looks at its folder every 3 seconds and before any file is
-written, and asks which to keep where both the reader and another program changed a file. A paragraph for section 4 of
-the Zemp Specification is in part 1.7.
+folder. Limits: Finder tags go when a file is written anew; removing is not yet the Trash. **Step 4b, files edited and
+saved** (0c5b82c): what is typed is written 0.3 seconds after the last key and within two seconds at most; a window
+closes only when what was typed is on the disk, and asks where a file cannot be written. A fault of the window library
+was met and worked round (part 1.5). **Step 4c, New project** (33055cf): **New project** (Command-N) makes what `zeff
+new` makes, in Documents/Zeff unless another place is chosen. Not seen here: the Mac asking whether the app may write
+in the documents folder. Two findings for the Zeff session are in part 1.6. **Step 4d, changes outside noticed**
+(79cfae8): a window looks at its folder every 3 seconds and before any file is written, and asks which to keep where
+both the reader and another program changed a file. A paragraph for section 4 of the Zemp Specification is in part
+1.7.
 
 **Steps 4e and 4f, Open a zip** (d0255cd, 0fdf34e): **Open a zip** (Shift-Command-O) proves a zip with Lite's own
 reader and makes it a new folder, whole or not at all; the most a zip may hold is 250 MB, which could be lowered.
@@ -186,14 +182,17 @@ decide, in a Zeff session (part 1.18):** the engine's hash holds a number and a 
 a summary table only as it prints. Two summaries whose means are 24.75 and 24.750000075 both print `24.750` and have
 one hash. For that box "the same result" is the same printed table. *For the Lite session:* point 42.
 
-**16, opening a box**, split into 16a to 16d. **16a** (215f316): a `?` typed inside a call is taken out by the engine,
+**16, opening a box**, done in four parts. **16a** (215f316): a `?` typed inside a call is taken out by the engine,
 the call around it found, and only that call rewritten; `staff.summary()` and `m1.summary()` open their two different
 boxes. **16b** (2 January 2027): **in Code, `?su` on an empty line opens the box of Summary statistics**, with a short
 list of codes under the mark; **a `?` inside a call opens that call's box**, filled from it. Insert writes in place of
 what was typed, Undo takes it back, Esc leaves the script as it was. **16c** (2 January): **Change** beside a result
-in Output opens its box on the line that made it; inserted unchanged, the script is as it was. *To overrule if he
-wishes:* a function several codes share opens the first of them (`add` opens New variable); the box opens at the
+in Output opens its box on the line that made it; inserted unchanged, the script is as it was. **16d** (2 January): a
+box from a menu holds the variable chosen in Data; **a line a method needs (a frame, a fit, a graph) is written first
+and said so in the box**, as Fit summary writes the example's regression where the script has no fit. *To overrule if
+he wishes:* a function several codes share opens the first of them (`add` opens New variable); the box opens at the
 second letter, without Return; Esc takes `?su` out of the line again; every result of a statement has Change, and one
-with no box says so at the click.
+with no box says so at the click; the needed lines are the example project's, in every project; Data gives one chosen
+variable (more is asked of Lite, point 43).
 
-**Next.** Step 16d, a box from a menu with what Data has chosen and the lines it needs, `[engine]`, model 1 at high effort.
+**Next.** Step 17, the boxes of Files (op, ds, ty, sv, ex), `[function]`, model 2 at high effort.

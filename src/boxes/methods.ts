@@ -31,6 +31,12 @@ export interface Method {
   later?: string;
 }
 
+/** The line the first example project begins with, which the lines a method needs build on. */
+export const PRELUDE: readonly string[] = design.prelude;
+
+/** The lines a method's own may need above them: the example project's first, then its own. */
+export const needOf = (method: Method): string[] => [...PRELUDE, ...(method.need ?? [])];
+
 export const METHODS: readonly Method[] = (
   design.families as unknown as { methods: Method[] }[]
 ).flatMap((family) => family.methods);

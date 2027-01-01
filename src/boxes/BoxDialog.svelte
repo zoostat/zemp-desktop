@@ -494,6 +494,16 @@
       <p class="warning">{open.verdict.why}</p>
     {/if}
   </div>
+  {#if open.needs.length > 0}
+    <div class="needs told" title={open.needs.join("\n")}>
+      <span>Writes first</span>
+      <ul>
+        {#each open.needs as line (line)}
+          <li><Code text={line.replace(/\s*\n\s*/g, " ")} inline /></li>
+        {/each}
+      </ul>
+    </div>
+  {/if}
   <div class="writes" title={open.lines}>
     <Code text={open.statement.replace(/\s*\n\s*/g, " ")} inline />
     {#if layout.kept.length > 0}
@@ -771,6 +781,35 @@
   }
   .help {
     color: var(--ink-2);
+  }
+  .needs {
+    align-items: baseline;
+    background: var(--soft);
+    border-top: 1px solid var(--line);
+    color: var(--ink-2);
+    display: flex;
+    flex: none;
+    font-size: calc(12.5px * var(--ui-scale, 1));
+    gap: 12px;
+    overflow: hidden;
+    padding: 6px 14px 0;
+    white-space: nowrap;
+  }
+  .needs span {
+    flex: none;
+  }
+  .needs ul {
+    list-style: none;
+    margin: 0;
+    min-width: 0;
+    padding: 0;
+  }
+  .needs li {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .needs + .writes {
+    border-top: 0;
   }
   .writes {
     align-items: baseline;

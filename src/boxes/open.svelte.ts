@@ -29,7 +29,7 @@ import {
   type Layout,
   type Slot,
 } from "./layout";
-import type { Method } from "./methods";
+import { needOf, type Method } from "./methods";
 import { begun, callIn, placedAt, placedUnder, writtenName, type Placed } from "./opening";
 import { candidates, lineAndCharacter } from "./which";
 import {
@@ -43,6 +43,7 @@ import {
   nameOf,
   nameSet,
   namesOf,
+  neededBy,
   type Box,
   type Change,
 } from "./statement";
@@ -147,6 +148,11 @@ interface Given {
   replaces?: Span;
   /** The lines are new ones: the cursor is left on the line under them, not at their end. */
   fresh?: boolean;
+  /**
+   * The lines a new box may need above its own, as the engine read them (the owner's rule
+   * 7): those it needs and the script lacks are written with its own.
+   */
+  need?: Reading;
 }
 
 export class OpenBox {
@@ -166,7 +172,9 @@ export class OpenBox {
   readonly #after: number;
   readonly #ends: string;
   readonly #fresh: boolean;
+  readonly #need: Reading | null;
 
+  /** The box on the script with its own lines, without the lines it needs above them. */
   box: Box;
   tab = $state<Tab>("first");
   /** The slot a click on a variable goes to, where the reader has chosen one. */
@@ -192,14 +200,35 @@ export class OpenBox {
     this.#after = given.box.reading.text.length - given.to;
     this.#ends = given.ends ?? "";
     this.#fresh = given.fresh ?? false;
+    this.#need = given.need ?? null;
     void this.#check();
   }
 
   // What the dialog draws.
 
-  /** The text the box is open on: the script with the box's lines. */
+  /**
+   * The lines the box needs above its own and the script lacks (the owner's rule 7): a
+   * frame, a fit, a graph its lines name and no line above them makes. They follow what the
+   * box writes, and are written with its own lines.
+   */
+  get needs(): string[] {
+    if (this.#need === null) return [];
+    try {
+      return neededBy(this.box, this.#need);
+    } catch (why) {
+      if (!(why instanceof Misread)) throw why;
+      return [];
+    }
+  }
+
+  /** The text the box is open on: the script with the box's lines, those it needs first. */
   get text(): string {
-    return this.box.reading.text;
+    const bare = this.box.reading.text;
+    const needs = this.needs;
+    if (needs.length === 0) return bare;
+    // Each on a line of its own, above the box's own, which begin a line.
+    const above = needs.map((one) => `${one}\n`).join("");
+    return bare.slice(0, this.from) + above + bare.slice(this.from);
   }
 
   /** The box's lines, as they would be written. */
@@ -393,7 +422,7 @@ export class OpenBox {
       this.mistyped = { field, typed, errors: [], why: why.message };
       return false;
     }
-    if (change.text === this.text) {
+    if (change.text === this.box.reading.text) {
       this.mistyped = null;
       return true;
     }
@@ -528,7 +557,23 @@ async function openedNew(
   const { from, to, line, replaces } = placed;
   const ends = placed.written.slice(to - from);
   const fresh = true;
-  return new OpenBox({ asks, method, read, box, script, from, to, line, ends, replaces, fresh });
+  // What the method's lines may need above them, as the engine reads it.
+  const needs = await readBy(asks, `${needOf(method).join("\n")}\n`);
+  const need = needs.faults === 0 ? needs : undefined;
+  return new OpenBox({
+    asks,
+    method,
+    read,
+    box,
+    script,
+    from,
+    to,
+    line,
+    ends,
+    replaces,
+    fresh,
+    need,
+  });
 }
 
 /**

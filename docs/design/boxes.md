@@ -162,6 +162,19 @@ ran. The box's statement is the line as it was typed, spaces and all, and only w
 the box is written anew. **Run** writes the line and runs the script, and Output shows the new
 result; **Insert** writes it and brings Code to the front with the cursor at the statement's end.
 
+From a menu, with what Data has chosen (step 16d). The variable whose column is chosen in Data goes
+into the box as a click on it in the box's list would put it: into the first slot to fill, and not
+at all where that slot cannot take it.
+
+The lines a box needs (step 16d; rule 7). A new box, from a menu or from `?` and its code, may need
+lines above its own: the example project's first line (`prelude` of the table) and the method's own
+(`need`). One is needed where the box's lines name what it makes, or a needed line does, and no
+line above the box makes that name; so a box made on the frame in front needs no other frame, and
+Compare two fits needs its second fit only once the box names it. The lines follow the box as it
+changes. They stand under **Writes first** above the statement, each on one line, and are written
+with the box's own lines, checked by the engine with them. A box opened on a call that is already
+written writes nothing but that call.
+
 A code whose function comes in a later Zeff than the one the app carries is shown greyed, with its
 release.
 
