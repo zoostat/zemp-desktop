@@ -135,6 +135,16 @@ same result is the same print.
    it is.
 4. **Change on a result.** The result's box opens on the line that made it.
 
+How the call is found (step 16a). The engine program takes the question mark out of the text by the
+engine's own lexer, which knows a mark in quotes or a comment from one of the language, and reads
+the rest by the engine's parser. With the mark goes what was typed only to reach it: the comma
+before it, or the comma after it where it stands first, and the name of an option it stands for
+(`by: ?`). A closing bracket is added where it is missing on the mark's line and the text is Zeff
+only with it. The box is that of the innermost call around the mark. Which method a call is of is
+told by its function's name and, where two functions share one (`summary` of a frame and of a fit),
+by the engine's language server; a function several codes share opens the first of them. The box's
+lines are the statement the call stands in, written back where it stood.
+
 A code whose function comes in a later Zeff than the one the app carries is shown greyed, with its
 release.
 

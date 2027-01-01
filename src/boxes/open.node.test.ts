@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { engineOver, OnDisk } from "../../tests/bridge";
 import { WindowEngines } from "../engine/engines";
 import { METHODS, methodOf, type Method } from "./methods";
-import { NotOpened, openedUnder, type Asks, type OpenBox } from "./open.svelte";
+import { asksOf, NotOpened, openedUnder, type Asks, type OpenBox } from "./open.svelte";
 
 const LONG = 240_000;
 const SCRIPT = "scripts/main.zeff";
@@ -17,11 +17,7 @@ let asks: Asks;
 beforeAll(async () => {
   disk = await OnDisk.make({ [SCRIPT]: STAFF });
   engines = new WindowEngines(engineOver(disk.bridge), disk.bridge.name, {});
-  asks = {
-    calls: (text) => engines.calls(text),
-    helpData: (name) => engines.helpData(name),
-    check: (text) => engines.check(SCRIPT, text),
-  };
+  asks = asksOf(engines, SCRIPT);
 });
 afterAll(async () => {
   engines.close();

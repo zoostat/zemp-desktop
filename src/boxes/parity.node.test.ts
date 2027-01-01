@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { engineOver, OnDisk } from "../../tests/bridge";
 import { WindowEngines } from "../engine/engines";
 import { methodOf } from "./methods";
-import { openedUnder, type Asks, type OpenBox } from "./open.svelte";
+import { asksOf, openedUnder, type Asks, type OpenBox } from "./open.svelte";
 import { placedUnder } from "./opening";
 import { CASES } from "./parity.cases";
 import { choose, differing, NotChosen, readHashed, type Hashed, type ParityCase } from "./parity";
@@ -24,11 +24,7 @@ let asks: Asks;
 beforeAll(async () => {
   disk = await OnDisk.make({ [SCRIPT]: "", "data/pay.csv": PAY, "data/hair.csv": PAY_BY_A_HAIR });
   engines = new WindowEngines(engineOver(disk.bridge), disk.bridge.name, {});
-  asks = {
-    calls: (text) => engines.calls(text),
-    helpData: (name) => engines.helpData(name),
-    check: (text) => engines.check(SCRIPT, text),
-  };
+  asks = asksOf(engines, SCRIPT);
 });
 afterAll(async () => {
   engines.close();

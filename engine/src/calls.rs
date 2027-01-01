@@ -12,6 +12,7 @@
 //! A place is counted in the units of UTF-16, from nought, as the page counts in a text; the
 //! engine counts in bytes of UTF-8.
 
+use crate::asked;
 use serde_json::{Value, json};
 use zeff_syntax::ast::{
     Arg, ArmBody, BinaryOp, Block, Else, Expr, ExprKind, ForLoop, FormulaOp, Item, ModelLine,
@@ -41,6 +42,14 @@ impl Places {
     /// The place of a byte; one past the end of the text is the end.
     fn at(&self, byte: usize) -> u32 {
         self.units[byte.min(self.units.len() - 1)]
+    }
+
+    /// The byte a place is at: the first that has so many units before it. `None` for a
+    /// place past the end of the text.
+    fn byte(&self, place: u64) -> Option<usize> {
+        self.units
+            .iter()
+            .position(|before| u64::from(*before) == place)
     }
 }
 
@@ -345,6 +354,40 @@ impl Read<'_> {
 /// - `faults`: how many errors the engine found in reading the text. What follows an error
 ///   may not be among the statements.
 pub fn calls(text: &str) -> String {
+    reading(text).to_string()
+}
+
+/// The calls of a text in which a question mark was typed at a place, inside a call
+/// (step 16a; `asked`): the message `calls` gives of the text without the mark, with one
+/// member more, `asked`, which says what was done to the text given, in its places:
+///
+/// - `found`: whether a question mark of the language stands at the place, inside round or
+///   square brackets. Where none does, the calls are those of the text as it was given, and
+///   `asked` has no other member;
+/// - `text`: the text that was read, without the mark;
+/// - `removed`: what was taken out, from where to where;
+/// - `closed`: the closing brackets added (`with`) and where they were put (`at`), else null;
+/// - `argument`: the option whose value the mark stood for, else null.
+pub fn asked(text: &str, at: u64) -> String {
+    let places = Places::of(text);
+    let mended = places.byte(at).and_then(|byte| asked::mended(text, byte));
+    let Some(mended) = mended else {
+        let mut given = reading(text);
+        given["asked"] = json!({ "found": false });
+        return given.to_string();
+    };
+    let mut given = reading(&mended.text);
+    given["asked"] = json!({
+        "found": true,
+        "text": mended.text,
+        "removed": { "from": places.at(mended.removed.0), "to": places.at(mended.removed.1) },
+        "closed": mended.closed.map(|(put, with)| json!({ "at": places.at(put), "with": with })),
+        "argument": mended.argument,
+    });
+    given.to_string()
+}
+
+fn reading(text: &str) -> Value {
     let parsed = zeff_syntax::parse("scripts/main.zeff", text);
     let mut read = Read {
         text,
@@ -400,7 +443,6 @@ pub fn calls(text: &str) -> String {
         "calls": read.calls,
         "faults": faults,
     })
-    .to_string()
 }
 
 #[cfg(test)]
@@ -417,6 +459,50 @@ mod tests {
 
     fn read(text: &str) -> Value {
         serde_json::from_str(&calls(text)).unwrap()
+    }
+
+    #[test]
+    fn a_question_mark_typed_in_a_call_is_taken_out_and_said_in_the_pages_places() {
+        // Two characters before the call that are two units each in the page and four bytes
+        // here, and one that is one unit and two bytes.
+        let text = "// \u{1F600}\u{1F600} é\nlet m2 = staff.reg(pay ~ age, se: ?\nm2\n";
+        let at = text
+            .encode_utf16()
+            .position(|unit| unit == u16::from(b'?'))
+            .unwrap();
+        let said: Value = serde_json::from_str(&asked(text, at as u64)).unwrap();
+        let mended = "// \u{1F600}\u{1F600} é\nlet m2 = staff.reg(pay ~ age)\nm2\n";
+        assert_eq!(said["type"], "calls");
+        assert_eq!(said["faults"], 0);
+        assert_eq!(said["asked"]["found"], true);
+        assert_eq!(said["asked"]["text"], mended);
+        assert_eq!(said["asked"]["argument"], "se");
+        // What was taken out and what was added, cut from the text given by the page's units.
+        assert_eq!(cut(text, &said["asked"]["removed"]), ", se: ?");
+        assert_eq!(said["asked"]["removed"]["to"], at as u64 + 1);
+        assert_eq!(
+            said["asked"]["closed"],
+            json!({ "at": at as u64 + 1, "with": ")" })
+        );
+        // The calls are those of the text without the mark, to the letter.
+        let mut whole = read(mended);
+        whole["asked"] = said["asked"].clone();
+        assert_eq!(said, whole);
+        assert_eq!(cut(mended, &said["calls"][0]), "staff.reg(pay ~ age)");
+
+        // No mark of the language at the place: the text is read as it was given.
+        for (text, at) in [
+            ("f(\"?\")\n", 3),
+            ("f(a, ?)\n", 0),
+            ("f(a, ?)\n", 400),
+            ("?su\n", 0),
+        ] {
+            let said: Value = serde_json::from_str(&asked(text, at)).unwrap();
+            assert_eq!(said["asked"], json!({ "found": false }), "{text}");
+            let mut whole = read(text);
+            whole["asked"] = json!({ "found": false });
+            assert_eq!(said, whole, "{text}");
+        }
     }
 
     #[test]

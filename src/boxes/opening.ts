@@ -9,7 +9,7 @@
 //   the command line writes its own (`../project/command.ts`, `withLine`), so that the text
 //   the box is open on is, to the letter, the text the script holds once they are written.
 import type { FunctionRead } from "./arguments";
-import { changed, Misread, type Call, type Cut, type Reading } from "./calls";
+import { changed, Misread, type Call, type Cut, type Reading, type Span } from "./calls";
 import type { Own } from "./statement";
 
 /** The words before a dot that name a family of functions and no value (Language Reference, 3.1). */
@@ -75,6 +75,12 @@ export function begun(design: Reading, read: FunctionRead, on: string | null): B
   };
 }
 
+/**
+ * A line of Code that asks for a box by its code (step 16a; the second of the four ways a
+ * box opens): `?` and the letters of a code typed so far, alone on the line.
+ */
+export const ASKING = /^[ \t]*\?([A-Za-z]{0,2})[ \t]*$/;
+
 /** A script with a box's lines in it. */
 export interface Placed {
   /** The script with the lines. */
@@ -86,6 +92,13 @@ export interface Placed {
   line: number;
   /** What the editor is given to write under the line before that one. */
   written: string;
+  /**
+   * The stretch of the script the lines are written in place of, where they are not written
+   * under a line of it: a line that asked for the box.
+   */
+  replaces?: Span;
+  /** The script as it is read to open the box: without what asked for it. */
+  above?: string;
 }
 
 /**
@@ -107,5 +120,29 @@ export function placedUnder(script: string, lines: string): Placed {
     to: from + lines.length,
     line: last + 1,
     written,
+  };
+}
+
+/**
+ * A script with some lines in place of one of its lines, which asked for them (`?lg`). Where
+ * no empty line stands under that line, one is written with them: the cursor is left there
+ * (the owner's rule 5).
+ */
+export function placedAt(script: string, line: number, lines: string): Placed {
+  const all = script.split("\n");
+  const asking = all[line - 1];
+  if (asking === undefined) throw new Misread(`the script has no line ${line}`);
+  const from = all.slice(0, line - 1).reduce((sum, one) => sum + one.length + 1, 0);
+  const until = from + asking.length;
+  const under = all[line];
+  const written = under !== undefined && under.trim() === "" ? lines : `${lines}\n`;
+  return {
+    text: script.slice(0, from) + written + script.slice(until),
+    from,
+    to: from + lines.length,
+    line,
+    written,
+    replaces: { from, to: until },
+    above: script.slice(0, from) + script.slice(until),
   };
 }

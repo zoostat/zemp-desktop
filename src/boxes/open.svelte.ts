@@ -14,7 +14,7 @@ import { said as messagesIn, type Said } from "$lite/output/run";
 import type { Check } from "../engine/engines";
 import type { HelpData } from "../engine/carried";
 import { readFunction, type FunctionRead } from "./arguments";
-import { Misread, readCalls, writtenAt, type Reading } from "./calls";
+import { Misread, readCalls, writtenAt, type Call, type Reading, type Span } from "./calls";
 import {
   firstSlot,
   layoutOf,
@@ -30,7 +30,8 @@ import {
   type Slot,
 } from "./layout";
 import type { Method } from "./methods";
-import { begun, callIn, placedUnder, writtenName } from "./opening";
+import { begun, callIn, placedAt, placedUnder, writtenName, type Placed } from "./opening";
+import { candidates, lineAndCharacter } from "./which";
 import {
   argumentSet,
   boxOn,
@@ -54,7 +55,41 @@ export interface Asks {
   helpData(name: string): Promise<HelpData>;
   /** The engine's check of the script, as its text would be with the box's lines. */
   check(text: string): Promise<Check>;
+  /**
+   * A text with a question mark typed at a place of it, inside a call, read into its calls
+   * without the mark (`asked.ts`).
+   */
+  asked(text: string, at: number): Promise<unknown>;
+  /**
+   * The usage of the call a place of a text is in (its line and its place in the line, from
+   * 0), as the engine's language server gives it: which of two functions of one name the
+   * call is of. `null` where it gives none.
+   */
+  usage(text: string, line: number, character: number): Promise<string | null>;
 }
+
+/** What of a window's engines a box asks. */
+export interface AsksOf {
+  calls(text: string, ask?: number): Promise<unknown>;
+  helpData(name: string): Promise<HelpData>;
+  check(script: string, text: string): Promise<Check>;
+  usage(
+    script: string,
+    text: string,
+    line: number,
+    character: number,
+  ): Promise<{ usage: string } | null>;
+}
+
+/** What a box asks of the engine, for a script of the project, from a window's engines. */
+export const asksOf = (engines: AsksOf, script: string): Asks => ({
+  calls: (text) => engines.calls(text),
+  helpData: (name) => engines.helpData(name),
+  check: (text) => engines.check(script, text),
+  asked: (text, at) => engines.calls(text, at),
+  usage: async (text, line, character) =>
+    (await engines.usage(script, text, line, character))?.usage ?? null,
+});
 
 /** A box cannot be opened, and why: said to the reader as it is. */
 export class NotOpened extends Error {
@@ -104,6 +139,12 @@ interface Given {
   line: number;
   /** The line break written with them, where no line stands under them. */
   ends?: string;
+  /**
+   * The stretch of the script, as the editor holds it, that the lines are written in place
+   * of: a line that asked for the box (`?lg`), or the statement of a call that is already
+   * written. Without it the lines are written under the script's last line.
+   */
+  replaces?: Span;
 }
 
 export class OpenBox {
@@ -114,6 +155,8 @@ export class OpenBox {
   /** Where the box's lines begin in the text it is open on, and the line they begin on, from 1. */
   readonly from: number;
   readonly line: number;
+  /** The stretch of the script the lines are written in place of; `null` where they are written under it. */
+  readonly replaces: Span | null;
   /** The arguments the line wrote when the box was opened: they stay on the first tab. */
   readonly first: ReadonlySet<string>;
   readonly #asks: Asks;
@@ -140,6 +183,7 @@ export class OpenBox {
     this.script = given.script;
     this.from = given.from;
     this.line = given.line;
+    this.replaces = given.replaces ?? null;
     this.box = $state.raw(given.box);
     this.first = writtenIn(given.box);
     this.#after = given.box.reading.text.length - given.to;
@@ -172,6 +216,19 @@ export class OpenBox {
       ends: this.#ends,
       below: this.line + lines.split("\n").length,
     };
+  }
+
+  /**
+   * What the editor is given where the lines stand in place of a stretch of the script (a
+   * line that asked for the box, a statement already written): the stretch, by its places in
+   * the script as the editor holds it, and what is written there. The script then holds
+   * `text`. Every character outside the stretch stays as it was, and inside it every
+   * character the box did not change. `null` where the lines are written under the script.
+   */
+  get put(): (Span & { lines: string; ends: string }) | null {
+    return this.replaces === null
+      ? null
+      : { ...this.replaces, lines: this.lines, ends: this.#ends };
   }
 
   /** The statement the box builds, as it is written. */
@@ -412,28 +469,107 @@ export async function pageOf(asks: Asks, method: Method): Promise<FunctionRead> 
  * front, under the last line of the script that holds anything. A numbered name the lines
  * make moves on past those the script has (the owner's rule 6).
  */
-export async function openedUnder(
+export function openedUnder(
   asks: Asks,
   method: Method,
   script: string,
   on: string | null,
 ): Promise<OpenBox> {
+  return openedNew(asks, method, script, script, on, (lines) => placedUnder(script, lines));
+}
+
+/**
+ * Open a new box in place of a line of the script that asked for it (`?lg` on a line of its
+ * own; step 16a): as `openedUnder`, with the box's lines where that line stands.
+ */
+export function openedAt(
+  asks: Asks,
+  method: Method,
+  script: string,
+  line: number,
+  on: string | null,
+): Promise<OpenBox> {
+  const above = placedAt(script, line, "").above ?? script;
+  return openedNew(asks, method, script, above, on, (lines) => placedAt(script, line, lines));
+}
+
+/** Why a script that the engine cannot read takes no box. */
+const UNREAD = "The engine cannot read the script as it stands. Mend it in Code first.";
+
+/** A new box: its method's call with nothing set, placed in a script whose other lines are `above`. */
+async function openedNew(
+  asks: Asks,
+  method: Method,
+  script: string,
+  above: string,
+  on: string | null,
+  place: (lines: string) => Placed,
+): Promise<OpenBox> {
   const read = await pageOf(asks, method);
   const design = await readBy(asks, `${method.lines.join("\n")}\n`);
   const start = begun(design, read, on);
-  const [lines, above] = await Promise.all([readBy(asks, start.text), readBy(asks, script)]);
-  if (above.faults > 0) {
-    throw new NotOpened("The engine cannot read the script as it stands. Mend it in Code first.");
-  }
-  const placed = placedUnder(script, movedOn(lines, namesOf(above)));
+  const [lines, others] = await Promise.all([readBy(asks, start.text), readBy(asks, above)]);
+  if (others.faults > 0) throw new NotOpened(UNREAD);
+  const placed = place(movedOn(lines, namesOf(others)));
   const reading = await readBy(asks, placed.text);
   const call = callIn(reading, read, placed.from, placed.to);
   if (reading.faults > 0 || call === null) {
-    throw new NotOpened(`The engine cannot read the line of ${method.title} under the script.`);
+    throw new NotOpened(`The engine cannot read the line of ${method.title} in the script.`);
   }
   const family = writtenName(read).family !== null;
   const box = boxOn(reading, call.written.from, read, family, start.own);
-  const { from, to, line } = placed;
+  const { from, to, line, replaces } = placed;
   const ends = placed.written.slice(to - from);
-  return new OpenBox({ asks, method, read, box, script, from, to, line, ends });
+  return new OpenBox({ asks, method, read, box, script, from, to, line, ends, replaces });
+}
+
+/**
+ * The method a call is of, with its function's page (step 16a; `which.ts`): among the
+ * methods whose function has the call's name, the first whose function is the one the
+ * engine's language server finds the call to be of, by its usage. A function two methods
+ * share goes to the first in the table's order.
+ */
+export async function methodOfCall(
+  asks: Asks,
+  reading: Reading,
+  call: Call,
+): Promise<{ method: Method; read: FunctionRead }> {
+  const among = candidates(reading, call);
+  if (among.length === 0) throw new NotOpened(`No box is made for \`${call.name}\`.`);
+  const { line, character } = lineAndCharacter(reading.text, call.open + 1);
+  const usage = await asks.usage(reading.text, line, character).catch(() => null);
+  const alone = among.every((one) => one.page === among[0]?.page);
+  for (const method of among) {
+    const read = await pageOf(asks, method);
+    // Where the language server says nothing, a name only one function has is that function.
+    if (usage === null ? alone : read.usage === usage) return { method, read };
+  }
+  throw new NotOpened(`No box is made for this use of \`${call.name}\`.`);
+}
+
+/**
+ * Open the box of a call that is already written (step 16a): by a question mark typed
+ * inside its brackets, or by **Change** on its result. The text the box is open on is
+ * `reading`, as the engine read it; `script` is the text the editor holds and `back` turns
+ * a place of the one into a place of the other, where the two differ (`asked.ts`). The
+ * box's lines are the statement the call stands in: every change the box makes lies inside
+ * the call or is the name the statement keeps its result under, and **Insert** writes the
+ * statement where it stood.
+ */
+export async function openedOn(
+  asks: Asks,
+  reading: Reading,
+  call: Call,
+  script: string = reading.text,
+  back: (place: number) => number = (place) => place,
+): Promise<OpenBox> {
+  if (reading.faults > 0) throw new NotOpened(UNREAD);
+  const { method, read } = await methodOfCall(asks, reading, call);
+  const family = writtenName(read).family !== null;
+  const box = boxOn(reading, call.written.from, read, family);
+  const within = (call.statement === null ? undefined : reading.statements[call.statement]) ?? call;
+  const { from, to } = within;
+  const line = reading.text.slice(0, from).split("\n").length;
+  const replaces = { from: back(from), to: back(to) };
+  return new OpenBox({ asks, method, read, box, script, from, to, line, replaces });
 }

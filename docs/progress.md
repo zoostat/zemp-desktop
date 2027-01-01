@@ -168,32 +168,32 @@ overrule if he wishes:* step **27b** added to the plan (a project that names ano
 Lite:* part 2, points 32 to 35.
 
 **13d, Lite's seams taken up** (6aa35a9; GitHub's check green). **`today()`, `now()` and `timer()` now run in a
-project**, by the Mac's clock, and the engine notes each reading. The memory a run may use is given to Lite's engine
-host directly; nothing else on the screen has changed. *To overrule if he wishes:* the plots kept of other scripts may
-now hold up to a quarter of a run's budget (1.6 GB on a Mac of 16 GB, where it was 875 MB). *To know:* the tests of
-**Report a problem** start the engine with a clock that cannot be read; the app cannot be started so. *For the Zeff
+project**, by the Mac's clock, and the engine notes each reading. *To overrule if he wishes:* the plots kept of other
+scripts may now hold up to a quarter of a run's budget (1.6 GB on a Mac of 16 GB, where it was 875 MB). *For the Zeff
 session:* part 1.15. *For the Lite session:* points 36 to 38. **13b, the arguments read as data** (eacecb6; GitHub's
 check green). The ground for the boxes: the engine program gives a function's help page as data, held for 679 names;
 all 286 functions are read whole. **All 84 codes that name a function are found in Zeff 0.11.0; none waits for a later
 release.** *For the Zeff session:* part 1.16. *For the Lite session:* point 39.
 
-**14, the box generator**, in five parts (42d609f, 0c5e1d7, 0a8ae1e, 20e4d61, 2884c2c; GitHub's checks of the first
-four green). A line is read by the engine's own parser, so the app has no grammar of Zeff of its own; a box's state is
-its line, and it changes one argument and leaves every other character as written. **14c: the first box can be used.**
-In Data, **Describe › Summary** opens it, 720 by 440: a click puts a variable into the outlined slot, the statement
-stands at the foot and is checked by the engine at every change. **Insert** writes the line into Code, **Run** writes
-and runs it, Esc writes nothing. All 83 function boxes are drawn in a test; the other menu items come with steps 17 to
-25. *To overrule if he wishes:* a click outside the box does not close it; the list is 180 wide (the mock-up drew
-220); one variable alone is written bare (`vars: age`); what a fit or a graph method is called on is a text field; a
-first regression is `m1`; only the other side of a formula is greyed in the list. *Moved in the plan:* a method's
-needed lines to step 16, the companions after a fit to step 23. *For the Zeff session:* part 1.17. *For the Lite
-session:* points 40 and 41.
+**14, the box generator**, in five parts (42d609f to 2884c2c; GitHub's checks of the first four green). A line is read
+by the engine's own parser, so the app has no grammar of Zeff of its own; a box's state is its line, and it changes
+one argument and leaves every other character as written. **14c: the first box can be used.** In Data, **Describe ›
+Summary** opens it, 720 by 440: a click puts a variable into the outlined slot, the statement stands at the foot and
+is checked by the engine at every change. **Insert** writes the line into Code, **Run** writes and runs it, Esc writes
+nothing. The other menu items come with steps 17 to 25. *To overrule if he wishes:* a click outside the box does not
+close it; the list is 180 wide (the mock-up drew 220); one variable alone is written bare (`vars: age`); what a fit or
+a graph method is called on is a text field; a first regression is `m1`; only the other side of a formula is greyed in
+the list. *For the Zeff session:* part 1.17. *For the Lite session:* points 40 and 41.
 
-**15, parity** (2 January 2027). Nothing new to see: the check behind every box. A box's lines and the same line typed
-by hand are run by the real engine and compared, statement by statement, by the engine's hash of each result and by
-what each printed. The four cases of Summary statistics pass; a box with no case fails the routine. **For the owner to
+**15, parity** (0952c44). Nothing new to see: the check behind every box. A box's lines and the same line typed by
+hand are run by the real engine and compared, statement by statement, by the engine's hash of each result and by what
+each printed. The four cases of Summary statistics pass; a box with no case fails the routine. **For the owner to
 decide, in a Zeff session (part 1.18):** the engine's hash holds a number and a regression beyond what they print, and
 a summary table only as it prints. Two summaries whose means are 24.75 and 24.750000075 both print `24.750` and have
-one hash. For that box "the same result" is the same printed table. *For the Lite session:* point 42.
+one hash. For that box "the same result" is the same printed table. *For the Lite session:* point 42. **16a, a box on
+what is already written** (2 January 2027; step 16 split into 16a to 16d). Nothing to see yet. A `?` typed inside a
+call is taken out by the engine, the call around it found, and only that call rewritten; `staff.summary()` and
+`m1.summary()` open their two different boxes, as the engine tells them apart. *To overrule if he wishes:* a function
+several codes share opens the first of them (`add` opens New variable).
 
-**Next.** Step 16, opening a box, `[engine]`, model 1 at high effort.
+**Next.** Step 16b, opening a box from Code (`?su` and `f(?)`), `[engine]`, model 1 at high effort.

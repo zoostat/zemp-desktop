@@ -406,10 +406,16 @@ describe("the files a run wrote are kept when the page asks", () => {
     const { pipe, worker, heard, failed } = carried();
     const one = worker.calls("staff.head(3)\n");
     const refused = worker.calls("");
+    // With the place of a question mark typed inside a call.
+    const asked = worker.calls("staff.head(?)\n", 11);
     expect(pipe.heads()).toEqual([
       { type: "calls", text: "staff.head(3)\n", id: "zemp-calls-1" },
       { type: "calls", text: "", id: "zemp-calls-2" },
+      { type: "calls", text: "staff.head(?)\n", ask: 11, id: "zemp-calls-3" },
     ]);
+    const mended = { type: "calls", id: "zemp-calls-3", asked: { found: false } };
+    pipe.says(mended);
+    expect(await asked).toEqual(mended);
     // The answers come in another order than the askings, and each finds its own.
     pipe.says({ type: "error", id: "zemp-calls-2", message: "unknown message" });
     const said = { type: "calls", id: "zemp-calls-1", statements: [], calls: [], faults: 0 };

@@ -12,7 +12,7 @@ import BoxDialog from "./BoxDialog.svelte";
 import { readCalls } from "./calls";
 import { slotsAmong } from "./layout";
 import { METHODS } from "./methods";
-import { OpenBox, pageOf, type Asks } from "./open.svelte";
+import { asksOf, OpenBox, pageOf, type Asks } from "./open.svelte";
 import { callIn, writtenName } from "./opening";
 import { boxOn } from "./statement";
 import type { Listed } from "./variables";
@@ -26,11 +26,7 @@ let asks: Asks;
 beforeAll(async () => {
   disk = await OnDisk.make({ [SCRIPT]: "" });
   engines = new WindowEngines(engineOver(disk.bridge), disk.bridge.name, {});
-  asks = {
-    calls: (text) => engines.calls(text),
-    helpData: (name) => engines.helpData(name),
-    check: (text) => engines.check(SCRIPT, text),
-  };
+  asks = asksOf(engines, SCRIPT);
 });
 afterAll(async () => {
   engines.close();

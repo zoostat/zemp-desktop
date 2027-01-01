@@ -448,9 +448,13 @@ impl<'a> Served<'a> {
                 return;
             }
             "calls" => {
-                // A text alone is read: anything else is none.
+                // A text alone is read: anything else is none. With the place of a question
+                // mark typed inside a call (`ask`), the text is read without the mark.
                 let read = said.get("text").and_then(Value::as_str).unwrap_or("");
-                answer(&calls::calls(read), &[]);
+                match said.get("ask").and_then(Value::as_u64) {
+                    Some(at) => answer(&calls::asked(read, at), &[]),
+                    None => answer(&calls::calls(read), &[]),
+                }
                 return;
             }
             // Each index, and a page of either, under a type of its own.
@@ -1124,6 +1128,25 @@ mod tests {
                     json!({"type": "calls", "statements": [], "calls": [], "faults": 0, "id": id})
                 );
             }
+            drop(posted);
+            // With the place of a question mark typed in a call, the text is read without it.
+            let typed = "staff.summary(age, ?)\n";
+            served.hear(
+                &json!({"type": "calls", "text": typed, "ask": 19, "id": 4}),
+                &[],
+            );
+            served.hear(
+                &json!({"type": "calls", "text": typed, "ask": "19", "id": 5}),
+                &[],
+            );
+            let posted = port.posted.borrow();
+            let mut whole: Value = serde_json::from_str(&calls::asked(typed, 19)).unwrap();
+            whole["id"] = json!(4);
+            assert_eq!(posted[3].0, whole);
+            assert_eq!(posted[3].0["asked"]["text"], "staff.summary(age)\n");
+            // A place that is no number asks nothing: the text is read as it is, with its fault.
+            assert_eq!(posted[4].0.get("asked"), None);
+            assert_eq!(posted[4].0["faults"], 1);
         });
     }
 

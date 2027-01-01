@@ -28,6 +28,7 @@
 //! reads five megabytes (step 5d). The allocator of a newer system on Apple's chip has no
 //! such pool, and takes no notice of the word.
 
+mod asked;
 mod budget;
 mod calls;
 mod clock;

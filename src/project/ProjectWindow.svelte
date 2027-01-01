@@ -52,6 +52,7 @@
   } from "../core/core";
   import BoxDialog from "../boxes/BoxDialog.svelte";
   import { Boxes } from "../boxes/boxes.svelte";
+  import { asksOf } from "../boxes/open.svelte";
   import DataPlace from "../data/DataPlace.svelte";
   import {
     CANCEL_FIGURES_DOES,
@@ -248,11 +249,7 @@
    * script a command runs after, and is made on the frames of that script's last run.
    */
   const boxes = new Boxes({
-    asks: (script) => ({
-      calls: (text) => engines.calls(text),
-      helpData: (name) => engines.helpData(name),
-      check: (text) => engines.check(script, text),
-    }),
+    asks: (script) => asksOf(engines, script),
     script: () => commandScript,
     text: textNow,
     frames: (script) => {

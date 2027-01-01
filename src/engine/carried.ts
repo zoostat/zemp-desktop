@@ -540,12 +540,15 @@ export class Carried implements WorkerLike {
   /**
    * A text of Zeff read into its calls by the engine's own parser: the program's message as
    * it gave it, which `src/boxes/calls.ts` reads and holds to the text. It needs no project
-   * and runs nothing.
+   * and runs nothing. With `ask`, the place of a question mark typed inside a call, the text
+   * is read without the mark, and the message says what was taken out (`src/boxes/asked.ts`).
    */
-  calls(text: string): Promise<unknown> {
+  calls(text: string, ask?: number): Promise<unknown> {
     if (this.#ended) return Promise.reject(new Error("the engine program has ended"));
     const id = `${OWN_CALLS}${this.#readings + 1}`;
-    const frame = framed({ type: "calls", text, id });
+    const frame = framed(
+      ask === undefined ? { type: "calls", text, id } : { type: "calls", text, ask, id },
+    );
     this.#readings += 1;
     return new Promise<unknown>((resolve, reject) => {
       this.#reading.set(id, { resolve, reject });

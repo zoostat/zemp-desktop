@@ -3720,3 +3720,49 @@ Each choice below is the engineer's and can be overruled.
   in another order than they are written; by groups and weighted, with the kind of weight from
   More options; made on another frame, with a variable taken out again.
 - **No dependency added.**
+
+## 2 January 2027: step 16 split; step 16a, a box on what is already written
+
+- **Step 16 is split into 16a to 16d**, when it was begun: the engine's finding of the call and the
+  boxes opened on what is written (16a, nothing drawn); the two ways from Code (16b); **Change** on a
+  result (16c); what a menu lacked, the chosen variables and the needed lines (16d). *Reason:* the
+  row holds four ways to open a box, a piece of the engine program, the editor's hook and a button
+  in Output, each with its own tests; the instruction is to split a step that is too large.
+- **A question mark typed inside a call is taken out by the engine program, by the engine's own
+  lexer** (`engine/src/asked.rs`), and the text is then read into its calls by the engine's parser
+  as before. *Reason:* the text with the mark is no Zeff, so something must take it out; whether a
+  `?` is a mark of the language or stands in quotes or a comment, and what stands around it, is
+  the lexer's to say. The app still has no grammar of Zeff of its own (step 14a).
+- **What goes with the mark** is what was typed only to reach it: the comma before it (`f(a, ?)`
+  is `f(a)`), the comma after it where it stands first (`f(?, b)` is `f(b)`), and the name of an
+  option it is the value of (`f(a, by: ?)` is `f(a)`, and `by` is said as the option asked about).
+  After a value (`f(a ?)`) the mark goes with the space before it. *Reason:* the box writes the
+  call as it is typed and changes nothing it was not asked to, so a comma left behind would stay
+  in the script (`f(a, )` is Zeff and the engine reads it).
+- **A closing bracket is added only where it is missing on the mark's line and the text is Zeff
+  with it and is not without it**, at the end of what the line holds. A call that closes further
+  down is left as it is. Square brackets are closed as round ones are; a brace is never added.
+- **It is asked by the message `calls` with one member more, `ask`**, the place of the mark, and
+  answered by that message with one member more, `asked`. No new message of the program's own.
+  The page holds the answer to the text to the letter (`src/boxes/asked.ts`): the text read must
+  be the text given without what was taken out and with what was added.
+- **The box of a mark is that of the innermost call whose brackets hold it.** A mark in a list
+  inside a call asks about the call.
+- **The method of a call is found by its function's name and, where two functions share a name,
+  by the engine's language server** (`methodOfCall`): the usage it gives for the call is the usage
+  of one function's page, so `staff.summary()` opens Summary statistics and `m1.summary()` the
+  summary of a fit, as the engine itself tells them apart, also on a chain. The name a method's
+  function is written by is the first word of its page, held on the engine for all 83 pages.
+  *Reason:* what a call is made on is known to the engine and to nothing else.
+- **A function that several codes share goes to the first in the table's order** (`add` has four
+  codes and opens "New variable"; `summary` of a frame has two and opens Summary statistics). The
+  owner may overrule; a rule by the arguments written can follow when those boxes are built.
+- **A box opened on a call that is written has the call's statement as its lines.** Each change
+  lies inside the call, or is the name the statement keeps its result under; **Insert** writes
+  the statement where it stood, so every other character of the script, and every character of
+  the statement the box did not change, is as it was. *Reason:* one way of writing for every box,
+  and the name in the foot can be changed as in a new box.
+- **A box asked for by a code on a line of its own stands where that line stood**, not under the
+  script, with an empty line under it where none stands there (rule 5). Numbered names move on
+  past those of the whole script.
+- **No dependency added.**

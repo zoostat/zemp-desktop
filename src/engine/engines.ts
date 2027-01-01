@@ -183,9 +183,9 @@ export class One {
   }
 
   /** A text of Zeff read into its calls (`Carried.calls`). */
-  calls(text: string): Promise<unknown> {
+  calls(text: string, ask?: number): Promise<unknown> {
     if (this.carried === null) return Promise.reject(new Error("the engine program is not there"));
-    return this.carried.calls(text);
+    return this.carried.calls(text, ask);
   }
 
   /** A text run apart with the hash of each statement's result (`Carried.hashed`). */
@@ -580,12 +580,14 @@ export class WindowEngines {
   /**
    * A text of Zeff read into its calls by the engine's own parser (step 14a): what a box
    * reads a line from. Asked of the second program, which answers while the first runs.
+   * With `ask`, the place of a question mark typed inside a call, the text is read without
+   * the mark (step 16a).
    */
-  async calls(text: string): Promise<unknown> {
+  async calls(text: string, ask?: number): Promise<unknown> {
     const one = this.#checks;
     try {
       await one.ready(this.#name);
-      return await one.calls(text);
+      return await one.calls(text, ask);
     } catch (why) {
       throw new Error(one.said(why), { cause: why });
     }
