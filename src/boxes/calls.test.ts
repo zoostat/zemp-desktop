@@ -46,6 +46,17 @@ describe("a reading that fits its text", () => {
       "pay ~ tenure",
       "robust",
     ]);
+    // What each value is written as, by the engine's parser.
+    expect(reg.receiver?.shape).toEqual({ kind: "name", name: "staff" });
+    expect(reg.args[1]?.shape).toEqual({ kind: "name", name: "robust" });
+    const formula = reg.args[0]?.shape;
+    if (formula?.kind !== "formula") throw new Error("the first argument is no formula");
+    expect(formula.left.map((term) => [writtenAt(reading, term), term.minus])).toEqual([
+      ["pay", false],
+    ]);
+    expect(formula.right.map((term) => [writtenAt(reading, term), term.minus])).toEqual([
+      ["tenure", false],
+    ]);
     // The statement is the call of `reg`, and its option is found by its name.
     expect(callOf(reading, 0)).toBe(reg);
     expect(callOf(reading, 1)).toBe(null);
@@ -130,6 +141,8 @@ describe("a reading that fits its text", () => {
           said.calls[0]!.args[1]!.valueFrom = 22;
           said.calls[0]!.args[1]!.kind = "place";
           said.calls[0]!.args[1]!.name = null;
+          said.calls[0]!.args[0]!.shape = { kind: "other" };
+          said.calls[0]!.args[1]!.shape = { kind: "other" };
         },
         "is not set apart from what stands before it by one comma",
       ],
@@ -162,6 +175,71 @@ describe("a reading that fits its text", () => {
         "a kind of argument this app does not know",
         (said) => (said.calls[0]!.args[1]!.kind = "keyword"),
         "is of no kind this app knows",
+      ],
+      [
+        "a value under another name than is written",
+        (said) => (said.calls[0]!.args[1]!.shape = { kind: "name", name: "hc3" }),
+        "the value of argument 2 of the call of `reg` (call 1) is not the name `hc3`",
+      ],
+      [
+        "a name said of what is no name",
+        (said) => (said.calls[0]!.args[0]!.shape = { kind: "name", name: "pay" }),
+        "is not the name `pay`",
+      ],
+      [
+        "true said of what is not written so",
+        (said) => (said.calls[0]!.args[1]!.shape = { kind: "bool", value: true }),
+        "is not written `true`",
+      ],
+      [
+        "a list where no brackets are",
+        (said) => (said.calls[0]!.args[1]!.shape = { kind: "list", items: [] }),
+        "is no list between two brackets",
+      ],
+      [
+        "a term outside its formula",
+        (said) =>
+          ((
+            said.calls[0]!.args[0]!.shape as { right: { from: number; to: number }[] }
+          ).right[0]!.to = 31),
+        "a term of the value of argument 1 of the call of `reg` (call 1) lies from 24 to 31",
+      ],
+      [
+        "two terms in the wrong order",
+        (said) => {
+          const formula = said.calls[0]!.args[0]!.shape as { left: unknown[]; right: unknown[] };
+          [formula.left, formula.right] = [formula.right, formula.left];
+        },
+        "a term of the value of argument 1",
+      ],
+      [
+        "a formula with nothing after its sign",
+        (said) => ((said.calls[0]!.args[0]!.shape as { right: unknown[] }).right = []),
+        "is a formula with nothing after its sign",
+      ],
+      [
+        "a sum with no list of terms",
+        (said) => (said.calls[0]!.args[0]!.shape = { kind: "sum" }),
+        "has no list of terms",
+      ],
+      [
+        "a shape this app does not know",
+        (said) => (said.calls[0]!.args[0]!.shape = { kind: "record" }),
+        "is of a shape this app does not know (record)",
+      ],
+      [
+        "no shape",
+        (said) => delete said.calls[0]!.args[1]!.shape,
+        "the value of argument 2 of the call of `reg` (call 1) is of no shape",
+      ],
+      [
+        "what the call is made on under another name",
+        (said) =>
+          ((said.calls[0]!.receiver as Record<string, unknown>).shape = {
+            kind: "name",
+            name: "crew",
+          }),
+        "what the call of `reg` (call 1) is made on is not the name `crew`",
       ],
       [
         "an argument left out of the list",

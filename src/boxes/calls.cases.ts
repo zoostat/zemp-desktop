@@ -32,7 +32,7 @@ export const lineSaid = (): Record<string, unknown> => ({
     {
       statement: 0,
       ...at(CALL),
-      receiver: at("staff"),
+      receiver: { ...at("staff"), shape: { kind: "name", name: "staff" } },
       name: "reg",
       written: at("reg"),
       args: [
@@ -42,6 +42,11 @@ export const lineSaid = (): Record<string, unknown> => ({
           ...at("pay ~ tenure"),
           valueFrom: at("pay ~ tenure").from,
           valueTo: at("pay ~ tenure").to,
+          shape: {
+            kind: "formula",
+            left: [{ ...at("pay"), minus: false }],
+            right: [{ ...at("tenure"), minus: false }],
+          },
         },
         {
           kind: "option",
@@ -49,6 +54,7 @@ export const lineSaid = (): Record<string, unknown> => ({
           ...at("se: robust"),
           valueFrom: at("robust").from,
           valueTo: at("robust").to,
+          shape: { kind: "name", name: "robust" },
         },
       ],
     },

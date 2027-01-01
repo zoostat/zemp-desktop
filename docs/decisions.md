@@ -3395,3 +3395,76 @@ Each choice below is the engineer's and can be overruled.
   reading is the engine's, kept and held to it.
 - **For step 16:** `?` inside a call (`staff.kruskal_test(productivity, ?)`) is no Zeff, and the
   engine counts it a fault. The `?` is taken out before the line is read.
+
+## 2 January 2027: step 14b split once more; the control of each argument
+
+- **Step 14b is split into 14b and 14d.** As first written it held the controls and the statement
+  of a box together. 14b is now the control of each argument, the matching of a call to its
+  function and a value read into its control; 14d is the statement: the state of a box read from
+  a line and the line written from it one change at a time, definitions, the numbered name and the
+  missing lines. Both are `[engine]` steps at the level the row had. *Reason:* the rule that a step
+  too large is split and not pushed through; the controls can be held to a table made by eye and
+  to every argument the engine ships, with nothing of the statement written.
+- **The control is decided by the type alone**, by the design's table, from the reading of step 13b
+  (`controlOf`, `src/boxes/controls.ts`). A type that begins `name = ` is a table of definitions.
+  Words and nothing else are a choice. Words beside one other type are a choice with a field: a
+  number field where the other type is `Int` or `Float`, a text field otherwise. A list whose
+  members are words is several ticks. `Bool`, `Var`, `Vars`, `Formula`, `Terms`, `Instruments`,
+  `Frame`, `Int` and `Float`, each alone, have the control the table names; `Var | Vars`, one
+  variable or several, is the slot that takes several. **Everything else is a text field**, as the
+  table says; where a variable's name is part of what is written (`Var | Expr`, `Column<Bool>`,
+  `List<Vars>`), the field is marked to receive names from the list of variables at its cursor,
+  which is the design's rule 2 and changes nothing of what is written.
+- **The rule is held to a table made by eye** (`src/boxes/controls.cases.ts`): the 83 types the 86
+  methods' arguments have, each with its control, chosen from the design's table without the rule.
+  A test holds that the engine writes no type for those functions that the table lacks.
+- **What a fit or a graph method is called on is a text field.** The design's table gives a choice
+  to `Frame` alone. The value a method of a fit or of a graph is called on has type `Result`,
+  `RegFit | GlmFit`, `IvFit`, `GlmFit` or `Dag`, which by the table is "anything else".
+  Step 14c shows there the fit or the graph the box was opened on, as the design's "four ways a box
+  opens" says. *The owner may wish* a choice among the fits of the session there, as for frames;
+  that would be a row more in the design's table and is not built.
+- **A control reads a value by the engine's parser.** The program's reading of a call (`calls`,
+  step 14a) gains the shape of each value and of what a call is made on: a name, a number, a text,
+  `true` or `false`, a list with its items, a formula with the terms of its two sides, a sum with
+  its terms, or something else. A term is what stands between the `+` and `-` of a side, with
+  whether a `-` stands before it; what is between brackets is one term. *Reason:* a slot of terms
+  must take `log(age)` and `poly(x, 2)` as one term each, and a reader of the page's own would be a
+  second grammar, the very thing step 14a refused. The page holds each shape to the text as it
+  holds the places: a name is the name written there, a list stands between two brackets, a term
+  lies inside its value and after the term before it.
+- **A value its control cannot show is kept as it is written** and shown so (`shownOf`): a tick
+  given `ready()`, a choice given a word that is none of its own, a number field given `n / 2`, a
+  slot of one variable given `log(age)`. *Reason:* the design's rule that a box never rewrites
+  what it does not understand. A box opened on such a line shows the text; step 14c decides how.
+- **A value is written back as it was read**: the text of a variable, a term or a number is kept
+  as written (a name between backticks with them), and several variables keep whether they were
+  written between brackets, so that `[employee]` does not become `employee`.
+- **A call is matched to its function by the language's rule** (`matched`; Language Reference,
+  section 3.1). The values given by place are the function's arguments in its order, what the call
+  is made on being the first; `name: value` is the argument of that name, whether or not the page
+  writes it as an option (so `raw.head(5)` gives `n`, and `reg(wages, f)` is `wages.reg(f)`). Where
+  a function takes any number of values (`print(x, ..., sep: Str)`), those given by place fill the
+  arguments written by place and are then the further ones, and its options are given by name
+  alone. A family of functions before the dot (`dist.`, `power.`, `spec.`) is no value. What fits
+  no argument (an option the function has not, one written twice, a value too many, what is
+  spread) is kept as written and listed apart, for step 14c to name at the foot of the box.
+- **The test of step 14a now uses this one rule** where it had a rule of its own for whether a call
+  fits its function. Its figures stand but one: of the 1,767 options found, 3 more than before,
+  because `print`'s `sep:` after several values is now matched. The gathering of the shipped texts
+  moved to `tests/boxes.ts`, which both tests use.
+- **Held on everything the engine ships to read.** Every argument of the 86 methods' functions,
+  373 of them, has the control chosen by eye. In each method's own lines the call of its function
+  is found (83 methods; the three specials have none), everything it writes is an argument of the
+  function, and of 197 values four are kept as written: a frame that is itself a call three times
+  (`staff.where(region == "North")`), and the condition of `assert`. In the shipped texts, 3,728
+  calls of the engine's functions write 6,638 values: 5,845 are shown by their control, 793 are
+  kept as written, and **every one is written back as it was, to the letter**. Of the 793, 548 are
+  a frame that is itself a call, in a chain; 171 a number given as a column or an expression
+  inside a verb (`log(wage)`); 20 a formula held under a name; 7 the condition of `assert`; 47 a
+  variable slot given something else. *To know:* where one name is of several functions
+  (`quantile` of a column and of a distribution, `min` of a column and of values), only the types
+  of the values tell them apart, which the shape does not give; that test takes the first that
+  fits. A box is opened on one function and does not meet the question.
+- **No new message and no new package.** The engine program's `calls` answers with more; the
+  engine check's list of own messages stands.

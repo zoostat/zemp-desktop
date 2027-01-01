@@ -26,7 +26,7 @@
     "build:engine:intel": "cd engine && cargo build --locked --release --target x86_64-apple-darwin",
     "check:engine": "node tools/check-engine.mjs && node --test tools/check-engine.test.mjs",
     "check:identity": "node tools/identity.mjs && node tools/zeff-samples.mjs && node tools/zeff-help.mjs && node --test tools/identity.test.mjs tools/zeff-samples.test.mjs tools/zeff-help.test.mjs",
-    "identity:intel": "npm run build:engine:intel && node tools/identity.mjs --intel && ZEMP_DESKTOP_TEST_ENGINE=engine/target/x86_64-apple-darwin/release/zemp-engine vitest run src/engine/zeff-samples.node.test.ts src/engine/samples.node.test.ts src/engine/program.node.test.ts src/boxes/codes.node.test.ts src/boxes/calls.node.test.ts",
+    "identity:intel": "npm run build:engine:intel && node tools/identity.mjs --intel && ZEMP_DESKTOP_TEST_ENGINE=engine/target/x86_64-apple-darwin/release/zemp-engine vitest run src/engine/zeff-samples.node.test.ts src/engine/samples.node.test.ts src/engine/program.node.test.ts src/boxes/codes.node.test.ts src/boxes/calls.node.test.ts src/boxes/controls.node.test.ts",
     "test:unit": "vitest run",
     "test:engine": "node tools/lite-messages.mjs && node --test tools/lite-messages.test.mjs",
     "check:notices": "node tools/notices.mjs && node --test tools/notices.test.mjs",

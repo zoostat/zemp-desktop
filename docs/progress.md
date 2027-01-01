@@ -159,10 +159,9 @@ and Code; a line that runs goes into the script, one that fails stays in History
 place in front stays; a line that failed stays in the line to be put right; each line runs the whole script with it,
 as the engine must.
 
-**13c, the base moved to Zemp Lite 0.4.1** (4e761d1), came before 13a: on Zeff 0.10.0, with no output of the engine
-changed. Paper is Lite's new one, run with ⌘↵. *To overrule if he wishes:* Lite's own Paper and View menus are not
-shown. *Asked of Lite:* points 29 to 31. **GitHub's trial of the image** could not build the page since 11c: mended
-(cc38723). *To look at before the release:* the Paper module is built with other bytes on each Mac.
+**13c, the base moved to Zemp Lite 0.4.1** (4e761d1), before 13a. Paper is Lite's new one, run with ⌘↵. *To overrule
+if he wishes:* Lite's own Paper and View menus are not shown. *Asked of Lite:* points 29 to 31. *To look at before the
+release:* the Paper module is built with other bytes on each Mac.
 
 **13a, Zeff 0.11.0 carried** (72884b8, bff9e2d, 1e9a1f3). The engine is Zeff 0.11.0 and the base Lite's release 0.5 at
 its step 7 (41b0da16), unpatched. A reader sees headings with a colon (`summary: wages`), 286 functions in Help, and
@@ -173,26 +172,28 @@ one picture of Help. *To overrule if he wishes:* step **27b** added to the plan 
 moved by one press). *Known and left:* no run record is kept until Lite's host keeps one. *For the Zeff session:*
 `0.1-built.md`, part 1.14. *Asked of Lite:* part 2, points 32 to 35.
 
-**13d, Lite's seams taken up** (6aa35a9). **`today()`, `now()` and `timer()` now run in a project**: they give the day
-and the time the Mac's clock shows, and the engine notes each reading. The memory a run may use is given to Lite's
-engine host directly, and nothing is written into the engine's copy of `zeff.toml`. The zip reader is told the app's
-name, and Lite's engine class is given its cancel flag and the keeping of a run's files. Nothing else on the screen
-has changed. *To overrule if he wishes:* the plots kept of other scripts may now hold up to a quarter of a run's
-budget (1.6 GB on a Mac of 16 GB, where it was 875 MB); the share of three eighths is kept (`docs/decisions.md`). *To
-know:* the tests of **Report a problem** start the engine with a clock that cannot be read; the app cannot be started
-so. *For the Zeff session:* part 1.15. *For the Lite session:* points 36 to 38.
+**13d, Lite's seams taken up** (6aa35a9; GitHub's check green). **`today()`, `now()` and `timer()` now run in a
+project**, by the Mac's clock, and the engine notes each reading. The memory a run may use is given to Lite's engine
+host directly; nothing else on the screen has changed. *To overrule if he wishes:* the plots kept of other scripts may
+now hold up to a quarter of a run's budget (1.6 GB on a Mac of 16 GB, where it was 875 MB). *To know:* the tests of
+**Report a problem** start the engine with a clock that cannot be read; the app cannot be started so. *For the Zeff
+session:* part 1.15. *For the Lite session:* points 36 to 38.
 
-**13b, the arguments read as data** (eacecb6). Nothing to see yet: the ground for the boxes. The engine program gives
-a function's help page as data, the very record of the command line, held for 679 names. The page reads each
-argument's name, type, allowed words, default and text; all 286 functions are read whole. **All 84 codes that name a
-function are found in Zeff 0.11.0; none waits for a later release.** *For the Zeff session:* part 1.16. *For the Lite
-session:* point 39.
+**13b, the arguments read as data** (eacecb6; GitHub's check green). Nothing to see yet: the ground for the boxes. The engine program gives
+a function's help page as data, the very record of the command line, held for 679 names; all 286 functions are read
+whole. **All 84 codes that name a function are found in Zeff 0.11.0; none waits for a later release.** *For the Zeff
+session:* part 1.16. *For the Lite session:* point 39.
 
-**14, the box generator, split** into 14a, 14b and 14c before it was begun (a reading of Zeff, the controls, the box
-on screen). **14a, a call read and written back.** Nothing to see yet. A line of the script is read by the engine's
-own parser, so the app has no grammar of Zeff of its own; a box then changes one argument and leaves every other
-character as written, comments and line breaks with it. Held on 1,545 texts (the engine's samples and every example of
-every help page): 5,776 arguments, each written back byte for byte. *For the Zeff session:* part 1.17. *For the Lite
-session:* point 40.
+**14, the box generator, split** into 14a, 14b, 14d and 14c (a reading of Zeff, the controls, the statement, the box
+on screen). **14a, a call read and written back** (42d609f). Nothing to see yet. A line of the script is read by the
+engine's own parser, so the app has no grammar of Zeff of its own; a box changes one argument and leaves every other
+character as written. Held on 1,545 texts (the engine's samples and every example of every help page): 5,776
+arguments, each written back byte for byte. *For the Zeff session:* part 1.17. *For the Lite session:* point 40.
 
-**Next.** Step 14b, the controls and the statement, `[engine]`, model 1 at high effort.
+**14b, the control of each argument** (2 January 2027). Nothing to see yet. Each argument has its control by its type
+alone, by the design's table; the 373 arguments of the 86 methods each have the control chosen by eye. The engine says
+what a value is (a name, a list, a formula with its terms); a value its control cannot show is kept as written. In the
+shipped texts 6,638 values are read into their controls and every one is written back to the letter. *To overrule if
+he wishes:* what a fit or a graph method is called on is a text field, not a choice as for frames.
+
+**Next.** Step 14d, the statement of a box, `[engine]`, model 1 at high effort.

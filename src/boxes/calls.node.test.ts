@@ -17,14 +17,12 @@
 //   "common mistake" are the lines that do not fit, as they are meant not to.
 // - A change of one option, on lines written several ways, gives the line a person would
 //   write, and the engine reads every one of them without a fault.
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { functionsOf, pageBy, readBy, shipped } from "../../tests/boxes";
 import { asked, engineWorker, type Held } from "../../tests/engine";
-import { sampleAt, sampleNames, zeffSource } from "../../tests/zeff";
-import { readFunction, type FunctionRead } from "./arguments";
+import type { FunctionRead } from "./arguments";
 import { LINE, lineSaid, REG } from "./calls.cases";
+import { matched } from "./controls";
 import {
   argumentPut,
   argumentTaken,
@@ -42,11 +40,6 @@ import {
 
 const LONG = 240_000;
 
-const root = fileURLToPath(new URL("../../", import.meta.url));
-const kept = JSON.parse(fs.readFileSync(path.join(root, "tests/kept/zeff-help.json"), "utf8")) as {
-  pages: Record<string, Record<string, string>>;
-};
-
 let program: Held;
 beforeAll(() => {
   // With no folder and no project: a text is read, and nothing is run.
@@ -55,19 +48,10 @@ beforeAll(() => {
 afterAll(() => program.worker.terminate());
 
 /** A text as the engine program reads it, held to the text. */
-const read = async (text: string): Promise<Reading> =>
-  readCalls(await asked(program, { type: "calls", text }), text);
+const read = (text: string): Promise<Reading> => readBy(program, text);
 
 /** The page of a function, read as step 13b reads it. */
-const pageOf = async (
-  name: string,
-): Promise<{ read: FunctionRead; page: Record<string, unknown> }> => {
-  const answer = await asked(program, { type: "helpData", name });
-  return {
-    read: readFunction(answer.record),
-    page: (answer.record as { page: Record<string, unknown> }).page,
-  };
-};
+const pageOf = (name: string): ReturnType<typeof pageBy> => pageBy(program, name);
 
 /** The arguments of a call as they are written. */
 const argsOf = (reading: Reading, call: Call): string[] =>
@@ -118,85 +102,22 @@ describe("a text read into its calls, by the engine program", () => {
   );
 });
 
-/** Every file of Zeff under a folder. */
-function scriptsUnder(folder: string): string[] {
-  return fs
-    .readdirSync(folder, { withFileTypes: true })
-    .sort((a, b) => (a.name < b.name ? -1 : 1))
-    .flatMap((entry) => {
-      const at = path.join(folder, entry.name);
-      if (entry.isDirectory()) return scriptsUnder(at);
-      return entry.name.endsWith(".zeff") ? [at] : [];
-    });
-}
-
-/** The words before a dot that name no value but a family of functions (Language Reference, 3.1, "Methods"). */
-const NAMESPACES = ["dist", "power", "spec"];
-
 describe("every statement of the samples and of the help pages' examples", () => {
   it(
     "is read, written back unchanged, and each call held to its function's arguments",
     async () => {
-      /** The texts: where each is from, whether it is an example of a mistake, and the text. */
-      const texts: { from: string; mistake: boolean; text: string }[] = [];
-      const source = zeffSource();
-      for (const sample of sampleNames(source)) {
-        for (const file of scriptsUnder(sampleAt(source, sample))) {
-          texts.push({
-            from: path.relative(source, file),
-            mistake: false,
-            text: fs.readFileSync(file, "utf8"),
-          });
-        }
-      }
-      const samples = texts.length;
-      texts.push({
-        from: "docs/spec/zeff_samples.zeff",
-        mistake: false,
-        text: fs.readFileSync(path.join(root, "docs/spec/zeff_samples.zeff"), "utf8"),
-      });
-      /** The engine's functions by the name a call writes: `reg`, and `dist.normal` after its family. */
-      const functions = new Map<string, FunctionRead[]>();
-      for (const name of Object.keys(kept.pages.function ?? {})) {
-        const { read: one, page } = await pageOf(name);
-        functions.set(one.name, [...(functions.get(one.name) ?? []), one]);
-        const examples = page.examples as { code: string[] }[];
-        examples.forEach((example, at) => {
-          texts.push({
-            from: `the help of ${name}, example ${at + 1}`,
-            mistake: false,
-            text: `${example.code.join("\n")}\n`,
-          });
-        });
-        const mistake = (page.mistake as { example: { code: string[] } | null } | null)?.example;
-        if (mistake !== null && mistake !== undefined) {
-          texts.push({
-            from: `the help of ${name}, its mistake`,
-            mistake: true,
-            text: `${mistake.code.join("\n")}\n`,
-          });
-        }
-      }
+      const all = await shipped(program);
+      const { texts, samples, functions } = all;
       expect(samples).toBe(14);
       expect(functions.size).toBeGreaterThan(250);
 
-      /** Whether a call fits a function's arguments, by the language's rule. */
-      const fits = (call: Call, one: FunctionRead): boolean => {
-        const all = one.receiver === null ? one.arguments : [one.receiver, ...one.arguments];
-        const fixed = all.filter((slot) => !slot.further);
-        const definitions = all.some((slot) => slot.further && slot.type.definition);
-        const further = all.some((slot) => slot.further && !slot.type.definition);
-        const count = (kind: Written["kind"]): number =>
-          call.args.filter((arg) => arg.kind === kind).length;
-        const places = count("place") + (call.receiver === null ? 0 : 1);
-        return (
-          call.args.every(
-            (arg) => arg.kind !== "option" || fixed.some((slot) => slot.name === arg.name),
-          ) &&
-          (further || places <= fixed.length) &&
-          (definitions || count("definition") === 0)
-        );
-      };
+      /**
+       * Whether a call fits a function's arguments, by the language's rule (`matched` of
+       * `controls.ts`): nothing it writes is left over but what is spread, which stands for
+       * arguments written elsewhere.
+       */
+      const fits = (call: Call, one: FunctionRead, family: boolean): boolean =>
+        matched(call, one, family).kept.every((arg) => arg.kind === "spread");
 
       const counted = {
         texts: 0,
@@ -223,16 +144,12 @@ describe("every statement of the samples and of the help pages' examples", () =>
         for (const call of reading.calls) {
           counted.calls += 1;
           const written = argsOf(reading, call);
-          const family = call.receiver === null ? "" : writtenAt(reading, call.receiver);
-          const found = NAMESPACES.includes(family)
-            ? functions.get(`${family}.${call.name}`)
-            : functions.get(call.name);
+          const { found, family } = functionsOf(all, reading, call);
           let fitting: FunctionRead | undefined;
           if (found === undefined) counted.others += 1;
           else {
             counted.engines += 1;
-            const bare = NAMESPACES.includes(family) ? { ...call, receiver: null } : call;
-            fitting = found.find((one) => fits(bare, one));
+            fitting = found.find((one) => fits(call, one, family));
             if (fitting === undefined) {
               counted.misfits.push(from);
               expect(mistake, `${from}: ${writtenAt(reading, call)}`).toBe(true);
@@ -325,7 +242,7 @@ describe("every statement of the samples and of the help pages' examples", () =>
         engines: 4235,
         others: 7,
         misfits: 15,
-        options: 1764,
+        options: 1767,
       });
       expect(counted.faulty).toEqual(["the help of where, its mistake"]);
     },

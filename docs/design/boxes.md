@@ -74,6 +74,13 @@ before it in the function's order and never before a value given by its place; b
 written on lines of their own it gets a line of its own. An option taken out goes with its comma;
 a comment beside it stays. After each change the engine reads the line again.
 
+How a value reaches its control (step 14b). The engine's reading gives the shape of each value: a
+name, a number, a list with its items, a formula with the terms of its two sides. A control fills
+its slots from that, so a term such as `log(age)` is one term. A value its control cannot show (a
+tick given an expression, a number field given a column) is kept as it is written and shown so. A
+call's arguments are matched to the function's as the language matches them: by place in the
+function's order, what the call is made on first, or by name.
+
 ## The four ways a box opens
 
 1. **From a menu.** The box opens on the frame, the fit or the graph in front, with the variables chosen

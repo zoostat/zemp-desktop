@@ -14,8 +14,8 @@
 
 use serde_json::{Value, json};
 use zeff_syntax::ast::{
-    Arg, ArmBody, Block, Else, Expr, ExprKind, ForLoop, Item, ModelLine, RecordField, Stmt,
-    StmtKind,
+    Arg, ArmBody, BinaryOp, Block, Else, Expr, ExprKind, ForLoop, FormulaOp, Item, ModelLine,
+    RecordField, Stmt, StmtKind, UnaryOp,
 };
 
 /// The places of a text in the units of UTF-16, by their places in bytes.
@@ -67,6 +67,82 @@ impl Read<'_> {
         }
     }
 
+    /// The terms of a sum, in order: what stands between its `+` and `-` signs, each with
+    /// whether a `-` stands before it. What stands in brackets is one term.
+    fn terms(&self, expr: &Expr, minus: bool, found: &mut Vec<Value>) {
+        match &expr.kind {
+            ExprKind::Binary {
+                op: op @ (BinaryOp::Add | BinaryOp::Sub),
+                lhs,
+                rhs,
+            } => {
+                self.terms(lhs, minus, found);
+                self.terms(rhs, *op == BinaryOp::Sub, found);
+            }
+            _ => found.push(json!({
+                "from": self.places.at(expr.span.start),
+                "to": self.places.at(expr.span.end),
+                "minus": minus,
+            })),
+        }
+    }
+
+    /// What a value is written as, as far as a control of a box reads it into its parts: a
+    /// name, a number, a text, `true` or `false`, a list with its items, a formula with the
+    /// terms of its two sides, a sum with its terms; anything else is `other`, and a box
+    /// shows it as it is written.
+    fn shape(&self, expr: &Expr) -> Value {
+        match &expr.kind {
+            ExprKind::Name(path) if path.segments.len() == 1 => {
+                json!({ "kind": "name", "name": path.segments[0].text })
+            }
+            ExprKind::Int(_) | ExprKind::Float(_) => json!({ "kind": "number" }),
+            ExprKind::Unary {
+                op: UnaryOp::Neg,
+                operand,
+            } if matches!(operand.kind, ExprKind::Int(_) | ExprKind::Float(_)) => {
+                json!({ "kind": "number" })
+            }
+            ExprKind::Str(_) => json!({ "kind": "text" }),
+            ExprKind::Bool(value) => json!({ "kind": "bool", "value": value }),
+            ExprKind::List(items) => {
+                let items: Vec<Value> = items
+                    .iter()
+                    .map(|item| {
+                        json!({
+                            "from": self.places.at(item.span.start),
+                            "to": self.places.at(item.span.end),
+                            "shape": self.shape(item),
+                        })
+                    })
+                    .collect();
+                json!({ "kind": "list", "items": items })
+            }
+            ExprKind::Formula {
+                op: FormulaOp::Tilde,
+                lhs,
+                rhs,
+            } => {
+                let mut left = Vec::new();
+                if let Some(lhs) = lhs {
+                    self.terms(lhs, false, &mut left);
+                }
+                let mut right = Vec::new();
+                self.terms(rhs, false, &mut right);
+                json!({ "kind": "formula", "left": left, "right": right })
+            }
+            ExprKind::Binary {
+                op: BinaryOp::Add | BinaryOp::Sub,
+                ..
+            } => {
+                let mut terms = Vec::new();
+                self.terms(expr, false, &mut terms);
+                json!({ "kind": "sum", "terms": terms })
+            }
+            _ => json!({ "kind": "other" }),
+        }
+    }
+
     fn arguments(&self, args: &[Arg]) -> Vec<Value> {
         args.iter()
             .map(|arg| {
@@ -87,6 +163,7 @@ impl Read<'_> {
                     "to": self.places.at(value.span.end),
                     "valueFrom": self.places.at(value.span.start),
                     "valueTo": self.places.at(value.span.end),
+                    "shape": self.shape(value),
                 })
             })
             .collect()
@@ -162,7 +239,11 @@ impl Read<'_> {
                     "statement": statement,
                     "from": self.places.at(expr.span.start),
                     "to": self.places.at(expr.span.end),
-                    "receiver": self.span(receiver.span.start, receiver.span.end),
+                    "receiver": {
+                        "from": self.places.at(receiver.span.start),
+                        "to": self.places.at(receiver.span.end),
+                        "shape": self.shape(receiver),
+                    },
                     "name": last,
                     "written": self.span(name.span.start, name.span.end),
                     "args": self.arguments(args),
@@ -259,7 +340,8 @@ impl Read<'_> {
 ///   before its values), its function's `name` and the place where the name is `written`
 ///   (which holds a module's name too, `functions::tidy`), and its `args` in order, each with
 ///   its `kind` (`place`, `option`, `definition` or `spread`), its `name` where it is
-///   written with one, its place and the place of its value;
+///   written with one, its place, the place of its value, and the value's `shape` (see
+///   `Read::shape`), which what a call is made on has too;
 /// - `faults`: how many errors the engine found in reading the text. What follows an error
 ///   may not be among the statements.
 pub fn calls(text: &str) -> String {
@@ -543,5 +625,109 @@ mod tests {
         );
         let unclosed = read("staff.kruskal_test(productivity, ?)\n");
         assert!(unclosed["faults"].as_u64().unwrap() > 0);
+    }
+    #[test]
+    fn a_value_is_given_by_its_shape_with_the_parts_a_control_reads() {
+        let text = concat!(
+            "let m = staff.reg(pay ~ tenure + log(age) - 1, fe: firm + year, se: robust, level: 0.9)\n",
+            "staff.summary([age, x1..x9, `été`], stats: [], by: site, weights: -2.5, note: \"a, b\")\n",
+            "staff.ivreg(pay ~ training, instruments: training + hours ~ offer + (a + b), robust: true)\n",
+            "wages.where(year == 2020).reg(~ x, se: pick(robust))\n",
+        );
+        let said = read(text);
+        assert_eq!(said["faults"], 0);
+        let shapes = |call: &Value| -> Vec<Value> {
+            call["args"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|arg| arg["shape"].clone())
+                .collect()
+        };
+        let terms = |all: &Value| -> Vec<(String, bool)> {
+            all.as_array()
+                .unwrap()
+                .iter()
+                .map(|term| (cut(text, term), term["minus"].as_bool().unwrap()))
+                .collect()
+        };
+        let named = |name: &str| {
+            said["calls"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|call| call["name"] == name)
+                .unwrap()
+                .clone()
+        };
+        let plain = |texts: &[&str]| -> Vec<(String, bool)> {
+            texts.iter().map(|text| (text.to_string(), false)).collect()
+        };
+
+        let reg = &said["calls"][0];
+        assert_eq!(
+            reg["receiver"]["shape"],
+            json!({"kind": "name", "name": "staff"})
+        );
+        let of_reg = shapes(reg);
+        assert_eq!(of_reg[0]["kind"], "formula");
+        assert_eq!(terms(&of_reg[0]["left"]), plain(&["pay"]));
+        assert_eq!(
+            terms(&of_reg[0]["right"]),
+            [
+                ("tenure".to_string(), false),
+                ("log(age)".to_string(), false),
+                ("1".to_string(), true)
+            ]
+        );
+        assert_eq!(of_reg[1]["kind"], "sum");
+        assert_eq!(terms(&of_reg[1]["terms"]), plain(&["firm", "year"]));
+        assert_eq!(of_reg[2], json!({"kind": "name", "name": "robust"}));
+        assert_eq!(of_reg[3], json!({"kind": "number"}));
+
+        let summary = named("summary");
+        let of_summary = shapes(&summary);
+        assert_eq!(of_summary[0]["kind"], "list");
+        let items: Vec<(String, Value)> = of_summary[0]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| (cut(text, item), item["shape"].clone()))
+            .collect();
+        assert_eq!(
+            items,
+            [
+                ("age".to_string(), json!({"kind": "name", "name": "age"})),
+                ("x1..x9".to_string(), json!({"kind": "other"})),
+                ("`été`".to_string(), json!({"kind": "name", "name": "été"})),
+            ]
+        );
+        assert_eq!(of_summary[1], json!({"kind": "list", "items": []}));
+        assert_eq!(of_summary[2], json!({"kind": "name", "name": "site"}));
+        assert_eq!(of_summary[3], json!({"kind": "number"}));
+        assert_eq!(of_summary[4], json!({"kind": "text"}));
+
+        let ivreg = named("ivreg");
+        let of_ivreg = shapes(&ivreg);
+        assert_eq!(terms(&of_ivreg[1]["left"]), plain(&["training", "hours"]));
+        // What stands in brackets is one term.
+        assert_eq!(terms(&of_ivreg[1]["right"]), plain(&["offer", "(a + b)"]));
+        assert_eq!(of_ivreg[2], json!({"kind": "bool", "value": true}));
+
+        // A formula of one side; a call is of no shape a control reads; and what a call is
+        // made on may be a call.
+        let second = said["calls"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|call| call["name"] == "reg")
+            .nth(1)
+            .unwrap()
+            .clone();
+        assert_eq!(second["receiver"]["shape"], json!({"kind": "other"}));
+        let of_second = shapes(&second);
+        assert_eq!(terms(&of_second[0]["left"]), []);
+        assert_eq!(terms(&of_second[0]["right"]), plain(&["x"]));
+        assert_eq!(of_second[1], json!({"kind": "other"}));
     }
 }

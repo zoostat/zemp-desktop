@@ -26,6 +26,27 @@ export interface Span {
   to: number;
 }
 
+/** A term of a sum: what stands between two of its signs, and whether a `-` stands before it. */
+export interface Term extends Span {
+  minus: boolean;
+}
+
+/**
+ * What a value is written as, as far as a control of a box reads it into its parts, by the
+ * engine's own parser: a name (a variable, or a word an option allows), a number, a text in
+ * quotation marks, `true` or `false`, a list with its items, a formula with the terms of
+ * its two sides, a sum with its terms. Anything else is `other`: a box shows it as written.
+ */
+export type Shape =
+  | { kind: "name"; name: string }
+  | { kind: "number" }
+  | { kind: "text" }
+  | { kind: "bool"; value: boolean }
+  | { kind: "list"; items: (Span & { shape: Shape })[] }
+  | { kind: "formula"; left: Term[]; right: Term[] }
+  | { kind: "sum"; terms: Term[] }
+  | { kind: "other" };
+
 /** How an argument is written: by its place, `name: value`, `name = value`, or `..value`. */
 export type Kind = "place" | "option" | "definition" | "spread";
 
@@ -36,14 +57,16 @@ export interface Written extends Span {
   name: string | null;
   /** Its value: all of it for an argument given by its place. */
   value: Span;
+  /** What the value is written as. */
+  shape: Shape;
 }
 
 /** A call: `receiver.name(args)` or `name(args)`. */
 export interface Call extends Span {
   /** The statement of the script it stands in, by its place in `statements`; `null` inside a function's definition. */
   statement: number | null;
-  /** What it is called on; `null` for a function written before its values. */
-  receiver: Span | null;
+  /** What it is called on, and what that is written as; `null` for a function written before its values. */
+  receiver: (Span & { shape: Shape }) | null;
   /** The function's name, without a module's. */
   name: string;
   /** Where the name is written, a module's with it (`functions::tidy`). */
@@ -165,6 +188,64 @@ export function readCalls(given: unknown, text: string): Reading {
     return null;
   };
 
+  /** The terms of a sum, in order within what holds them. */
+  const terms = (all: unknown, within: Span, what: string): Term[] => {
+    if (!Array.isArray(all)) throw misread(`${what} has no list of terms`);
+    let from = within.from;
+    return all.map((one: unknown): Term => {
+      if (!isRecord(one) || typeof one.minus !== "boolean") {
+        throw misread(`a term of ${what} is no term`);
+      }
+      const own = span(one.from, one.to, { from, to: within.to }, `a term of ${what}`);
+      from = own.to;
+      return { ...own, minus: one.minus };
+    });
+  };
+  /** What a value is written as, held to what is written there. */
+  const shape = (one: unknown, at: Span, what: string): Shape => {
+    const written = text.slice(at.from, at.to);
+    if (!isRecord(one)) throw misread(`${what} is of no shape`);
+    switch (one.kind) {
+      case "name":
+        if (typeof one.name !== "string" || named(one.name, at.from) !== at.to) {
+          throw misread(`${what} is not the name \`${String(one.name)}\``);
+        }
+        return { kind: "name", name: one.name };
+      case "bool":
+        if (written !== String(one.value) || typeof one.value !== "boolean") {
+          throw misread(`${what} is not written \`${String(one.value)}\``);
+        }
+        return { kind: "bool", value: one.value };
+      case "number":
+      case "text":
+      case "other":
+        return { kind: one.kind };
+      case "list": {
+        if (!Array.isArray(one.items) || !written.startsWith("[") || !written.endsWith("]")) {
+          throw misread(`${what} is no list between two brackets`);
+        }
+        let from = at.from + 1;
+        const items = one.items.map((item: unknown) => {
+          if (!isRecord(item)) throw misread(`an item of ${what} is no item`);
+          const own = span(item.from, item.to, { from, to: at.to - 1 }, `an item of ${what}`);
+          from = own.to;
+          return { ...own, shape: shape(item.shape, own, `an item of ${what}`) };
+        });
+        return { kind: "list", items };
+      }
+      case "formula": {
+        const left = terms(one.left, at, what);
+        const right = terms(one.right, { from: left.at(-1)?.to ?? at.from, to: at.to }, what);
+        if (right.length === 0) throw misread(`${what} is a formula with nothing after its sign`);
+        return { kind: "formula", left, right };
+      }
+      case "sum":
+        return { kind: "sum", terms: terms(one.terms, at, what) };
+      default:
+        throw misread(`${what} is of a shape this app does not know (${String(one.kind)})`);
+    }
+  };
+
   let before = 0;
   const statements = given.statements.map((one: unknown, at): Statement => {
     if (!isRecord(one)) throw misread(`statement ${at + 1} is no statement`);
@@ -215,13 +296,14 @@ export function readCalls(given: unknown, text: string): Reading {
     if (!name.endsWith(one.name) && !name.endsWith(`\`${one.name}\``)) {
       throw misread(`${of} does not write its name there, but \`${name}\``);
     }
-    let receiver: Span | null = null;
+    let receiver: Call["receiver"] = null;
     if (one.receiver !== null) {
       if (!isRecord(one.receiver)) throw misread(`what ${of} is made on is no place`);
-      receiver = span(one.receiver.from, one.receiver.to, own, `what ${of} is made on`);
-      if (receiver.from !== own.from || receiver.to > written.from) {
+      const on = span(one.receiver.from, one.receiver.to, own, `what ${of} is made on`);
+      if (on.from !== own.from || on.to > written.from) {
         throw misread(`what ${of} is made on does not stand before its name`);
       }
+      receiver = { ...on, shape: shape(one.receiver.shape, on, `what ${of} is made on`) };
     } else if (written.from !== own.from) {
       throw misread(`${of} does not begin with its name`);
     }
@@ -246,15 +328,16 @@ export function readCalls(given: unknown, text: string): Reading {
       }
       last = all.to;
       const lead = text.slice(all.from, value.from);
+      const as = shape(arg.shape, value, `the value of ${which}`);
       if (arg.kind === "place") {
         if (arg.name !== null || lead !== "") throw misread(`${which} is not given by its place`);
-        return { ...all, kind: "place", name: null, value };
+        return { ...all, kind: "place", name: null, value, shape: as };
       }
       if (arg.kind === "spread") {
         if (arg.name !== null || bare(lead) !== "..") {
           throw misread(`${which} is not written after two dots`);
         }
-        return { ...all, kind: "spread", name: null, value };
+        return { ...all, kind: "spread", name: null, value, shape: as };
       }
       if ((arg.kind !== "option" && arg.kind !== "definition") || typeof arg.name !== "string") {
         throw misread(`${which} is of no kind this app knows`);
@@ -264,7 +347,7 @@ export function readCalls(given: unknown, text: string): Reading {
       if (after === null || bare(text.slice(after, value.from)) !== sign) {
         throw misread(`${which} is not written \`${arg.name}${sign === ":" ? ":" : " ="} value\``);
       }
-      return { ...all, kind: arg.kind, name: arg.name, value };
+      return { ...all, kind: arg.kind, name: arg.name, value, shape: as };
     });
     const closing = gap(text, last, close);
     if (!closing.sound || closing.commas.length > (args.length === 0 ? 0 : 1)) {
