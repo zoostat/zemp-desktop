@@ -260,7 +260,7 @@ box opens with are in `methods.json`.
 | --- | --- |
 | Share | Export project (a zip, written by Lite's own writer), Open a zip |
 | View | Side pane: Files (shown or hidden, in this window). Text size: Standard, Large, Larger. Theme: As the computer, Light, Dark. The size and the theme are the whole app's and are kept; the chosen item is ticked (settled at step 7d) |
-| Help | Using Zemp Desktop; Lite's Help (the language, the functions, the methods); the methods and their codes. Help opens as a tab |
+| Help | Help home, The language, The functions, The methods, Errors and warnings; from step 28 Using Zemp Desktop; the methods and their codes with the boxes. Help opens as a tab after the four places, closed by the button beside its name (settled at step 11a) |
 
 ### The Mac's own menu bar
 
@@ -280,12 +280,13 @@ A menu gains an item at the step that builds what the item does. From step 3 the
 | File | New project (from step 4c), Open folder, Open a zip (from step 4f), Start window, Close window | Command-N, Command-O, Shift-Command-O, Shift-Command-1, Command-W |
 | Edit | Undo, Redo, Cut, Copy, Paste, Select all | the Mac's own |
 | Window | Minimise, Zoom, Start window, and under them the open windows, the one in front ticked | the Mac's own |
+| Help | Zemp Desktop Help, in the project's window in front; Licences, in the Finder (from step 11a) | none |
 
 **Start window** is the adopted drawing's own item, in both menus: it is how the start window is
 reached while a project is open. From step 4b **Quit Zemp Desktop** is the app's own item under the
 Mac's words and key, so that what was typed is written before the app ends. The Mac adds items of its own to Edit and to Window (Writing Tools,
-dictation, emoji, its arrangements of windows); they are left as the Mac has them. Help joins the bar
-with Help itself (step 11).
+dictation, emoji, its arrangements of windows); they are left as the Mac has them. To Help it adds
+its own search of the menus.
 
 ## The four places
 

@@ -304,8 +304,33 @@ export const COMMON: readonly Menu[] = [
       },
     ],
   },
-  { name: "Help", groups: [] },
+  {
+    name: "Help",
+    groups: [
+      {
+        name: "Help",
+        items: [
+          deed("Help home", "help-home"),
+          deed("The language", "help-language"),
+          deed("The functions", "help-functions"),
+          deed("The methods", "help-methods"),
+          deed("Errors and warnings", "help-codes"),
+        ],
+      },
+    ],
+  },
 ];
+
+/** What can be in front: a place, or Help, which is a tab and no place (step 11). */
+export type Front = PlaceName | "help";
+
+/** Help as the top of the window has it while it is open: after the places, with no key. */
+export const HELP_TAB = {
+  place: "help",
+  name: "Help",
+  line: "place-help",
+  menus: [] as Menu[],
+} as const;
 
 /**
  * The methods the Mac's own File menu holds, under **Data files** (`docs/design/window.md`,

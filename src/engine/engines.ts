@@ -59,6 +59,7 @@ import type {
 import type { CompletionItem } from "$lite/app/workspace-state.svelte";
 import type { Shown } from "$lite/help/hover";
 import { NOT_BEGUN } from "$lite/project/session";
+import type { HelpEngine } from "../help/help.svelte";
 import { Carried, type At, type Budget, type Kept, type Left } from "./carried";
 import { Questions, type Usage } from "./language";
 import { pipeTo, saidOf, type EngineCommands, type Piped, type Which } from "./piped";
@@ -467,9 +468,36 @@ export class WindowEngines {
     return this.#told(script, text, () => this.#questions.hover(script, text, line, character));
   }
 
+  /** The same, as the language server says it: a function's page. */
+  said(script: string, text: string, line: number, character: number): Promise<string | null> {
+    return this.#told(script, text, () => this.#questions.said(script, text, line, character));
+  }
+
   /** The usage of the call a place of a script is in. */
   usage(script: string, text: string, line: number, character: number): Promise<Usage | null> {
     return this.#told(script, text, () => this.#questions.usage(script, text, line, character));
+  }
+
+  /**
+   * What Help asks (step 11), of the second program: its indexes and pages, which are the
+   * carried engine's, and the examples of a page, each in a session of its own.
+   */
+  readonly help: HelpEngine = {
+    asked: (ask) => this.#helped(ask),
+    example: (text, listener, width, limit) =>
+      this.#helped((engine) => engine.example(text, listener, width, limit)),
+    stopExample: () =>
+      this.#checks.engine.stopExample() || (this.#checks.carried?.stopExample() ?? false),
+  };
+
+  async #helped<T>(ask: (engine: Engine) => Promise<T>): Promise<T> {
+    const one = this.#checks;
+    try {
+      await one.ready(this.#name);
+      return await ask(one.engine);
+    } catch (why) {
+      throw new Error(one.said(why), { cause: why });
+    }
   }
 
   /** A question of the language server; `null` where it has no answer: the editor works on without. */

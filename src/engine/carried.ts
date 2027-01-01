@@ -300,11 +300,14 @@ const sharedOf = (cancel: unknown): Int32Array | null =>
     ? new Int32Array(cancel)
     : null;
 
-/** The flag of an example: Lite's own, where its class brought one. */
-const flagOf = (of: Flag["of"], number: number, cancel: unknown): Flag | null => {
-  const shared = sharedOf(cancel);
-  return shared === null ? null : { of, number, shared, raised: false, sent: null };
-};
+/** A flag of a project or of an example, with Lite's memory where its class brought some. */
+const flagOf = (of: Flag["of"], number: number, cancel: unknown): Flag => ({
+  of,
+  number,
+  shared: sharedOf(cancel),
+  raised: false,
+  sent: null,
+});
 
 /** The value a flag stands at: 0, or 1 for anything else. */
 const valueOf = (flag: Flag): number =>
@@ -409,13 +412,7 @@ export class Carried implements WorkerLike {
     }
     if (said.type === "open") {
       // A project has a flag whether or not Lite's class brought memory for one.
-      flag = {
-        of: "run",
-        number: this.#projects + 1,
-        shared: sharedOf(said.cancel),
-        raised: false,
-        sent: null,
-      };
+      flag = flagOf("run", this.#projects + 1, said.cancel);
       delete said.cancel;
       said.flag = this.#projects + 1;
     }
@@ -467,6 +464,15 @@ export class Carried implements WorkerLike {
    */
   cancel(): boolean {
     const [going] = this.#runs;
+    if (this.#ended || going === undefined || going.flag === null) return false;
+    going.flag.raised = true;
+    this.#tell(going.flag);
+    return true;
+  }
+
+  /** Ask the example of Help that is going to end before its next step; `false` where none is. */
+  stopExample(): boolean {
+    const [going] = this.#examples;
     if (this.#ended || going === undefined || going.flag === null) return false;
     going.flag.raised = true;
     this.#tell(going.flag);

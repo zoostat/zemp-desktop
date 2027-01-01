@@ -53,6 +53,9 @@ pub struct Menu {
     /// Whether this is the menu in which the system lists the open windows, the one in front
     /// ticked.
     pub lists_windows: bool,
+    /// Whether this is the menu the system knows as the app's Help, and puts its own search of
+    /// the menus in.
+    pub is_help: bool,
 }
 
 /// File, New project: the start window, with the form of a new project open in it.
@@ -73,6 +76,13 @@ pub const START_WINDOW: &str = "start-window";
 /// what was typed is written first, and then the app goes. It is the app's own item, under
 /// the keys every Mac app quits by: the system's own would end the app without a word to it.
 pub const QUIT: &str = "quit";
+
+/// Help, Zemp Desktop Help: the Help of the project's window in front, which holds the pages
+/// of the engine it carries. With no project open, a message says where Help is.
+pub const HELP: &str = "help";
+
+/// Help, Licences: the folder of the licences of everything the app carries, in the Finder.
+pub const LICENCES: &str = "licences";
 
 const fn own(text: &'static str, id: &'static str, keys: Option<&'static str>) -> Entry {
     Entry {
@@ -108,6 +118,7 @@ pub fn bar() -> Vec<Menu> {
                 own("Quit Zemp Desktop", QUIT, Some("CmdOrCtrl+Q")),
             ],
             lists_windows: false,
+            is_help: false,
         },
         Menu {
             title: "File",
@@ -120,6 +131,7 @@ pub fn bar() -> Vec<Menu> {
                 system("Close window", System::CloseWindow),
             ],
             lists_windows: false,
+            is_help: false,
         },
         Menu {
             title: "Edit",
@@ -133,6 +145,7 @@ pub fn bar() -> Vec<Menu> {
                 system("Select all", System::SelectAll),
             ],
             lists_windows: false,
+            is_help: false,
         },
         Menu {
             title: "Window",
@@ -143,6 +156,17 @@ pub fn bar() -> Vec<Menu> {
                 own("Start window", START_WINDOW, None),
             ],
             lists_windows: true,
+            is_help: false,
+        },
+        Menu {
+            title: "Help",
+            entries: vec![
+                own("Zemp Desktop Help", HELP, None),
+                LINE,
+                own("Licences", LICENCES, None),
+            ],
+            lists_windows: false,
+            is_help: true,
         },
     ]
 }
@@ -163,12 +187,33 @@ mod tests {
     fn the_bar_carries_the_menus_every_mac_app_has_and_no_empty_one() {
         let bar = bar();
         let titles: Vec<_> = bar.iter().map(|menu| menu.title).collect();
-        assert_eq!(titles, vec!["Zemp Desktop", "File", "Edit", "Window"]);
+        assert_eq!(
+            titles,
+            vec!["Zemp Desktop", "File", "Edit", "Window", "Help"]
+        );
         for menu in &bar {
             assert!(!texts(menu).is_empty(), "{} is empty", menu.title);
         }
-        // Help joins the bar when Help is built (step 11): until then it would hold nothing.
-        assert!(!titles.contains(&"Help"));
+    }
+
+    #[test]
+    fn help_is_the_last_menu_and_the_only_one_the_system_knows_as_help() {
+        let bar = bar();
+        let help = bar.last().unwrap();
+        assert_eq!(
+            (help.title, texts(help)),
+            ("Help", vec!["Zemp Desktop Help", "Licences"])
+        );
+        // The system has keys of its own for the search it puts in this menu: none is given.
+        assert_eq!(
+            help.entries[0].kind,
+            Kind::Own {
+                id: HELP,
+                keys: None
+            }
+        );
+        let known: Vec<_> = bar.iter().filter(|menu| menu.is_help).collect();
+        assert_eq!(known, vec![help]);
     }
 
     #[test]

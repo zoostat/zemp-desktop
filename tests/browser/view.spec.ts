@@ -67,11 +67,16 @@ for (const theme of ["light", "dark"] as const) {
       const faults: string[] = [];
       page.on("pageerror", (error) => faults.push(error.message));
       await opened(page, await project({ [SCRIPT]: TRAINING }));
-      await expect(bar(page).locator("[data-menu]")).toHaveText(["Script", "Share", "View"]);
+      await expect(bar(page).locator("[data-menu]")).toHaveText([
+        "Script",
+        "Share",
+        "View",
+        "Help",
+      ]);
       for (const name of ["data", "output", "paper"]) {
         await places(page).locator(`[data-place="${name}"]`).click();
         await expect(bar(page).locator("[data-menu]")).toHaveText(
-          name === "output" ? ["Results", "Share", "View"] : ["Share", "View"],
+          name === "output" ? ["Results", "Share", "View", "Help"] : ["Share", "View", "Help"],
         );
       }
 

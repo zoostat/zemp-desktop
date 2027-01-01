@@ -244,6 +244,25 @@ pub fn no_window(name: &str, why: &str) -> Said {
     }
 }
 
+/// What is said when Help is chosen from the Mac's own menu bar and no project is open.
+pub fn no_help() -> Said {
+    Said {
+        title: "No project is open".to_string(),
+        body: "Help opens in a project's window. Open a project, and choose Help again."
+            .to_string(),
+        offer: None,
+    }
+}
+
+/// What is said when the folder of licences cannot be shown.
+pub fn no_licences() -> Said {
+    Said {
+        title: "The licences could not be shown".to_string(),
+        body: "They lie in the app itself, in Contents/Resources/notices.".to_string(),
+        offer: None,
+    }
+}
+
 /// What is said when a window is closing and what was typed in it could not all be written:
 /// each file with the reason it was not written, and what closing now would lose. `refused`
 /// is each such file's path with the sentence said of it in the window, where a name stands
@@ -1065,6 +1084,17 @@ mod tests {
     }
 
     /// No message of the app ends in an ellipsis, and none leaves a button unnamed.
+    #[test]
+    fn help_with_no_project_open_says_where_help_is_and_offers_nothing() {
+        let said = no_help();
+        assert_eq!(said.title, "No project is open");
+        assert!(said.body.contains("in a project's window"));
+        assert_eq!(said.offer, None);
+        let licences = no_licences();
+        assert!(licences.body.contains("Contents/Resources/notices"));
+        assert_eq!(licences.offer, None);
+    }
+
     #[test]
     fn a_window_closing_with_a_file_not_saved_says_why_and_what_would_be_lost() {
         let read_only = Refusal::from(&folder::Refused::ReadOnly {

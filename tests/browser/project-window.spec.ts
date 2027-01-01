@@ -574,7 +574,7 @@ test.describe("the window of a project", () => {
       heading: "wages-panel",
       where: SHOWN,
       place: "code",
-      menus: ["Script", "Share", "View"],
+      menus: ["Script", "Share", "View", "Help"],
       buttons: ["Close", "Run all", "Run from cursor", "Check"],
       files: {
         listed: ["data", "scripts", "scripts/main.zeff", ".gitignore", "zeff.toml"],

@@ -6,8 +6,10 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
+import { namesOf, unknownIn } from "$lite/help/coming";
 import { begin, end, hear } from "$lite/output/run";
 import { engineOver, OnDisk, type Given } from "../../tests/bridge";
+import { comingOf } from "../help/coming";
 import { drawAll, ENDED_BEFORE, plotsIn, type Drawn } from "../output/plots";
 import { reportable, resultsIn, wholeOf, type Result } from "../output/results";
 import { fromLine, refusedBy } from "../project/part";
@@ -916,6 +918,49 @@ describe("what Code asks (step 10)", () => {
         outcome.stdout,
         outcome.stderr,
       ]);
+    },
+    LONG,
+  );
+});
+
+describe("what Help asks (step 11)", () => {
+  it(
+    "the page Coming from R or Stata is made of the engine's own pages, and names nothing it lacks",
+    async () => {
+      const { engines } = await windowOn();
+      const { asked } = engines.help;
+      const index = await asked((engine) => engine.helpIndex());
+      const language = await asked((engine) => engine.languageIndex());
+      const coming = await comingOf(
+        (name) => asked((engine) => engine.help(name)),
+        () => Promise.resolve(index),
+      );
+      expect(coming.packages.length).toBeGreaterThan(0);
+      expect(unknownIn(coming, namesOf(index, language))).toEqual([]);
+    },
+    LONG,
+  );
+
+  it(
+    "an example is ended in its middle when the page is left, with no memory to share, and the next runs",
+    async () => {
+      await withNoSharedMemory(async () => {
+        const { engines, started } = await windowOn();
+        await engines.open();
+        let pass: () => void = () => {};
+        const going = new Promise<void>((resolve) => (pass = resolve));
+        const asked = performance.now();
+        const ran = engines.help.example(SLOW, () => pass(), 72, LONG);
+        await going;
+        expect(engines.help.stopExample()).toBe(true);
+        expect((await ran).stopped).toBe("asked");
+        expect(performance.now() - asked).toBeLessThan(30_000);
+        expect(engines.help.stopExample()).toBe(false);
+        const next = await engines.help.example("print(1 + 1)\n");
+        expect(next.stdout).toBe("2\n");
+        // By its flag, and not by ending the program: the same one answered both.
+        expect(started.filter((one) => one.which === "checks")).toHaveLength(1);
+      });
     },
     LONG,
   );

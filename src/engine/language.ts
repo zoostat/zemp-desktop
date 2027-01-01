@@ -63,14 +63,20 @@ export class Questions {
   }
 
   /** What is known of the word at a place: a function's card, or the server's own words. */
-  hover(path: string, text: string, line: number, character: number): Promise<Shown | null> {
+  async hover(path: string, text: string, line: number, character: number): Promise<Shown | null> {
+    const said = await this.said(path, text, line, character);
+    return said === null ? null : shownFor(said);
+  }
+
+  /** What the server says of the word at a place, as it says it. */
+  said(path: string, text: string, line: number, character: number): Promise<string | null> {
     return this.#turn(async () => {
       const found = (await this.#ask(path, text, "textDocument/hover", line, character)) as {
         contents?: string | { value?: unknown };
       } | null;
       const contents = found?.contents;
       const said = typeof contents === "string" ? contents : contents?.value;
-      return typeof said !== "string" || said.trim() === "" ? null : shownFor(said);
+      return typeof said !== "string" || said.trim() === "" ? null : said;
     });
   }
 

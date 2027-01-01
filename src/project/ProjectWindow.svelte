@@ -39,7 +39,15 @@
   import { CHECK_TYPE, typeAtEnd } from "../app/check-typing";
   import { CHECK_VIEW, CHECK_VIEWS } from "../app/check-view";
   import { drawn } from "../app/drawn";
-  import { core, isRefusal, LEAVING, TOLD, type ProjectWindow, type View } from "../core/core";
+  import {
+    core,
+    HELPED,
+    isRefusal,
+    LEAVING,
+    TOLD,
+    type ProjectWindow,
+    type View,
+  } from "../core/core";
   import DataPlace from "../data/DataPlace.svelte";
   import {
     CANCEL_FIGURES_DOES,
@@ -101,7 +109,17 @@
     type Results,
   } from "./running";
   import MenuBar from "../shell/MenuBar.svelte";
-  import { COMMON, placeOf, placeOfKey, shownOf, type Deed, type PlaceName } from "../shell/menus";
+  import HelpTab from "../help/HelpTab.svelte";
+  import { HelpState } from "../help/help.svelte";
+  import {
+    COMMON,
+    HELP_TAB,
+    placeOf,
+    placeOfKey,
+    shownOf,
+    type Deed,
+    type Front,
+  } from "../shell/menus";
   import Places from "../shell/Places.svelte";
   import StatusParts from "../shell/StatusParts.svelte";
   import {
@@ -216,6 +234,8 @@
     },
     copy: core.copyText,
   });
+  /** Help: the pages of the engine this window carries, in a tab of its own. */
+  const help = new HelpState({ engines: engines.help, front: () => front("help") });
   /**
    * What Data asks of the editor: a line to be shown, or a statement to be written after one.
    * Each asking has a number of its own, by which the editor knows it from the one before.
@@ -303,14 +323,19 @@
   let actions: FileActions | null = null;
 
   /** The place in front. A window opens on its script. */
-  let place = $state<PlaceName>("code");
+  let place = $state<Front>("code");
+  /** Whether Help is open, and the place to go back to when it is closed. */
+  let helpOpen = $state(false);
+  let beforeHelp = $state<Front>("code");
   /** How many results have come since Output was last in front. */
   let unseen = $state(0);
   /** The lines actions elsewhere have written into Code since it was last in front. */
   let written = $state<Unseen>(ALL_SEEN);
 
   /** Bring a place to the front. What Output holds, or Code was given, has then been seen. */
-  function front(next: PlaceName): void {
+  function front(next: Front): void {
+    if (next === "help") helpOpen = true;
+    else beforeHelp = next;
     place = next;
     if (next === "output") unseen = 0;
     if (next === "code" && written.last !== null) {
@@ -323,6 +348,12 @@
     // The editor measures itself where it can be seen: it is told that it now can.
     if (next === "code")
       window.requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+  }
+
+  /** Close Help's tab: what was in front before it comes back, and Help keeps its page. */
+  function closeHelp(): void {
+    helpOpen = false;
+    if (place === "help") front(beforeHelp);
   }
 
   const rows = $derived(rowsOf(held, open));
@@ -786,6 +817,8 @@
       onlater: (name: string, line: number) => engines.completeLater(path, text(), name, line),
       onhover: (line: number, character: number) => engines.hover(path, text(), line, character),
       onusage: (line: number, character: number) => engines.usage(path, text(), line, character),
+      onhelp: (name: string, line: number, character: number) =>
+        void help.showHelpAt(name, () => engines.said(path, text(), line, character)),
     };
   }
 
@@ -862,6 +895,26 @@
       unable: unableToRun,
       does: RUN_FROM_DOES,
     },
+    "help-home": {
+      run: () => void help.showHelpHome(),
+      does: "Where Help starts: the engine's language, functions, methods and codes.",
+    },
+    "help-language": {
+      run: () => void help.showHelpStop({ kind: "language", name: null }),
+      does: "How a script is written, a page for each part of the language.",
+    },
+    "help-functions": {
+      run: () => void help.showHelpStop({ kind: "packages" }),
+      does: "Every function, by package.",
+    },
+    "help-methods": {
+      run: () => void help.showHelpStop({ kind: "method", name: null }),
+      does: "Every statistical method, with the call that runs it.",
+    },
+    "help-codes": {
+      run: () => void help.showHelpStop({ kind: "codes", family: null }),
+      does: "Every code a message of the engine has, explained.",
+    },
     check: {
       run: () => void checkScript(),
       unable: unableToCheck,
@@ -932,7 +985,7 @@
       ]),
     ),
   });
-  const inFront = $derived(placeOf(place));
+  const inFront = $derived(place === "help" ? HELP_TAB : placeOf(place));
   const ownMenus = $derived(shownOf(inFront.menus, deeds));
   const commonMenus = $derived(shownOf(COMMON, deeds));
 
@@ -1207,6 +1260,9 @@
     window.addEventListener("focus", afresh);
     window.addEventListener(TOLD, afresh);
     window.addEventListener(LEAVING, leaving);
+    // Help, chosen from the Mac's own menu bar.
+    const helped = (): void => void help.showHelpHome();
+    window.addEventListener(HELPED, helped);
     const checkRuns = (): void => void run().catch(() => undefined);
     const checkAside = (): void => void runAside().catch(() => undefined);
     const checkExports = (): void => void exportProject();
@@ -1245,6 +1301,7 @@
       window.removeEventListener("focus", afresh);
       window.removeEventListener(TOLD, afresh);
       window.removeEventListener(LEAVING, leaving);
+      window.removeEventListener(HELPED, helped);
       window.removeEventListener(CHECK_TYPE, checkTypes);
       window.removeEventListener(CHECK_RUN, checkRuns);
       window.removeEventListener(CHECK_CANCEL, cancel);
@@ -1260,7 +1317,13 @@
 
 <div class="project" style:--pc="var(--{inFront.line})">
   <header class="top">
-    <Places front={place} unseen={{ output: unseen, code: written.lines }} onfront={front} />
+    <Places
+      front={place}
+      unseen={{ output: unseen, code: written.lines }}
+      help={helpOpen}
+      onfront={front}
+      onclosehelp={closeHelp}
+    />
     <span class="gap"></span>
     <!-- The project's name; resting on it says where its folder lies. -->
     <h1 title={here.shown} data-where={here.shown}>{here.name}</h1>
@@ -1469,6 +1532,16 @@
         aria-label="Paper"
         hidden={place !== "paper"}
       ></section>
+      {#if helpOpen}
+        <section
+          class="place helping"
+          data-place="help"
+          aria-label="Help"
+          hidden={place !== "help"}
+        >
+          <HelpTab {help} front={place === "help"} />
+        </section>
+      {/if}
     </main>
   {/if}
   <StatusParts
@@ -1556,7 +1629,8 @@
   .code {
     display: flex;
   }
-  .data {
+  .data,
+  .helping {
     display: flex;
     flex-direction: column;
   }

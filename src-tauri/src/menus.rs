@@ -4,13 +4,13 @@
 use serde_json::{json, Value};
 use tauri::menu::{
     AboutMetadata, Menu, MenuEvent, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu,
-    WINDOW_SUBMENU_ID,
+    HELP_SUBMENU_ID, WINDOW_SUBMENU_ID,
 };
-use tauri::{AppHandle, Wry};
+use tauri::{AppHandle, Manager, Wry};
 use zemp_desktop_core::menu::{self, Kind, System};
-use zemp_desktop_core::words;
+use zemp_desktop_core::{programs, words};
 
-use crate::{leaving, making, opening, windows, zips};
+use crate::{dialogs, leaving, making, opening, windows, zips};
 
 /// The menu bar.
 pub fn bar(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
@@ -21,6 +21,9 @@ pub fn bar(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         // this identifier; named any earlier, the naming is lost without a word.
         let submenu = if listed.lists_windows {
             Submenu::with_id(app, WINDOW_SUBMENU_ID, listed.title, true)?
+        } else if listed.is_help {
+            // Likewise the menu the system knows as the app's Help.
+            Submenu::with_id(app, HELP_SUBMENU_ID, listed.title, true)?
         } else {
             Submenu::new(app, listed.title, true)?
         };
@@ -159,6 +162,33 @@ pub fn chosen(app: &AppHandle, event: MenuEvent) {
         }
         menu::START_WINDOW => windows::start_soon(&app),
         menu::QUIT => leaving::quit(&app),
+        menu::HELP => {
+            tauri::async_runtime::spawn(async move {
+                if !windows::help(&app) {
+                    let on = windows::in_front(&app);
+                    dialogs::say(&app, on, words::no_help()).await;
+                }
+            });
+        }
+        menu::LICENCES => {
+            tauri::async_runtime::spawn(async move {
+                if !shows_licences(&app) {
+                    let on = windows::in_front(&app);
+                    dialogs::say(&app, on, words::no_licences()).await;
+                }
+            });
+        }
         _ => {}
     }
+}
+
+/// Show in the Finder the folder of licences that is packed in the app. `false` where there is
+/// none, as in an app that was built and not packed, or where the Finder did not show it.
+fn shows_licences(app: &AppHandle) -> bool {
+    let Ok(folder) = app.path().resource_dir().map(|dir| dir.join("notices")) else {
+        return false;
+    };
+    folder.is_dir()
+        && programs::status(std::process::Command::new("/usr/bin/open").arg(&folder))
+            .is_ok_and(|done| done.success())
 }

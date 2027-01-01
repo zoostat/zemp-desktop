@@ -605,8 +605,9 @@ describe("the cancel flag crosses as its value, with the number of what it belon
     ]);
     worker.postMessage({ type: "example", id: 2, text: "t" });
     worker.postMessage({ type: "example", id: 3, text: "t", cancel: second.shared });
-    // An example with no flag has its number all the same: the two sides count alike.
+    // One Lite brought no memory for has a flag all the same, which the carrier raises.
     expect(pipe.heads()).toEqual([
+      { type: "flag", of: "example", number: 2, value: 0 },
       { type: "example", id: 2, text: "t", flag: 2 },
       { type: "flag", of: "example", number: 3, value: 0 },
       { type: "example", id: 3, text: "t", flag: 3 },
@@ -620,6 +621,22 @@ describe("the cancel flag crosses as its value, with the number of what it belon
     ]);
     for (const id of [1, 2, 3]) pipe.says({ type: "exampleDone", id, exit_code: 0 });
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("stopping an example", () => {
+  it("asks the one that is going, and says so where none is", () => {
+    const { pipe, worker } = carried();
+    expect(worker.stopExample()).toBe(false);
+    worker.postMessage({ type: "example", id: 1, text: "t" });
+    worker.postMessage({ type: "example", id: 2, text: "t" });
+    pipe.heads();
+    expect(worker.stopExample()).toBe(true);
+    expect(pipe.heads()).toEqual([{ type: "flag", of: "example", number: 1, value: 1 }]);
+    for (const id of [1, 2]) pipe.says({ type: "exampleDone", id, exit_code: 0 });
+    expect(worker.stopExample()).toBe(false);
+    worker.terminate();
+    expect(worker.stopExample()).toBe(false);
   });
 });
 

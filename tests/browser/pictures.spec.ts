@@ -167,6 +167,20 @@ const SCENES: Record<
     await page.mouse.move(0, 0);
     return [];
   },
+  // Help, a tab after the places: a function's page, set by Lite from the engine's own.
+  "project-help": async (page, project) => {
+    await opened(page, await project({ [SCRIPT]: TRAINING }));
+    await page.locator('[data-menu="Help"]').click();
+    await page.locator('[role="menu"] [data-item="help-home"]').click();
+    await page.getByTestId("help").getByRole("combobox").fill("median");
+    await expect(page.getByTestId("help").getByRole("option").first()).toContainText("median");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("help-title")).toHaveText("median");
+    await expect(page.getByTestId("example-output").first()).toBeVisible({ timeout: 20_000 });
+    await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
+    await page.mouse.move(0, 0);
+    return [];
+  },
   // Output with a plot: under its statement and what it printed, as the engine drew it for
   // the ground the window has.
   "project-output-plot": async (page, project) => {

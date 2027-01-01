@@ -146,7 +146,7 @@ const projectWindow = (notes) => ({
   heading: "wages-panel",
   where: "~/Documents/Zeff/wages",
   place: "code",
-  menus: ["Script", "Share", "View"],
+  menus: ["Script", "Share", "View", "Help"],
   buttons: notes.length > 0 ? ["Close", ...COMMANDS] : COMMANDS,
   columns: [],
   rows: [],
@@ -584,7 +584,7 @@ test("a project's window that shows another file, or an editor without its style
     fault((report) => {
       report.project.menus = ["Script"];
     }),
-    'the project\'s window: the menus is ["Script"], not ["Script","Share","View"]',
+    'the project\'s window: the menus is ["Script"], not ["Script","Share","View","Help"]',
   );
   assert.equal(
     fault((report) => {
@@ -1993,7 +1993,7 @@ const runWindow = (engine, over = {}) => ({
   ...page,
   heading: "scratch",
   place: "code",
-  menus: ["Script", "Share", "View"],
+  menus: ["Script", "Share", "View", "Help"],
   status: ["0 results"],
   buttons: COMMANDS,
   files: { listed: [...EXAMPLE], open: ["scripts"], chosen: "scripts/main.zeff" },
@@ -2003,7 +2003,11 @@ const runWindow = (engine, over = {}) => ({
   ...over,
 });
 /** The window after a run: Output in front, with its Results menu, and its results counted. */
-const AFTER = { place: "output", menus: ["Results", "Share", "View"], status: ["3 results"] };
+const AFTER = {
+  place: "output",
+  menus: ["Results", "Share", "View", "Help"],
+  status: ["3 results"],
+};
 const ranReport = () => ({
   native: { "project-1": "light" },
   app: "Zemp Desktop 0.1.0-dev",
@@ -2073,11 +2077,11 @@ test("a window that does not name its engine, or the memory a run may use, is to
   assert.deepEqual(
     ranBut((report) => {
       report.ran.place = "code";
-      report.ran.menus = ["Script", "Share", "View"];
+      report.ran.menus = ["Script", "Share", "View", "Help"];
     }),
     [
       'the place in front after the run is "code", not "output"',
-      'the menus after the run is ["Script","Share","View"], not ["Results","Share","View"]',
+      'the menus after the run is ["Script","Share","View","Help"], not ["Results","Share","View","Help"]',
     ],
   );
   assert.deepEqual(

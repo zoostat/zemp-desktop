@@ -148,6 +148,7 @@ export const MENUS = [
   },
   { title: "Edit", items: ["Undo", "Redo", null, "Cut", "Copy", "Paste", "Select all"] },
   { title: "Window", items: ["Minimise", "Zoom", null, "Start window"] },
+  { title: "Help", items: ["Zemp Desktop Help", null, "Licences"] },
 ];
 
 /** A version as the status bar writes it: a patch of 0 is left out. */
@@ -561,10 +562,10 @@ export const BUDGET = /^A run may use [\d,]+ MB$/;
  * here.
  */
 export const PLACE_MENUS = {
-  data: ["Share", "View"],
-  output: ["Results", "Share", "View"],
-  code: ["Script", "Share", "View"],
-  paper: ["Share", "View"],
+  data: ["Share", "View", "Help"],
+  output: ["Results", "Share", "View", "Help"],
+  code: ["Script", "Share", "View", "Help"],
+  paper: ["Share", "View", "Help"],
 };
 
 /**

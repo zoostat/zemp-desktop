@@ -2814,3 +2814,25 @@ Each choice below is the engineer's and can be overruled.
 - **A script past 1.0 MB is still not shown when next opened** (left by step 4b to this one). It is some
   25,000 lines; the window says so, and the file is as it was on the disk. *Reason:* the limit holds for
   every file shown, and no script of this size has been met. To be taken up when one is.
+
+## 1 January 2027: step 11a, Help
+
+- **Step 11 is two steps:** 11a, Help, and 11c, Paper (11b is the gallery). *Reason:* each is a day's
+  work of its own, and nothing of one waits for the other.
+- **Help is Lite's Help, unchanged,** in a tab after the four places. Every page is asked of the
+  window's second engine program, so Help is always that of the engine carried, and nothing is asked of
+  a network. It is opened from the Help menu, by F1 in the script, by "Open its page" on the hover card
+  and from the Mac's own menu bar. Closing it goes back to the place before; it keeps its page.
+- **Help has no digit of its own.** *Reason:* it is a tab and no place, and Command-1 to Command-4 are
+  the design's.
+- **"Coming from R or Stata" is made when it is opened,** from the engine's pages, by Lite's rule, where
+  Lite's build makes it beforehand. *Reason:* it can then never be another engine's page. A test over the
+  real engine holds that it names nothing the engine lacks.
+- **The examples of a page run in the second program,** each in a session of its own; they are ended
+  when the page is left or Help is not in front. The carrier now gives every example a flag of its own,
+  since the Mac's web view gives a page no memory to share, without which one could not be stopped.
+- **The Mac's Help opens in the project's window in front,** or the one opened last; with no project
+  open a message says where Help is. *Reason:* Help's pages come from the engine, which a project's
+  window has and the start window has not.
+- **Licences, in the Mac's Help menu, shows the notices in the Finder** (left by step 6a to this one).
+- **Left to step 28:** Help's first page still speaks of Zemp Lite, and has "Using Zemp Lite".

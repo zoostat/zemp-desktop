@@ -373,6 +373,29 @@ pub fn dress(app: &AppHandle, theme: Theme) {
 /// The name of the event by which a page is told to ask again (`src/core/core.ts`).
 pub const TOLD: &str = "zemp-desktop:told";
 
+/// The name of the event by which a project's page is asked to open Help (`src/core/core.ts`).
+pub const HELPED: &str = "zemp-desktop:help";
+
+/// Open Help in the project's window in front or, with none in front, in the one made last,
+/// brought forward. `false` where no project is open, or the last is going: Help is a tab of a
+/// project's window, its pages those of the engine the window carries.
+pub fn help(app: &AppHandle) -> bool {
+    let going = app.state::<Shared>().with(|held| held.leaving.going());
+    let open = app
+        .webview_windows()
+        .into_iter()
+        .filter(|(label, _)| !going.contains(label))
+        .filter_map(|(label, window)| Some((desk::made_at(&label)?, window)));
+    let Some((_, window)) =
+        open.max_by_key(|(made, window)| (window.is_focused().unwrap_or(false), *made))
+    else {
+        return false;
+    };
+    bring(&window);
+    let _ = window.eval(format!("window.dispatchEvent(new Event('{HELPED}'))"));
+    true
+}
+
 /// The app was asked for again, by a second start or from the Dock: bring it forward. The
 /// window in front stays in front; with none in front the first is brought, and with none at
 /// all the start window is shown. A window that is going is none of these: it is off the

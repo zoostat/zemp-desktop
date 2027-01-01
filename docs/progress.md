@@ -185,14 +185,13 @@ part 1.12); Copy takes the print, Export the plot where there is one; no result 
 pressed; Output shows the last run only; a plot is 183 by 110 millimetres. *Asked of Lite:* part 2, points
 25 and 26.
 
-## 1 January 2027: step 10, Code
+## 1 January 2027: steps 10 and 11a
 
-Done and ticked. The editor completes names, shows a call's usage and says what a word is, from the
-engine's language server. **Run all**, **Run from cursor** and **Check** stand over the script and in
-the Script menu. A statement written from Data goes into the script, and "Code (1)" counts its lines
-until Code is opened. *For the owner to overrule if he wishes:* an action in Data no longer brings Code to
-the front; what Check says stands over the script until the script changes; Run from cursor checks the
-whole script first and runs again what the later statements need.
+**10, Code** (60cd94f): the editor completes names, shows a call's usage and says what a word is; **Run
+all**, **Run from cursor** and **Check** stand over the script; "Code (1)" counts the lines written from
+elsewhere. *For the owner to overrule if he wishes:* an action in Data no longer brings Code to the
+front; what Check says stands until the script changes; Run from cursor checks the whole script first.
+**11a, Help**: step 11 is split into 11a and **11c, Paper**. Help is a tab after the four places, its
+pages those of the engine carried. Its first page still speaks of Zemp Lite (step 28).
 
-**Next.** Step 11, `[function]`: Paper and Help; then step 12, the command line. The owner asked for
-both on model 2 at high effort, one after the other. Step 13a needs another model.
+**Next.** Step 11c, Paper, then step 12, both `[function]`, at high effort as he asked; 13a needs model 1.

@@ -1,7 +1,7 @@
 // What the page asks of the app's core, and all of it: the commands of
 // `src-tauri/commands.in`, each with the shape of its answer. The page reaches the core through
-// nothing else, and the core reaches the page only to say "ask again" (`TOLD`) and "give what
-// you hold: the window is closing" (`LEAVING`).
+// nothing else, and the core reaches the page only to say "ask again" (`TOLD`), "give what
+// you hold: the window is closing" (`LEAVING`) and "open Help" (`HELPED`).
 import { invoke } from "@tauri-apps/api/core";
 import type { Entry } from "$lite/project/folder";
 import type { EngineCommands, Taken } from "../engine/piped";
@@ -340,6 +340,12 @@ export const TOLD = "zemp-desktop:told";
  * it, and then says that it has (`leavingGiven`); the window closes when all of it is written.
  */
 export const LEAVING = "zemp-desktop:leaving";
+
+/**
+ * The event by which the core tells a project's window that Help was chosen from the Mac's own
+ * menu bar (`src-tauri/src/windows.rs`): the window opens its Help, at Help's first page.
+ */
+export const HELPED = "zemp-desktop:help";
 
 export const core = {
   /** What this window is, and what it is to say. */
