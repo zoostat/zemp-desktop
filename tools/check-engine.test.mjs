@@ -552,7 +552,7 @@ test("the faults of all the facts are told together, and none where there is non
     hostsPlace: "/repository/lite/worker/Cargo.toml",
     settings: [],
     environment: { PATH: "/usr/bin", CARGO_TERM_COLOR: "always" },
-    messages: { hosts: HOSTS_MESSAGES, programs: [...HOSTS_MESSAGES, "keep"].sort() },
+    messages: { hosts: HOSTS_MESSAGES, programs: [...HOSTS_MESSAGES, ...OWN_MESSAGES].sort() },
     replaced: { program: REPLACES, hosts: REPLACES },
     targets: [
       {
@@ -582,7 +582,9 @@ test("the faults of all the facts are told together, and none where there is non
       },
     ],
   };
-  assert.equal(faults(wrong).length, 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1);
+  // Nine of the other facts, and one for each message of the program's own: a program that
+  // answers Lite's messages alone answers none of them.
+  assert.equal(faults(wrong).length, 9 + OWN_MESSAGES.length);
 });
 
 test("the manifest as it is written holds the tables this check knows, and no fault", () => {
@@ -898,7 +900,7 @@ test("the messages are read from Lite's worker script and from the program as ea
 });
 
 test("a message one side answers and the other does not is told, from both sides", () => {
-  const programs = [...HOSTS_MESSAGES, "keep"].sort();
+  const programs = [...HOSTS_MESSAGES, ...OWN_MESSAGES].sort();
   assert.deepEqual(messageFaults(HOSTS_MESSAGES, programs), []);
   assert.deepEqual(messageFaults([...HOSTS_MESSAGES, "tidy"], programs), [
     "Lite's worker answers the message `tidy`, and the engine program does not",
@@ -907,13 +909,14 @@ test("a message one side answers and the other does not is told, from both sides
     "the engine program answers the message `dance`, which is neither Lite's worker's nor listed as its own",
   ]);
   assert.deepEqual(messageFaults(HOSTS_MESSAGES, HOSTS_MESSAGES), [
+    "`helpData` is listed as a message of the engine program's own, and the program does not answer it",
     "`keep` is listed as a message of the engine program's own, and the program does not answer it",
   ]);
   assert.deepEqual(messageFaults([...HOSTS_MESSAGES, "keep"], programs), [
     "`keep` is listed as a message of the engine program's own, and Lite's worker answers it too",
   ]);
   // A script this check can no longer read gives few names, and is told as that.
-  const few = messageFaults(["open"], ["open", "keep"]);
+  const few = messageFaults(["open"], ["open", ...OWN_MESSAGES]);
   assert.deepEqual(few, [
     "only 1 messages were read from Lite's worker script: it is no longer written as this check reads it",
   ]);

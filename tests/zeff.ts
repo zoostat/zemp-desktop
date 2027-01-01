@@ -6,6 +6,7 @@
 //
 // The tools and the tests share this file: Node reads it as it is.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -134,3 +135,65 @@ export function digestOfNumber(value: number): string {
   const lowestFirst = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
   return digestOf(lowestFirst ? bits : bits.reverse());
 }
+
+/** Where the function catalogue lies, from the folder of a repository that holds the specification. */
+export const CATALOGUE = "docs/spec/zeff_functions.csv";
+
+/**
+ * The rows of a file of comma-separated values, each by the names of the file's first line:
+ * a field may stand in quotation marks, and then holds commas, line breaks and, written
+ * twice, quotation marks.
+ */
+export function csvRows(text: string): Record<string, string>[] {
+  const lines: string[][] = [];
+  let line: string[] = [];
+  let field = "";
+  let quoted = false;
+  for (let at = 0; at < text.length; at += 1) {
+    const one = text[at] as string;
+    if (quoted) {
+      if (one !== '"') field += one;
+      else if (text[at + 1] === '"') {
+        field += one;
+        at += 1;
+      } else quoted = false;
+    } else if (one === '"' && field === "") quoted = true;
+    else if (one === ",") {
+      line.push(field);
+      field = "";
+    } else if (one === "\n" || one === "\r") {
+      if (one === "\r" && text[at + 1] === "\n") at += 1;
+      line.push(field);
+      lines.push(line);
+      [line, field] = [[], ""];
+    } else field += one;
+  }
+  if (quoted) throw new Error("the file ends inside a field in quotation marks");
+  if (field !== "" || line.length > 0) lines.push([...line, field]);
+  const [head, ...rows] = lines;
+  if (head === undefined) return [];
+  return rows.map((row, at) => {
+    if (row.length !== head.length) {
+      throw new Error(
+        `line ${at + 2} has ${row.length} fields, and the first line names ${head.length}`,
+      );
+    }
+    return Object.fromEntries(head.map((name, column) => [name, row[column] as string]));
+  });
+}
+
+/** The function catalogue of the repository at `folder`: this one's, or the engine's own. */
+export const catalogueIn = (folder: string): Record<string, string>[] =>
+  csvRows(fs.readFileSync(path.join(folder, CATALOGUE), "utf8"));
+
+/**
+ * The digest by which a record of the engine's help is held to what the command line gave
+ * (`tools/zeff-help.mjs`): SHA-256 of the record written without spaces, its members in the
+ * order the engine wrote them. Two records have one digest where they hold the same data.
+ */
+export const recordDigest = (record: unknown): string =>
+  createHash("sha256").update(JSON.stringify(record), "utf8").digest("hex");
+
+/** The digest of a sentence the engine says in the place of a record. */
+export const sentenceDigest = (said: string): string =>
+  createHash("sha256").update(said, "utf8").digest("hex");

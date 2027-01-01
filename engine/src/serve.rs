@@ -30,6 +30,11 @@
 //!   files (open decision #384, point 2); the engine linked here has all three inside. So
 //!   `engineFiles` answers that none is waited for, `supply` is refused in the engine's own
 //!   words, and a `filed` or a `done` never asks for one.
+//! - A page of the engine's help as data (open decision #388), which the worker's script does
+//!   not give yet: `helpData`, with a `name`, is answered by a message of that type whose
+//!   `record` is the record `zeff help <name> --format json` prints outside a project, to the
+//!   letter; or, for a name nothing has, `record` null and the engine's sentence (`message`).
+//!   It needs no project, and a project's own functions are not among its pages.
 //! - The memory a run may use. The worker's script gives the host the budget an `open`
 //!   names, and none where it names none. The program gives the host that one too, read as
 //!   the script reads it; and where an `open` names none and the program was started on a
@@ -102,6 +107,31 @@ const OF_A_PROJECT: [(&str, &str); 16] = [
     ("report", "a report was asked for"),
     ("keep", "files were to be kept"),
 ];
+
+/// The page the engine's help has under `name`, as data: a message of type `helpData` whose
+/// `record` is the one record `zeff help <name> --format json` prints where there is no
+/// project, as the engine wrote it and not read and written again; or `record` null, with
+/// what the command line says after `error: ` (`message`), for a name nothing has. The page
+/// is found and written by the engine's own two calls, which are the command line's.
+fn help_data(name: &str) -> String {
+    let record = match zeff_engine::registry::registry() {
+        Ok(registry) => {
+            zeff_engine::help::find(registry, name).map(|found| found.json(registry, name))
+        }
+        // The engine did not build its list of functions, which stops every run too.
+        Err(errors) => Err(errors
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("; ")),
+    };
+    match record {
+        Ok(record) => format!("{{\"type\": \"helpData\", \"record\": {record}}}"),
+        Err(message) => {
+            json!({ "type": "helpData", "record": null, "message": message }).to_string()
+        }
+    }
+}
 
 /// A value as the worker's script makes a text of it (`String(value)`).
 fn text(value: Option<&Value>) -> String {
@@ -399,6 +429,10 @@ impl<'a> Served<'a> {
             }
             "helpIndex" => {
                 answer(&zemp_worker::help_index(), &[]);
+                return;
+            }
+            "helpData" => {
+                answer(&help_data(&text(said.get("name"))), &[]);
                 return;
             }
             // Each index, and a page of either, under a type of its own.
@@ -933,6 +967,93 @@ mod tests {
                     "3: files were to be kept, and the program was started on no folder",
                 ]
             );
+        });
+    }
+
+    #[test]
+    fn a_help_page_is_given_as_data_in_the_engines_own_record_and_a_name_nothing_has_is_said() {
+        on_the_engines_stack(|| {
+            let port = Small {
+                head_most: 1 << 20,
+                body_most: 1 << 20,
+                posted: RefCell::new(Vec::new()),
+            };
+            // Asked with no project open.
+            let mut served = Served::new(&port, None, None);
+            for (id, name) in [(1, "reg"), (2, "histogram"), (3, "histogram of a frame")] {
+                served.hear(&json!({"type": "helpData", "name": name, "id": id}), &[]);
+            }
+            served.hear(
+                &json!({"type": "helpData", "name": "no_such", "id": 4}),
+                &[],
+            );
+            served.hear(&json!({"type": "helpData", "id": 5}), &[]);
+            let posted = port.posted.borrow();
+            assert_eq!(posted.len(), 5);
+            let registry = zeff_engine::registry::registry().unwrap();
+            for (at, name, kind) in [
+                (0, "reg", "function"),
+                (1, "histogram", "functions"),
+                (2, "histogram of a frame", "function"),
+            ] {
+                let head = &posted[at].0;
+                assert_eq!(head["type"], "helpData");
+                assert_eq!(head["id"], at + 1);
+                assert_eq!(head["record"]["type"], "help");
+                assert_eq!(head["record"]["format"], zeff_engine::help::FORMAT);
+                assert_eq!(head["record"]["name"], name);
+                assert_eq!(head["record"]["kind"], kind);
+                // The record is the engine's, member for member.
+                let found = zeff_engine::help::find(registry, name).unwrap();
+                let theirs: Value = serde_json::from_str(&found.json(registry, name)).unwrap();
+                assert_eq!(head["record"], theirs);
+            }
+            // The text that crosses holds the engine's record as the engine wrote it.
+            let reg = zeff_engine::help::find(registry, "reg").unwrap();
+            assert_eq!(
+                help_data("reg"),
+                format!(
+                    "{{\"type\": \"helpData\", \"record\": {}}}",
+                    reg.json(registry, "reg")
+                )
+            );
+            // An argument is there as data: its name, whether it is written with its name,
+            // its type, its default, whether other functions share it, and its text.
+            let level = posted[0].0["record"]["page"]["arguments"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|one| one["name"] == "level")
+                .unwrap();
+            assert_eq!(level["option"], true);
+            assert_eq!(level["type"], "Float");
+            assert_eq!(level["default"], "0.95");
+            assert_eq!(level["shared"], true);
+            assert!(
+                level["text"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("Confidence level")
+            );
+            // A name nothing has: the engine's sentence, and no record. A message with no
+            // name asks for the name the worker's script would make of none.
+            for (at, name) in [(3, "no_such"), (4, "undefined")] {
+                assert_eq!(
+                    posted[at].0,
+                    json!({
+                        "type": "helpData",
+                        "record": null,
+                        "message": zeff_engine::help::find(registry, name).unwrap_err(),
+                        "id": at + 1,
+                    })
+                );
+                assert!(
+                    posted[at].0["message"]
+                        .as_str()
+                        .unwrap()
+                        .starts_with(&format!("no function or package is called `{name}`"))
+                );
+            }
         });
     }
 

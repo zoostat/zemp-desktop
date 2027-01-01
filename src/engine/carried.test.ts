@@ -367,6 +367,41 @@ describe("the files a run wrote are kept when the page asks", () => {
     expect(heard).toEqual([]);
   });
 
+  it("a page of the help is asked as data by a question of the carrier's own", async () => {
+    const { pipe, worker, heard, failed } = carried();
+    const reg = worker.helpData("reg");
+    const none = worker.helpData("no_such");
+    const refused = worker.helpData("reg");
+    expect(pipe.heads()).toEqual([
+      { type: "helpData", name: "reg", id: "zemp-help-1" },
+      { type: "helpData", name: "no_such", id: "zemp-help-2" },
+      { type: "helpData", name: "reg", id: "zemp-help-3" },
+    ]);
+    const record = { type: "help", format: 1, name: "reg", kind: "function", page: {} };
+    pipe.says({
+      type: "helpData",
+      id: "zemp-help-2",
+      record: null,
+      message: "no function or package is called `no_such`",
+    });
+    pipe.says({ type: "helpData", id: "zemp-help-1", record });
+    // A program that does not know the question says so, and the asking fails in its words.
+    pipe.says({ type: "error", id: "zemp-help-3", message: "unknown message" });
+    expect(await reg).toEqual({ record, message: null });
+    expect(await none).toEqual({
+      record: null,
+      message: "no function or package is called `no_such`",
+    });
+    await expect(refused).rejects.toThrow("unknown message");
+    // Lite hears of none of it, and a page asked of a program that has ended is not waited for.
+    expect(heard).toEqual([]);
+    expect(failed).toEqual([]);
+    const waiting = worker.helpData("glm");
+    worker.terminate();
+    await expect(waiting).rejects.toThrow("the engine program was ended");
+    await expect(worker.helpData("glm")).rejects.toThrow("the engine program has ended");
+  });
+
   it("a refusal of the program is the keeping's failure, in the program's words", async () => {
     const { pipe, worker, heard, failed } = carried();
     const asked = worker.keep(["output/a.svg"]);

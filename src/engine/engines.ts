@@ -60,7 +60,7 @@ import type { CompletionItem } from "$lite/app/workspace-state.svelte";
 import type { Shown } from "$lite/help/hover";
 import { NOT_BEGUN } from "$lite/project/session";
 import type { HelpEngine } from "../help/help.svelte";
-import { Carried, type At, type Budget, type Kept, type Left } from "./carried";
+import { Carried, type At, type Budget, type HelpData, type Kept, type Left } from "./carried";
 import { Questions, type Usage } from "./language";
 import { pipeTo, saidOf, type EngineCommands, type Piped, type Which } from "./piped";
 
@@ -174,6 +174,12 @@ export class One {
   keep(paths: string[]): Promise<Kept> {
     if (this.carried === null) return Promise.reject(new Error("the engine program is not there"));
     return this.carried.keep(paths);
+  }
+
+  /** What the engine's help has under a name, as data (`Carried.helpData`). */
+  helpData(name: string): Promise<HelpData> {
+    if (this.carried === null) return Promise.reject(new Error("the engine program is not there"));
+    return this.carried.helpData(name);
   }
 
   /** The program started, and the project open in it. */
@@ -539,6 +545,21 @@ export class WindowEngines {
     try {
       await one.ready(this.#name);
       return await ask(one.engine);
+    } catch (why) {
+      throw new Error(one.said(why), { cause: why });
+    }
+  }
+
+  /**
+   * What the engine's help has under a name, as data (open decision #388; step 13b): a
+   * function's page in its parts, from which a box is built, asked of the second program as
+   * Help's pages are.
+   */
+  async helpData(name: string): Promise<HelpData> {
+    const one = this.#checks;
+    try {
+      await one.ready(this.#name);
+      return await one.helpData(name);
     } catch (why) {
       throw new Error(one.said(why), { cause: why });
     }

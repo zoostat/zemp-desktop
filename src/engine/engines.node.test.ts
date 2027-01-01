@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { namesOf, unknownIn } from "$lite/help/coming";
 import { begin, end, hear } from "$lite/output/run";
 import { engineOver, NO_CLOCK, OnDisk, type Given } from "../../tests/bridge";
+import { readFunction } from "../boxes/arguments";
 import { comingOf } from "../help/coming";
 import { drawAll, ENDED_BEFORE, plotsIn, type Drawn } from "../output/plots";
 import { reportable, resultsIn, wholeOf, type Result } from "../output/results";
@@ -946,6 +947,40 @@ describe("what Help asks (step 11)", () => {
       );
       expect(coming.packages.length).toBeGreaterThan(0);
       expect(unknownIn(coming, namesOf(index, language))).toEqual([]);
+    },
+    LONG,
+  );
+
+  it(
+    "a function's page is given as data, from which a box is built (step 13b)",
+    async () => {
+      const { engines } = await windowOn();
+      // Asked of the second program, as Help's pages are.
+      const reg = await engines.helpData("reg");
+      expect(reg.message).toBe(null);
+      const read = readFunction(reg.record);
+      expect(read).toMatchObject({ name: "reg", asked: "reg", form: "method" });
+      expect(read.receiver).toMatchObject({ name: "data", typeText: "Frame" });
+      expect(read.arguments.map((one) => [one.name, one.named, one.default])).toEqual([
+        ["formula", false, null],
+        ["fe", true, null],
+        ["se", true, null],
+        ["cluster", true, null],
+        ["weights", true, null],
+        ["weight_type", true, "sampling"],
+        ["level", true, "0.95"],
+      ]);
+      expect(read.arguments.find((one) => one.name === "se")?.words).toEqual([
+        "classical",
+        "robust",
+        "hc2",
+        "hc3",
+      ]);
+      // A project's own function is not among the engine's pages, and a name nothing has is
+      // said in the engine's words.
+      const none = await engines.helpData("no_such_name");
+      expect(none.record).toBe(null);
+      expect(none.message).toContain("no function or package is called `no_such_name`");
     },
     LONG,
   );

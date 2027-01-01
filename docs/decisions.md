@@ -3246,3 +3246,68 @@ Each choice below is the engineer's and can be overruled.
   with each file that was not written and its reason (`NotKept`), where one was not. The window goes
   on asking the carrier, whose answer says which files were written and which were not and why: that
   is what it tells the reader.
+
+## 1 January 2027: step 13b, the arguments read as data
+
+- **The engine program gives a help page as data by a message of its own, `helpData`.** Asked with a
+  name, it answers with the record `zeff help <name> --format json` prints (#388), made by the engine's
+  own two calls, which are the command line's, and put into the answer as the engine wrote it, not read
+  and written again. For a name nothing has it gives no record and the engine's sentence. *Why a
+  message of the program's own:* Lite's host at the base gives a page only as text, and the host is not
+  edited here. When Lite's worker comes to give the same record, this message gives way to Lite's (part
+  2 of `0.1-built.md`, point 39).
+- **It is asked outside any project.** The command line, run inside a project, gives the page of a
+  function of the project's own before the engine's. The message gives the engine's pages alone.
+  *Reason:* a box is generated for a method with a code, which is always a function of the engine; the
+  box for a function of the reader's own (`fn`) is made for its task and reads no page.
+- **The functions the engine has are those of Help's index, which Lite's host gives already**
+  (`helpIndex`): every function, a name of two functions twice, each with whether it is called on a
+  value and the words that tell the two apart. Nothing new was made for it; a test asks the page of
+  every one of the 286 by the name the index gives.
+- **The page asks through the carrier, by a question of the carrier's own** (`Carried.helpData`, and
+  `helpData` of a window's engines, of the second program, as Help's pages are). Lite's engine class
+  numbers its own questions and knows no such message, so the question carries a mark of the carrier's,
+  as a keeping does, and Lite hears nothing of it.
+- **The rule that tells the words an argument allows from the names of types.** The engine writes a
+  type as alternatives parted by ` | `. An alternative that begins with a small letter is a word,
+  written in a call as it stands; one that begins with a capital is the name of a type. The cases, each
+  held by a test (`src/boxes/arguments.ts`): (1) a word may be one letter and may hold figures and
+  underscores (`d | g`, `hc2`, `one_to_one`); (2) a word spelt as a function or a value is a word all
+  the same (`histogram`, `mean`, `none`, `date`); (3) words stand beside types (`Int | sturges | scott
+  | fd`), and the argument then allows the words and a value of the type; (4) words inside a type's
+  brackets are the words of its members, not the argument's (`List<n | missing | mean>`); (5) `name = `
+  before the alternatives marks a definition, and `name` is no word; (6) a comma inside brackets parts
+  a type's parameters (`Mapping<Int, Str>`); (7) `Fn(Any, Any) -> Any` is a function, and `..` among
+  what it takes stands for any number more; (8) a default is no part of the type and is kept as the
+  engine writes it. *Measured:* the 286 functions of Zeff 0.11.0 write 136 different types, and every
+  one is read by the rule and written back to the letter; the 84 functions with a code write 83, each
+  read by eye and written out by hand (`src/boxes/arguments.cases.ts`): 47 that allow no word, 31 of
+  words only, 3 of words beside a type, and 2 lists of words.
+- **A type written otherwise is refused, not guessed at,** and so is a record of another format than 1.
+  A member the format gains later is passed over, as the format's own rule asks of a reader. *Reason:*
+  a box built on a type misread would write a call the reader did not choose; a box that cannot be
+  built says so.
+- **"Nothing left unread" is held three ways.** Each argument of each page has the six members the
+  reading takes and no seventh (a seventh, in a later engine, is read by a person before the test is
+  changed); each type is written back from its reading to the letter; and the usage line holds the
+  arguments read and nothing else. *Found on the way:* the usage writes an argument given by its place
+  by its name alone, without its default, and writes `...` where the engine chooses (`print(x, ...,
+  sep: Str = " ")`), so the two are held to each other piece by piece, in no order.
+- **How a call is written is read from the usage:** on a value (`data.reg(…)`, 141 functions), before
+  its values (`frame(…)`, 142), as a bare name (`PI` and `E`), or as a block (`dag { … }`). The first
+  argument of a method is what it is called on. The index and the pages agree on it for all 286.
+- **The table of codes stays the design's file, and gains one part, `later`.** For each code the
+  engine must give one function's page under the very name the table writes; or the function catalogue
+  of the specification must bring the function with a release after the engine's, and the entry must
+  name that release, which is what a greyed item will show. *At Zeff 0.11.0:* all 84 codes that name a
+  page are found, none waits, and two (`fn`, `pp`) name no page; the causal graph (`da`) has a page,
+  which is a block. The path of a later function is held against the real engine with `duration`,
+  which the catalogue brings with Zeff 1.2. *The catalogue read* is this repository's copy of the
+  specification, which differs from the engine's own in the words of two rows and in no release.
+- **What the command line gives is kept, and the program is held to it** (`tests/kept/zeff-help.json`,
+  made by `tools/zeff-help.mjs` from the command line of Zeff 0.11.0, built from the engine's tag):
+  679 names, every name of the engine's catalogue, each function of a name of several, every package,
+  two codes and two names that are no function's; 286 pages of a function, 9 of a name of several, 358
+  notices, 24 of a package, 2 of a code, and one name nothing has. Each is kept by the kind of its page
+  and the SHA-256 of its record written without spaces, so two records have one digest where they hold
+  the same data in the same order. The tool is part of the routine's check of the engine's identity.

@@ -92,7 +92,8 @@ One entry for each code, by family, in the order of steps 17 to 25 of the releas
 | `code` | The two-letter code |
 | `title` | The method's name in full, as the search and Help show it |
 | `short` | Its name in a menu, where that is shorter |
-| `page` | The engine's help page the box is generated from; none for the three boxes below |
+| `page` | The engine's help page the box is generated from, by the name the page is asked by (`reg`, or `histogram of a frame` where two functions share a name); none for two of the three boxes below |
+| `later` | The release of Zeff that brings the function, where the engine the app carries has it not; no entry has one on Zeff 0.11.0 |
 | `on` | What the call is made on: `frame`, `fit`, `graph`, `plot`, `dist`, or `none` |
 | `fit` | For a method after a fit, the kind of fit it needs: `any`, `linear`, `binary`, `iv` |
 | `plot` | The statement draws a plot |
@@ -103,6 +104,12 @@ One entry for each code, by family, in the order of steps 17 to 25 of the releas
 
 Three boxes are not one function's call and are made for their task: a causal graph (`dag { }`, code
 `da`), a function of the user's own (`fn`), and a new paper (`pp`).
+
+The table is held to the engine the app carries (step 13b; `src/boxes/codes.ts`): for each code the
+engine is asked for its page and must give one function's page under that very name; or, where it has
+no such function, the function catalogue must bring one with a later release, and the entry must name
+that release (`later`). A name that is two functions, or that neither the engine nor a later release
+has, fails the routine.
 
 The lines of `methods.json` are a design, not a result. Each is run on the carried engine at the step
 that builds its family (steps 17 to 25), and a line the engine refuses is corrected there, with the

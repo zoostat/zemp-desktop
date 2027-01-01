@@ -26,8 +26,9 @@
 //   (`unread`, given to `onleft`); which budget stands for a run (`budget`, given to
 //   `onbudget`); what the program is at before work that may be long (`at`, given to `onat`,
 //   which is given `null` once the program says anything else); whether the project's files
-//   have changed since the last run (`changed`, given to `onchanged`); and the keeping of
-//   files a run wrote (`keep`, asked through `keep()`).
+//   have changed since the last run (`changed`, given to `onchanged`); the keeping of
+//   files a run wrote (`keep`, asked through `keep()`); and a page of the engine's help as
+//   data (`helpData`, asked through `helpData()`; step 13b).
 //
 // A text that is no sound text (half of a pair of code units, which a page can hold and no
 // file can) crosses with U+FFFD in the place of each half, as a browser gives it to Lite's
@@ -269,6 +270,13 @@ export interface Kept {
   unwritten: Left[];
 }
 
+/**
+ * What the engine's help has under a name, as data: the record `zeff help <name> --format
+ * json` prints (open decision #388), as the engine wrote it; or no record, and the engine's
+ * sentence, for a name nothing has.
+ */
+export type HelpData = { record: unknown; message: null } | { record: null; message: string };
+
 /** How often a flag is looked at while a run or an example is going, in milliseconds. */
 export const LOOK_EVERY = 15;
 
@@ -338,6 +346,9 @@ function bytesOf(given: unknown): Uint8Array {
 /** What marks the `id` of a question the carrier asks for itself, which Lite never hears of. */
 const OWN = "zemp-keep-";
 
+/** The same, of a page of the help asked as data. */
+const OWN_HELP = "zemp-help-";
+
 export class Carried implements WorkerLike {
   // Lite's two listeners. Lite's class makes its worker first and sets the listeners after,
   // and a pipe may give what the program has said already at the moment it is made: so a
@@ -401,6 +412,12 @@ export class Carried implements WorkerLike {
   readonly #keeping = new Map<
     string,
     { resolve: (kept: Kept) => void; reject: (error: Error) => void }
+  >();
+  /** The pages of the help asked as data and not yet answered, by their `id`. */
+  #helpings = 0;
+  readonly #helping = new Map<
+    string,
+    { resolve: (found: HelpData) => void; reject: (error: Error) => void }
   >();
 
   constructor(pipe: Pipe, every: number = LOOK_EVERY) {
@@ -477,6 +494,22 @@ export class Carried implements WorkerLike {
     this.#keepings += 1;
     return new Promise<Kept>((resolve, reject) => {
       this.#keeping.set(id, { resolve, reject });
+      this.#pipe.send(frame);
+    });
+  }
+
+  /**
+   * What the engine's help has under `name`, as data: a function's page in its parts, with
+   * each argument's name, type, default and text, or a page of another kind. It needs no
+   * project, and the engine's own functions are asked, not a project's.
+   */
+  helpData(name: string): Promise<HelpData> {
+    if (this.#ended) return Promise.reject(new Error("the engine program has ended"));
+    const id = `${OWN_HELP}${this.#helpings + 1}`;
+    const frame = framed({ type: "helpData", name, id });
+    this.#helpings += 1;
+    return new Promise<HelpData>((resolve, reject) => {
+      this.#helping.set(id, { resolve, reject });
       this.#pipe.send(frame);
     });
   }
@@ -644,6 +677,16 @@ export class Carried implements WorkerLike {
       }
       return;
     }
+    if (typeof said.id === "string" && said.id.startsWith(OWN_HELP)) {
+      const asked = this.#helping.get(said.id);
+      this.#helping.delete(said.id);
+      if (said.type !== "helpData") {
+        asked?.reject(new Error(typeof said.message === "string" ? said.message : "not answered"));
+      } else if (said.record === null || said.record === undefined) {
+        asked?.resolve({ record: null, message: String(said.message) });
+      } else asked?.resolve({ record: said.record, message: null });
+      return;
+    }
     if (said.bytes === true) said.bytes = frame.body;
     this.#answered(said);
     this.#hears(said);
@@ -671,10 +714,11 @@ export class Carried implements WorkerLike {
     this.#look();
   }
 
-  /** Nothing asked to be kept will be answered any more. */
+  /** Nothing the carrier asked for itself will be answered any more. */
   #unkept(why: string): void {
-    const waiting = [...this.#keeping.values()];
+    const waiting = [...this.#keeping.values(), ...this.#helping.values()];
     this.#keeping.clear();
+    this.#helping.clear();
     for (const one of waiting) one.reject(new Error(why));
   }
 

@@ -35,7 +35,7 @@
 //      anything but what this check knows to be harmless, no file that pins a compiler in
 //      the program's own folder, and no variable of the environment that does any of it;
 //   9. the messages the program answers are those Lite's worker answers, name for name,
-//      and its own (`keep`) besides.
+//      and its own (`keep`, and `helpData` from step 13b) besides.
 //
 // Usage: node tools/check-engine.mjs [the repository's folder]
 import { spawnSync } from "node:child_process";
@@ -509,7 +509,7 @@ export function settingFaults(files, environment, pinsOwn = []) {
 }
 
 /** The program's own messages: what it answers and Lite's worker does not. */
-export const OWN_MESSAGES = ["keep"];
+export const OWN_MESSAGES = ["helpData", "keep"];
 
 /** The names of the messages Lite's worker script answers, as it writes them. */
 export function hostsMessages(script) {

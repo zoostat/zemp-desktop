@@ -189,7 +189,7 @@ jobs:
 
       # The engine's own identity cases, run inside the engine program built for this Mac's
       # processor: every one must give the result the engine published with its release.
-      - name: Identity check (the engine program gives the engine's published result of every case; what the command line does with the engine's sample projects, as kept, is what the engine published)
+      - name: Identity check (the engine program gives the engine's published result of every case; what the command line does with the engine's sample projects, as kept, is what the engine published; what it gives for a help page as data, as kept, is of the engine carried)
         run: npm run check:identity
 
       - name: Unit tests, Zemp Lite's operations on a real folder among them, and the engine program on Zemp Lite's kept scripts and example projects and on the engine's own sample projects, byte for byte
