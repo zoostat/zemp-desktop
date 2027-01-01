@@ -172,8 +172,8 @@ export const OPEN = ["scripts"];
 /** The file a project's window shows when it opens: the script a run starts from. */
 export const SHOWN = "scripts/main.zeff";
 
-/** The three commands over a script that is shown. */
-export const COMMANDS = ["Run all", "Run from cursor", "Check"];
+/** The three commands over a script that is shown, and the command line's own button. */
+export const COMMANDS = ["Run all", "Run from cursor", "Check", "History"];
 
 /**
  * The line a project's window types in the file it shows when the app, checking itself, asks

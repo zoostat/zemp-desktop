@@ -937,7 +937,7 @@ test("a project opened twice, or a window that does not say it was asked for aga
   );
   assert.deepEqual(silent, [
     'the project\'s window, asked for again: what it says is [], not ["Already open in this window"]',
-    'the project\'s window, asked for again: what can be pressed is ["Run all","Run from cursor","Check"], not ["Close","Run all","Run from cursor","Check"]',
+    'the project\'s window, asked for again: what can be pressed is ["Run all","Run from cursor","Check","History"], not ["Close","Run all","Run from cursor","Check","History"]',
   ]);
   assert.equal(
     fault((report) => {
@@ -969,7 +969,7 @@ test("a lock left by a program that had ended must be told of in the window", ()
   const said = faults(good(true, []), { ...facts, listed: true, noted: [CLEARED] });
   assert.deepEqual(said, [
     `the project's window: what it says is [], not ${JSON.stringify([CLEARED])}`,
-    'the project\'s window: what can be pressed is ["Run all","Run from cursor","Check"], not ["Close","Run all","Run from cursor","Check"]',
+    'the project\'s window: what can be pressed is ["Run all","Run from cursor","Check","History"], not ["Close","Run all","Run from cursor","Check","History"]',
     `the project's window, asked for again: what it says is ["Already open in this window"], not ${JSON.stringify([CLEARED, "Already open in this window"])}`,
   ]);
 });

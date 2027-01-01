@@ -105,6 +105,7 @@
     resultsOf,
     runs,
     STOP_DOES,
+    STOPPED_SAID,
     stepped,
     underlined,
     type Going,
@@ -146,6 +147,16 @@
   import { DiskFolder } from "./disk";
   import { exportedSaid, zipOf } from "./sharing";
   import { entryAt, FIRST, foldersAbove, liesIn, rowsOf, without } from "./listing";
+  import {
+    failedLine,
+    GIVEN_UP,
+    NO_SCRIPT,
+    refusedLine,
+    withLine,
+    withoutLine,
+    type Command,
+  } from "./command";
+  import CommandLine from "./CommandLine.svelte";
   import NotSaved from "./NotSaved.svelte";
   import {
     editable,
@@ -219,12 +230,7 @@
     text: textNow,
     // A statement written by an action elsewhere goes into the script where it stands in
     // Code, which stays behind: the place's name says how many lines have come.
-    add: async (script, after, statement) => {
-      if (!(await shownInCode(script))) return false;
-      inserting = { text: statement, count: ++pointed, after };
-      if (place !== "code") written = unseenWith(written, script, after, statement);
-      return true;
-    },
+    add: addLine,
     show: async (script, line) => {
       if (await showLine(script)) reveal = { line, count: ++pointed };
     },
@@ -499,6 +505,18 @@
     return read.kind === "text" ? read.text : null;
   }
 
+  /**
+   * A statement written by an action elsewhere, or typed on the command line, goes into the
+   * script under a line, where it stands in Code, which stays behind: the place's name says
+   * how many lines have come.
+   */
+  async function addLine(script: string, after: number, statement: string): Promise<boolean> {
+    if (!(await shownInCode(script))) return false;
+    inserting = { text: statement, count: ++pointed, after };
+    if (place !== "code") written = unseenWith(written, script, after, statement);
+    return true;
+  }
+
   /** Show a script in Code, for Data: whether its text is there to be shown and written in. */
   async function showLine(path: string): Promise<boolean> {
     front("code");
@@ -569,23 +587,75 @@
     return text !== null && (await runScript(script, text, null, false));
   }
 
+  /** The script a command runs after: the one Code shows; elsewhere, the one that ran last. */
+  const commandScript = $derived.by((): string | null => {
+    const shown = reading?.kind === "text" && runs(chosen) ? chosen : null;
+    return place === "code" ? shown : (heard?.script ?? shown);
+  });
+  let commandLine = $state<ReturnType<typeof CommandLine> | null>(null);
+
+  /**
+   * Run a line of the command line after its script. Where it runs, it is in the script, and
+   * what the script then came to is shown as any run is; the place in front stays. Where it
+   * fails, the script, and what Output shows, stay as they are. Why it failed, or `null`.
+   */
+  async function runCommand(line: string): Promise<string | null> {
+    const script = commandScript;
+    const text = script === null ? null : await textNow(script);
+    if (script === null || text === null) return NO_SCRIPT;
+    const made = withLine(text, line);
+    // It is written as the run ends, before its plots are drawn. The script may have been typed
+    // in meanwhile: the line goes under its last one as it is then.
+    const write = async (): Promise<boolean> =>
+      addLine(script, withLine((await textNow(script)) ?? text, line).line - 1, line);
+    let wrote: Promise<boolean> | null = null;
+    const command: Command = {
+      line: made.line,
+      why: null,
+      ran: () => (wrote = write().catch(() => false)),
+    };
+    if ((await runScript(script, made.text, null, false, command)) && wrote !== null) {
+      if (!(await wrote)) return `The line ran, and could not be written in ${script}.`;
+      if (place === "output") await inSight(String(command.line));
+      await tick();
+      commandLine?.focus();
+      return null;
+    }
+    return command.why ?? "The line was not run.";
+  }
+
+  /** Output, once it is drawn, shows a result chosen and in sight, where there is one. */
+  async function inSight(id: string): Promise<void> {
+    if (!reported.some((one) => one.id === id)) return;
+    chosenResult = id;
+    await tick();
+    document.querySelector(`[data-result="${id}"]`)?.scrollIntoView({ block: "nearest" });
+  }
+
   /** Output holds what a run came to: it comes to the front, or its name says so. */
   function told(come: boolean): void {
-    if (come) front("output");
+    if (come || place === "output") front("output");
     else unseen = reported.length;
   }
 
   /**
    * Run a script, whose text is `shown`: all of it, or from a line on. Output comes to the front
    * with what it came to where `come` says so. Whether it ran to its end.
+   *
+   * Where the last line is a command's, the script is checked first and nothing is shown until
+   * it has run to its end: a line that fails leaves Output as it was, and `command` says why.
    */
   async function runScript(
     script: string,
     shown: string,
     line: number | null,
     come: boolean,
+    command: Command | null = null,
   ): Promise<boolean> {
-    if (running !== null || outputBusy) return false;
+    if (running !== null || outputBusy) {
+      if (command !== null) command.why = engineBusy;
+      return false;
+    }
     let text = shown;
     let from: number | null = null;
     /** What the engine refused of the whole script, where it is to be run from a line. */
@@ -593,6 +663,26 @@
     running = script;
     going = BEGUN;
     cancelling = false;
+    if (command !== null) {
+      preparing = true;
+      givenUp = false;
+      try {
+        await saving.idle();
+        const checked = await engines.check(script, shown);
+        if ("unchecked" in checked) command.why = checked.unchecked;
+        else if (checked.checked.exitCode !== 0) command.why = refusedLine(checked.checked.found);
+        else if (givenUp) command.why = GIVEN_UP;
+      } catch (why) {
+        command.why = said(why);
+      } finally {
+        preparing = false;
+      }
+      if (command.why !== null) {
+        running = null;
+        cancelling = false;
+        return false;
+      }
+    }
     if (line !== null) {
       preparing = true;
       givenUp = false;
@@ -630,17 +720,22 @@
     // Output shows this run from its first statement on: the run before it is not shown
     // under the name of this one.
     const live = $state(begun(script, text, Date.now(), clockOf(Date.now())));
-    heard = live;
-    whole = null;
-    chosenResult = null;
-    did = "";
-    plots = {};
-    problem = null;
+    const shows = (): void => {
+      heard = live;
+      whole = null;
+      chosenResult = null;
+      did = "";
+      plots = {};
+      problem = null;
+    };
+    if (command === null) shows();
     /** The run is over: what it came to is Output's, which comes to the front with it. */
     let over = false;
     /** The files the run wrote; and whether it ran to its end. */
     let wrote: string[] = [];
     let finished = false;
+    /** The script's text as it ran: without a command's line that failed. */
+    let asRun = shown;
     const end = (ran: Ran): void => {
       if (over) return;
       over = true;
@@ -648,6 +743,19 @@
       // The interface's own folder is not a script's to write in.
       wrote = (ran.kept?.written ?? []).filter((path) => !liesIn(path, ".zemp"));
       ended(live, ran.outcome, Date.now());
+      if (command !== null && !finished) {
+        // The line failed: Output stays as it was. The engine has run the script anew, as far
+        // as the line, and the frames it holds are those of that run.
+        const { stopped, stderr } = ran.outcome;
+        command.why = stopped ? STOPPED_SAID : failedLine(live, command.line, stderr);
+        asRun = withoutLine(shown, command.line);
+        data.ran(script, asRun, ran.outcome);
+        if (!stopped) answered();
+        running = null;
+        at = null;
+        return;
+      }
+      if (command !== null) shows();
       whole = { stdout: ran.outcome.stdout, stderr: ran.outcome.stderr };
       results = resultsOf(script, ran, left, cancelling, from);
       data.ran(script, text, ran.outcome, shown);
@@ -655,6 +763,7 @@
       if (!ran.outcome.stopped) answered();
       running = null;
       at = null;
+      command?.ran();
       told(come);
     };
     if (refused !== null) {
@@ -684,6 +793,7 @@
         // read for Data is a run of the same script, and the engine then holds its plots.
         async (ran, of) => {
           end(ran);
+          if (command !== null && !finished) return;
           const found = plotsIn(live);
           if (found.length === 0) return;
           drawing = { at: 0, of: found.length };
@@ -701,7 +811,8 @@
       );
       end(ran);
     } catch (why) {
-      if (!over) {
+      if (!over && command !== null) command.why = said(why);
+      else if (!over) {
         results = notRun(script, said(why), from);
         // What was heard of a run that could not be asked for is no run's: nothing is shown of it.
         heard = null;
@@ -715,7 +826,7 @@
     try {
       await again();
       // A paper that uses one of the files the run wrote is set again with it.
-      await paper.wrote(script, shown, wrote);
+      await paper.wrote(script, asRun, wrote);
     } catch {
       // The next look shows what the run wrote.
     }
@@ -893,11 +1004,17 @@
         : null,
   );
 
-  /** Whether the script shown can be run now, and why not, where it cannot. */
-  const unableToRun = $derived.by((): string | null => {
+  /** What the engine is at, where nothing can be run until it has done. */
+  const engineBusy = $derived.by((): string | null => {
     if (running !== null) return "A run is going.";
     if (drawing !== null) return "The plots of the last run are being drawn.";
     if (problem?.building === true) return "A report of a problem is being built.";
+    return null;
+  });
+
+  /** Whether the script shown can be run now, and why not, where it cannot. */
+  const unableToRun = $derived.by((): string | null => {
+    if (engineBusy !== null) return engineBusy;
     if (chosen === null || reading?.kind !== "text" || !runs(chosen)) {
       return "The file shown is not a script.";
     }
@@ -1339,6 +1456,12 @@
     };
     // Command with a place's digit brings that place to the front.
     const keyed = (event: KeyboardEvent): void => {
+      // Control with the key left of 1 puts the cursor in the command line, as in Zemp Lite.
+      if (event.ctrlKey && event.code === "Backquote" && commandLine !== null) {
+        event.preventDefault();
+        commandLine.focus();
+        return;
+      }
       const next = placeOfKey(event);
       if (next === null) return;
       event.preventDefault();
@@ -1630,6 +1753,15 @@
         </section>
       {/if}
     </main>
+    <!-- Of Data, Output and Code; its History stays while another place is in front. -->
+    <div hidden={place !== "data" && place !== "output" && place !== "code"}>
+      <CommandLine
+        bind:this={commandLine}
+        script={commandScript}
+        unable={engineBusy}
+        onrun={runCommand}
+      />
+    </div>
   {/if}
   <StatusParts
     {engine}

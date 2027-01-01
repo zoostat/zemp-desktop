@@ -19,7 +19,6 @@ with the first routine, GitHub's check (`words`, and `routine` on a Mac) and the
 the checklist was answered as recommended; a preview `docs/releases/0.1.html` was found and left.
 
 **Step 2, one code, two builds** (b2f541e): Desktop's own build reads Lite's code from `lite/`.
-
 **Step 3, the window on the Mac** (d38b645): an app for the Mac on Tauri 2 and the Mac's own web view:
 the start window, a window and a lock to each project, the menu bar, and the core. For the Zeff session
 (`0.1-built.md`, part 1.4): five MPL-2.0 crates that come with Tauri, and `serde` 1.0.229.
@@ -153,8 +152,7 @@ the first one's pipe open. Every program the app starts is now started in one pl
 two tests fail without that, and a tool holds it. The pictures' allowance is 300 dots of 900,000.
 
 **For the owner to know, and to overrule if he wishes.** A run that ends brings Output to the front; a
-window opens on Code; **Cancel** is at the foot and **Stop** in the Script menu; Data, Output and
-Paper show nothing until steps 8, 9 and 11. The zip leaves out what the list of files leaves out; a
+window opens on Code; **Cancel** is at the foot and **Stop** in the Script menu. The zip leaves out what the list of files leaves out; a
 project of more than 1.0 GB is not exported. The words of the View menu; the side pane's being shown
 is not remembered from one opening to the next; the size of the code is not in View at 0.1. The app
 dragged to Applications is a new copy, and the Mac may ask once more at its first opening.
@@ -182,16 +180,20 @@ part 1.12); Copy takes the print, Export the plot where there is one; no result 
 pressed; Output shows the last run only; a plot is 183 by 110 millimetres. *Asked of Lite:* part 2, points
 25 and 26.
 
-## 1 January 2027: steps 10, 11a and 11c
+## 1 January 2027: steps 10 to 12
 
 **10, Code** (60cd94f): the editor completes names, shows a call's usage and says what a word is; **Run
 all**, **Run from cursor** and **Check** stand over the script; "Code (1)" counts the lines written from
-elsewhere. *For the owner to overrule if he wishes:* an action in Data no longer brings Code to the
-front; what Check says stands until the script changes; Run from cursor checks the whole script first.
-**11a, Help** (c9f1fda): step 11 is split into 11a and **11c, Paper**. Help is a tab after the four places, its
-pages those of the engine carried. Its first page still speaks of Zemp Lite (step 28). **11c, Paper**:
-Lite's Paper over the project's folder, set by the Typst the app carries, with no network; proved also
-in the Mac's own web view. The app's program grows from 11.8 to 20.7 MB. *To overrule if he wishes:*
-**Run** in Paper leaves Paper in front; Spelling is off until asked for. *Asked of Lite:* part 2, point 28.
+elsewhere. *For the owner to overrule if he wishes:* an action in Data no longer brings Code to the front;
+what Check says stands until the script changes; Run from cursor checks the whole script first. **11a,
+Help** (c9f1fda): step 11 is split into 11a and **11c, Paper**. Help is a tab after the four places, its
+pages those of the engine carried. Its first page still speaks of Zemp Lite (step 28). **11c, Paper**
+(3e54ec0): Lite's Paper over the project's folder, set by the Typst the app carries, with no network;
+proved also in the Mac's own web view. The app's program grows from 11.8 to 20.7 MB. *To overrule if he
+wishes:* **Run** in Paper leaves Paper in front; Spelling is off until asked for. *Asked of Lite:* part 2,
+point 28. **12, the command line**: one line at the foot of Data, Output and Code; a line that runs goes
+into the script, one that fails stays in History. *To overrule if he wishes:* the place in front stays; a
+line that failed stays in the line to be put right; each line runs the whole script with it, as the engine
+must.
 
-**Next.** Step 12, the command line, `[function]`, at high effort as he asked; 13a needs model 1.
+**Next.** Step 13a, Zeff 0.11.0 carried, `[engine]`, model 1 at extra-high effort: the owner sets it.

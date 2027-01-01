@@ -341,6 +341,13 @@ At the foot of Data, Output and Code. A line typed there runs. A line that runs 
 line that fails stays in History only, which at 0.1 is the command line's own list of the lines typed.
 Its placeholder is one word: Command.
 
+Return runs the line after the script: the one Code shows, or, in Data and Output, the one that ran last.
+The place in front stays. Once it has run, the line is the script's last, Output shows the script's
+results with its own among them, and the line is empty again. One that fails leaves the script and Output
+as they were; it stays in the line to be put right, with the engine's words over it. The arrows up and
+down bring back the lines typed; **History**, or Control-R, lists them, the newest first, and a line
+chosen there is put in the line. Control-` puts the cursor there.
+
 ## The search
 
 One search, at the left of the menu bar, over menu items, methods, codes, and the names of R, Stata and

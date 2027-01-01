@@ -200,6 +200,22 @@ const SCENES: Record<
     await page.mouse.move(0, 0);
     return [];
   },
+  // The command line at the foot of Output, with its History, and why the last line failed.
+  "project-command": async (page, project) => {
+    await opened(page, await project({ [SCRIPT]: SUMMARY, "data/pay.csv": PAY }));
+    await page.locator("button[data-run]").click();
+    await expect(page.locator("[data-how]")).toHaveText("ran");
+    const line = page.getByRole("textbox", { name: "Command", exact: true });
+    await line.fill("print(6 * 7)");
+    await line.press("Enter");
+    await expect(line).toHaveValue("");
+    await line.fill("print(x)");
+    await line.press("Enter");
+    await expect(page.locator("[data-line-failed]")).toBeVisible();
+    await page.getByRole("button", { name: "History", exact: true }).click();
+    await page.mouse.move(0, 0);
+    return [];
+  },
   // Paper: the source of a paper, and beside it the page as Typst sets it, with the table a
   // script of the project exported.
   "project-paper": async (page, project) => {

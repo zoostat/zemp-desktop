@@ -2860,3 +2860,22 @@ Each choice below is the engineer's and can be overruled.
   the licences allowed (a crate of Typst, `roman-numerals-rs`): it asks less than MIT. The type a paper
   is set in is under the SIL Open Font License, and DejaVu Sans Mono under the terms of Bitstream Vera.
   Typst's crates, each with its licence, are in `docs/DEPENDENCIES.md` and in the app's notices.
+
+## 1 January 2027: step 12, the command line
+
+- **The text that runs is the text the script then holds,** to the letter: the script with the line under
+  its last one. *Reason:* the results shown are then the script's own, and a later **Run all** gives the
+  same. Zemp Lite keeps the lines of its console apart from the script; Desktop has nothing to keep.
+- **The whole script runs with each line.** *Reason:* Zeff 0.10.0 keeps nothing between two runs. A line
+  after a long script takes as long as the script; **Cancel** ends it.
+- **A line is checked before it runs.** *Reason:* most slips are found by the check, in an instant, and
+  then nothing has run and nothing has changed.
+- **Output is not touched until the line has run to its end.** A line that stops in its run has run the
+  script anew as far as the line, so Data's frames are of that run; they are those of the script as it
+  stands. Files the script's own statements write are written again, as by any run.
+- **The line that failed stays in the line.** *Reason:* it is most often to be put right, and it is in
+  History as well.
+- **The place in front stays,** where **Run all** brings Output to the front. *Reason:* the line is there
+  in each place so that one need not leave it.
+- **Lite's words with a colon (`:vars`, `:save`) are not taken,** nor its completion by Tab. *Reason:* the
+  step asks for neither.
