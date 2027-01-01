@@ -73,7 +73,11 @@ for (const theme of ["light", "dark"] as const) {
         "View",
         "Help",
       ]);
-      const OWN: Record<string, string[]> = { output: ["Results"], paper: ["Paper"] };
+      const OWN: Record<string, string[]> = {
+        data: ["Describe"],
+        output: ["Results"],
+        paper: ["Paper"],
+      };
       for (const name of ["data", "output", "paper"]) {
         await places(page).locator(`[data-place="${name}"]`).click();
         await expect(bar(page).locator("[data-menu]")).toHaveText([

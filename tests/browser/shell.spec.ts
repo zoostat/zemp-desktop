@@ -142,10 +142,15 @@ test.describe("the menu bar of a project's window", () => {
     // Code has its Script menu, and every place has Share, View and Help.
     await expect(bar(page).locator("[data-menu]")).toHaveText(["Script", "Share", "View", "Help"]);
     await expect(bar(page).getByRole("menu")).toHaveCount(0);
-    // Output has its Results menu, for the chosen result, and Paper its own. Data has no menu
-    // of its own yet; the bar is as high in each place, so that nothing under it moves.
+    // Output has its Results menu, for the chosen result, and Paper its own. Data has the
+    // menus of the boxes that are built: Describe, from step 14c, with the one item Summary.
+    // The bar is as high in each place, so that nothing under it moves.
     const height = (await bar(page).boundingBox())?.height;
-    const OWN: Record<string, string[]> = { output: ["Results"], paper: ["Paper"] };
+    const OWN: Record<string, string[]> = {
+      data: ["Describe"],
+      output: ["Results"],
+      paper: ["Paper"],
+    };
     for (const name of ["data", "output", "paper"]) {
       await place(page, name).click();
       await expect(bar(page).locator("[data-menu]")).toHaveText([

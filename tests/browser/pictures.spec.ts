@@ -346,6 +346,26 @@ const SCENES: Record<
     await page.mouse.move(0, 0);
     return [];
   },
+  // A box over Data (step 14c): the list of the frame's variables, two of them in the slot
+  // that is outlined, two statistics chosen, and at the foot the statement as it is written.
+  "project-box": async (page, project) => {
+    await dataShown(page, await project({ [SCRIPT]: FRAMES, "data/pay.csv": PAY }));
+    await bar(page).locator('[data-menu="Describe"]').click();
+    await bar(page).locator('[data-item="su"]').click();
+    const box = page.getByRole("dialog", { name: "Summary statistics" });
+    const list = box.getByRole("list", { name: "Variables" });
+    await list.getByRole("button", { name: /^age / }).click();
+    await list.getByRole("button", { name: /^tenure / }).click();
+    const stats = box.getByRole("group", { name: "stats" });
+    await stats.getByRole("button", { name: "mean", exact: true }).click();
+    await stats.getByRole("button", { name: "sd", exact: true }).click();
+    await expect(box.locator(".writes")).toHaveText(
+      "staff.summary(vars: [age, tenure], stats: [mean, sd])",
+    );
+    await expect(box.getByRole("button", { name: "Insert", exact: true })).toBeEnabled();
+    await page.mouse.move(0, 0);
+    return [];
+  },
 };
 
 const folder = fileURLToPath(new URL("./pictures/", import.meta.url));

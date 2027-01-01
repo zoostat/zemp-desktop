@@ -58,8 +58,9 @@ for (const theme of ["light", "dark"] as const) {
       const faults: string[] = [];
       page.on("pageerror", (error) => faults.push(error.message));
       await opened(page, await project({ [SCRIPT]: TRAINING }));
-      // In Code it follows Script and the line, and in Output Results and the line, and in
-      // Paper its own menu; in Data it stands alone.
+      // In Code it follows Script and the line, in Output Results and the line, in Paper
+      // its own menu, and in Data the menus of the boxes that are built (Describe, from
+      // step 14c).
       await expect(bar(page).locator("[data-menu]")).toHaveText([
         "Script",
         "Share",
@@ -73,7 +74,7 @@ for (const theme of ["light", "dark"] as const) {
       );
       for (const name of ["data", "output", "paper"]) {
         await places(page).locator(`[data-place="${name}"]`).click();
-        const own = { data: [], output: ["Results"], paper: ["Paper"] }[name] ?? [];
+        const own = { data: ["Describe"], output: ["Results"], paper: ["Paper"] }[name] ?? [];
         await expect(bar(page).locator("[data-menu]")).toHaveText([
           ...own,
           "Share",

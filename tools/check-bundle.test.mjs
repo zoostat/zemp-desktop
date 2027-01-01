@@ -87,6 +87,12 @@ test("where a module comes from is read from its path, whatever follows a questi
   assert.deepEqual(placed("lite/paper/pkg/math/pictures.json?url"), { kind: "outside" });
   assert.deepEqual(placed("lite/paper/src/lib.rs"), { kind: "outside" });
   assert.deepEqual(placed("target/release/other.js"), { kind: "outside" });
+  // The design's table of methods is carried, by its name, and nothing else of `docs`.
+  assert.deepEqual(placed("docs/design/methods.json"), { kind: "design" });
+  assert.deepEqual(placed("docs/design/methods.json?raw"), { kind: "design" });
+  assert.deepEqual(placed("docs/design/other.json"), { kind: "outside" });
+  assert.deepEqual(placed("docs/decisions.md?raw"), { kind: "outside" });
+  assert.deepEqual(placed("lite/docs/design/methods.json"), { kind: "outside" });
   assert.deepEqual(placed("lite/worker/js/host.mjs"), { kind: "outside" });
   assert.deepEqual(placed("lite/tools/keeper.js"), { kind: "outside" });
   assert.deepEqual(placed("lite/node_modules/style-mod/src/style-mod.js"), {

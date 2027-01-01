@@ -3606,3 +3606,70 @@ Each choice below is the engineer's and can be overruled.
   in its turn; the engine reads every line without a fault, and the slot then holds what it
   should. Put in and taken out, the lines are the very lines in 122 slots; in the two others one
   variable has lost its brackets, as above.
+
+## 2 January 2027: step 14c, the box on screen
+
+- **The box works on a text of its own, and the script is not touched until Insert or Run**
+  (`src/boxes/open.svelte.ts`, `OpenBox`). The text is the script with the box's lines under the
+  last of its lines that holds anything, where the command line writes its own (`withLine`) and
+  where the editor writes a statement under a line. *Reason:* the engine must read and check the
+  line in its place, after the lines above it; and the owner's rule 5 asks that Esc leave the script
+  as it was. With nothing written before **Insert**, Esc has nothing to restore, and no way of
+  closing the box can leave half a line behind.
+- **A new box from a menu begins with its function's empty call** made on the frame in front
+  (`src/boxes/opening.ts`, `begun`): `staff.summary()`. The name the result is kept under and the
+  lines after it are taken from the design's lines of the method (`docs/design/methods.json`),
+  their numbered names moved past the script's own (step 14d), so that a first regression is
+  `let m1 = staff.reg()` and `m1`. The variables chosen in Data already in their slots, and the
+  three other ways a box opens, are step 16's.
+- **Every change is read by the engine before it is taken** (`OpenBox`, `#change`). A click or a
+  typed value makes a new text; the engine reads it; a text with a fault is not taken, the field
+  keeps what was typed, and the strip gives the engine's own errors from its check of that text. A
+  text it reads becomes the box's, and is then checked. *Reason:* a box is at every moment a line
+  the engine can read, which is what lets each of its controls be read back from the line (step
+  14d). Changes are taken one after another, in the order they were made, so that two quick clicks
+  cannot be lost or swapped.
+- **Only what the engine says of the box's own lines is shown, and only an error there stops
+  Insert and Run.** An error in a line above the box is the script's, shown in Code as ever; it
+  would be a wrong reason to refuse a line that is itself sound. While the check is on its way the
+  two buttons are greyed with "The engine is checking the line."
+- **Insert leaves the cursor on an empty line below** (rule 5): where no line stands under the
+  box's lines, a line break is written with them. Where Code is behind another place, its name
+  counts the lines as for any statement written from elsewhere, and it is that empty line that is
+  brought into view when Code next comes to the front.
+- **Run writes the lines and runs the whole script**, and Output comes to the front, as **Run
+  all** does. The engine's cache gives back at once what the lines above last came to.
+- **The dialog.** 720 wide; 440 tall with a list of variables and no taller without one; the list
+  180 wide, as the owner's rule 3 says (his mock-up drew 220), each row of the theme's 30 px with
+  the name and the short word for its type. The words are `0/1` for a yes or no and for a whole
+  number whose two values are 0 and 1, `lab` for a number with labels, `cat`, `int`, `num`, `date`,
+  `text`. Where the pointer rests, the label, the levels (the first eight, the rest counted) and the
+  count of missing values, all the engine's own as Data has them.
+- **The search's field says "Find"**, and its name for a screen reader is "Find a variable".
+  *Reason:* the plain style allows a field one or two words.
+- **A click outside the box does not close it.** Esc, **Cancel** and the cross do. *Reason:* a
+  box may hold a minute's work, and a click that misses it by a little should not throw that away.
+  Esc is heard wherever the keyboard is, and the window behind the box does not hear it.
+- **The frame a box is made on is chosen by a click on its name in the head**, among the frames
+  of the script's last run; the list is then of that frame's variables. What a fit or a graph
+  method is made on is a small text field (14e).
+- **One variable alone is written bare**, `vars: age`, where the owner's mock-up wrote it between
+  brackets for an argument that takes several. Decided at step 14e on what the shipped texts do
+  (144 places of 166) and on the engine reading both alike; recorded here because the mock-up
+  differs.
+- **The first box with its item in a menu is Summary statistics** (`su`, Describe): the one box
+  the step's browser test takes from end to end. `BUILT` of `src/boxes/boxes.svelte.ts` lists the
+  codes whose boxes stand in their menus, and steps 17 to 25 add theirs, each with its parity case
+  and its picture. A box is greyed before the script has run, with "Run the script first. This is
+  made on its data.", and where Code shows no script.
+- **Left to later steps, and written into their rows** (`docs/releases/0.1.md`): the lines a
+  method needs above its own (`need` of `methods.json`, "adds a line first") go to step 16, with
+  the other ways of opening; the companions a method offers to write with it (`also`) go to step
+  23, where the boxes after a fit are built. Neither is drawn at this step.
+- **The app carries the design's table of methods itself** (`src/boxes/methods.ts` reads
+  `docs/design/methods.json`), and the check of the build allows that one file by its name
+  (`tools/check-bundle.mjs`, `DESIGN`); any other file of `docs` in the build is still a fault.
+  *Reason:* the design says the menus, the boxes and the search are made from this one table. A
+  second copy under `src` would be two tables to keep alike; one named file keeps the rule that
+  nothing from outside the sources and the packages slips into the app.
+- **No dependency added.**

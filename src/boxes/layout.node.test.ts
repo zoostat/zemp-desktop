@@ -366,9 +366,11 @@ describe("a box laid out on a line written by eye", () => {
     ]);
     expect(firstSlot(empty)).toBe("formula.left");
     const begun = await slots("staff.reg(pay ~ 1, cluster: firm)\n");
-    // The outcome filled passes on to the next empty slot; a slot of several stays chosen.
-    expect(firstSlot(begun)).toBe("fe");
-    expect(slotAfter(begun, "formula.left")).toBe("fe");
+    // The outcome filled passes on to the terms, which hold the constant alone and are
+    // still to fill; a slot of several stays chosen.
+    expect(firstSlot(begun)).toBe("formula.right");
+    expect(slotAfter(begun, "formula.left")).toBe("formula.right");
+    expect([...inUse(begun)].sort()).toEqual(["firm", "pay"]);
     expect(slotAfter(begun, "formula.right")).toBe("formula.right");
     expect(slotAfter(begun, "cluster")).toBe("weights");
     const full = await slots("staff.reg(pay ~ age + site, fe: firm, cluster: firm, weights: w)\n");

@@ -1,0 +1,111 @@
+// How a new box is opened under a script (release 0.1, step 14c; `docs/design/boxes.md`).
+// Nothing here asks the engine: the readings are given, as everywhere in the boxes.
+//
+// - A new box begins with the call of its method's function with nothing set, made on what
+//   is in front. The design's own lines (`docs/design/methods.json`) say the rest: the name
+//   the result is kept under (`let m2 = `) and the lines written after it (`m2`).
+// - Its lines stand under the last line of the script that holds anything, where the editor
+//   writes a statement under a line (`$lite/editor/Editor.svelte`, `inserting`) and where
+//   the command line writes its own (`../project/command.ts`, `withLine`), so that the text
+//   the box is open on is, to the letter, the text the script holds once they are written.
+import type { FunctionRead } from "./arguments";
+import { changed, Misread, type Call, type Cut, type Reading } from "./calls";
+import type { Own } from "./statement";
+
+/** The words before a dot that name a family of functions and no value (Language Reference, 3.1). */
+export const FAMILIES: readonly string[] = ["dist", "power", "spec"];
+
+/** The name a call of a function writes, and the family before its dot, where it has one. */
+export function writtenName(read: FunctionRead): { name: string; family: string | null } {
+  const dot = read.name.indexOf(".");
+  const before = dot < 0 ? "" : read.name.slice(0, dot);
+  return FAMILIES.includes(before)
+    ? { name: read.name.slice(dot + 1), family: before }
+    : { name: read.name, family: null };
+}
+
+/** Whether a call is of a function: by its name, and by the family before its dot. */
+export function isOf(reading: Reading, call: Call, read: FunctionRead): boolean {
+  const { name, family } = writtenName(read);
+  if (call.name !== name) return false;
+  const before =
+    call.receiver === null ? null : reading.text.slice(call.receiver.from, call.receiver.to);
+  return family === null ? !FAMILIES.includes(before ?? "") : before === family;
+}
+
+/**
+ * The call of a function in some lines, among those between two places of the text: the
+ * first that stands in a statement, the outer before those inside it.
+ */
+export function callIn(reading: Reading, read: FunctionRead, from = 0, to = Infinity): Call | null {
+  return (
+    reading.calls.find(
+      (one) =>
+        one.statement !== null &&
+        one.written.from >= from &&
+        one.written.from < to &&
+        isOf(reading, one, read),
+    ) ?? null
+  );
+}
+
+/** The lines a new box begins with, and which of their statements the call stands in. */
+export interface Begun {
+  text: string;
+  own: Own;
+}
+
+/**
+ * The lines a new box begins with, from the design's lines of its method as the engine read
+ * them: the call with nothing between its brackets, made on `on` where one is given.
+ */
+export function begun(design: Reading, read: FunctionRead, on: string | null): Begun {
+  const call = callIn(design, read);
+  if (call === null || call.statement === null) {
+    throw new Misread(`the design's lines hold no call of \`${read.name}\``);
+  }
+  const cuts: Cut[] = [{ from: call.open + 1, to: call.close, put: "" }];
+  const { family } = writtenName(read);
+  if (on !== null && family === null && call.receiver !== null) {
+    cuts.push({ from: call.receiver.from, to: call.receiver.to, put: on });
+  }
+  return {
+    text: changed(design.text, cuts).trimEnd(),
+    own: { before: call.statement, after: design.statements.length - 1 - call.statement },
+  };
+}
+
+/** A script with a box's lines in it. */
+export interface Placed {
+  /** The script with the lines. */
+  text: string;
+  /** Where the lines begin in it, and where they end. */
+  from: number;
+  to: number;
+  /** The line they begin on, from 1. */
+  line: number;
+  /** What the editor is given to write under the line before that one. */
+  written: string;
+}
+
+/**
+ * A script with some lines under the last of its lines that holds anything. Where no line
+ * stands under them, one empty line is written with them: the cursor is left there (the
+ * owner's rule 5).
+ */
+export function placedUnder(script: string, lines: string): Placed {
+  const all = script.split("\n");
+  let last = all.length;
+  while (last > 1 && all[last - 1]?.trim() === "") last -= 1;
+  const head = all.slice(0, last).join("\n");
+  const rest = all.slice(last);
+  const written = rest.length === 0 ? `${lines}\n` : lines;
+  const from = head.length + 1;
+  return {
+    text: [head, written, ...rest].join("\n"),
+    from,
+    to: from + lines.length,
+    line: last + 1,
+    written,
+  };
+}

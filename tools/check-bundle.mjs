@@ -29,11 +29,18 @@ import { mayCarry } from "./licences.mjs";
 export const SHARED = ["svelte", "@codemirror/state", "@codemirror/view"];
 
 /**
+ * The one file of the design the app carries: the table of the 86 methods, from which the
+ * menus, the boxes and the search are made (`docs/design/boxes.md`, "What `methods.json`
+ * holds"). It is named here, and no other file of `docs` may be in the build.
+ */
+export const DESIGN = "docs/design/methods.json";
+
+/**
  * Where a module of the build comes from: Desktop's own source (`own`), Lite's (`lite`), a
  * package (`package`, with its `name` and the folder it is linked from, `dir`), the built half
- * of Lite's Paper module (`typst`), the build itself (`made`), or somewhere else (`outside`).
- * Lite's source, for this build, is its `src` and its Paper module, which lies beside its
- * `src`.
+ * of Lite's Paper module (`typst`), the design's table of methods (`design`), the build
+ * itself (`made`), or somewhere else (`outside`). Lite's source, for this build, is its `src`
+ * and its Paper module, which lies beside its `src`.
  */
 export function placed(id) {
   // A module the build makes begins with a null character; the page is the build's own input.
@@ -47,6 +54,7 @@ export function placed(id) {
   }
   if (path.isAbsolute(file) || file.startsWith("..")) return { kind: "outside" };
   if (file.startsWith("src/")) return { kind: "own" };
+  if (file === DESIGN) return { kind: "design" };
   if (/^lite\/(src|paper\/(js|fonts|templates|words))\//.test(file)) return { kind: "lite" };
   if (/^target\/paper\/pkg\/(web|math)\//.test(file)) return { kind: "typst" };
   return { kind: "outside" };

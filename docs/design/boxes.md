@@ -101,6 +101,18 @@ or out of a slot of several. A formula with no terms yet reads `pay ~ 1`, and wi
 other side of a formula is greyed in the list: the engine does not say which types an argument
 takes. Any number of values after the function's own (`fit.test(a == 0, b == 0)`) are one field.
 
+The box on screen (step 14c). A box is 720 wide and never taller than 440; with a list of variables
+it is 440 tall, and the fields scroll inside it. Its head names the method, its code and what it is
+made on, a frame of the last run chosen by a click; its list is 180 wide, with **Find** above it.
+Its lines are worked on under the last line of the script that holds anything, in a text of the
+box's own: the script is not touched until **Insert** or **Run**, so Esc has nothing to restore.
+After every change the engine reads the text and checks it. A value that makes the line no Zeff is
+not taken: the field keeps what was typed, and the strip gives the engine's reason. Of what the
+check finds, only what is said of the box's own lines is shown, and an error there greys **Insert**
+and **Run**. **Insert** writes the lines and leaves the cursor on an empty line below them;
+**Run** writes them and runs the script, and Output comes to the front. A click outside the box
+does not close it.
+
 ## The four ways a box opens
 
 1. **From a menu.** The box opens on the frame, the fit or the graph in front, with the variables chosen

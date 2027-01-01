@@ -50,6 +50,8 @@
     type ProjectWindow,
     type View,
   } from "../core/core";
+  import BoxDialog from "../boxes/BoxDialog.svelte";
+  import { Boxes } from "../boxes/boxes.svelte";
   import DataPlace from "../data/DataPlace.svelte";
   import {
     CANCEL_FIGURES_DOES,
@@ -241,6 +243,41 @@
   });
   /** Help: the pages of the engine this window carries, in a tab of its own. */
   const help = new HelpState({ engines: engines.help, front: () => front("help") });
+  /**
+   * The boxes (step 14c): one open at a time, over the window. It writes its lines under the
+   * script a command runs after, and is made on the frames of that script's last run.
+   */
+  const boxes = new Boxes({
+    asks: (script) => ({
+      calls: (text) => engines.calls(text),
+      helpData: (name) => engines.helpData(name),
+      check: (text) => engines.check(script, text),
+    }),
+    script: () => commandScript,
+    text: textNow,
+    frames: (script) => {
+      const frames = data.tabs.filter((one) => one.script === script);
+      const shown = data.shownFrame;
+      const front = shown !== null && shown.script === script ? shown.name : frames[0]?.name;
+      return { names: frames.map((one) => one.name), front: front ?? null };
+    },
+    variables: async (script, name) => {
+      const frame = data.tabs.find((one) => one.script === script && one.name === name);
+      if (frame === undefined) return [];
+      const held = data.heads[frame.key]?.variables;
+      if (held !== undefined) return held;
+      return (await engines.rows(name, 0, 1, { where: "", sort: null, search: "" })).variables;
+    },
+    busy: () => engineBusy,
+    write: writeLines,
+    run: (script, text) => runScript(script, text, null, true),
+    help: (name) => void help.showHelp(name),
+    note,
+  });
+  // The list of an open box is of the frame its call is made on.
+  $effect(() => {
+    void boxes.list(boxes.listed);
+  });
   /** Paper: the papers of the folder, each typed here and saved as a script is, with its page. */
   const paper = new PaperState({
     folder,
@@ -516,6 +553,32 @@
     if (!(await shownInCode(script))) return false;
     inserting = { text: statement, count: ++pointed, after };
     if (place !== "code") written = unseenWith(written, script, after, statement);
+    return true;
+  }
+
+  /** The line the cursor is left on once lines asked for under a count are written. */
+  let leaving: { count: number; line: number } | null = null;
+
+  /**
+   * A box's lines go into a script under a line of it, with what ends them, and the cursor
+   * is left on the line below them (the owner's rule 5 for boxes). Code stays behind, as for
+   * any statement written by an action elsewhere.
+   */
+  async function writeLines(
+    script: string,
+    after: number,
+    lines: string,
+    ends: string,
+    below: number,
+  ): Promise<boolean> {
+    if (!(await shownInCode(script))) return false;
+    const count = ++pointed;
+    leaving = { count, line: below };
+    inserting = { text: `${lines}${ends}`, count, after };
+    // When Code next comes to the front, it is that line below that is brought into view.
+    if (place !== "code") {
+      written = { ...unseenWith(written, script, after, lines), last: { script, line: below } };
+    }
     return true;
   }
 
@@ -1088,6 +1151,8 @@
       unable: paper.paperShown.kind === "none" ? "No paper is open." : null,
       does: "Closes the paper. It stays in the project.",
     },
+    // The boxes that are built, each under its code.
+    ...boxes.deeds,
     // What Lite's Paper has in the two menus of its own bar, while Paper is in front.
     ...(place === "paper"
       ? paperDeeds(
@@ -1744,6 +1809,10 @@
                   {inserting}
                   oninserted={(count) => {
                     if (inserting?.count === count) inserting = null;
+                    if (leaving?.count === count) {
+                      reveal = { line: leaving.line, count: ++pointed };
+                      leaving = null;
+                    }
                   }}
                   diagnostics={found !== null && found.path === chosen ? found.marks : []}
                   {...runs(chosen) ? questionsOf(chosen) : {}}
@@ -1808,6 +1877,20 @@
     ondoing={() => (outputBusy || data.doing?.ends === "stop" ? stop() : void engines.cancel())}
     paper={place === "paper" ? footParts(paper.paperFoot) : []}
   />
+  {#if boxes.shown !== null}
+    {#key boxes.shown.open}
+      <BoxDialog
+        open={boxes.shown.open}
+        frames={boxes.frames}
+        variables={boxes.variables}
+        unableToRun={engineBusy}
+        onhelp={() => boxes.help()}
+        oncancel={() => boxes.cancel()}
+        oninsert={() => void boxes.insert()}
+        onrun={() => void boxes.insert(true)}
+      />
+    {/key}
+  {/if}
 </div>
 
 <style>

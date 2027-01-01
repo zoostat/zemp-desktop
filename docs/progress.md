@@ -180,15 +180,19 @@ engine program gives a function's help page as data, held for 679 names; all 286
 codes that name a function are found in Zeff 0.11.0; none waits for a later release.** *For the Zeff session:* part
 1.16. *For the Lite session:* point 39.
 
-**14, the box generator, split** into 14a, 14b, 14d, 14e and 14c. Nothing to see until 14c. **14a** (42d609f): a line
-is read by the engine's own parser, so the app has no grammar of Zeff of its own; a box changes one argument and
-leaves every other character as written. **14b** (0c5e1d7): each argument has its control by its type alone, by the
-design's table. **14d** (0a8ae1e): a box's state is its line; a new option goes after the definitions, as every
-shipped line is written. **14e** (2 January 2027): the layout is the owner's mock-up's, a tab named after the function
-and **More options**; a click on a variable fills a slot. Held on all 83 function boxes: every control set and set
-back, every slot filled and emptied, the engine reading each line. *To overrule if he wishes:* what a fit or a graph
-method is called on is a text field; on a script with no model yet a new regression is `m1`, where the design's table
-writes `m2`; only the other side of a formula is greyed in the list of variables. *For the Zeff session:* part 1.17.
-*For the Lite session:* point 40.
+**14, the box generator**, split into 14a, 14b, 14d, 14e and 14c. **14a** (42d609f): a line is read by the engine's
+own parser, so the app has no grammar of Zeff of its own; a box changes one argument and leaves every other character
+as written. **14b** (0c5e1d7): each argument has its control by its type alone. **14d** (0a8ae1e): a box's state is
+its line. **14e** (20e4d61): the layout is the owner's mock-up's, a tab named after the function and **More options**.
+**14c, the box on screen** (2 January 2027): **the first box can be used.** In Data, **Describe › Summary** opens it,
+720 by 440: the frame's variables at the left with their type words, a click puts one into the outlined slot, the
+statement is written at the foot and checked by the engine at every change, with the engine's own words where it
+refuses. **Insert** writes the line into Code, **Run** writes and runs it, Esc writes nothing. All 83 function boxes
+are drawn in a test; the other menu items come with steps 17 to 25. *To overrule if he wishes:* a click outside the
+box does not close it; the list is 180 wide (rule 3; the mock-up drew 220); one variable alone is written bare (`vars:
+age`) where the mock-up wrote brackets; what a fit or a graph method is called on is a text field; a first regression
+is `m1`; only the other side of a formula is greyed in the list. *Moved in the plan:* the lines a method needs above
+its own to step 16, the companions after a fit to step 23. *For the Zeff session:* part 1.17. *For the Lite session:*
+points 40 and 41.
 
-**Next.** Step 14c, the box on screen, `[engine]`, model 1 at high effort.
+**Next.** Step 15, parity, `[engine]`, model 1 at high effort.

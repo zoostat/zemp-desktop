@@ -268,32 +268,37 @@ export function taken(box: Box, field: Field, slot: Slot, at: number): Change {
 }
 
 /**
- * The slot a click on a variable goes to where none is chosen: the first that is empty, or
- * else the first that takes several.
+ * Whether a slot is still to fill: it holds nothing, or it is the terms of a formula and
+ * holds the constant alone, which the first term put in stands instead of.
+ */
+export const toFill = (slot: Slot): boolean =>
+  slot.holds.length === 0 || (slot.side === "right" && isConstant(slot.holds));
+
+/**
+ * The slot a click on a variable goes to where none is chosen: the first that is still to
+ * fill, or else the first that takes several.
  */
 export function firstSlot(slots: readonly Slot[]): string | null {
-  const free = slots.find((one) => one.holds.length === 0) ?? slots.find((one) => one.many);
+  const free = slots.find(toFill) ?? slots.find((one) => one.many);
   return free?.id ?? null;
 }
 
 /**
  * The slot chosen after one was filled: a slot of several stays chosen, to take the next;
- * a slot of one, now filled, passes on to the next empty one after it, or before it where
- * none follows. Where none is empty it stays.
+ * a slot of one, now filled, passes on to the next one still to fill after it, or before it
+ * where none follows. Where none is to fill it stays.
  */
 export function slotAfter(slots: readonly Slot[], id: string): string {
   const at = slots.findIndex((one) => one.id === id);
   const filled = slots[at];
   if (filled === undefined || filled.many) return id;
-  const next = [...slots.slice(at + 1), ...slots.slice(0, at)].find(
-    (one) => one.holds.length === 0,
-  );
+  const next = [...slots.slice(at + 1), ...slots.slice(0, at)].find(toFill);
   return next?.id ?? id;
 }
 
 /** The names the slots of a box hold: marked in the list of variables. */
 export const inUse = (slots: readonly Slot[]): Set<string> =>
-  new Set(slots.flatMap((one) => one.holds.map((held) => held.text)));
+  new Set(slots.flatMap((one) => (toFill(one) ? [] : one.holds.map((held) => held.text))));
 
 /**
  * The names a slot cannot take, greyed in the list: what stands on the other side of its
