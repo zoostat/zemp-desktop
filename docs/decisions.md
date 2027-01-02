@@ -4383,3 +4383,29 @@ Each choice below is the engineer's and can be overruled.
 - **Not proved:** where the seconds went. The tests keep no trace of a page.
 - **It is a known issue too:** a box shows nothing until the engine has answered, which on a cold, slow Mac
   can be seconds. Whether a box should say that it is opening is for 0.2.
+
+## 3 January 2027: release 0.1 held for the look, and its plan lengthened
+
+- **The owner's decisions, recorded in the Zeff repository on 2 and 3 January 2027:** #496, release 0.1 is held
+  until its window looks like the drawing of 24 December 2026, and gains a window of Settings; #497, the places
+  are Project, Data, Analysis and Paper, with Import data on the Project page, Code and Output as one place, and
+  a window that splits. Both amend #423 and #443. They reached this session as two notes of the owner's
+  planning session, and then as the owner's word here, "continue".
+- **The register's copy is moved, and that file alone.** `docs/spec/zeff_open_decisions.md` is the Zeff
+  repository's at commit 8bc8e051. The other twelve files stay at 5c273c5e, as decided at step 29a: the app
+  carries Zeff 0.11.0, a test holds the catalogue kept here to its 678 rows, and the rest is brought up to
+  date when release 0.2 starts. Nothing in the tests reads the register.
+- **Steps 30 to 49 are written into the checklist as parts G to J,** as the planning session worded them,
+  with the five points that hold in every one. 29d, the trial by hand, moves to the end, on the image step 49
+  packs. "What 0.1 leaves out" is amended to match; Create data (#448) stays with 0.2.
+- **Three things read in the code, before the steps rest on them.** (1) Lite's editor has a switch for results
+  under their statements, `inline`; it draws Lite's own block and asks for Lite's workspace. The editor's
+  other opening, `added`, takes any extension. Step 37 says so, and settles there which carries Desktop's
+  drawing. (2) Lite's `importing.ts` writes the line of an import with no window, and its import window is
+  tied to Lite's workspace: Desktop makes its own window (step 44). (3) The engine program answers
+  `importPreview` already, for a file inside the project; what step 43 makes is the preview of a file still
+  outside it.
+- **Two things asked of Lite for later** are points 48 and 49 of `docs/releases/0.1-built.md`, part 2.
+- **The notes of the release** say at their head that it is held; step 48 brings them up to date.
+- **No step of the look is begun.** Step 30 is recommended at model 2, high effort, and this session runs on
+  model 1: by the owner's rule of 24 December the owner sets the model before it starts.

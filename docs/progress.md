@@ -170,29 +170,25 @@ wishes:* the robust variance is written with the factor n/(n − k), as Zeff's `
 of this app's own, and three of Lite's on Paper that hold here. Their pictures are those the tests hold the app to.
 *To overrule if he wishes:* Lite's other pages, which speak of a browser, are not shown.
 
-**29a, the released versions carried** (2 January): nothing had to move. The app already stood on Zemp Lite 0.5.0
-(since 13e) and Zeff 0.11.0 (since 13a), and GitHub holds each tag at the very commit carried. A new check,
-`check:released`, asks GitHub so on every push, and refuses a release on anything else. Every check was run again; no
-kept output and no picture moved. *For the owner to know:* Lite's releases on GitHub are all marked "Pre-release"; the
-specification kept here is of 23 December, three days before Zeff's tag, and is brought up to date when release 0.2
-starts.
+**29a to 29c, the pre-release routine as far as a machine and the documents go** (2 January; f906140, 4682f94,
+6a35adf): the app stands on Zemp Lite 0.5.0 and Zeff 0.11.0 by their tags, and `check:released` asks GitHub so on
+every push. Green on one commit, on both kinds of Mac: the whole routine, parity for all 85 boxes, the eight examples
+verified in the app, identity, the disk image packed and tried; 5,000 starts counted clean since step 4g.
+`docs/releases/0.1-notes.md` is written, with twenty-one known issues. **Three things met and recorded:** a page of
+the test tool's browser ended once as Typst started (a window's page is not loaded anew if it ends: known issue,
+recommended for 0.2; `0.1-built.md`, part 1.20); a check measured a window a moment too late as the Dock settled
+(mended); and on GitHub's Intel Mac a box had not opened in the five seconds its test allowed (the test now allows
+thirty). *To overrule if he wishes:* the page loaded anew before the release. *For the owner to know:* the two English
+word lists of Spelling, other people's packages, hold a given name and four adjectives in which the forbidden words
+stand, in the app and in no file of the repository; one of Typst's licence texts speaks of a font under the GPL, which
+the app does not carry. *For the Lite session:* point 47.
 
-**29b, the pre-release routine, the machine's part** (2 January; f906140): step 29 split once more, into what a
-machine proves (29b), the documents (29c) and the trials by hand (29d). Everything #443 asks is built and nothing is
-added. Green on one commit, on both kinds of Mac: the whole routine, parity for all 85 boxes, the eight examples
-verified in the app, identity, the disk image packed and tried, the released versions; and 2,000 starts counted clean
-(5,000 since step 4g). **Two things met and recorded.** Once, on GitHub, a page of the test tool's browser ended as
-Typst started; it passed when asked again and 150 times here. A window's page is not loaded anew if it ends: a known
-issue, recommended for 0.2 (`0.1-built.md`, part 1.20). And a check measured a window against the screen a moment too
-late, as the Dock settled; the check is mended. *To overrule if he wishes:* the page loaded anew before the release.
-*For the owner to know:* the two English word lists of Spelling, other people's packages, hold a given name and four
-adjectives in which the forbidden words stand; they are in the app and in no file of the repository. *For the Lite
-session:* point 47.
+**Held for the look** (3 January): the owner held the release until its window follows the drawing of 24 December and
+has Settings (#496), with the places Project, Data, Analysis and Paper, Import data, and a window that splits (#497).
+The register's copy here is at the Zeff repository's 8bc8e051, that file alone. The plan gained steps 30 to 49, parts
+G to J, worded in the owner's planning session; 29d, the trial by hand, moved after them. Nothing is built yet. Read
+in the code and said in the steps: Lite's switch for results under statements draws Lite's own block (step 37), and
+the engine program already previews a file inside the project (step 43). *For the Lite session:* points 48, 49.
 
-**29c, the notes** (2 January): `docs/releases/0.1-notes.md` is written, with twenty known issues, and says what is
-not yet tried. The notices were read as the image's app carries them. *For the owner to know:* one of Typst's licence
-texts speaks of a font under the GPL, which the app does not carry.
-
-**Next.** Step 29d, the app tried by hand, `[engine]`, model 1 at high effort. It needs the owner: leave to use his
-screen for the trial of the app, and his own two trials, a project in a folder that iCloud keeps and one on a share.
-Then the owner's word, "Release 0.1".
+**Next.** Step 30, the drawing beside the app, `[function]`, model 2 at high effort. The session that wrote the plan
+ran on model 1, so the owner sets the model first.
