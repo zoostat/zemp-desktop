@@ -2,12 +2,12 @@
 
 ## 23 December 2026: the repository, and release 0.1 opened
 
-The repository was created with the specification copied from Zeff (commit 5c273c5e). The owner said "Start release
+The repository was created with the specification copied from Zeff (5c273c5e). The owner said "Start release
 zemp-desktop 0.1", allowed what the work needs to be downloaded, and asked that each question be decided as
 recommended, that each step follow the last without waiting, and that 0.1 and the two releases after it be for the Mac
-alone. The plan is `docs/releases/0.1.md`, and the choices are in `docs/decisions.md`. Two things to know stand: an
-app that is not signed needs **Open Anyway** in System Settings on macOS 15 and later; and #443 needs its fourth
-amendment copied in the Zeff repository (`docs/releases/0.1-built.md`, part 1.1).
+alone. The plan is `docs/releases/0.1.md`; the choices are in `docs/decisions.md`. Standing: an unsigned app needs
+**Open Anyway** on macOS 15 and later; #443 needs its fourth amendment copied in the Zeff repository (`0.1-built.md`,
+part 1.1).
 
 ## 23 December 2026: steps 1 to 4f, folded on 31 December
 
@@ -54,28 +54,18 @@ library's fault of step 4b to its authors; nothing has been sent. Whether a wind
 destroyed displeases the eye. To try before the release: a project in a folder kept in iCloud, and one on a share. For
 the other sessions: parts 1 and 2 of `0.1-built.md`.
 
-## 31 December 2026: steps 5c to 6c, folded on 2 January
+## 31 December 2026 to 1 January 2027: steps 5c to 7d and 6d, folded on 2 January
 
-**5c** (aac7ae1): a run tells where it is; **Cancel** ends it before its next step, **Stop** ends the engine at once;
-an engine the system ends is said and started again. **5d** (1a33229 to 8768d33): the engine's own identity cases run
-inside the app's program, and every one matches the published result on both kinds of Mac; GitHub runs the whole
-routine on an Intel Mac too. **5e** (85074ae): a project on a share that refuses the full flush can be written to. For
-the owner: not tried on SMB or NFS, nor the real app on a share; both stay on the list of trials before the release.
-**6a** (fa64f23): the notices of everything carried, read from what is built; for the owner: some crates hold no
-licence text, and the notices give the standard text. **6b, the disk image** (3f4616b): `npm run pack`, for both kinds
-of Mac, sealed with no one's name; for the owner: it opens as a plain window, without a picture. **6c** (f0a8b1f,
-11c93f9): GitHub packs the image and tries it on each kind of Mac.
-
-## 31 December 2026 to 1 January 2027: steps 7a to 7d and 6d, folded on 1 January
-
-**7a** (64b86f1): a project's window has Data, Output, Code and Paper at its top and one menu bar under them, built
-from one table of every menu of the design. **7b, Share** (b8bb2e5): **Export project** saves the project as one zip;
-**Open a zip** shows the start window with the choice of a zip. **7c** (4667783): `npm run check:style` holds the
-rules of the plain style a tool can read; pictures of the window are kept and held. **7d, View** (f6700ec): **Files**
-shows or hides the side pane; three sizes of text; the theme kept and worn by every window. **6d** (f4f7061): the
-owner opened the downloaded image on this Mac; the words for readers are `docs/first-opening.md`. **Two faults found
-by GitHub's trials of the disk image, both mended** (dcb42e8): the check took an older report of a window for the one
-after a line was typed; and, rarely, a window went on showing a run whose engine program the system had ended.
+**5c to 5e** (aac7ae1 to 85074ae): a run tells where it is, **Cancel** ends it before its next step and **Stop** ends
+the engine at once; the engine's own identity cases run inside the app's program and match on both kinds of Mac, and
+GitHub runs the whole routine on an Intel Mac too; a project on a share that refuses the full flush can be written to
+(not tried on SMB or NFS, nor the real app on a share: both stay for the trials before the release). **6a to 6d**
+(fa64f23 to f4f7061): the notices of everything carried, with the standard text where a crate holds none; the disk
+image for both kinds of Mac, sealed with no one's name, which opens as a plain window without a picture; GitHub packs
+it and tries it on each kind of Mac; the owner opened the downloaded image on this Mac, and the words for readers are
+`docs/first-opening.md`. **7a to 7d** (64b86f1 to f6700ec): the four places at a window's top with one menu bar under
+them; **Export project** and **Open a zip**; `npm run check:style` and the kept pictures of the window; **View**, with
+**Files**, three sizes of text and the theme. Two faults found by GitHub's trials of the image were mended (dcb42e8).
 
 **For the owner to know, and to overrule if he wishes.** A run that ends brings Output to the front; a window opens on
 Code; **Cancel** is at the foot and **Stop** in the Script menu. The zip leaves out what the list of files leaves out;
@@ -194,5 +184,18 @@ kept output and no picture moved. *For the owner to know:* Lite's releases on Gi
 specification kept here is of 23 December, three days before Zeff's tag, and is brought up to date when release 0.2
 starts.
 
-**Next.** Step 29b, the pre-release routine, `[engine]`, model 1 at high effort. It needs the owner for two trials: a
-project in a folder that iCloud keeps, and one on a share.
+**29b, the pre-release routine, the machine's part** (2 January; f906140): step 29 split once more, into what a
+machine proves (29b), the documents (29c) and the trials by hand (29d). Everything #443 asks is built and nothing is
+added. Green on one commit, on both kinds of Mac: the whole routine, parity for all 85 boxes, the eight examples
+verified in the app, identity, the disk image packed and tried, the released versions; and 2,000 starts counted clean
+(5,000 since step 4g). **Two things met and recorded.** Once, on GitHub, a page of the test tool's browser ended as
+Typst started; it passed when asked again and 150 times here. A window's page is not loaded anew if it ends: a known
+issue, recommended for 0.2 (`0.1-built.md`, part 1.20). And a check measured a window against the screen a moment too
+late, as the Dock settled; the check is mended. *To overrule if he wishes:* the page loaded anew before the release.
+*For the owner to know:* the two English word lists of Spelling, other people's packages, hold a given name and four
+adjectives in which the forbidden words stand; they are in the app and in no file of the repository. *For the Lite
+session:* point 47.
+
+**Next.** Step 29c, the notices, the known issues and the notes, `[engine]`, model 1 at high effort. Then 29d, the
+trials by hand, which needs the owner: leave to use his screen, and his own two trials, a project in a folder that
+iCloud keeps and one on a share.
