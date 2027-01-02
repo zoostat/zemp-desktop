@@ -35,6 +35,8 @@ export const BUILT: readonly string[] = [
   ...["mg", "ap", "lo", "wi", "ag", "pn"],
   // Describe (step 20), and Table 1, in the menus of Output.
   ...["fr", "co", "st", "de", "rl", "ta"],
+  // Test, and the probability calculator (step 21).
+  ...["tt", "av", "wx", "kw", "pt", "ch", "fi", "mn", "ev", "sw", "ks", "pa", "pr"],
 ];
 
 /** Why a box cannot be opened where no script is shown. */

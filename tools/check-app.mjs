@@ -568,16 +568,14 @@ function projectFaults(which, window, facts, notes) {
 export const BUDGET = /^A run may use [\d,]+ MB$/;
 
 /**
- * The menus a project's window shows in each place, as far as they are built: the place's
- * own, and then those that are the same in every place (the table is `src/shell/menus.ts`; a
+ * The menus a project's window shows in the two places the check reads, as far as they are
+ * built (the browser tests read every place's): the place's own, and then those that are the same in every place (the table is `src/shell/menus.ts`; a
  * menu with nothing in it is not shown). A step that builds a menu's first item adds the menu
  * here.
  */
 export const PLACE_MENUS = {
-  data: ["Share", "View", "Help"],
   output: ["Results", "Report", "Share", "View", "Help"],
   code: ["Script", "Share", "View", "Help"],
-  paper: ["Share", "View", "Help"],
 };
 
 /** The paper a window makes in a check (`CHECKED_PAPER` of `src/app/check-paper.ts`). */

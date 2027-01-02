@@ -45,6 +45,7 @@ default, whether it is shared with other functions, and its text. The type decid
 | `Terms` (`fe:`) | A slot of fixed-effect variables |
 | `instruments:` | Two slots, the instrumented terms and the instruments left out of the equation |
 | `Frame` | A choice among the frames of the session |
+| `Distribution` | A choice among sixteen families, and a field for the parameters |
 | Definitions (`add`, `update`, `aggregate`, `rename`, `frame`) | A table of new names and expressions, written `name = expr` |
 | `Int`, `Float` | A number field showing the default |
 | Anything else | A text field, checked by the engine like the rest |
@@ -141,6 +142,15 @@ click in the list goes into the new row. It goes into the groups, `by`, once tha
 `mad`, `min`, `max`, `sum`, `skewness`, `kurtosis`. They fit on one line at the standard size of text
 and go on to a second at a larger one. **Table 1** is the box of Summary under another title, in
 Output's menu **Report**; **Change** on its line opens Summary.
+
+**A test** takes its variable and then its group, by two clicks (step 21): a click fills first what the
+method's own line fills. The second variable of a paired test, `b`, is pressed before it is clicked
+into. The alternative and the level stand under More options, as everything functions share does.
+
+**A distribution** is pressed by its family, and its parameters are typed between the brackets, where
+the cursor then stands. `truncated` and `mixture`, made of other distributions, are typed whole. **The
+calculator** has three tabs, `cdf`, `quantile` and `pdf`, and the distribution stays from one to the next;
+it stands on the box's first row, since it is the first thing chosen.
 
 A list is typed without its brackets too (step 19): `20, 30, 40` for breaks, and `low, high` for
 labels, whose quotation marks are put. Where a field takes one number or a list (`p` of a quantile),

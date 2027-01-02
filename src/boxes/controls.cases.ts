@@ -45,7 +45,7 @@ const OF_NO_WORDS: [type: string, control: string][] = [
   ["Mapping", "text"],
   ["Dag", "text"],
   ["Date | DateTime", "text"],
-  ["Distribution", "text"],
+  ["Distribution", "distribution"],
   ["Type", "text"],
   ["Result", "text"],
   ["Result | List<Result>", "text"],

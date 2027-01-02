@@ -16,7 +16,7 @@
   import type { Attachment } from "svelte/attachments";
   import Code from "$lite/editor/Code.svelte";
   import type { Said } from "$lite/output/run";
-  import { writtenOf } from "./controls";
+  import { DISTRIBUTIONS, familyOf, writtenOf } from "./controls";
   import { functionOf } from "./codes";
   import { inUse, refusedBy, slotsAmong, slotsOf, type Field, type Slot } from "./layout";
   import { FURTHER_FIELD, KEEP_AS, NEW_VARIABLE, type OpenBox } from "./open.svelte";
@@ -214,6 +214,20 @@
     });
   }
 
+  /**
+   * A family of distributions is pressed: it is written with no parameters, and the cursor
+   * stands between its brackets, where they are typed (`df: 24`).
+   */
+  async function chooseFamily(field: Field, family: string, pressed: HTMLElement): Promise<void> {
+    const input = pressed.closest(".control")?.querySelector("input");
+    if (familyOf(textOf(field)) !== family) await open.set(field.name, `dist.${family}()`);
+    await tick();
+    if (input == null) return;
+    input.focus();
+    const end = input.value.lastIndexOf(")");
+    input.setSelectionRange(end, end);
+  }
+
   const firstLine = (one: Said): string => one.raw.split("\n")[0] ?? "";
 </script>
 
@@ -354,6 +368,21 @@
         >
       {/each}
     </div>
+  {:else if control.kind === "distribution"}
+    <div class="words" role="group" aria-label={`${field.name}, its family`}>
+      {#each DISTRIBUTIONS as family (family.name)}
+        <button
+          type="button"
+          data-kind="form"
+          class="mono"
+          aria-pressed={familyOf(textOf(field)) === family.name}
+          title={family.title}
+          onclick={(event) => void chooseFamily(field, family.name, event.currentTarget)}
+          >{family.name}</button
+        >
+      {/each}
+    </div>
+    <div class="parameters">{@render typedField(field, false, false)}</div>
   {:else if control.kind === "number"}
     {@render typedField(field, false, true)}
   {:else if control.kind === "text"}
@@ -595,7 +624,8 @@
       {/if}
     </div>
   </div>
-  <div class="said" role="status">
+  <!-- No stop of the Tab key, where a browser makes one of what scrolls: it vanishes once all is right. -->
+  <div class="said" role="status" tabindex="-1">
     {#if open.mistyped !== null}
       <p class="error">
         <code class="mono">{open.mistyped.field}</code> is not set to
@@ -855,6 +885,12 @@
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
+  }
+  .parameters {
+    margin-top: 4px;
+  }
+  .parameters input {
+    width: 100%;
   }
   .words button[aria-pressed="true"] {
     border-color: var(--accent);

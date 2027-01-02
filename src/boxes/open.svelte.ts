@@ -184,6 +184,8 @@ interface Given {
 interface Named {
   name: string | null;
   on: string | null;
+  /** The arguments its lines write, by their names. */
+  fills?: readonly string[];
   /** What it calls the variable its call makes, and after which: `lag_hours`, of `hours`. */
   makes?: { name: string; of: string } | null;
 }
@@ -193,13 +195,15 @@ function namedBy(design: Reading, read: FunctionRead, method: Method, start: Beg
   const call = callIn(design, read);
   const name = design.statements[start.own.before]?.binds?.name ?? null;
   const { on } = start;
-  if (call === null || method.defines === undefined) return { name, on };
+  if (call === null) return { name, on };
   const box = boxOn(design, call.written.from, read, writtenName(read).family !== null);
+  const fills = box.match.given.flatMap((one) => (one.value === null ? [] : [one.argument.name]));
+  if (method.defines === undefined) return { name, on, fills };
   const made = definedName(box);
   const of = read.arguments.some((one) => one.name === method.defines)
     ? saidOf(box, method.defines)
     : null;
-  return { name, on, makes: made === null || of === null ? null : { name: made, of } };
+  return { name, on, fills, makes: made === null || of === null ? null : { name: made, of } };
 }
 
 export class OpenBox {
@@ -225,7 +229,7 @@ export class OpenBox {
   #named = false;
   /** And a name for the variable the box's call makes. */
   #madeNamed = false;
-  #design: Named;
+  #design: Named = $state.raw({ name: null, on: null });
 
   /** The box on the script with its own lines, without the lines it needs above them. */
   box: Box;
@@ -365,7 +369,9 @@ export class OpenBox {
     const slots = this.slots;
     if (this.chosen !== null && slots.some((one) => one.id === this.chosen)) return this.chosen;
     // Where new names are defined (`add`), they come before the groups they are made within.
-    return this.tab === "first" && this.layout.definitions !== null ? null : firstSlot(slots);
+    return this.tab === "first" && this.layout.definitions !== null
+      ? null
+      : firstSlot(slots, this.#design.fills);
   }
 
   /** The name the result is kept under; `null` where the statement keeps it under none. */
@@ -408,7 +414,7 @@ export class OpenBox {
         variable,
       );
       if (done) {
-        this.chosen = slotAfter(this.slots, id);
+        this.chosen = slotAfter(this.slots, id, this.#design.fills);
         await this.#follow(field.name);
       }
     });

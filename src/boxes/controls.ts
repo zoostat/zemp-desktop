@@ -49,8 +49,37 @@ export type Control =
   | { kind: "definitions" }
   /** `Int`, `Float`: a number field showing the default. */
   | { kind: "number"; whole: boolean }
+  /** `Distribution`: a choice among the families, and a field for its parameters. */
+  | { kind: "distribution" }
   /** Anything else: a text field; `names` where it receives the names of variables at the cursor. */
   | { kind: "text"; names: boolean };
+
+/**
+ * The families of distributions a box offers, by Zeff's names, each with its name in words.
+ * The two made of other distributions (`truncated`, `mixture`) are typed.
+ */
+export const DISTRIBUTIONS: readonly { name: string; title: string }[] = [
+  { name: "normal", title: "Normal" },
+  { name: "t", title: "Student's t" },
+  { name: "chi2", title: "Chi-squared" },
+  { name: "f", title: "F" },
+  { name: "binomial", title: "Binomial" },
+  { name: "poisson", title: "Poisson" },
+  { name: "uniform", title: "Uniform" },
+  { name: "exponential", title: "Exponential" },
+  { name: "lognormal", title: "Log-normal" },
+  { name: "gamma", title: "Gamma" },
+  { name: "beta", title: "Beta" },
+  { name: "weibull", title: "Weibull" },
+  { name: "logistic", title: "Logistic" },
+  { name: "negbinomial", title: "Negative binomial" },
+  { name: "hypergeometric", title: "Hypergeometric" },
+  { name: "tukey", title: "Studentized range (Tukey)" },
+];
+
+/** The family a distribution is written with (`t`, of `dist.t(df: 24)`); `null` where it is none of these. */
+export const familyOf = (written: string): string | null =>
+  /^\s*dist\.(\w+)\s*\(/.exec(written)?.[1] ?? null;
 
 /** The types whose values are written with the names of variables. */
 const OF_NAMES = new Set(["Var", "Vars", "Expr", "Formula", "Terms", "Term", "Column"]);
@@ -99,6 +128,8 @@ export function controlOf(argument: Argument): Control {
         return { kind: "instruments" };
       case "Frame":
         return { kind: "frame" };
+      case "Distribution":
+        return { kind: "distribution" };
       case "Int":
         return { kind: "number", whole: true };
       case "Float":
@@ -340,6 +371,7 @@ export function shownOf(control: Control, reading: Reading, value: Span & { shap
       return shape.kind === "name" ? { kind: "frame", name: text } : written;
     case "number":
       return shape.kind === "number" ? { kind: "number", text } : written;
+    case "distribution":
     case "text":
       return { kind: "text", text };
     case "definitions":

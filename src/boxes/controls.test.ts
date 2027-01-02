@@ -10,6 +10,8 @@ import { CONTROL_BY_EYE } from "./controls.cases";
 import {
   controlNamed,
   controlOf,
+  DISTRIBUTIONS,
+  familyOf,
   matched,
   shownOf,
   writtenOf,
@@ -36,6 +38,7 @@ describe("the control of an argument", () => {
       "choice or text",
       "choice or whole number",
       "definitions",
+      "distribution",
       "formula",
       "frame",
       "instruments",
@@ -496,5 +499,20 @@ describe("what a call writes, matched to its function's arguments", () => {
     };
     expect(names(matched(call(true, [arg("place", "m")]), NORMAL, true))).toEqual(["m", null]);
     expect(names(matched(call(true, [arg("place", "m")]), NORMAL))).toEqual(["staff", "m"]);
+  });
+});
+
+describe("a distribution", () => {
+  it("is known by its family, as it is written", () => {
+    expect(familyOf("dist.t(df: 24)")).toBe("t");
+    expect(familyOf(" dist.normal ()")).toBe("normal");
+    expect(familyOf("dist.truncated(dist.normal(), lower: 0)")).toBe("truncated");
+    for (const other of ["", "normal()", "d", "my.dist.t(1)"]) expect(familyOf(other)).toBe(null);
+  });
+
+  it("is offered by sixteen families, each once and named in words", () => {
+    expect(DISTRIBUTIONS).toHaveLength(16);
+    expect(new Set(DISTRIBUTIONS.map((one) => one.name)).size).toBe(16);
+    expect(DISTRIBUTIONS.every((one) => one.title !== "")).toBe(true);
   });
 });

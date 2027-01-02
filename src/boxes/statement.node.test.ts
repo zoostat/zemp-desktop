@@ -465,6 +465,8 @@ function sample(control: Control, argument: Argument, now: string | null): strin
       return other([...control.words, control.other === "number" ? "7" : '["zz"]']);
     case "ticks":
       return other(control.words.map((word) => `[${word}]`));
+    case "distribution":
+      return other(["dist.t(df: 24)"]);
     case "variable":
       return other(["zz_var"]);
     case "variables":
@@ -624,12 +626,13 @@ describe("each of the 86 methods' boxes, opened on its own lines", () => {
         choice: 47,
         "choice or text": 2,
         "choice or whole number": 1,
+        distribution: 3,
         formula: 3,
         frame: 55,
         instruments: 1,
         number: 18,
         terms: 3,
-        text: 68,
+        text: 65,
         "text with names": 24,
         tick: 24,
         ticks: 3,

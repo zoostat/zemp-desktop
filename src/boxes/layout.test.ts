@@ -18,6 +18,7 @@ import {
   taken,
   ticked,
   writtenIn,
+  type Slot,
 } from "./layout";
 import { boxOn } from "./statement";
 
@@ -73,6 +74,30 @@ describe("the kept line's box, laid out", () => {
     ]);
     // With nothing written at its opening, `se` stands under More options.
     expect(layoutOf(box, new Set()).more.map((one) => one.name)).toEqual(["se", "level"]);
+  });
+
+  it("fills first the slots the method's own line fills, and then the others", () => {
+    const one = (field: string, holds: string[] = []): Slot => ({
+      id: field,
+      field,
+      side: "only",
+      label: null,
+      many: false,
+      holds: holds.map((text) => ({ text, minus: false })),
+      written: null,
+    });
+    // The t test's, whose line fills the variable and the group.
+    const own = ["var", "group"];
+    const empty = [one("var"), one("b"), one("group"), one("weights")];
+    expect(firstSlot(empty, own)).toBe("var");
+    const begun = [one("var", ["pay"]), ...empty.slice(1)];
+    expect(slotAfter(begun, "var", own)).toBe("group");
+    expect(firstSlot(begun, own)).toBe("group");
+    // Without the line, and once its slots are full, the next one to fill.
+    expect(slotAfter(begun, "var")).toBe("b");
+    const full = [one("var", ["pay"]), one("b"), one("group", ["region"]), one("weights")];
+    expect(slotAfter(full, "group", own)).toBe("weights");
+    expect(firstSlot(full, own)).toBe("b");
   });
 
   it("has a slot for each place a variable is put into", () => {

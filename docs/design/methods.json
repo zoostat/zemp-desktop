@@ -572,6 +572,20 @@
           "on": "dist",
           "lines": [
             "dist.normal().cdf(1.96, upper: true)"
+          ],
+          "tasks": [
+            {
+              "page": "quantile of values",
+              "lines": [
+                "dist.normal().quantile(0.975)"
+              ]
+            },
+            {
+              "page": "pdf",
+              "lines": [
+                "dist.normal().pdf(1.96)"
+              ]
+            }
           ]
         }
       ]

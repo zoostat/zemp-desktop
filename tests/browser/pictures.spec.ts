@@ -609,6 +609,77 @@ const OVER_DATA: Record<string, { title: string; done: Done[]; line: string; scr
     done: [{ click: "worker" }, { slot: "time" }, { click: "year" }],
     line: "let wages_panel = wages.panel(unit: worker, time: year)",
   },
+  // Test, and the probability calculator (step 21).
+  tt: {
+    title: "t test: one sample, two groups, paired",
+    done: [{ click: "productivity" }, { click: "training" }],
+    line: "staff.t_test(productivity, group: training)",
+  },
+  av: {
+    title: "Analysis of variance",
+    done: [{ click: "productivity" }, { click: "region" }, { tick: "equal_var" }],
+    line: "staff.anova(productivity, group: region, equal_var: true)",
+  },
+  wx: {
+    title: "Wilcoxon: one sample, two groups, paired",
+    done: [{ click: "productivity" }, { click: "training" }],
+    line: "staff.wilcoxon_test(productivity, group: training)",
+  },
+  kw: {
+    title: "Kruskal–Wallis",
+    done: [{ click: "productivity" }, { click: "region" }],
+    line: "staff.kruskal_test(productivity, group: region)",
+  },
+  pt: {
+    title: "Proportions",
+    done: [{ click: "training" }, { click: "offer" }],
+    line: "staff.proportion_test(training, group: offer)",
+  },
+  ch: {
+    title: "Chi-squared: association or fit",
+    done: [{ click: "training" }, { click: "offer" }],
+    line: "staff.chi2_test(training, offer)",
+  },
+  fi: {
+    title: "Fisher exact",
+    done: [{ click: "offer" }, { click: "training" }],
+    line: "staff.fisher_test(offer, training)",
+  },
+  mn: {
+    title: "McNemar, paired",
+    script: "let engagement = dataset(engagement)\n",
+    done: [{ click: "recommend_before" }, { click: "recommend_after" }],
+    line: "engagement.mcnemar_test(recommend_before, recommend_after)",
+  },
+  ev: {
+    title: "Equal variances",
+    done: [{ click: "productivity" }, { click: "region" }],
+    line: "staff.variance_test(productivity, group: region)",
+  },
+  sw: {
+    title: "Shapiro–Wilk normality",
+    done: [{ click: "productivity" }],
+    line: "staff.shapiro_test(productivity)",
+  },
+  ks: {
+    title: "Kolmogorov–Smirnov",
+    done: [
+      { click: "productivity" },
+      { word: ["distribution, its family", "normal"] },
+      { type: ["distribution", "dist.normal(mean: 53, sd: 6.5)"] },
+    ],
+    line: "staff.ks_test(productivity, dist.normal(mean: 53, sd: 6.5))",
+  },
+  pa: {
+    title: "Adjust p-values",
+    done: [{ type: ["p", "0.012, 0.030, 0.041, 0.20"] }],
+    line: "p_adjust([0.012, 0.030, 0.041, 0.20])",
+  },
+  pr: {
+    title: "Probability calculator",
+    done: [{ type: ["x", "1.96"] }, { tick: "upper" }],
+    line: "dist.normal().cdf(1.96, upper: true)",
+  },
   // Describe (step 20), and Table 1.
   fr: {
     title: "Frequency table",

@@ -190,10 +190,10 @@ and 18 failed in one picture of the Intel Mac, whose macOS draws tick boxes its 
 since step 19. **18, Rows and Variables** (f8ab5be), and **19, Compute, and Combine and reshape** (44116ff). In Data,
 a menu **Transform** with 24 items in two columns. A box of several tasks has a tab for each; a result is named after
 its frame (`pay_sorted`) and a new variable after the one it is made of (`lag_hours`), until he types a name;
-conditions, expressions, lists and pairs are typed plainly. **20, Describe** (2 January): Statistic with a tab for
-each of twelve functions; Table 1 in Output's new menu Report. *For the owner to decide:* which seven settings of a
-data file are in sight; whether old and new values (Recode, value labels) should be a small table to fill rather than
-one typed line.
+conditions, expressions, lists and pairs are typed plainly. **20, Describe** (8117bca): Statistic with a tab for each
+of twelve functions; Table 1 in Output's new menu Report. **21, Test** (2 January): a menu **Test** with twelve items,
+and the probability calculator; a distribution is pressed by its family. *For the owner to decide:* whether a test's
+alternative and level should stand in sight, not under More options; which seven settings of a data file are in sight;
+whether old and new values (Recode, value labels) should be a small table to fill rather than one typed line.
 
-**Next.** Step 21, the boxes of Test (tt, av, wx, kw, pt, ch, fi, mn, ev, sw, ks, pa, pr), `[function]`, model 2 at
-high effort.
+**Next.** Step 22, the boxes of Model (lg, iv, lp), `[function]`, model 1 at high effort.

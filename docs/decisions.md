@@ -3966,3 +3966,21 @@ Each choice below is the engineer's and can be overruled.
   Two types were new to the table, `Column | List` and the four words of `contrasts`; both had the
   right control already.
 - **No dependency added.**
+
+## 2 January 2027: step 21, the boxes of Test, and the calculator
+
+- **A click fills first what the method's own line fills.** The t test's arguments stand in the order
+  `var`, `b`, `mu`, `group`; a second click had gone to `b`, which only a paired test takes. It now goes
+  to the group. *Reason:* two groups are the commonest case, and the design's line says so; where the
+  line fills nothing more, a click passes on as before.
+- **A distribution has a control of its own:** sixteen families to press, each with its name in words
+  on hover, and a field that holds the whole of it (`dist.t(df: 24)`). *Reason:* a reader need not know
+  how Zeff spells a family, and its parameters, one to three, are quicker typed than given a field each.
+- **The calculator has the tabs `quantile` and `pdf` beside `cdf`.** The table had given it `cdf` alone;
+  a critical value is as often what is looked for. `draw` is left out: it makes data, and is no
+  calculation.
+- **The alternative and the level of a test stay under More options,** by the design's rule for what
+  functions share (*the owner may overrule*).
+- **The app's check of itself lists only the menus it reads,** Code's and Output's. Its rows for Data
+  and Paper were read by nothing and had gone out of date.
+- **No dependency added.**

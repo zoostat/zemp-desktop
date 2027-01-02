@@ -155,7 +155,9 @@ export function layoutOf(
       typed,
       on: given.on,
     };
-    if (given.on) layout.on = field;
+    // A distribution is the first thing to choose, and too wide for the head.
+    if (given.on && control.kind === "distribution") layout.front.unshift(field);
+    else if (given.on) layout.on = field;
     else if (
       first.has(argument.name) ||
       (method.first?.includes(argument.name) ??
@@ -323,24 +325,31 @@ export const toFill = (slot: Slot): boolean =>
   (slot.side === "right" && isConstant(slot.holds));
 
 /**
- * The slot a click on a variable goes to where none is chosen: the first that is still to
- * fill, or else the first that takes several.
+ * The slot a click on a variable goes to where none is chosen: the first still to fill of
+ * those the method's own line fills (`own`, by their fields), or the first of all, or else
+ * the first that takes several.
  */
-export function firstSlot(slots: readonly Slot[]): string | null {
-  const free = slots.find(toFill) ?? slots.find((one) => one.many);
+export function firstSlot(slots: readonly Slot[], own: readonly string[] = []): string | null {
+  const free =
+    slots.find((one) => toFill(one) && own.includes(one.field)) ??
+    slots.find(toFill) ??
+    slots.find((one) => one.many);
   return free?.id ?? null;
 }
 
 /**
  * The slot chosen after one was filled: a slot of several stays chosen, to take the next;
  * a slot of one, now filled, passes on to the next one still to fill after it, or before it
- * where none follows. Where none is to fill it stays.
+ * where none follows. Where none is to fill it stays. Those the method's own line fills
+ * (`own`, by their fields) come before the others: a t test goes from its variable to its
+ * group, and not to the second variable of a paired one.
  */
-export function slotAfter(slots: readonly Slot[], id: string): string {
+export function slotAfter(slots: readonly Slot[], id: string, own: readonly string[] = []): string {
   const at = slots.findIndex((one) => one.id === id);
   const filled = slots[at];
   if (filled === undefined || filled.many) return id;
-  const next = [...slots.slice(at + 1), ...slots.slice(0, at)].find(toFill);
+  const free = [...slots.slice(at + 1), ...slots.slice(0, at)].filter(toFill);
+  const next = free.find((one) => own.includes(one.field)) ?? free[0];
   return next?.id ?? id;
 }
 

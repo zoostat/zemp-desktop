@@ -78,18 +78,19 @@ describe("the 86 methods, each with the page of its function", () => {
       }
       // The table by eye holds the types the engine writes for them, and no other.
       expect([...types].sort()).toEqual([...byEye.keys()].sort());
-      // 437 arguments, what a method is called on among them.
+      // 441 arguments, what a method is called on among them.
       expect(tally(controls)).toEqual({
         choice: 58,
         "choice or text": 2,
         "choice or whole number": 1,
         definitions: 6,
+        distribution: 5,
         formula: 3,
         frame: 69,
         instruments: 1,
-        number: 19,
+        number: 21,
         terms: 3,
-        text: 75,
+        text: 72,
         "text with names": 28,
         tick: 31,
         ticks: 3,
@@ -141,11 +142,12 @@ describe("the 86 methods, each with the page of its function", () => {
       expect(found).toHaveLength(83);
       expect(tally(kinds)).toEqual({
         choice: 9,
+        distribution: 3,
         formula: 3,
         frame: 54,
         instruments: 1,
         number: 1,
-        text: 42,
+        text: 39,
         "text with names": 20,
         tick: 4,
         variable: 39,
@@ -215,12 +217,13 @@ describe("every argument of the texts the engine ships to read", () => {
         choice: 324,
         "choice or text": 39,
         "choice or whole number": 8,
+        distribution: 94,
         formula: 136,
         frame: 967,
         instruments: 20,
         number: 361,
         terms: 29,
-        text: 1707,
+        text: 1613,
         "text with names": 919,
         tick: 96,
         ticks: 10,
