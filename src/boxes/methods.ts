@@ -63,11 +63,18 @@ export interface Method {
    */
   goes_with?: Record<string, Record<string, string[]>>;
   /**
-   * The arguments that take variables of the fitted model only: a run refuses any other,
-   * and the check before a run does not (`vars` of `margins`; held to be so by the same
-   * test). Their slots grey the variables the fit's formula does not name.
+   * The arguments that take names of the fitted model only, each with which of them: its
+   * `variables` (`vars` of `margins`), its `regressors`, the fixed effects among them
+   * (`exposure` of `check`), or its `instruments`. A run refuses any other, and the check
+   * before a run does not (held to be so by `fits.node.test.ts` and `graphs.node.test.ts`).
+   * Their slots grey what the fit has not.
    */
-  of_model?: string[];
+  of_model?: Record<string, "variables" | "regressors" | "instruments">;
+  /**
+   * The arguments that take a variable of the graph that was measured: a run refuses one
+   * named under `latent`, and the check before a run does not (held by the same test).
+   */
+  measured?: string[];
   /**
    * For a plot built in layers, the layers its box offers, each with what a run refuses it
    * without and with, which the check before a run does not say (held to be so by
@@ -83,8 +90,11 @@ export interface Method {
   defines?: string;
   /** Of two methods that share a function, the option a call of this one writes. */
   told_by?: string;
-  /** What the box lists, where that is not the variables of a frame: the shipped datasets, or nothing. */
-  list?: "datasets" | "none";
+  /**
+   * What the box lists, where that is not the variables of a frame: the shipped datasets,
+   * the variables of the graph it is of, or nothing.
+   */
+  list?: "datasets" | "nodes" | "none";
   /** The argument a new box names its result after, until the reader types a name. */
   named?: string;
   /** Lines run first, in the first example project. */

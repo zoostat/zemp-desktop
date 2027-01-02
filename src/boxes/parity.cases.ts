@@ -16,6 +16,19 @@ const FITS = [
   "let m3 = staff.ivreg(productivity ~ training + age + tenure + region, instruments: training ~ offer, se: robust)",
 ];
 
+/** The graph of the design, as the box of a graph writes it. */
+const GRAPH = [
+  ...STAFF,
+  "let g = dag {",
+  "    ability -> training -> productivity",
+  "    ability -> productivity",
+  "    training -> tenure -> productivity",
+  "    [age, region] -> training",
+  "    offer -> training",
+  "    latent ability",
+  "}",
+];
+
 export const CASES: readonly ParityCase[] = [
   // Summary statistics (step 14c).
   {
@@ -1297,5 +1310,95 @@ export const CASES: readonly ParityCase[] = [
     on: null,
     choices: [{ on: "[m2, m3]" }],
     typed: ["[m2, m3].coef_plot()"],
+  },
+  // Causal graphs (step 24b).
+  {
+    code: "da",
+    what: "the design's graph, its arrows clicked and typed, and drawn",
+    above: STAFF,
+    on: null,
+    choices: [
+      { row: [null, "ability -> training -> productivity"] },
+      { row: [null, "ability -> productivity"] },
+      { arrow: ["training", "->", "tenure"] },
+      { arrow: ["tenure", "->", "productivity"] },
+      { row: [null, "[age, region] -> training"] },
+      { arrow: ["offer", "->", "training"] },
+      { latent: "ability" },
+    ],
+    typed: [
+      "let g = dag {",
+      "    ability -> training -> productivity",
+      "    ability -> productivity",
+      "    training -> tenure -> productivity",
+      "    [age, region] -> training",
+      "    offer -> training",
+      "    latent ability",
+      "}",
+      "g.plot()",
+    ],
+  },
+  {
+    code: "da",
+    what: "a common cause not measured, a line changed and one taken out, under another name",
+    above: STAFF,
+    on: null,
+    choices: [
+      { arrow: ["age", "<->", "tenure"] },
+      { arrow: ["region", "->", "tenure"] },
+      { arrow: ["offer", "->", "tenure"] },
+      { row: [1, "region -> age"] },
+      { row: [2, ""] },
+      { keepAs: "causes" },
+    ],
+    typed: ["let causes = dag {", "    age <-> tenure", "    region -> age", "}", "causes.plot()"],
+  },
+  {
+    code: "aj",
+    what: "every set that closes the back doors",
+    above: GRAPH,
+    on: null,
+    choices: [{ click: "training" }, { click: "productivity" }, { set: ["type", "all"] }],
+    typed: ["g.adjustment_sets(exposure: training, outcome: productivity, type: all)"],
+  },
+  {
+    code: "im",
+    what: "tested on the data, at another level",
+    above: GRAPH,
+    on: null,
+    choices: [{ set: ["data", "staff"] }, { tab: "more" }, { type: ["level", "0.9"] }],
+    typed: ["g.implied_independencies(data: staff, level: 0.9)"],
+  },
+  {
+    code: "ig",
+    what: "of training on productivity",
+    above: GRAPH,
+    on: null,
+    choices: [{ click: "training" }, { click: "productivity" }],
+    typed: ["g.instruments(exposure: training, outcome: productivity)"],
+  },
+  {
+    code: "cg",
+    what: "a regression against the graph",
+    above: [...GRAPH, ...FITS.slice(1)],
+    on: null,
+    choices: [{ on: "m2" }, { click: "training" }],
+    typed: ["m2.check(g, exposure: training)"],
+  },
+  {
+    code: "ci",
+    what: "the offer as an instrument",
+    above: [...GRAPH, ...FITS.slice(1)],
+    on: null,
+    choices: [{ click: "offer" }],
+    typed: ["m3.exclusion_check(g, instrument: offer)"],
+  },
+  {
+    code: "df",
+    what: "the graph to the right, its exposure and outcome marked",
+    above: GRAPH,
+    on: null,
+    choices: [{ click: "training" }, { click: "productivity" }, { set: ["direction", "right"] }],
+    typed: ["g.plot(exposure: training, outcome: productivity, direction: right)"],
   },
 ];

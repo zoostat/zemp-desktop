@@ -37,29 +37,24 @@ Every choice of these steps was taken as recommended and can be overruled (`docs
 ## 24 to 31 December 2026: steps 5a, 5b and 4g, folded on 31 December
 
 **Step 5a, the engine program** (07406d7, 41a6e5e): the engine is a program of its own, `zemp-engine`: Zemp Lite's
-engine host, linked natively and unchanged from Lite's own lock file, with the same options, profile and compiler. It
-answers every message of Lite's worker and reads a project's folder itself, so a data file never passes through a
-window. Every finding of its review was decided (`docs/decisions.md`, "what its review changed"). To know of it: **a
-run may use three eighths of the computer's memory**; **a run's files are written into the folder only when asked,
-each once**; a file that may not be written is never replaced; a project moved away while open is neither read nor
-written, which is said.
-
-**Known limits of 0.1 found at 5a** (`0.1-built.md`, parts 1.9 and 2): a file reached under two names is two files to a run; **a
-filter in the Data view runs the script again, so after a simulation with no seed it shows another draw (Lite's own,
-in a browser too)**; the reading of a large table is not bounded by the budget.
+engine host, linked natively and unchanged. It reads a project's folder itself, so a data file never passes through a
+window. To know of it: **a run may use three eighths of the computer's memory**; **a run's files are written into the
+folder only when asked, each once**; a file that may not be written is never replaced; a project moved away while open
+is neither read nor written, which is said. **Known limits** (`0.1-built.md`, parts 1.9 and 2): a file reached under
+two names is two files to a run; **a filter in the Data view runs the script again, so after a simulation with no seed
+it shows another draw (Lite's own, in a browser too)**; the reading of a large table is not bounded by the budget.
 
 **Step 5b, the engine in the window** (cf4ada8): each window starts two engine programs, one for runs and one for the
 editor's checks, and ends both with the window. **Run** (Command-Return) shows what a script printed, what the engine
-said and the files it wrote, kept in the folder at once; the script is checked as it is typed; the foot names the
-memory a run may use and the engine's version. To overrule if he wishes: a check has thirty seconds, a program two to
-go. Still standing: **Table 1** is renamed **Descriptive** (#352 amended), due with Zeff 0.12.0 and so not at 0.1.
+said and the files it wrote; the script is checked as it is typed. To overrule if he wishes: a check has thirty
+seconds, a program two to go. Still standing: **Table 1** is renamed **Descriptive** (#352 amended), due with Zeff
+0.12.0 and so not at 0.1.
 
-**Step 4g, windows that come and go** (eee76b2 to c79caa8): after step 5b GitHub's check failed now and then: the Mac
-ended the app inside its own web view, where a window is destroyed while something is still on its way to its page.
-Every window is now made on the main thread and goes one way: off the screen at once, its engine programs ended,
-destroyed 0.3 seconds later. Counted on GitHub's Macs, since a count here puts windows over the owner's work (his
-choice of 31 December): 7 of 1,000 starts ended by the Mac before, none of 3,000 after (an upper 95% bound of 1 in
-1,000), and 300 of 300 on this Mac. A tool and a job on GitHub (`count.yml`, asked for by hand) count by the thousand.
+**Step 4g, windows that come and go** (eee76b2 to c79caa8): the Mac ended the app inside its own web view now and
+then, where a window was destroyed while something was still on its way to its page. Every window now goes off the
+screen at once and is destroyed 0.3 seconds later. Counted on GitHub's Macs: 7 of 1,000 starts ended by the Mac
+before, none of 3,000 after (an upper 95% bound of 1 in 1,000), and 300 of 300 on this Mac. A job on GitHub
+(`count.yml`, asked for by hand) counts by the thousand.
 
 **For the owner to decide, standing from these steps.** Whether the Mac's fault is reported to Apple, and the
 library's fault of step 4b to its authors; nothing has been sent. Whether a window hidden 0.3 seconds before it is
@@ -188,11 +183,14 @@ twelve items, and the probability calculator. **22, Model** (28ad661): a menu **
 variables and logit or probit. Terms are clicked from the list or typed where the names went (`log(distance)`, `age *
 tenure`); **Change** beside a fit opens its box. **23, After a fit** (2 January): eight boxes under **Model**, each
 made on a fit of the script, which stand as buttons in its head; the wrong kind is greyed; companion lines are ticks.
-**24a, Plots** (2 January): a menu **Graphics** with ten plots; the layers of a layered plot are buttons. *To overrule
-if he wishes:* a new box opens on the last fit it can take; the companions' lines are read beside their ticks, not at
+**24a, Plots** (2 January): a menu **Graphics** with ten plots; the layers of a layered plot are buttons. **24b,
+Causal graphs** (2 January): seven more there; the graph is drawn in a form, by two clicks to an arrow or by typed
+lines, and the questions list its own variables. *To overrule if he wishes:* the line that draws a graph is ticked
+from the start; a new box opens on the last fit it can take; the companions' lines are read beside their ticks, not at
 the foot. *For the Zeff session:* part 1.19 (the kinds of line the check passes and a run refuses). *For the owner to
 decide:* whether a test's alternative and level should stand in sight, not under More options (a model's kind of
 standard error now does); which seven settings of a data file are in sight; whether old and new values (Recode, value
 labels) should be a small table to fill rather than one typed line.
 
-**Next.** Step 24b, causal graphs, `[function]`, model 2 at high effort.
+**Next.** Step 25, Report and Script, `[function]`, model 2 at high effort. The owner asked on 2 January that steps
+25 to 28 follow one another without a stop, all at high effort.

@@ -14,8 +14,8 @@
   //   (rule 6).
   import { tick } from "svelte";
   import type { Attachment } from "svelte/attachments";
-  import Code from "$lite/editor/Code.svelte";
-  import type { Said } from "$lite/output/run";
+  import BoxShell from "./BoxShell.svelte";
+  import Companions from "./Companions.svelte";
   import { DISTRIBUTIONS, familyOf, writtenOf } from "./controls";
   import { functionOf } from "./codes";
   import { comparable, takesFit, type Fit } from "./fits";
@@ -28,8 +28,9 @@
     type Field,
     type Slot,
   } from "./layout";
-  import { FURTHER_FIELD, KEEP_AS, NEW_VARIABLE, type OpenBox } from "./open.svelte";
-  import { foundBy, saidOf, typeWord, type Listed } from "./variables";
+  import { FURTHER_FIELD, NEW_VARIABLE, type OpenBox } from "./open.svelte";
+  import type { Listed } from "./variables";
+  import VariableList from "./VariableList.svelte";
 
   let {
     open,
@@ -54,11 +55,7 @@
     onrun: () => void;
   } = $props();
 
-  const INSERT_DOES = "Writes the line in Code";
-  const RUN_DOES = "Writes the line in Code and runs it";
-
   let dialog = $state<HTMLElement | null>(null);
-  let search = $state("");
   /** The field that takes names at its cursor and was last typed in, while no slot was chosen since. */
   let into = $state<HTMLInputElement | null>(null);
   /** What the pointer was last pressed on among the fields. */
@@ -66,24 +63,10 @@
   /** What is typed into the row of a new definition, until both its parts are there. */
   let draft = $state({ name: "", value: "" });
 
-  $effect(() => {
-    dialog?.focus();
-  });
-  // A click may take away the button that held the keyboard (a name taken out of its slot):
-  // the keyboard then goes back to the box, not to the window behind it.
-  $effect(() => {
-    void open.statement;
-    void tick().then(() => {
-      if (document.activeElement === document.body) dialog?.focus();
-    });
-  });
-
   const layout = $derived(open.layout);
   const fields = $derived(open.fields);
   const active = $derived(into === null ? open.active : null);
   const used = $derived(inUse(slotsAmong([...layout.front, ...layout.more])));
-  const listed = $derived(foundBy(variables, search));
-  const unable = $derived(open.unable);
   const made = $derived(open.madeOn);
   /** What the call may be made on: the frames, and what it is made on now, where that is none of them. */
   const among = $derived.by((): string[] => {
@@ -276,8 +259,6 @@
     const end = input.value.lastIndexOf(")");
     input.setSelectionRange(end, end);
   }
-
-  const firstLine = (one: Said): string => one.raw.split("\n")[0] ?? "";
 </script>
 
 {#snippet slotOf(slot: Slot, typed: boolean, terms = false)}
@@ -363,6 +344,23 @@
     {@attach showing(textOf(field))}
     onchange={(event) => void open.type(field.name, event.currentTarget.value)}
   />
+{/snippet}
+
+<!-- The graphs the script makes, and what the line writes where that is none of them. -->
+{#snippet graphsOf(field: Field, label: string)}
+  {@const now = field.shown === null ? null : writtenOf(field.shown)}
+  {@const names = open.graphs.map((one) => one.name)}
+  <div class="words" role="group" aria-label={label}>
+    {#each now === null || names.includes(now) ? names : [now, ...names] as name (name)}
+      <button
+        type="button"
+        data-kind="form"
+        class="mono"
+        aria-pressed={now === name}
+        onclick={() => void open.set(field.name, name)}>{name}</button
+      >
+    {/each}
+  </div>
 {/snippet}
 
 {#snippet controlOf(field: Field)}
@@ -463,6 +461,8 @@
         <span class="none">no other fit</span>
       {/if}
     </div>
+  {:else if control.kind === "graph"}
+    {@render graphsOf(field, field.name)}
   {:else if control.kind === "distribution"}
     <div class="words" role="group" aria-label={`${field.name}, its family`}>
       {#each DISTRIBUTIONS as family (family.name)}
@@ -499,29 +499,29 @@
   {/if}
 {/snippet}
 
-<!-- Esc closes the box wherever the keyboard is, and nothing behind the box hears the key. -->
-<svelte:window
-  onkeydowncapture={(event) => {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    event.stopPropagation();
-    oncancel();
-  }}
-/>
-<div class="veil" role="presentation"></div>
-<div
-  class="dialog"
-  role="dialog"
-  aria-modal="true"
-  aria-label={open.method.title}
-  data-code={open.method.code}
-  data-variables={layout.variables ? "" : undefined}
-  tabindex="-1"
-  bind:this={dialog}
+{#snippet list()}
+  <VariableList
+    {variables}
+    datasets={layout.datasets}
+    {used}
+    refused={(name) => active !== null && open.refuses(active, name)}
+    onpick={clicked}
+  />
+{/snippet}
+
+<BoxShell
+  {open}
+  name={open.read.name}
+  kept={layout.kept}
+  list={layout.variables ? list : undefined}
+  {unableToRun}
+  {onhelp}
+  {oncancel}
+  {oninsert}
+  {onrun}
+  bind:element={dialog}
 >
-  <header>
-    <h2>{open.method.title}</h2>
-    <code class="mono code">?{open.method.code}</code>
+  {#snippet on()}
     {#if layout.on !== null || made !== null}
       {@const on = layout.on}
       <span class="on">on</span>
@@ -537,6 +537,8 @@
             >
           {/each}
         </div>
+      {:else if on.control.kind === "graph" && on.shown?.kind !== "written"}
+        {@render graphsOf(on, "Made on")}
       {:else if on.control.kind === "fit" && on.shown?.kind !== "written"}
         <!-- The fits the script makes, and greyed those the method cannot be made on. -->
         {@const kinds = on.control.kinds}
@@ -571,23 +573,8 @@
         />
       {/if}
     {/if}
-    <span class="gap"></span>
-    <button
-      type="button"
-      data-kind="link"
-      title={`The help page of ${open.read.name}`}
-      onclick={onhelp}>Help</button
-    >
-    <button
-      type="button"
-      data-kind="tool"
-      data-sign
-      aria-label="Close"
-      title="Close (Esc)"
-      onclick={oncancel}>✕</button
-    >
-  </header>
-  <div class="tabs" role="tablist">
+  {/snippet}
+  {#snippet tabs()}
     {#each open.tasks as page (page)}
       <button
         type="button"
@@ -614,464 +601,182 @@
         }}>More options</button
       >
     {/if}
-  </div>
-  <div class="body" class:alone={!layout.variables}>
-    {#if layout.variables}
-      <div class="variables">
-        <input
-          type="search"
-          data-kind="field"
-          aria-label={layout.datasets ? "Find a dataset" : "Find a variable"}
-          placeholder="Find"
-          spellcheck="false"
-          autocomplete="off"
-          bind:value={search}
-        />
-        <ul aria-label={layout.datasets ? "Datasets" : "Variables"}>
-          {#each listed as variable (variable.name)}
-            <li>
-              <button
-                type="button"
-                data-kind="row"
-                class:used={used.has(variable.name)}
-                disabled={active !== null && open.refuses(active, variable.name)}
-                title={layout.datasets ? variable.label : saidOf(variable)}
-                onclick={() => clicked(variable.name)}
-              >
-                <span class="mono name">{variable.name}</span>
-                {#if !layout.datasets}<span class="type">{typeWord(variable)}</span>{/if}
-              </button>
-            </li>
-          {/each}
-        </ul>
-      </div>
-    {/if}
-    <div
-      class="fields"
-      role="tabpanel"
-      tabindex="-1"
-      aria-label="Arguments"
-      onfocusin={focused}
-      onpointerdown={(event) => (pressed = event.target)}
-      oninputcapture={(event) => {
-        begins(event);
-        typedIn(event);
-      }}
-      onchange={given}
-    >
-      {#if open.tab === "first" && layout.defined !== null}
-        <span class="label">{NEW_VARIABLE}</span>
-        <div class="control">
-          <input
-            class="mono"
-            data-kind="field"
-            aria-label={NEW_VARIABLE}
-            aria-invalid={open.mistyped?.field === NEW_VARIABLE ? "true" : undefined}
-            spellcheck="false"
-            autocomplete="off"
-            {@attach showing(
-              open.mistyped?.field === NEW_VARIABLE ? open.mistyped.typed : layout.defined,
-            )}
-            onchange={(event) => void open.nameMade(event.currentTarget.value)}
-          />
-        </div>
-      {/if}
-      {#if definitions !== null}
-        <span class="label"><code class="mono">name = expr</code></span>
-        <div class="definitions">
-          {#each [...definitions, draft] as one, at (at)}
-            <input
-              class="mono"
-              data-kind="field"
-              aria-label={`name ${at + 1}`}
-              aria-invalid={open.mistyped?.field === `definitions.${at}` ? "true" : undefined}
-              spellcheck="false"
-              autocomplete="off"
-              placeholder="name"
-              {@attach showing(one.name)}
-              onchange={(event) => defined(at, "name", event.currentTarget.value)}
-            />
-            <span class="mono equals">=</span>
-            <input
-              class="mono"
-              class:active={taker === "definitions" && at === definitions.length}
-              data-kind="field"
-              data-names=""
-              data-taker={taker === "definitions" && at === definitions.length ? "" : undefined}
-              aria-label={`expression ${at + 1}`}
-              aria-invalid={open.mistyped?.field === `definitions.${at}` ? "true" : undefined}
-              spellcheck="false"
-              autocomplete="off"
-              placeholder="expression"
-              {@attach showing(one.value)}
-              onchange={(event) => defined(at, "value", event.currentTarget.value)}
-            />
-          {/each}
-        </div>
-      {/if}
-      {#each fields as field (field.name)}
-        {#if field.control.kind !== "definitions"}
-          <span class="label"
-            ><code class="mono" title={field.argument.text}>{field.name}</code></span
-          >
-          <div class="control">{@render controlOf(field)}</div>
-        {/if}
-      {/each}
-      {#if further !== null}
-        <span class="label"><code class="mono">{FURTHER_FIELD}</code></span>
-        <div class="control">
-          <input
-            class="mono"
-            data-kind="field"
-            data-names=""
-            aria-label="further values"
-            aria-invalid={open.mistyped?.field === FURTHER_FIELD ? "true" : undefined}
-            spellcheck="false"
-            autocomplete="off"
-            {@attach showing(
-              open.mistyped?.field === FURTHER_FIELD ? open.mistyped.typed : further,
-            )}
-            onchange={(event) => void open.setFurther(event.currentTarget.value)}
-          />
-        </div>
-      {/if}
-      {#if open.tab === "first" && open.offered.length > 0}
-        <!-- The layers of a plot: a press puts one in or takes it out, its settings are typed. -->
-        <span class="label tall">layers</span>
-        <div class="control">
-          <div class="words" role="group" aria-label="layers">
-            {#each open.offered as layer (layer)}
-              <button
-                type="button"
-                data-kind="form"
-                class="mono"
-                aria-pressed={open.layers.some((one) => one.name === layer)}
-                onclick={() => void open.turnLayer(layer)}>{layer}</button
-              >
-            {/each}
-          </div>
-          {#each open.layers as layer, at (at)}
-            <div class="layer">
-              <code class="mono">.{layer.name}(</code>
-              <input
-                class="mono"
-                data-kind="field"
-                data-names=""
-                aria-label={`${layer.name}, its settings`}
-                aria-invalid={open.mistyped?.field === `layers.${at}` ? "true" : undefined}
-                spellcheck="false"
-                autocomplete="off"
-                {@attach showing(
-                  open.mistyped?.field === `layers.${at}` ? open.mistyped.typed : layer.settings,
-                )}
-                onchange={(event) => void open.setLayer(at, event.currentTarget.value)}
-              />
-              <code class="mono">)</code>
-            </div>
-          {/each}
-        </div>
-      {/if}
-      {#if open.tab === "first" && open.companions.length > 0}
-        <span class="label">also</span>
-        <div class="control also">
-          {#each open.companions as one (one.line)}
-            <label>
-              <input
-                type="checkbox"
-                checked={one.ticked}
-                onchange={(event) => void open.accompany(one.line, event.currentTarget.checked)}
-              />
-              <code class="mono">{one.written}</code>
-            </label>
-          {/each}
-        </div>
-      {/if}
-      {#if fields.length === 0 && definitions === null && further === null && open.companions.length === 0}
-        <p class="none">Nothing to set.</p>
-      {/if}
-    </div>
-  </div>
-  <!-- No stop of the Tab key, where a browser makes one of what scrolls: it vanishes once all is right. -->
-  <div class="said" role="status" tabindex="-1">
-    {#if open.mistyped !== null}
+  {/snippet}
+  {#snippet refusals()}
+    {#each open.lacking as name (name)}
       <p class="error">
-        <code class="mono">{open.mistyped.field}</code> is not set to
-        <code class="mono">{open.mistyped.typed}</code>
-        {#if open.mistyped.why !== null}: {open.mistyped.why}{/if}
+        {#if name === FURTHER_FIELD}
+          Nothing is typed yet. The engine refuses a run with nothing between the brackets.
+        {:else}
+          <code class="mono">{name}:</code> is still to set. The engine refuses a run without it.
+        {/if}
       </p>
-      {#each open.mistyped.errors as one (one.raw)}
-        <p class="error mono" title={one.raw}>{firstLine(one)}</p>
-      {/each}
-    {:else if open.verdict.kind === "read"}
-      {#each open.verdict.errors as one (one.raw)}
-        <p class="error mono" title={one.raw}>{firstLine(one)}</p>
-        {#each one.help as help (help)}<p class="help mono">= help: {help}</p>{/each}
-      {/each}
-      {#each open.verdict.warnings as one (one.raw)}
-        <p class="warning mono" title={one.raw}>{firstLine(one)}</p>
-        {#each one.help as help (help)}<p class="help mono">= help: {help}</p>{/each}
-      {/each}
-    {:else if open.verdict.kind === "unchecked"}
-      <p class="warning">{open.verdict.why}</p>
-    {/if}
-    {#if open.mistyped === null && !(open.verdict.kind === "read" && open.verdict.errors.length > 0)}
-      {#each open.lacking as name (name)}
-        <p class="error">
-          {#if name === FURTHER_FIELD}
-            Nothing is typed yet. The engine refuses a run with nothing between the brackets.
-          {:else}
-            <code class="mono">{name}:</code> is still to set. The engine refuses a run without it.
-          {/if}
-        </p>
-      {/each}
-      {#each open.misplaced as one (one.what)}
-        <p class="error">
-          <code class="mono">{one.what}</code>
-          {#if one.with.length === 0}
-            is for another kind of fit.
-          {:else}
-            goes with
-            {#each one.with as word, at (word)}{at > 0 ? " or " : ""}<code class="mono">{word}</code
-              >{/each}.
-          {/if}
-          The engine refuses a run with it.
-        </p>
-      {/each}
-      {#each open.clashing as one (`${one.layer} ${one.what}`)}
-        <p class="error">
-          <code class="mono">{one.layer}</code> has a <code class="mono">{one.what}</code> of its
-          own. The engine refuses a run while <code class="mono">{one.what}:</code> is set.
-        </p>
-      {/each}
-      {#each open.early as name (name)}
-        <p class="error">
-          <code class="mono">{name}:</code> comes with a later Zeff. The engine refuses a run with it.
-        </p>
-      {/each}
-    {/if}
-  </div>
-  {#if open.needs.length > 0}
-    <div class="needs told" title={open.needs.join("\n")}>
-      <span>Writes first</span>
-      <ul>
-        {#each open.needs as line (line)}
-          <li><Code text={line.replace(/\s*\n\s*/g, " ")} inline /></li>
-        {/each}
-      </ul>
-    </div>
-  {/if}
-  <div class="writes" title={open.lines}>
-    <Code text={open.statement.replace(/\s*\n\s*/g, " ")} inline />
-    {#if layout.kept.length > 0}
-      <span class="kept" title="The box has no control for these. They stay as they are written."
-        >kept as written: <span class="mono">{layout.kept.join(", ")}</span></span
-      >
-    {/if}
-  </div>
-  <footer>
-    {#if open.kept !== null}
-      <label class="keep"
-        >{KEEP_AS}
+    {/each}
+    {#each open.misplaced as one (one.what)}
+      <p class="error">
+        <code class="mono">{one.what}</code>
+        {#if one.with.length === 0}
+          is for another kind of fit.
+        {:else}
+          goes with
+          {#each one.with as word, at (word)}{at > 0 ? " or " : ""}<code class="mono">{word}</code
+            >{/each}.
+        {/if}
+        The engine refuses a run with it.
+      </p>
+    {/each}
+    {#each open.clashing as one (`${one.layer} ${one.what}`)}
+      <p class="error">
+        <code class="mono">{one.layer}</code> has a <code class="mono">{one.what}</code> of its own.
+        The engine refuses a run while <code class="mono">{one.what}:</code> is set.
+      </p>
+    {/each}
+    {#each open.early as name (name)}
+      <p class="error">
+        <code class="mono">{name}:</code> comes with a later Zeff. The engine refuses a run with it.
+      </p>
+    {/each}
+  {/snippet}
+  <div
+    class="fields"
+    role="tabpanel"
+    tabindex="-1"
+    aria-label="Arguments"
+    onfocusin={focused}
+    onpointerdown={(event) => (pressed = event.target)}
+    oninputcapture={(event) => {
+      begins(event);
+      typedIn(event);
+    }}
+    onchange={given}
+  >
+    {#if open.tab === "first" && layout.defined !== null}
+      <span class="label">{NEW_VARIABLE}</span>
+      <div class="control">
         <input
           class="mono"
           data-kind="field"
-          aria-invalid={open.mistyped?.field === KEEP_AS ? "true" : undefined}
+          aria-label={NEW_VARIABLE}
+          aria-invalid={open.mistyped?.field === NEW_VARIABLE ? "true" : undefined}
           spellcheck="false"
           autocomplete="off"
-          value={open.mistyped?.field === KEEP_AS ? open.mistyped.typed : open.kept}
-          onchange={(event) => void open.keepAs(event.currentTarget.value)}
-        /></label
-      >
+          {@attach showing(
+            open.mistyped?.field === NEW_VARIABLE ? open.mistyped.typed : layout.defined,
+          )}
+          onchange={(event) => void open.nameMade(event.currentTarget.value)}
+        />
+      </div>
     {/if}
-    <span class="gap"></span>
-    <button type="button" data-kind="form" onclick={oncancel}>Cancel</button>
-    <button
-      type="button"
-      data-kind="form"
-      disabled={unable !== null}
-      title={unable ?? INSERT_DOES}
-      onclick={oninsert}>Insert</button
-    >
-    <button
-      type="button"
-      data-kind="filled"
-      disabled={unable !== null || unableToRun !== null}
-      title={unable ?? unableToRun ?? RUN_DOES}
-      onclick={onrun}>Run</button
-    >
-  </footer>
-</div>
+    {#if definitions !== null}
+      <span class="label"><code class="mono">name = expr</code></span>
+      <div class="definitions">
+        {#each [...definitions, draft] as one, at (at)}
+          <input
+            class="mono"
+            data-kind="field"
+            aria-label={`name ${at + 1}`}
+            aria-invalid={open.mistyped?.field === `definitions.${at}` ? "true" : undefined}
+            spellcheck="false"
+            autocomplete="off"
+            placeholder="name"
+            {@attach showing(one.name)}
+            onchange={(event) => defined(at, "name", event.currentTarget.value)}
+          />
+          <span class="mono equals">=</span>
+          <input
+            class="mono"
+            class:active={taker === "definitions" && at === definitions.length}
+            data-kind="field"
+            data-names=""
+            data-taker={taker === "definitions" && at === definitions.length ? "" : undefined}
+            aria-label={`expression ${at + 1}`}
+            aria-invalid={open.mistyped?.field === `definitions.${at}` ? "true" : undefined}
+            spellcheck="false"
+            autocomplete="off"
+            placeholder="expression"
+            {@attach showing(one.value)}
+            onchange={(event) => defined(at, "value", event.currentTarget.value)}
+          />
+        {/each}
+      </div>
+    {/if}
+    {#each fields as field (field.name)}
+      {#if field.control.kind !== "definitions"}
+        <span class="label"><code class="mono" title={field.argument.text}>{field.name}</code></span
+        >
+        <div class="control">{@render controlOf(field)}</div>
+      {/if}
+    {/each}
+    {#if further !== null}
+      <span class="label"><code class="mono">{FURTHER_FIELD}</code></span>
+      <div class="control">
+        <input
+          class="mono"
+          data-kind="field"
+          data-names=""
+          aria-label="further values"
+          aria-invalid={open.mistyped?.field === FURTHER_FIELD ? "true" : undefined}
+          spellcheck="false"
+          autocomplete="off"
+          {@attach showing(open.mistyped?.field === FURTHER_FIELD ? open.mistyped.typed : further)}
+          onchange={(event) => void open.setFurther(event.currentTarget.value)}
+        />
+      </div>
+    {/if}
+    {#if open.tab === "first" && open.offered.length > 0}
+      <!-- The layers of a plot: a press puts one in or takes it out, its settings are typed. -->
+      <span class="label tall">layers</span>
+      <div class="control">
+        <div class="words" role="group" aria-label="layers">
+          {#each open.offered as layer (layer)}
+            <button
+              type="button"
+              data-kind="form"
+              class="mono"
+              aria-pressed={open.layers.some((one) => one.name === layer)}
+              onclick={() => void open.turnLayer(layer)}>{layer}</button
+            >
+          {/each}
+        </div>
+        {#each open.layers as layer, at (at)}
+          <div class="layer">
+            <code class="mono">.{layer.name}(</code>
+            <input
+              class="mono"
+              data-kind="field"
+              data-names=""
+              aria-label={`${layer.name}, its settings`}
+              aria-invalid={open.mistyped?.field === `layers.${at}` ? "true" : undefined}
+              spellcheck="false"
+              autocomplete="off"
+              {@attach showing(
+                open.mistyped?.field === `layers.${at}` ? open.mistyped.typed : layer.settings,
+              )}
+              onchange={(event) => void open.setLayer(at, event.currentTarget.value)}
+            />
+            <code class="mono">)</code>
+          </div>
+        {/each}
+      </div>
+    {/if}
+    {#if open.tab === "first"}<Companions {open} />{/if}
+    {#if fields.length === 0 && definitions === null && further === null && open.companions.length === 0}
+      <p class="none">Nothing to set.</p>
+    {/if}
+  </div>
+</BoxShell>
 
 <style>
-  .veil {
-    background: var(--ink);
-    inset: 0;
-    opacity: 0.25;
-    position: fixed;
-    z-index: 40;
-  }
-  .dialog {
-    background: var(--window);
-    border: 1px solid var(--line-strong);
-    box-shadow: var(--menu-shadow);
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    font-size: calc(13px * var(--ui-scale, 1));
-    left: 50%;
-    max-height: min(440px, 96vh);
-    max-width: 96vw;
-    outline: none;
-    overflow: hidden;
-    position: fixed;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    width: 720px;
-    z-index: 41;
-  }
-  .dialog[data-variables] {
-    height: 440px;
-  }
-  header,
-  footer {
-    align-items: center;
-    display: flex;
-    flex: none;
-    gap: 8px;
-    padding: 6px 12px;
-  }
-  header {
-    border-bottom: 1px solid var(--line);
-    white-space: nowrap;
-  }
-  footer {
-    border-top: 1px solid var(--line);
-  }
-  h2 {
-    font-size: calc(13.5px * var(--ui-scale, 1));
-    font-weight: 600;
-    margin: 0;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .code,
   .on,
-  .sub,
-  .type,
-  .none {
+  .sub {
     color: var(--ink-3);
   }
-  .gap {
-    flex: 1;
-  }
-  .tabs {
-    border-bottom: 1px solid var(--line);
-    display: flex;
-    flex: none;
-    /* Twelve tabs fit at the standard size of text, and go on below at a larger one. */
-    flex-wrap: wrap;
-    padding: 0 6px;
-  }
-  .body {
-    display: grid;
-    flex: 1;
-    grid-template-columns: 180px 1fr;
-    min-height: 0;
-  }
-  .body.alone {
-    grid-template-columns: 1fr;
-  }
-  .variables {
-    border-right: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-  .variables input {
-    flex: none;
-    margin: 6px 8px;
-  }
-  ul {
-    flex: 1;
-    list-style: none;
-    margin: 0;
-    overflow: auto;
-    padding: 0;
-  }
-  li button {
-    align-items: center;
-    display: flex;
-    gap: 8px;
-    justify-content: space-between;
-    padding: 0 10px;
-    width: 100%;
-  }
-  li button.used .name {
-    color: var(--accent);
-  }
-  li button:disabled .name {
-    color: var(--ink-3);
-  }
-  .name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .type,
   .sub {
     font-size: calc(11.5px * var(--ui-scale, 1));
-  }
-  .fields {
-    align-content: start;
-    align-items: center;
-    column-gap: 10px;
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    min-height: 0;
-    overflow: auto;
-    padding: 10px 14px;
-    row-gap: 8px;
-  }
-  .label {
-    color: var(--ink-2);
-  }
-  /* Beside more than one line of controls, the name stands at the first. */
-  .tall {
-    align-self: start;
-    line-height: var(--ctl);
   }
   .control,
   .definitions {
     min-width: 0;
-  }
-  .control > input:not([type="checkbox"]),
-  .definitions input {
-    width: 100%;
-  }
-  /* A tick box is drawn here and not by macOS, whose own drawing is another from one of its
-     versions to the next. */
-  input[type="checkbox"] {
-    appearance: none;
-    background: var(--window);
-    border: 1px solid var(--ink-3);
-    border-radius: 2px;
-    height: 13px;
-    margin: 0 2px;
-    position: relative;
-    top: 2px;
-    width: 13px;
-  }
-  input[type="checkbox"]:checked {
-    background: var(--accent);
-    border-color: var(--accent);
-  }
-  input[type="checkbox"]:checked::after {
-    background: var(--window);
-    clip-path: polygon(0 52%, 14% 38%, 38% 62%, 86% 12%, 100% 26%, 38% 90%);
-    content: "";
-    inset: 1px;
-    position: absolute;
   }
   input.small {
     width: 110px;
@@ -1084,63 +789,11 @@
     outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
-  input[aria-invalid="true"] {
-    border-color: var(--error);
-  }
-  .words {
-    align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
   .parameters {
     margin-top: 4px;
   }
   .parameters input {
     width: 100%;
-  }
-  .words button[aria-pressed="true"] {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  .slot {
-    align-items: center;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--corner);
-    box-sizing: border-box;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    min-height: var(--ctl);
-    padding: 2px;
-  }
-  .slot.active {
-    border: 2px solid var(--accent);
-    padding: 1px;
-  }
-  .held {
-    background: var(--accent-soft);
-    border: 0;
-    border-radius: 2px;
-    color: var(--accent);
-    font-size: calc(12.5px * var(--ui-scale, 1));
-    height: 20px;
-    padding: 0 6px;
-  }
-  .choose {
-    align-self: stretch;
-    background: transparent;
-    border: 0;
-    flex: 1;
-    font-size: calc(12.5px * var(--ui-scale, 1));
-    min-height: 20px;
-    min-width: 24px;
-    padding: 0 4px;
-    text-align: left;
-  }
-  /* The slot shows where the keyboard is, by its own outline. */
-  .slot input.choose:focus-visible {
-    outline: none;
   }
   .layer {
     align-items: center;
@@ -1151,17 +804,6 @@
   .layer input {
     flex: 1;
     min-width: 0;
-  }
-  /* The companions a box offers to write with its line, each with its tick. */
-  .also {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 16px;
-  }
-  .also label {
-    align-items: center;
-    display: flex;
-    gap: 6px;
   }
   .sides {
     display: grid;
@@ -1181,87 +823,6 @@
     display: grid;
     grid-template-columns: 1fr max-content 2fr;
     row-gap: 4px;
-  }
-  .said {
-    flex: none;
-    font-size: calc(12px * var(--ui-scale, 1));
-    max-height: 56px;
-    overflow: auto;
-  }
-  .said p {
-    margin: 0;
-    padding: 2px 14px;
-  }
-  .said p:first-child {
-    border-top: 1px solid var(--line);
-    padding-top: 5px;
-  }
-  .error {
-    color: var(--error);
-  }
-  .warning {
-    color: var(--warning);
-  }
-  .help {
-    color: var(--ink-2);
-  }
-  .needs {
-    align-items: baseline;
-    background: var(--soft);
-    border-top: 1px solid var(--line);
-    color: var(--ink-2);
-    display: flex;
-    flex: none;
-    font-size: calc(12.5px * var(--ui-scale, 1));
-    gap: 12px;
-    overflow: hidden;
-    padding: 6px 14px 0;
-    white-space: nowrap;
-  }
-  .needs span {
-    flex: none;
-  }
-  .needs ul {
-    list-style: none;
-    margin: 0;
-    min-width: 0;
-    padding: 0;
-  }
-  .needs li {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .needs + .writes {
-    border-top: 0;
-  }
-  .writes {
-    align-items: baseline;
-    background: var(--soft);
-    border-top: 1px solid var(--line);
-    display: flex;
-    flex: none;
-    font-size: calc(12.5px * var(--ui-scale, 1));
-    gap: 12px;
-    /* A long statement goes on to a second and a third line: what runs is in sight whole. */
-    max-height: calc(4.5em + 12px);
-    overflow: hidden auto;
-    padding: 6px 14px;
-    white-space: normal;
-  }
-  .kept {
-    color: var(--ink-3);
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .keep {
-    align-items: center;
-    color: var(--ink-2);
-    display: flex;
-    gap: 6px;
-  }
-  .keep input {
-    width: 190px;
   }
   p.none {
     grid-column: 1 / -1;

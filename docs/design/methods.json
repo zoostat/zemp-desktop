@@ -692,7 +692,7 @@
           "page": "margins",
           "on": "fit",
           "fit": "any",
-          "of_model": ["vars"],
+          "of_model": { "vars": "variables" },
           "need": [
             "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)"
           ],
@@ -791,7 +791,8 @@
             "    offer -> training",
             "    latent ability",
             "}"
-          ]
+          ],
+          "also": ["g.plot()"]
         },
         {
           "code": "aj",
@@ -799,6 +800,9 @@
           "short": "Adjust for",
           "page": "adjustment_sets",
           "on": "graph",
+          "required": ["exposure", "outcome"],
+          "list": "nodes",
+          "measured": ["exposure", "outcome"],
           "need": [
             "let g = dag {",
             "    ability -> training -> productivity",
@@ -839,6 +843,9 @@
           "short": "Instruments",
           "page": "instruments",
           "on": "graph",
+          "required": ["exposure", "outcome"],
+          "list": "nodes",
+          "measured": ["exposure", "outcome"],
           "need": [
             "let g = dag {",
             "    ability -> training -> productivity",
@@ -859,7 +866,10 @@
           "short": "Check a fit",
           "page": "check",
           "on": "fit",
-          "fit": "linear",
+          "fit": "any",
+          "required": ["exposure"],
+          "list": "nodes",
+          "of_model": { "exposure": "regressors" },
           "need": [
             "let g = dag {",
             "    ability -> training -> productivity",
@@ -882,6 +892,9 @@
           "page": "exclusion_check",
           "on": "fit",
           "fit": "iv",
+          "required": ["instrument"],
+          "list": "nodes",
+          "of_model": { "instrument": "instruments" },
           "need": [
             "let g = dag {",
             "    ability -> training -> productivity",
@@ -904,6 +917,7 @@
           "page": "plot of a causal graph",
           "on": "graph",
           "plot": true,
+          "list": "nodes",
           "need": [
             "let g = dag {",
             "    ability -> training -> productivity",

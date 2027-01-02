@@ -276,17 +276,18 @@ One entry for each code, by family, in the order of steps 17 to 25 of the releas
 | `makes` | For a method that fits a model, the kind of fit it gives: `linear`, `binary`, `iv` |
 | `only_for` | The options, and the words of an option (`kind: binned`), that are for some kinds of fit only, each with those kinds; on a fit of another kind the box has no control for the option and greys the word |
 | `goes_with` | The options that go with some words of another only (`bins:` with `kind: histogram`); the box has no control for one until the other is set to such a word |
-| `of_model` | The arguments that take variables of the fitted model only; their slots grey the variables the fit's formula does not name |
+| `of_model` | The arguments that take names of the fitted model only, each with which: its `variables`, its `regressors` (the fixed effects among them) or its `instruments`; their slots grey what the fit has not |
+| `measured` | The arguments that take a variable of the graph that was measured; their slots grey those named under `latent` |
 | `layers` | For a plot built in layers, the layers its box offers, each with the arguments of the plot a run refuses it without (`needs`) and with (`without`: a histogram has a `y` of its own) |
-| `list` | What the box lists, where that is not the variables of a frame: `datasets`, or `none` |
+| `list` | What the box lists, where that is not the variables of a frame: `datasets`, `nodes` (the variables of the graph the box is of), or `none` |
 | `named` | The argument a new box names its result after |
 | `lines` | The lines the box opens with in the first example project, "Taking up training" |
 | `also` | Companion statements of the same method, offered in a new box as ticks, each with its line; a ticked one is written under the box's own line, on the fit the box is made on |
 | `special` | One of the three boxes that are not one function's call |
 
-`required`, `not_yet`, `only_for`, `goes_with`, `of_model` and `layers` each say what a run refuses
+`required`, `not_yet`, `only_for`, `goes_with`, `of_model`, `measured` and `layers` each say what a run refuses
 and the engine's check before a run passes. Each entry is held true by a test that runs such a line
-on the carried engine (`models.node.test.ts`, `fits.node.test.ts`, `plots.node.test.ts`); on the day a later Zeff's check says it,
+on the carried engine (`models.node.test.ts`, `fits.node.test.ts`, `plots.node.test.ts`, `graphs.node.test.ts`); on the day a later Zeff's check says it,
 the test fails and the entry is taken out.
 
 A box for after a fit (step 23) is made on a fit of the script: a name a statement above the box's
@@ -299,6 +300,20 @@ follow it in the same statement. Each layer it offers is a button: a press puts 
 of the others, or takes the last of its name out. A layer that is in has a field for what stands
 between its brackets, written plainly (`alpha: 0.3`). Whatever else follows the call
 (`.facet(region)`, `.labels(title: "Pay")`) stays as it is written.
+
+A box of a graph (step 24b) is made on a graph of the script: a name a statement above the box's line
+binds to a block `dag { … }`. The graphs stand as buttons in the head, or beside `g` where a fit is
+checked against one. A new box is made on the last; where the script has none, on the design's, which
+is then written first. Its list holds the graph's own variables, each with its type in the data, or
+`latent` where nobody measured it.
+
+The graph itself (step 24b; code `da`) is drawn in a form of its own, `GraphDialog.svelte`. An arrow is
+two clicks in the list, the cause and then its effect, with `->` or `<->` between them. `latent` takes
+the name of a variable nobody measured, which then stands in the list with the others. Every line of
+the block stands in a field, where it can be changed or taken out, and a new one typed as Zeff writes
+it (`[age, region] -> training`). The line that draws it, `g.plot()`, is a companion and is ticked from
+the start. No arrow is ever proposed from the data. **Change** beside a graph shown by its name opens
+the block that wrote it, and a line that is not touched, a comment too, is written back as it was.
 
 Three boxes are not one function's call and are made for their task: a causal graph (`dag { }`, code
 `da`), a function of the user's own (`fn`), and a new paper (`pp`).

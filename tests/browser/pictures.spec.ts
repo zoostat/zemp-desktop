@@ -87,6 +87,18 @@ let m2 = staff.reg(productivity ~ training + age + tenure + region, se: robust)
 let m3 = staff.ivreg(productivity ~ training + age + tenure + region, instruments: training ~ offer, se: robust)
 `;
 
+/** The causal graph of the design, which the boxes of a graph are made on (step 24b). */
+const GRAPH = `let staff = dataset(staff)
+let g = dag {
+    ability -> training -> productivity
+    ability -> productivity
+    training -> tenure -> productivity
+    [age, region] -> training
+    offer -> training
+    latent ability
+}
+`;
+
 const foot = (page: Page) => page.getByRole("contentinfo", { name: "Status" });
 const places = (page: Page) => page.getByRole("navigation", { name: "Places" });
 const bar = (page: Page) => page.getByRole("menubar", { name: "Menus" });
@@ -831,6 +843,43 @@ const OVER_DATA: Record<string, { title: string; done: Done[]; line: string; scr
     done: [{ on: "m1" }, { type: ["terms", "age, offer"] }, { tick: "exponentiate" }],
     line: 'm1.coef_plot(terms: ["age", "offer"], exponentiate: true)',
   },
+  // Causal graphs (step 24b): the boxes made on a graph of the script.
+  aj: {
+    title: "What to adjust for",
+    script: GRAPH,
+    done: [{ click: "training" }, { click: "productivity" }],
+    line: "g.adjustment_sets(exposure: training, outcome: productivity)",
+  },
+  im: {
+    title: "What the data can test",
+    script: GRAPH,
+    done: [{ word: ["data", "staff"] }],
+    line: "g.implied_independencies(data: staff)",
+  },
+  ig: {
+    title: "Instruments the graph allows",
+    script: GRAPH,
+    done: [{ click: "training" }, { click: "productivity" }],
+    line: "g.instruments(exposure: training, outcome: productivity)",
+  },
+  cg: {
+    title: "Check a fit against the graph",
+    script: `${GRAPH}${FITS.slice(FITS.indexOf("let m1"))}`,
+    done: [{ on: "m2" }, { click: "training" }],
+    line: "m2.check(g, exposure: training)",
+  },
+  ci: {
+    title: "Check an instrument",
+    script: `${GRAPH}${FITS.slice(FITS.indexOf("let m1"))}`,
+    done: [{ click: "offer" }],
+    line: "m3.exclusion_check(g, instrument: offer)",
+  },
+  df: {
+    title: "Draw the graph as a figure",
+    script: GRAPH,
+    done: [{ click: "training" }, { click: "productivity" }, { word: ["direction", "right"] }],
+    line: "g.plot(exposure: training, outcome: productivity, direction: right)",
+  },
   // Describe (step 20), and Table 1.
   fr: {
     title: "Frequency table",
@@ -912,6 +961,27 @@ for (const [code, { title, done, line, script }] of Object.entries(OVER_DATA)) {
     return ready(page, box, line);
   };
 }
+
+// The graph being drawn (step 24b): five lines, one of them typed, and an arrow half made.
+SCENES["project-box-da"] = async (page, project) => {
+  await dataShown(page, await project({ [SCRIPT]: FRAMES }));
+  const box = await asked(page, "da", "Draw the graph");
+  const pick = (name: string): Promise<void> =>
+    box
+      .getByRole("list", { name: "Variables" })
+      .getByRole("button", { name: new RegExp(`^${name} `) })
+      .click();
+  for (const name of ["training", "productivity", "offer", "training"]) await pick(name);
+  await typed(box, "latent", "ability");
+  await typed(box, "new line", "ability -> training");
+  await typed(box, "new line", "ability -> productivity");
+  await pick("age");
+  return ready(
+    page,
+    box,
+    "let g = dag { training -> productivity offer -> training latent ability ability -> training ability -> productivity }",
+  );
+};
 
 /** The box of a code, asked for as the Mac's own File menu asks. */
 async function asked(page: Page, code: string, title: string): Promise<Locator> {

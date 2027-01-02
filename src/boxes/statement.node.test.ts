@@ -481,6 +481,8 @@ function sample(control: Control, argument: Argument, now: string | null): strin
       return other(["zz_frame"]);
     case "fit":
       return other(["zz_fit"]);
+    case "graph":
+      return other(["zz_graph"]);
     case "number":
       return other(control.whole ? ["7", "8"] : ["0.25", "0.5"]);
     case "text":
@@ -635,7 +637,8 @@ describe("each of the 86 methods' boxes, opened on its own lines", () => {
         instruments: 1,
         number: 18,
         terms: 3,
-        text: 53,
+        graph: 6,
+        text: 47,
         "text with names": 24,
         tick: 24,
         ticks: 3,

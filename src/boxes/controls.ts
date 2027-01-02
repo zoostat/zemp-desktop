@@ -50,6 +50,8 @@ export type Control =
    * `kinds` where the type takes only some kinds of fit.
    */
   | { kind: "fit"; kinds: FitKind[] | null }
+  /** A causal graph (`Dag`): a choice among the graphs the script makes. */
+  | { kind: "graph" }
   /** Definitions: a table of new names and expressions, written `name = expr`. */
   | { kind: "definitions" }
   /** `Int`, `Float`: a number field showing the default. */
@@ -144,6 +146,8 @@ export function controlOf(argument: Argument): Control {
         return { kind: "instruments" };
       case "Frame":
         return { kind: "frame" };
+      case "Dag":
+        return { kind: "graph" };
       case "Distribution":
         return { kind: "distribution" };
       case "Int":
@@ -335,6 +339,7 @@ export type Shown =
   | { kind: "instruments"; instrumented: Signed[]; instruments: Signed[] }
   | { kind: "frame"; name: string }
   | { kind: "fit"; name: string }
+  | { kind: "graph"; name: string }
   | { kind: "number"; text: string }
   | { kind: "text"; text: string }
   /** As it is written: its control cannot show it. */
@@ -400,6 +405,8 @@ export function shownOf(control: Control, reading: Reading, value: Span & { shap
       return shape.kind === "name" ? { kind: "frame", name: text } : written;
     case "fit":
       return shape.kind === "name" ? { kind: "fit", name: text } : written;
+    case "graph":
+      return shape.kind === "name" ? { kind: "graph", name: text } : written;
     case "number":
       return shape.kind === "number" ? { kind: "number", text } : written;
     case "distribution":
@@ -441,6 +448,7 @@ export function writtenOf(shown: Shown): string {
     case "variable":
     case "frame":
     case "fit":
+    case "graph":
       return shown.name;
     case "variables": {
       const [only] = shown.names;

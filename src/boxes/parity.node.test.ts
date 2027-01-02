@@ -7,12 +7,21 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { engineOver, OnDisk } from "../../tests/bridge";
 import { WindowEngines } from "../engine/engines";
 import { callOf, readCalls, type Call } from "./calls";
+import { graphOn, graphShown, graphUnder, type GraphBox } from "./graph.svelte";
 import { methodOf } from "./methods";
 import { asksOf, openedOn, openedUnder, type Asks, type OpenBox } from "./open.svelte";
 import { placedUnder } from "./opening";
 import { CASES } from "./parity.cases";
 import { candidates } from "./which";
-import { choose, differing, NotChosen, readHashed, type Hashed, type ParityCase } from "./parity";
+import {
+  choose,
+  differing,
+  draw,
+  NotChosen,
+  readHashed,
+  type Hashed,
+  type ParityCase,
+} from "./parity";
 
 const LONG = 240_000;
 const SCRIPT = "scripts/main.zeff";
@@ -47,8 +56,14 @@ const hashed = async (text: string): Promise<Hashed> =>
 const scriptOf = (one: ParityCase): string => `${one.above.join("\n")}\n`;
 
 /** A case's box, opened as a window opens it and with its choices made. */
-async function boxOf(one: ParityCase): Promise<OpenBox> {
+async function boxOf(one: ParityCase): Promise<OpenBox | GraphBox> {
   const method = methodOf(one.code);
+  if (method?.special === "dag") {
+    const open = await graphUnder(asks, scriptOf(one));
+    for (const choice of one.choices) await draw(open, choice);
+    await expect.poll(() => open.waiting, { timeout: 20_000 }).toBe(false);
+    return open;
+  }
   if (method === null) throw new Error(`no method has the code ${one.code}`);
   const open = await openedUnder(asks, method, scriptOf(one), one.on);
   await open.settled();
@@ -110,11 +125,17 @@ describe("parity: a box opened by Change and inserted unchanged", () => {
    * where the method's call stands inside that statement's (`add(region = base(…))`, whose
    * own box is another), as `?` typed inside the call opens it.
    */
-  async function changing(script: string, line: number, code: string): Promise<OpenBox> {
+  async function changing(script: string, line: number, code: string): Promise<OpenBox | GraphBox> {
     const reading = readCalls(await asks.calls(script), script);
     const at = reading.statements.findIndex(
       (one) => script.slice(0, one.from).split("\n").length === line,
     );
+    const graph = code === "da" ? graphShown(reading, at) : null;
+    if (graph !== null) {
+      const open = graphOn(asks, reading, graph);
+      await expect.poll(() => open.waiting, { timeout: 20_000 }).toBe(false);
+      return open;
+    }
     const of = (one: Call): boolean =>
       candidates(reading, one).some(({ method }) => method.code === code);
     const outer = at < 0 ? null : callOf(reading, at);

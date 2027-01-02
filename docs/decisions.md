@@ -4094,3 +4094,45 @@ Each choice below is the engineer's and can be overruled.
 - **No line of the design was changed:** the ten methods' lines ran on Zeff 0.11.0 as written.
   `methods.json` gained `layers` and `first` (ly) and `only_for` (cp).
 - **No dependency added.**
+
+## 2 January 2027: step 24b, the boxes of causal graphs
+
+- **The graph has a form and not a canvas.** The register leaves the drawing of a graph with the mouse
+  to a later release of Zemp, and nothing of that is pulled forward. Two clicks make an arrow; every
+  line can be typed. The form holds what a block can hold: a chain, several causes in brackets, a
+  name alone, `latent` and `selected` lines, comments.
+- **No arrow is proposed from the data,** in the box or in what it says: what causes what is the
+  reader's to state.
+- **The line that draws the graph is written with it,** ticked from the start, since the block alone
+  prints nothing and **Run** would seem to do nothing. *The owner may overrule.*
+- **A graph with a cycle is taken and held.** The engine reads `b -> a` after `a -> b` and its check says
+  that they make a cycle, so the line stands in its field with the engine's words under it, and
+  **Insert** and **Run** wait. What the engine cannot read (`a ->`) is not taken.
+- **What the box reads of a block** (its variables, and which are not measured) is read by this app,
+  since the engine's reading of a text gives calls and a block is none. A test holds it to what the
+  engine prints of the same graphs.
+- **The parts every box has were taken out of the box of a call:** its lines and their checking
+  (`lines.svelte.ts`) and its frame on screen (`BoxShell.svelte`, `VariableList.svelte`,
+  `Companions.svelte`). The pictures kept of the other boxes hold that none of them moved.
+- **The boxes of a graph list the graph's variables** and not the frame's. Greyed: one nobody measured
+  where a measured one is wanted (`measured`), the exposure in the place of the outcome, a name that
+  is no regressor of the fit for `check`, and one that is no instrument of it for `exclusion_check`
+  (`of_model`, which now says which names of the model an argument takes). Each was held true on the
+  carried engine for every variable of the design's graph.
+- **Check a fit takes any fit.** The table said a linear one; the engine takes one by `glm` and by `ivreg`
+  too, so the entry now says `any`.
+- **`exposure:`, `outcome:` and `instrument:` are required** where a run refuses to go without them: the
+  box holds **Insert** and **Run** until they are set.
+- **Known and left:** a graph the script has is opened by **Change** beside `g` shown in Output, and not by
+  `?` typed inside its braces, which is no call. An undirected edge (`--`) is typed, and a run refuses
+  `adjustment_sets` of a graph that has one. A variable of the graph that the frame has not is refused by
+  a run of `implied_independencies(data: …)`, in the engine's words; the list says `no data` of it in
+  the other boxes.
+- **No dependency added.**
+
+## 2 January 2027: steps 25 to 28 done one after another
+
+- **The owner asked that steps 25 to 28 follow one another without a stop,** all of them on model 2 at
+  high effort, the two the plan marks medium (27b and 11b) among them. So no stop is made before 27b.
+  The recommendations stay in the plan as they were written. What each step must show before it is
+  ticked is unchanged.

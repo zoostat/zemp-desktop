@@ -125,17 +125,43 @@ staff.reg(age ~ tenure)
     const read = await reading(script);
     expect(read.faults).toBe(0);
     expect(fitsOf(read)).toEqual([
-      { name: "b", kind: "binary", by: "glm", frame: "staff", names: ["offer", "age", "region"] },
-      { name: "c", kind: "iv", by: "ivreg", frame: "staff", names: ["training"] },
+      {
+        name: "b",
+        kind: "binary",
+        by: "glm",
+        frame: "staff",
+        variables: ["offer", "age", "region"],
+        regressors: ["offer", "age", "region"],
+        instruments: null,
+      },
+      {
+        name: "c",
+        kind: "iv",
+        by: "ivreg",
+        frame: "staff",
+        variables: ["training"],
+        regressors: ["training"],
+        instruments: ["offer"],
+      },
       {
         name: "d",
         kind: "binary",
         by: "glm",
         frame: "staff",
-        names: ["age", "distance", "tenure"],
+        variables: ["age", "distance", "tenure"],
+        regressors: ["age", "distance", "tenure"],
+        instruments: null,
       },
       // A formula kept under a name: the variables of the model are not read.
-      { name: "e", kind: "linear", by: "reg", frame: "staff", names: null },
+      {
+        name: "e",
+        kind: "linear",
+        by: "reg",
+        frame: "staff",
+        variables: null,
+        regressors: null,
+        instruments: null,
+      },
     ]);
     // Before the fourth statement `a` is still a fit, and `d` is none yet.
     const fourth = read.statements[4]?.from ?? 0;
@@ -144,7 +170,7 @@ staff.reg(age ~ tenure)
       ["b", "binary"],
       ["c", "iv"],
     ]);
-    expect(fitsOf(read, fourth)[0]?.names).toEqual(["age", "tenure"]);
+    expect(fitsOf(read, fourth)[0]?.variables).toEqual(["age", "tenure"]);
   });
 
   it("name the variables after the `~` of a formula, and no function", () => {
@@ -259,7 +285,10 @@ describe("the companions of a line", () => {
     "are those of the table, each read and run by the engine with its line",
     async () => {
       const written: [string, string][] = [];
-      for (const one of METHODS.filter((each) => each.also !== undefined)) {
+      // The line that draws a graph is the box of a graph's own (`graphs.node.test.ts`).
+      for (const one of METHODS.filter(
+        (each) => each.also !== undefined && each.special === undefined,
+      )) {
         const box = await opened(one.code, FITS);
         if (one.code === "ro") await box.set("type", "roc");
         for (const line of one.also ?? []) await box.accompany(line, true);
@@ -395,7 +424,12 @@ describe("what a run refuses on a fit and the check before a run passes", () => 
     async () => {
       expect(
         METHODS.flatMap((one) => (one.of_model === undefined ? [] : [[one.code, one.of_model]])),
-      ).toEqual([["me", ["vars"]]]);
+      ).toEqual([
+        ["me", { vars: "variables" }],
+        // These two are held in `graphs.node.test.ts`.
+        ["cg", { exposure: "regressors" }],
+        ["ci", { instrument: "instruments" }],
+      ]);
       const greyed: Record<string, string[]> = {};
       for (const fit of ["m1", "m2"]) {
         const bare = await changing(`${FITS}${fit}.margins()\n`);

@@ -5,9 +5,39 @@
 import type { Variable } from "$lite/engine/messages";
 import { hasLabels } from "$lite/data/dictionary";
 import { counted } from "$lite/margin/notes";
+import type { GraphNode } from "./graphs";
 
 /** What a box needs of a variable. */
 export type Listed = Pick<Variable, "name" | "type" | "label" | "missing" | "codes" | "bars">;
+
+/** The types a variable of a graph is listed with where the frame has it not. */
+const LATENT = "latent";
+const ABSENT = "no data";
+
+/** A variable of a graph as the list shows it, where no frame has it. */
+const unmeasured = (node: GraphNode): Listed => ({
+  name: node.name,
+  type: node.latent ? LATENT : ABSENT,
+  label: "",
+  missing: 0,
+  codes: null,
+  bars: null,
+});
+
+/** The variables of a graph, in its order, each with what a frame says of it. */
+export const ofNodes = (frame: readonly Listed[], nodes: readonly GraphNode[]): Listed[] =>
+  nodes.map((node) =>
+    // One named under `latent` is not measured, whatever the frame has of that name.
+    node.latent
+      ? unmeasured(node)
+      : (frame.find((one) => one.name === node.name) ?? unmeasured(node)),
+  );
+
+/** The variables of a frame, and those of a graph it has not. */
+export const withNodes = (frame: readonly Listed[], nodes: readonly GraphNode[]): Listed[] => [
+  ...frame,
+  ...nodes.filter((node) => !frame.some((one) => one.name === node.name)).map(unmeasured),
+];
 
 /** A variable of two values that are 0 and 1, whatever it prints for them. */
 const zeroOne = (variable: Listed): boolean => {
@@ -21,6 +51,7 @@ const zeroOne = (variable: Listed): boolean => {
  * engine's own word, in small letters, for a type that is none of these.
  */
 export function typeWord(variable: Listed): string {
+  if (variable.type === LATENT || variable.type === ABSENT) return variable.type;
   const type = /^[A-Za-z]+/.exec(variable.type)?.[0] ?? variable.type;
   if (type === "Bool" || (type === "Int" && zeroOne(variable))) return "0/1";
   if (hasLabels(variable)) return "lab";
@@ -49,6 +80,8 @@ export function levelsOf(variable: Listed): string[] {
  * say on it.
  */
 export function saidOf(variable: Listed): string {
+  if (variable.type === LATENT) return "Nobody measured it.";
+  if (variable.type === ABSENT) return "The data in front have no variable of this name.";
   const lines: string[] = [];
   if (variable.label !== "") lines.push(variable.label);
   const levels = levelsOf(variable);

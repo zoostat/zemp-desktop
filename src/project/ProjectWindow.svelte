@@ -52,6 +52,8 @@
     type View,
   } from "../core/core";
   import BoxDialog from "../boxes/BoxDialog.svelte";
+  import { GraphBox } from "../boxes/graph.svelte";
+  import GraphDialog from "../boxes/GraphDialog.svelte";
   import { CodeAsks } from "../boxes/asking";
   import { Boxes, BUILT } from "../boxes/boxes.svelte";
   import { asksOf } from "../boxes/open.svelte";
@@ -1934,16 +1936,28 @@
   />
   {#if boxes.shown !== null}
     {#key boxes.shown.open}
-      <BoxDialog
-        open={boxes.shown.open}
-        frames={boxes.frames}
-        variables={boxes.variables}
-        unableToRun={engineBusy}
-        onhelp={() => boxes.help()}
-        oncancel={() => boxes.cancel()}
-        oninsert={() => void boxes.insert()}
-        onrun={() => void boxes.insert(true)}
-      />
+      {#if boxes.shown.open instanceof GraphBox}
+        <GraphDialog
+          open={boxes.shown.open}
+          variables={boxes.variables}
+          unableToRun={engineBusy}
+          onhelp={() => boxes.help()}
+          oncancel={() => boxes.cancel()}
+          oninsert={() => void boxes.insert()}
+          onrun={() => void boxes.insert(true)}
+        />
+      {:else}
+        <BoxDialog
+          open={boxes.shown.open}
+          frames={boxes.frames}
+          variables={boxes.variables}
+          unableToRun={engineBusy}
+          onhelp={() => boxes.help()}
+          oncancel={() => boxes.cancel()}
+          oninsert={() => void boxes.insert()}
+          onrun={() => void boxes.insert(true)}
+        />
+      {/if}
     {/key}
   {/if}
 </div>

@@ -21,7 +21,8 @@ import {
   type Asks,
   type OpenBox,
 } from "./open.svelte";
-import type { Listed } from "./variables";
+import { GraphBox, graphAt, graphOn, graphShown, graphUnder } from "./graph.svelte";
+import { ofNodes, withNodes, type Listed } from "./variables";
 
 /** The codes whose boxes are built, and so stand in their menus. */
 export const BUILT: readonly string[] = [
@@ -43,6 +44,8 @@ export const BUILT: readonly string[] = [
   ...["ft", "te", "cf", "me", "pd", "dg", "ro", "wk"],
   // Plots (step 24a).
   ...["hi", "dn", "bx", "ba", "sp", "li", "qq", "hm", "ly", "cp"],
+  // Causal graphs (step 24b).
+  ...["da", "aj", "im", "ig", "cg", "ci", "df"],
 ];
 
 /** Why a box cannot be opened where no script is shown. */
@@ -126,7 +129,7 @@ const stillHolds = (text: string, ran: Ran): boolean =>
 
 /** A box that is open, and the script it writes into. */
 export interface Shown {
-  open: OpenBox;
+  open: OpenBox | GraphBox;
   script: string;
   /** What was typed in Code to ask for the box, which Esc takes out again. */
   typed?: Span;
@@ -135,8 +138,8 @@ export interface Shown {
 export class Boxes {
   readonly #around: Around;
   shown = $state.raw<Shown | null>(null);
-  /** The variables of the frame the open box is made on. */
-  variables = $state.raw<Listed[]>([]);
+  /** The variables of the frame the open box is made on; or the shipped datasets. */
+  #found = $state.raw<Listed[]>([]);
   #listed = 0;
 
   constructor(around: Around) {
@@ -182,8 +185,21 @@ export class Boxes {
     if (this.shown === null) return null;
     const { names, front } = this.#around.frames(this.shown.script);
     // A box made on a fit lists the variables of the frame the fit was fitted on.
-    const made = this.shown.open.madeOn ?? this.shown.open.fitOn?.frame ?? null;
+    const { open } = this.shown;
+    const made = open instanceof GraphBox ? null : (open.madeOn ?? open.fitOn?.frame ?? null);
     return made !== null && names.includes(made) ? made : front;
+  }
+
+  /**
+   * What the open box lists: the variables of its frame, or the datasets; of a box of a
+   * graph, the graph's own, each with what the frame says of it; and of a graph being drawn,
+   * those of the frame with those of the graph it has not.
+   */
+  get variables(): Listed[] {
+    const open = this.shown?.open;
+    if (open instanceof GraphBox) return withNodes(this.#found, open.nodes);
+    if (open?.method.list !== "nodes") return this.#found;
+    return ofNodes(this.#found, open.graphOn?.nodes ?? []);
   }
 
   /** Open the box of a code, from its item of a menu. */
@@ -194,6 +210,11 @@ export class Boxes {
     try {
       const text = await this.#around.text(script);
       if (text === null) throw new NotOpened(NO_SCRIPT);
+      if (method.special === "dag") {
+        const open = await graphUnder(this.#around.asks(script), text);
+        if (this.shown === null) this.#opened({ open, script });
+        return;
+      }
       const { front } = this.#around.frames(script);
       const on =
         method.on === "frame"
@@ -207,12 +228,16 @@ export class Boxes {
       const open = await openedUnder(this.#around.asks(script), method, text, on);
       for (const variable of picked) await open.click(variable);
       open.mistyped = null;
-      if (this.shown !== null) return;
-      this.variables = [];
-      this.shown = { open, script };
+      if (this.shown === null) this.#opened({ open, script });
     } catch (why) {
       this.#around.note(why instanceof Error ? why.message : String(why));
     }
+  }
+
+  /** A box is shown; its list is filled once its frame's variables are there. */
+  #opened(shown: Shown): void {
+    this.#found = [];
+    this.shown = shown;
   }
 
   /**
@@ -254,7 +279,11 @@ export class Boxes {
       if (refused !== null) throw new NotOpened(refused);
       const { front } = this.#around.frames(script);
       const on = method.on === "frame" ? front : null;
-      const open = await openedAt(this.#around.asks(script), method, text, line, on);
+      const asks = this.#around.asks(script);
+      const open =
+        method.special === "dag"
+          ? await graphAt(asks, text, line)
+          : await openedAt(asks, method, text, line, on);
       this.#show({ open, script, typed: open.replaces ?? undefined }, text);
     } catch (why) {
       this.#around.note(why instanceof Error ? why.message : String(why));
@@ -312,6 +341,12 @@ export class Boxes {
       const at = reading.statements.findIndex(
         (one) => text.slice(0, one.from).split("\n").length === ran.line,
       );
+      // A graph shown, by its block or by its name, is of the block that wrote it.
+      const graph = at < 0 ? null : graphShown(reading, at);
+      if (graph !== null) {
+        if (this.shown === null) this.#opened({ open: graphOn(asks, reading, graph), script });
+        return;
+      }
       // A result shown by its name (`m1`) is of the statement above that made it.
       const made = at < 0 ? null : madeAbove(reading, at);
       const call =
@@ -321,9 +356,7 @@ export class Boxes {
       const refused = this.#refused(method, script);
       if (refused !== null) throw new NotOpened(refused);
       const open = await openedOn(asks, reading, call);
-      if (this.shown !== null) return;
-      this.variables = [];
-      this.shown = { open, script };
+      if (this.shown === null) this.#opened({ open, script });
     } catch (why) {
       this.#around.note(why instanceof Error ? why.message : String(why));
     }
@@ -332,8 +365,7 @@ export class Boxes {
   /** A box asked for from Code is shown, where the editor still holds the text it was opened on. */
   #show(shown: Shown, text: string): void {
     if (this.shown !== null || this.#around.editor(shown.script)?.text() !== text) return;
-    this.variables = [];
-    this.shown = shown;
+    this.#opened(shown);
   }
 
   /** What was typed in Code to ask for the box is taken out again: the script is as it was. */
@@ -368,7 +400,7 @@ export class Boxes {
             ? null
             : this.#around.variables(shown.script, frame);
     const found = asked === null ? [] : await asked.catch(() => []);
-    if (count === this.#listed) this.variables = found;
+    if (count === this.#listed) this.#found = found;
   }
 
   /** Esc, Cancel and the cross: nothing is written, and the script is as it was. */
@@ -381,7 +413,7 @@ export class Boxes {
   /** Help: the box is closed, and the page of its function is shown. */
   help(): void {
     const shown = this.shown;
-    const name = shown?.open.read.asked ?? null;
+    const name = shown?.open.page ?? null;
     this.shown = null;
     if (shown !== null) this.#untyped(shown);
     if (name !== null) this.#around.help(name);

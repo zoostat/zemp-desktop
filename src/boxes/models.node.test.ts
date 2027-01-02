@@ -281,6 +281,11 @@ describe("an option a run needs", () => {
       ["lp", ["family"]],
       ["te", ["..."]],
       ["pd", ["newdata"]],
+      // Of a causal graph, held in `graphs.node.test.ts`.
+      ["aj", ["exposure", "outcome"]],
+      ["ig", ["exposure", "outcome"]],
+      ["cg", ["exposure"]],
+      ["ci", ["instrument"]],
     ]);
   });
 

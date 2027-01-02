@@ -10,7 +10,7 @@ import { WindowEngines } from "../engine/engines";
 import BoxDialog from "./BoxDialog.svelte";
 import { Boxes, type Around } from "./boxes.svelte";
 import { methodOf, type Method } from "./methods";
-import { asksOf, openedAt, openedUnder, type Asks, type OpenBox } from "./open.svelte";
+import { asksOf, openedAt, openedUnder, type Asks, OpenBox } from "./open.svelte";
 
 const LONG = 240_000;
 const SCRIPT = "scripts/main.zeff";
@@ -238,10 +238,11 @@ describe("a box opened from a menu", () => {
       const one = boxesOver(STAFF, ["age"], said);
       await one.open("su");
       const open = one.shown?.open;
-      expect(open?.statement).toBe("staff.summary(vars: age)");
+      if (!(open instanceof OpenBox)) throw new Error("no box of a call is open");
+      expect(open.statement).toBe("staff.summary(vars: age)");
       // The slot that took it is still the one a click goes to: it takes several.
-      expect(open?.active).toBe("vars");
-      expect(open?.mistyped).toBeNull();
+      expect(open.active).toBe("vars");
+      expect(open.mistyped).toBeNull();
       one.cancel();
 
       const two = boxesOver(STAFF, ["age", "tenure"], said);

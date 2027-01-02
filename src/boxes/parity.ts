@@ -22,6 +22,7 @@
 //   `parity.test.ts`).
 //
 // Nothing here asks the engine: the runs are given.
+import type { GraphBox, Link } from "./graph.svelte";
 import type { OpenBox } from "./open.svelte";
 
 /** A statement of a run with the hash of its result. */
@@ -131,7 +132,13 @@ export type Choice =
   /** A layer of a plot is pressed: put in, or taken out. */
   | { layer: string }
   /** The settings of a layer, at its place from 0, are typed. */
-  | { settings: [at: number, typed: string] };
+  | { settings: [at: number, typed: string] }
+  /** Of a graph: a cause and an effect are clicked, with the sign between them. */
+  | { arrow: [cause: string, sign: Link, effect: string] }
+  /** A line of the graph is typed: a new one with `null`, or the one at a place. */
+  | { row: [at: number | null, typed: string] }
+  /** A variable nobody measured is named. */
+  | { latent: string };
 
 /** A case of the parity check. */
 export interface ParityCase {
@@ -174,7 +181,9 @@ export async function choose(open: OpenBox, choice: Choice): Promise<void> {
     open.slots.find((one) => one.id === id) ?? no(`the tab in front has no slot \`${id}\``);
   const before = open.text;
   let changes = true;
-  if ("click" in choice) {
+  if ("arrow" in choice || "row" in choice || "latent" in choice) {
+    return no("the box is of no graph");
+  } else if ("click" in choice) {
     if (open.slots.length > 0 && open.active === null) no("no slot is outlined");
     await open.click(choice.click);
   } else if ("slot" in choice) {
@@ -244,6 +253,28 @@ export async function choose(open: OpenBox, choice: Choice): Promise<void> {
   // A choice that changes nothing was not made: a variable the slot refuses, a value the
   // line wrote already.
   if (changes && open.text === before) no("the box's lines are as they were");
+}
+
+/** The same of the box of a graph, which has a form of its own. */
+export async function draw(open: GraphBox, choice: Choice): Promise<void> {
+  const no = (why: string): never => {
+    throw new NotChosen(choice, why);
+  };
+  const before = open.text;
+  if ("arrow" in choice) {
+    const [cause, sign, effect] = choice.arrow;
+    open.link = sign;
+    await open.click(cause);
+    await open.click(effect);
+  } else if ("row" in choice) {
+    const [at, typed] = choice.row;
+    if (at !== null && open.rows[at] === undefined) no(`the graph has no line ${at + 1}`);
+    await open.setRow(at, typed);
+  } else if ("latent" in choice) await open.nameLatent(choice.latent);
+  else if ("keepAs" in choice) await open.keepAs(choice.keepAs);
+  else no("the box of a graph has no such choice");
+  if (open.mistyped !== null) no(`\`${open.mistyped.field}\` did not take it`);
+  if (open.text === before) no("the box's lines are as they were");
 }
 
 /**

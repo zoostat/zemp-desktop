@@ -21,7 +21,11 @@ export interface Fit {
    * The names its formula has after the `~`, where the formula is written in the call:
    * the variables of the model, and whatever else is named there.
    */
-  names: string[] | null;
+  variables: string[] | null;
+  /** Those, and its fixed effects (`fe: site`): what stands on the right of the model. */
+  regressors: string[] | null;
+  /** The names its `instruments:` has after the `~`; `null` where the call writes none. */
+  instruments: string[] | null;
 }
 
 /** The names a formula has after its `~`, those of functions left out (`log` of `log(wage)`). */
@@ -68,12 +72,24 @@ function fitsBefore(reading: Reading, before: number): Fit[] {
     if (call === null || kind === undefined || call.receiver === null) return;
     const on = reading.text.slice(call.receiver.from, call.receiver.to);
     const formula = call.args.find((one) => one.name === null);
+    const option = (name: string): string | null => {
+      const one = call.args.find((each) => each.kind === "option" && each.name === name);
+      return one === undefined ? null : writtenAt(reading, one.value);
+    };
+    const variables = formula === undefined ? null : namedAfter(writtenAt(reading, formula.value));
+    const fixed = option("fe");
+    const instruments = option("instruments");
     fits.set(name, {
       name,
       kind,
       by: call.name,
       frame: /^[A-Za-z_]\w*/.exec(on)?.[0] ?? null,
-      names: formula === undefined ? null : namedAfter(writtenAt(reading, formula.value)),
+      variables,
+      regressors:
+        variables === null || fixed === null
+          ? variables
+          : [...variables, ...(namedAfter(`~ ${fixed}`) ?? [])],
+      instruments: instruments === null ? null : namedAfter(instruments),
     });
   });
   return [...fits.values()];

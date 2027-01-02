@@ -3,7 +3,15 @@
 import { describe, expect, it } from "vitest";
 import { comparable, takesFit, type Fit } from "./fits";
 
-const fit = (kind: Fit["kind"]): Fit => ({ name: "m", kind, by: "reg", frame: "staff", names: [] });
+const fit = (kind: Fit["kind"]): Fit => ({
+  name: "m",
+  kind,
+  by: "reg",
+  frame: "staff",
+  variables: [],
+  regressors: [],
+  instruments: [],
+});
 
 describe("a fit a box may be made on", () => {
   it("is of the kind the table names for the method, where it names one", () => {

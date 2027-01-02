@@ -43,7 +43,7 @@ const OF_NO_WORDS: [type: string, control: string][] = [
   ["List<Bool | Int | Float | Str | Date | DateTime>", "text"],
   ["Record", "text"],
   ["Mapping", "text"],
-  ["Dag", "text"],
+  ["Dag", "graph"],
   ["Date | DateTime", "text"],
   ["Distribution", "distribution"],
   ["Type", "text"],

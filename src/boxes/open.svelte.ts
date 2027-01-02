@@ -10,12 +10,22 @@
 //
 // What is typed into a field and makes the line no Zeff is not taken: the line stays as it
 // was, the field keeps what was typed, and the engine's words say why.
-import { said as messagesIn, type Said } from "$lite/output/run";
 import type { Check } from "../engine/engines";
 import type { HelpData } from "../engine/carried";
 import { readFunction, type FunctionRead } from "./arguments";
 import { controlOf, typedAs } from "./controls";
-import { Misread, readCalls, writtenAt, type Call, type Reading, type Span } from "./calls";
+import { Misread, readCalls, writtenAt, type Call, type Reading } from "./calls";
+import {
+  BoxLines,
+  KEEP_AS,
+  NO_NAME,
+  NotOpened,
+  UNREAD,
+  type Asks,
+  type Companion,
+  type Standing,
+} from "./lines.svelte";
+import { graphsOf, type Graph } from "./graphs";
 import { layerPut, layerSet, layersOf, layerTaken, type Layer } from "./layers";
 import {
   firstSlot,
@@ -71,27 +81,6 @@ import {
   type Change,
 } from "./statement";
 
-/** What a box asks of the engine. */
-export interface Asks {
-  /** A text of Zeff read into its calls by the engine's own parser. */
-  calls(text: string): Promise<unknown>;
-  /** What the engine's help has under a name, as data. */
-  helpData(name: string): Promise<HelpData>;
-  /** The engine's check of the script, as its text would be with the box's lines. */
-  check(text: string): Promise<Check>;
-  /**
-   * A text with a question mark typed at a place of it, inside a call, read into its calls
-   * without the mark (`asked.ts`).
-   */
-  asked(text: string, at: number): Promise<unknown>;
-  /**
-   * The usage of the call a place of a text is in (its line and its place in the line, from
-   * 0), as the engine's language server gives it: which of two functions of one name the
-   * call is of. `null` where it gives none.
-   */
-  usage(text: string, line: number, character: number): Promise<string | null>;
-}
-
 /** What of a window's engines a box asks. */
 export interface AsksOf {
   calls(text: string, ask?: number): Promise<unknown>;
@@ -115,66 +104,20 @@ export const asksOf = (engines: AsksOf, script: string): Asks => ({
     (await engines.usage(script, text, line, character))?.usage ?? null,
 });
 
-/** A box cannot be opened, and why: said to the reader as it is. */
-export class NotOpened extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "NotOpened";
-  }
-}
-
-/** What the engine says of the box's lines, once it has checked the script with them. */
-export type Verdict =
-  | { kind: "none" }
-  | { kind: "read"; errors: Said[]; warnings: Said[] }
-  | { kind: "unchecked"; why: string };
-
-/** What was typed into a field and was not taken: the field, the words, and why. */
-export interface Mistyped {
-  field: string;
-  typed: string;
-  /** The engine's errors of the line with it. */
-  errors: Said[];
-  /** Why, where it is the box that cannot write it and not the engine that cannot read it. */
-  why: string | null;
-}
+export { KEEP_AS, NotOpened, UNREAD, type Asks, type Mistyped, type Verdict } from "./lines.svelte";
 
 /** The two tabs of a box (the owner's rule 2). */
 export type Tab = "first" | "more";
 
-/** The field a box's name to keep the result under is typed into, in what is said of it. */
-export const KEEP_AS = "Keep as";
 /** The field the variable a box's call makes is named in, in what is said of it. */
 export const NEW_VARIABLE = "New variable";
 /** The field of the values after a function's own. */
 export const FURTHER_FIELD = "...";
 
-const NO_NAME = "A name is needed here.";
-
-const error = (one: Said): boolean => one.kind === "error";
-
 /** What a box is opened with. */
-interface Given {
-  asks: Asks;
-  method: Method;
+interface Given extends Standing {
   read: FunctionRead;
   box: Box;
-  script: string;
-  /** Where the box's lines begin in the text the box is open on, and where they end. */
-  from: number;
-  to: number;
-  /** The line they begin on, from 1. */
-  line: number;
-  /** The line break written with them, where no line stands under them. */
-  ends?: string;
-  /**
-   * The stretch of the script, as the editor holds it, that the lines are written in place
-   * of: a line that asked for the box (`?lg`), or the statement of a call that is already
-   * written. Without it the lines are written under the script's last line.
-   */
-  replaces?: Span;
-  /** The lines are new ones: the cursor is left on the line under them, not at their end. */
-  fresh?: boolean;
   /**
    * The lines a new box may need above its own, as the engine read them (the owner's rule
    * 7): those it needs and the script lacks are written with its own.
@@ -210,24 +153,11 @@ function namedBy(design: Reading, read: FunctionRead, method: Method, start: Beg
   return { name, on, fills, makes: made === null || of === null ? null : { name: made, of } };
 }
 
-export class OpenBox {
-  readonly method: Method;
+export class OpenBox extends BoxLines {
   /** The function the box's call is of: its method's own, or that of another of its tasks. */
   read: FunctionRead;
-  /** The script as it was when the box was opened. */
-  readonly script: string;
-  /** Where the box's lines begin in the text it is open on, and the line they begin on, from 1. */
-  readonly from: number;
-  readonly line: number;
-  /** The stretch of the script the lines are written in place of; `null` where they are written under it. */
-  readonly replaces: Span | null;
   /** The arguments the line wrote when the box was opened: they stay on the first tab. */
   readonly first: ReadonlySet<string>;
-  readonly #asks: Asks;
-  /** How many characters of the script stand after the box's lines. */
-  readonly #after: number;
-  readonly #ends: string;
-  readonly #fresh: boolean;
   readonly #need: Reading | null;
   /** The reader has typed a name to keep the result under: it follows nothing more. */
   #named = false;
@@ -240,39 +170,27 @@ export class OpenBox {
   tab = $state<Tab>("first");
   /** The slot a click on a variable goes to, where the reader has chosen one. */
   chosen = $state<string | null>(null);
-  verdict = $state.raw<Verdict>({ kind: "none" });
-  /** The engine is reading or checking what was last done. */
-  waiting = $state(true);
-  mistyped = $state.raw<Mistyped | null>(null);
   /** The companions ticked (`also` of the table), as the design writes them. */
   also = $state.raw<readonly string[]>([]);
 
-  #doing: Promise<unknown> = Promise.resolve();
-  /**
-   * How many things have been asked of the box, and how many of them are over. A field that
-   * was typed into shows what the line holds only once its own change is over: the answer
-   * to an earlier one says nothing of what the field holds by then.
-   */
-  asked = 0;
-  answered = $state(0);
-  #checks = 0;
-
   constructor(given: Given) {
-    this.#asks = given.asks;
-    this.method = given.method;
+    super(given, given.box.reading.text.length);
     this.read = $state.raw(given.read);
     this.#design = given.named ?? { name: null, on: null };
-    this.script = given.script;
-    this.from = given.from;
-    this.line = given.line;
-    this.replaces = given.replaces ?? null;
     this.box = $state.raw(given.box);
     this.first = writtenIn(given.box);
-    this.#after = given.box.reading.text.length - given.to;
-    this.#ends = given.ends ?? "";
-    this.#fresh = given.fresh ?? false;
     this.#need = given.need ?? null;
-    void this.#check();
+    void this.check();
+  }
+
+  /** The script with the box's own line, without the lines it needs above it. */
+  protected get bare(): string {
+    return this.box.reading.text;
+  }
+
+  /** The help page of the function in front. */
+  get page(): string {
+    return this.read.asked;
   }
 
   // What the dialog draws.
@@ -292,27 +210,13 @@ export class OpenBox {
     }
   }
 
-  /** The text the box is open on: the script with the box's lines, those it needs first. */
-  get text(): string {
-    const bare = this.box.reading.text;
-    const needs = this.needs;
-    const also = this.companions.filter((one) => one.ticked);
-    if (needs.length === 0 && also.length === 0) return bare;
-    // Each on a line of its own, above the box's own, which begin a line; and the
-    // companions under them.
-    const above = needs.map((one) => `${one}\n`).join("");
-    const below = also.map((one) => `\n${one.written}`).join("");
-    const end = bare.length - this.#after;
-    return bare.slice(0, this.from) + above + bare.slice(this.from, end) + below + bare.slice(end);
-  }
-
   /**
    * The statements a new box offers to write under its own (`also` of the table): the
    * design's, made on what the box is made on. None for a line that is already written,
    * which the box rewrites alone, nor on another tab's function.
    */
-  get companions(): { line: string; written: string; ticked: boolean }[] {
-    if (!this.#fresh || this.read.asked !== this.method.page) return [];
+  get companions(): Companion[] {
+    if (!this.fresh || this.read.asked !== this.method.page) return [];
     const on = this.onName;
     return (this.method.also ?? []).map((line) => ({
       line,
@@ -323,10 +227,10 @@ export class OpenBox {
 
   /** A companion is ticked, or its tick taken away; the engine checks the lines with it. */
   accompany(line: string, ticked: boolean): Promise<void> {
-    return this.#then(async () => {
+    return this.next(async () => {
       const others = this.also.filter((one) => one !== line);
       this.also = ticked ? [...others, line] : others;
-      await this.#check();
+      await this.check();
     });
   }
 
@@ -357,17 +261,46 @@ export class OpenBox {
   }
 
   /**
+   * The graphs a box may be made on (step 24b): those the script makes above the box's
+   * lines, and the one the lines it needs make first.
+   */
+  get graphs(): Graph[] {
+    const above = graphsOf(this.box.reading, this.from);
+    if (this.#need === null) return above;
+    const needs = this.needs;
+    const first = graphsOf(this.#need).filter((one) =>
+      needs.some((line) => new RegExp(`^let\\s+${one.name}\\b`).test(line)),
+    );
+    return [...above, ...first];
+  }
+
+  /** The graph the box is of: what its call is made on, or what the call gives for one. */
+  get graphOn(): Graph | null {
+    const value = this.box.match.given.find((one) => one.control.kind === "graph")?.value;
+    const name = value?.shape.kind === "name" ? value.shape.name : null;
+    return this.graphs.find((one) => one.name === name) ?? null;
+  }
+
+  /**
    * Whether a slot cannot take a variable, which is then greyed in the list: what stands on
-   * the other side of its formula; and, where the slot takes variables of the fitted model
-   * only (`of_model`), one the fit's formula does not name.
+   * the other side of its formula; where the slot takes names of the fitted model only
+   * (`of_model`), one the fit has not; and of a graph, a variable nobody measured where one
+   * that was is wanted (`measured`), and the exposure and the outcome in each other's place.
    */
   refuses(id: string, variable: string): boolean {
     const slots = this.slots;
     if (refusedBy(slots, id).has(variable)) return true;
     const field = slots.find((one) => one.id === id)?.field;
-    const names = this.fitOn?.names ?? null;
-    if (field === undefined || names === null || this.read.asked !== this.method.page) return false;
-    return (this.method.of_model ?? []).includes(field) && !names.includes(variable);
+    if (field === undefined || this.read.asked !== this.method.page) return false;
+    const { of_model, measured, list } = this.method;
+    const held = of_model?.[field];
+    const names = held === undefined ? null : (this.fitOn?.[held] ?? null);
+    if (names !== null && !names.includes(variable)) return true;
+    if (list !== "nodes") return false;
+    const node = this.graphOn?.nodes.find((one) => one.name === variable);
+    if (node?.latent === true && measured?.includes(field) === true) return true;
+    const other = { exposure: "outcome", outcome: "exposure" }[field];
+    return other !== undefined && this.#writes(other) === variable;
   }
 
   /**
@@ -458,42 +391,6 @@ export class OpenBox {
     return needed.filter((name, at) => needed.indexOf(name) === at);
   }
 
-  /** The box's lines, as they would be written. */
-  get lines(): string {
-    return this.text.slice(this.from, this.text.length - this.#after);
-  }
-
-  /**
-   * What the editor is given, to write the box's lines into the script: the line they are
-   * written under, the lines, what is written with them so that a line stands under them,
-   * and that line, on which the cursor is left (rule 5). The script then holds `text`.
-   */
-  get written(): { after: number; lines: string; ends: string; below: number } {
-    const lines = this.lines;
-    return {
-      after: this.line - 1,
-      lines,
-      ends: this.#ends,
-      below: this.line + lines.split("\n").length,
-    };
-  }
-
-  /**
-   * What the editor is given where the lines stand in place of a stretch of the script (a
-   * line that asked for the box, a statement already written): the stretch, by its places in
-   * the script as the editor holds it, and what is written there. The script then holds
-   * `text`. Every character outside the stretch stays as it was, and inside it every
-   * character the box did not change. The cursor is left at `cursor` of the script so
-   * written: on the line under new lines (rule 5), at the end of a statement that was
-   * rewritten. `null` where the lines are written under the script.
-   */
-  get put(): (Span & { lines: string; ends: string; cursor: number }) | null {
-    if (this.replaces === null) return null;
-    const lines = this.lines;
-    const cursor = this.replaces.from + lines.length + (this.#fresh ? 1 : 0);
-    return { ...this.replaces, lines, ends: this.#ends, cursor };
-  }
-
   /** The statement the box builds, as it is written. */
   get statement(): string {
     const { reading, call } = this.box;
@@ -556,10 +453,7 @@ export class OpenBox {
 
   /** Why the lines cannot be written now; `null` where they can. */
   get unable(): string | null {
-    if (this.waiting) return "The engine is checking the line.";
-    if (this.verdict.kind === "read" && this.verdict.errors.length > 0) {
-      return "The engine refuses the line as it stands.";
-    }
+    if (this.held !== null) return this.held;
     const [lacking] = this.lacking;
     if (lacking === FURTHER_FIELD) return "The engine refuses a run with nothing set.";
     if (lacking !== undefined) return `The engine refuses a run without \`${lacking}:\`.`;
@@ -605,7 +499,7 @@ export class OpenBox {
 
   /** A variable of the list is clicked: it goes into the slot that is active. */
   click(variable: string): Promise<void> {
-    return this.#then(async () => {
+    return this.next(async () => {
       const slots = this.slots;
       if (this.active === null) {
         // No slot: the first field that takes names and holds nothing yet.
@@ -638,7 +532,7 @@ export class OpenBox {
 
   /** A term is typed into a slot of terms: it stands after what the slot holds. */
   typeInto(id: string, typed: string): Promise<void> {
-    return this.#then(async () => {
+    return this.next(async () => {
       const slot = this.slots.find((one) => one.id === id);
       const field = this.fields.find((one) => one.name === slot?.field);
       if (slot === undefined || field === undefined || typed.trim() === "") return;
@@ -656,7 +550,7 @@ export class OpenBox {
 
   /** What a reader typed into a field is set: a text with its quotation marks put round it. */
   type(name: string, typed: string): Promise<void> {
-    return this.#then(async () => {
+    return this.next(async () => {
       const argument = this.read.arguments.find((one) => one.name === name);
       const held = argument === undefined ? null : saidOf(this.box, name);
       const written = argument === undefined ? typed : typedAs(argument, held, typed);
@@ -672,7 +566,7 @@ export class OpenBox {
    */
   async #follow(name: string): Promise<void> {
     if (this.method.defines === name) return this.#defined();
-    if (!this.#fresh || this.#named || this.method.named !== name) return;
+    if (!this.fresh || this.#named || this.method.named !== name) return;
     const written = saidOf(this.box, name);
     if (written === null) return;
     const after = nameAfter(written, this.#taken());
@@ -690,7 +584,7 @@ export class OpenBox {
     const { makes } = this.#design;
     const { front, defined } = this.layout;
     const held = front.find((one) => one.name === this.method.defines)?.shown;
-    if (!this.#fresh || this.#madeNamed || defined === null || !makes) return;
+    if (!this.fresh || this.#madeNamed || defined === null || !makes) return;
     // An expression in its place gives no name.
     if (held?.kind === "written") return;
     const of = held?.kind === "variable" ? held.name : makes.of;
@@ -700,7 +594,7 @@ export class OpenBox {
 
   /** The variable the box's call makes is given a name. */
   nameMade(name: string): Promise<void> {
-    return this.#then(async () => {
+    return this.next(async () => {
       if (name.trim() === "") {
         this.mistyped = { field: NEW_VARIABLE, typed: name, errors: [], why: NO_NAME };
         return;
@@ -727,14 +621,14 @@ export class OpenBox {
 
   /** The box is made on another frame, and a name the reader has not typed follows it. */
   makeOn(frame: string): Promise<void> {
-    return this.#then(async () => {
+    return this.next(async () => {
       const { on } = this.layout;
       const done = await this.#change(
         () => (on === null ? aroundOn(this.box, frame) : argumentSet(this.box, on.name, frame)),
         on?.name ?? "on",
         frame,
       );
-      if (!done || !this.#fresh || this.#named || this.kept === null) return;
+      if (!done || !this.fresh || this.#named || this.kept === null) return;
       const name = this.#called();
       if (name !== null) await this.#change(() => nameSet(this.box, name), KEEP_AS, name);
     });
@@ -747,13 +641,13 @@ export class OpenBox {
    * as the design's line of that task does; a line already written keeps what it has.
    */
   turnTo(page: string): Promise<void> {
-    return this.#then(async () => {
+    return this.next(async () => {
       this.tab = "first";
       this.chosen = null;
       if (page === this.read.asked || !this.tasks.includes(page)) return;
       const [read, design] = await Promise.all([
-        pageOf(this.#asks, this.method, page),
-        readBy(this.#asks, `${linesOf(this.method, page).join("\n")}\n`),
+        pageOf(this.asks, this.method, page),
+        readBy(this.asks, `${linesOf(this.method, page).join("\n")}\n`),
       ]);
       for (const given of this.box.match.given) {
         const { name } = given.argument;
@@ -766,7 +660,7 @@ export class OpenBox {
         read.name,
         read,
       );
-      if (!turned || !this.#fresh) return;
+      if (!turned || !this.fresh) return;
       this.#design = namedBy(design, read, this.method, begun(design, read, null));
       await this.#defined();
       const name = this.#called();
@@ -780,7 +674,7 @@ export class OpenBox {
 
   /** What a slot holds at a place is clicked: it is taken out, and the slot is the active one. */
   takeOut(id: string, at: number): Promise<void> {
-    return this.#then(async () => {
+    return this.next(async () => {
       const slot = this.slots.find((one) => one.id === id);
       const field = this.fields.find((one) => one.name === slot?.field);
       if (slot === undefined || field === undefined) return;
@@ -793,7 +687,7 @@ export class OpenBox {
 
   /** An argument is set to what Zeff writes for it, or to nothing. */
   set(name: string, written: string | null): Promise<void> {
-    return this.#then(async () => {
+    return this.next(async () => {
       await this.#change(() => argumentSet(this.box, name, written), name, written ?? "");
     });
   }
@@ -810,7 +704,7 @@ export class OpenBox {
 
   /** A layer is put in, or the last one of its name taken out. */
   turnLayer(name: string): Promise<void> {
-    return this.#then(async () => {
+    return this.next(async () => {
       const held = this.layers.filter((one) => one.name === name).at(-1);
       await this.#change(
         () =>
@@ -823,7 +717,7 @@ export class OpenBox {
 
   /** What stands between the brackets of a layer, at its place among them, is typed anew. */
   setLayer(at: number, settings: string): Promise<void> {
-    return this.#then(async () => {
+    return this.next(async () => {
       const layer = this.layers[at];
       if (layer === undefined) return;
       await this.#change(() => layerSet(this.box, layer, settings), `layers.${at}`, settings);
@@ -832,14 +726,14 @@ export class OpenBox {
 
   /** The values after the function's own are typed anew. */
   setFurther(written: string): Promise<void> {
-    return this.#then(async () => {
+    return this.next(async () => {
       await this.#change(() => furtherSet(this.box, written), FURTHER_FIELD, written);
     });
   }
 
   /** A definition is typed: a new one at the end, or the one at a place; with no name and no value it is taken out. */
   define(at: number | null, name: string, value: string): Promise<void> {
-    return this.#then(async () => {
+    return this.next(async () => {
       const typed = `${name} = ${value}`;
       const field = at === null ? "definitions" : `definitions.${at}`;
       const empty = name.trim() === "" && value.trim() === "";
@@ -859,7 +753,7 @@ export class OpenBox {
 
   /** The name the result is kept under is typed anew. */
   keepAs(name: string): Promise<void> {
-    return this.#then(async () => {
+    return this.next(async () => {
       if (name.trim() === "") {
         this.mistyped = { field: KEEP_AS, typed: name, errors: [], why: NO_NAME };
         return;
@@ -868,23 +762,6 @@ export class OpenBox {
         this.#named = true;
       }
     });
-  }
-
-  /** Everything asked of the box so far is over. */
-  settled(): Promise<void> {
-    return this.#doing.then(() => undefined);
-  }
-
-  #then(what: () => Promise<void>): Promise<void> {
-    const mine = ++this.asked;
-    const next = this.#doing.then(what);
-    // One that fails does not stop those after it; whoever asked hears of it.
-    this.#doing = next
-      .catch(() => undefined)
-      .then(() => {
-        this.answered = mine;
-      });
-    return next;
   }
 
   /**
@@ -911,7 +788,7 @@ export class OpenBox {
     }
     let box: Box | null = null;
     try {
-      const reading = readCalls(await this.#asks.calls(change.text), change.text);
+      const reading = readCalls(await this.asks.calls(change.text), change.text);
       if (reading.faults === 0) {
         box = boxOn(reading, change.at, read, this.box.family, this.box.own);
       }
@@ -919,54 +796,14 @@ export class OpenBox {
       if (!(why instanceof Misread)) throw why;
     }
     if (box === null) {
-      // The engine says in its own words why the line with it is no Zeff.
-      const checked = await this.#asks.check(change.text).catch(() => null);
-      const errors =
-        checked !== null && "checked" in checked
-          ? this.#mine(messagesIn(checked.checked.found), change.text).filter(error)
-          : [];
-      const why = errors.length === 0 ? "The engine cannot read the line with this in it." : null;
-      this.mistyped = { field, typed, errors, why };
+      await this.refuse(change.text, field, typed);
       return false;
     }
     this.read = read;
     this.box = box;
     this.mistyped = null;
-    void this.#check();
+    void this.check();
     return true;
-  }
-
-  /** Of what the engine says of a text, what it says of the box's lines in it. */
-  #mine(all: Said[], text: string): Said[] {
-    const lines = text.slice(this.from, text.length - this.#after).split("\n").length;
-    return all.filter(
-      (one) => one.line === null || (one.line >= this.line && one.line < this.line + lines),
-    );
-  }
-
-  /** The engine checks the script with the box's lines, and the latest check is the one shown. */
-  async #check(): Promise<void> {
-    const count = ++this.#checks;
-    const text = this.text;
-    this.waiting = true;
-    let found: Check;
-    try {
-      found = await this.#asks.check(text);
-    } catch (why) {
-      found = { unchecked: why instanceof Error ? why.message : String(why) };
-    }
-    if (count !== this.#checks) return;
-    if ("unchecked" in found) {
-      this.verdict = { kind: "unchecked", why: found.unchecked };
-    } else {
-      const mine = this.#mine(messagesIn(found.checked.found), text);
-      this.verdict = {
-        kind: "read",
-        errors: mine.filter(error),
-        warnings: mine.filter((one) => one.kind === "warning"),
-      };
-    }
-    this.waiting = false;
   }
 }
 
@@ -1017,9 +854,6 @@ export function openedAt(
   return openedNew(asks, method, script, above, on, (lines) => placedAt(script, line, lines));
 }
 
-/** Why a script that the engine cannot read takes no box. */
-export const UNREAD = "The engine cannot read the script as it stands. Mend it in Code first.";
-
 /**
  * What a new box's call is written with from the start: each option the table says a run
  * needs that can be one word only (`family: binomial`).
@@ -1058,7 +892,15 @@ async function openedNew(
     const fits = fitsOf(others, place("").from).filter((fit) => takesFit(method.fit, kinds, fit));
     on = fits.at(-1)?.name ?? null;
   }
-  const start = begun(design, read, on, onlyOf(method, read));
+  // A box of a graph is made on the last graph above it, or is given it (`m2.check(g)`);
+  // where the script has none, the design's own, which is then written first.
+  const graph = graphsOf(others, place("").from).at(-1)?.name ?? null;
+  if (method.on === "graph" && on === null) on = graph;
+  const given = read.arguments.some((one) => controlOf(one).kind === "graph")
+    ? [graph ?? graphsOf(await readBy(asks, `${needOf(method).join("\n")}\n`)).at(-1)?.name ?? ""]
+    : [];
+  const within = [...given, onlyOf(method, read)].filter((one) => one !== "").join(", ");
+  const start = begun(design, read, on, within);
   const lines = await readBy(asks, start.text);
   const placed = place(
     movedOn(lines, namesOf(others), (name) => onFrame(name, start.on, on ?? start.on)),

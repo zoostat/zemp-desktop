@@ -194,7 +194,8 @@ describe("the dialog of a box, drawn", () => {
       // pages have (step 23): two that are for another kind of fit than the one the line is
       // made on (a standardised table of a logit fit, the kind of residual of a linear one),
       // and the number of bins, which goes with two kinds of residual plot only. The 11
-      // arguments that are a fit have a button for each fit, and no field. The layers
+      // arguments that are a fit, and the 6 that are a graph, have a button for each that
+      // the script makes, and no field. The layers
       // of a layered plot have one label, and a field for the settings of each that is written.
       expect(tally).toEqual({
         boxes: 83,
@@ -202,8 +203,8 @@ describe("the dialog of a box, drawn", () => {
         slots: 122,
         held: 125,
         ticks: 25,
-        fields: 241,
-        pressed: 171,
+        fields: 234,
+        pressed: 178,
         withList: 58,
       });
       // The boxes with the most to set on their first tab, which the size must hold.

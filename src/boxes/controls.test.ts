@@ -42,6 +42,7 @@ describe("the control of an argument", () => {
       "fit",
       "formula",
       "frame",
+      "graph",
       "instruments",
       "number",
       "terms",
