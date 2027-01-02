@@ -32,6 +32,7 @@ import {
   type Layout,
   type Slot,
 } from "./layout";
+import { fitsOf, takesFit, type Fit } from "./fits";
 import { linesOf, needOf, pagesOf, type Method } from "./methods";
 import {
   begun,
@@ -242,6 +243,8 @@ export class OpenBox {
   /** The engine is reading or checking what was last done. */
   waiting = $state(true);
   mistyped = $state.raw<Mistyped | null>(null);
+  /** The companions ticked (`also` of the table), as the design writes them. */
+  also = $state.raw<readonly string[]>([]);
 
   #doing: Promise<unknown> = Promise.resolve();
   /**
@@ -292,10 +295,137 @@ export class OpenBox {
   get text(): string {
     const bare = this.box.reading.text;
     const needs = this.needs;
-    if (needs.length === 0) return bare;
-    // Each on a line of its own, above the box's own, which begin a line.
+    const also = this.companions.filter((one) => one.ticked);
+    if (needs.length === 0 && also.length === 0) return bare;
+    // Each on a line of its own, above the box's own, which begin a line; and the
+    // companions under them.
     const above = needs.map((one) => `${one}\n`).join("");
-    return bare.slice(0, this.from) + above + bare.slice(this.from);
+    const below = also.map((one) => `\n${one.written}`).join("");
+    const end = bare.length - this.#after;
+    return bare.slice(0, this.from) + above + bare.slice(this.from, end) + below + bare.slice(end);
+  }
+
+  /**
+   * The statements a new box offers to write under its own (`also` of the table): the
+   * design's, made on what the box is made on. None for a line that is already written,
+   * which the box rewrites alone, nor on another tab's function.
+   */
+  get companions(): { line: string; written: string; ticked: boolean }[] {
+    if (!this.#fresh || this.read.asked !== this.method.page) return [];
+    const on = this.onName;
+    return (this.method.also ?? []).map((line) => ({
+      line,
+      written: on === null ? line : line.replace(/^[A-Za-z_]\w*(?=\.)/, on),
+      ticked: this.also.includes(line),
+    }));
+  }
+
+  /** A companion is ticked, or its tick taken away; the engine checks the lines with it. */
+  accompany(line: string, ticked: boolean): Promise<void> {
+    return this.#then(async () => {
+      const others = this.also.filter((one) => one !== line);
+      this.also = ticked ? [...others, line] : others;
+      await this.#check();
+    });
+  }
+
+  /** What the call is made on, where that is written as a name: `m1`. */
+  get onName(): string | null {
+    const value = this.box.match.given.find((one) => one.on)?.value;
+    return value?.shape.kind === "name" ? value.shape.name : null;
+  }
+
+  /**
+   * The fits a box may be made on (step 23): those the script makes above the box's lines,
+   * and those the lines it needs make first.
+   */
+  get fits(): Fit[] {
+    const above = fitsOf(this.box.reading, this.from);
+    if (this.#need === null) return above;
+    const needs = this.needs;
+    const first = fitsOf(this.#need).filter((fit) =>
+      needs.some((line) => new RegExp(`^let\\s+${fit.name}\\b`).test(line)),
+    );
+    return [...above, ...first];
+  }
+
+  /** The fit the box is made on, where the script makes one of that name. */
+  get fitOn(): Fit | null {
+    const name = this.onName;
+    return name === null ? null : (this.fits.find((one) => one.name === name) ?? null);
+  }
+
+  /**
+   * Whether a slot cannot take a variable, which is then greyed in the list: what stands on
+   * the other side of its formula; and, where the slot takes variables of the fitted model
+   * only (`of_model`), one the fit's formula does not name.
+   */
+  refuses(id: string, variable: string): boolean {
+    const slots = this.slots;
+    if (refusedBy(slots, id).has(variable)) return true;
+    const field = slots.find((one) => one.id === id)?.field;
+    const names = this.fitOn?.names ?? null;
+    if (field === undefined || names === null || this.read.asked !== this.method.page) return false;
+    return (this.method.of_model ?? []).includes(field) && !names.includes(variable);
+  }
+
+  /**
+   * The options, and the words of an option (`kind: binned`), that are for other kinds of
+   * fit than the one the box is made on (`only_for`).
+   */
+  get #forOthers(): string[] {
+    const kind = this.fitOn?.kind;
+    if (kind === undefined || this.read.asked !== this.method.page) return [];
+    return Object.entries(this.method.only_for ?? {}).flatMap(([name, kinds]) =>
+      kinds.includes(kind) ? [] : [name],
+    );
+  }
+
+  /** What the line writes for an option, as Zeff; `null` where it does not write it. */
+  #writes(name: string): string | null {
+    const value = this.box.match.given.find((one) => one.argument.name === name && !one.on)?.value;
+    return value === null || value === undefined ? null : writtenAt(this.box.reading, value).trim();
+  }
+
+  /**
+   * The options that go with some words of another (`goes_with`), each with those words as
+   * they are written, where the other is not set to one of them.
+   */
+  get #alone(): { name: string; with: string[] }[] {
+    if (this.read.asked !== this.method.page) return [];
+    return Object.entries(this.method.goes_with ?? {}).flatMap(([name, others]) => {
+      const lacking = Object.entries(others).filter(
+        ([other, words]) => !words.includes(this.#writes(other) ?? ""),
+      );
+      const all = lacking.flatMap(([other, words]) => words.map((word) => `${other}: ${word}`));
+      return lacking.length === 0 ? [] : [{ name, with: all }];
+    });
+  }
+
+  /** The words of a field that are for other kinds of fit: greyed among its buttons. */
+  wordsOut(field: string): string[] {
+    const before = `${field}: `;
+    return this.#forOthers.flatMap((one) =>
+      one.startsWith(before) ? [one.slice(before.length)] : [],
+    );
+  }
+
+  /**
+   * What the line writes that a run refuses where it stands, though the engine's check
+   * passes it: an option or a word on a fit of another kind, and an option without the word
+   * of another that it goes with (`with`, else empty).
+   */
+  get misplaced(): { what: string; with: string[] }[] {
+    const onFit = this.#forOthers.flatMap((one) => {
+      const [name = one, word] = one.split(": ");
+      const written = this.#writes(name);
+      if (written === null || (word !== undefined && written !== word)) return [];
+      return [{ what: word === undefined ? `${name}:` : one, with: [] }];
+    });
+    const alone = this.#alone.flatMap((one) =>
+      this.#writes(one.name) === null ? [] : [{ what: `${one.name}:`, with: one.with }],
+    );
+    return [...onFit, ...alone];
   }
 
   /** The box's lines, as they would be written. */
@@ -343,10 +473,15 @@ export class OpenBox {
 
   get layout(): Layout {
     const { first, list, defines, not_yet } = this.method;
-    // The table's word on the first tab, and on what is not offered yet, is of the method's
-    // own function.
+    // The table's word on the first tab, and on what is not offered, is of the method's own
+    // function: what a later Zeff brings, and what is for another kind of fit.
     const own = this.read.asked === this.method.page;
-    return layoutOf(this.box, this.first, { ...(own && { first, not_yet }), list, defines });
+    const without = [...(not_yet ?? []), ...this.#forOthers, ...this.#alone.map((one) => one.name)];
+    return layoutOf(this.box, this.first, {
+      ...(own && { first, not_yet: without }),
+      list,
+      defines,
+    });
   }
 
   /** The pages of the box's functions, a tab each: the method's own, and its other tasks'. */
@@ -396,9 +531,15 @@ export class OpenBox {
       return "The engine refuses the line as it stands.";
     }
     const [lacking] = this.lacking;
+    if (lacking === FURTHER_FIELD) return "The engine refuses a run with nothing set.";
     if (lacking !== undefined) return `The engine refuses a run without \`${lacking}:\`.`;
     const [early] = this.early;
-    return early === undefined ? null : `The engine refuses a run with \`${early}:\` as yet.`;
+    if (early !== undefined) return `The engine refuses a run with \`${early}:\` as yet.`;
+    const [misplaced] = this.misplaced;
+    if (misplaced === undefined) return null;
+    return misplaced.with.length === 0
+      ? `The engine refuses a run with \`${misplaced.what}\` on this fit.`
+      : `The engine refuses a run with \`${misplaced.what}\` as the line stands.`;
   }
 
   /**
@@ -419,7 +560,9 @@ export class OpenBox {
   get lacking(): string[] {
     if (this.read.asked !== this.method.page) return [];
     return (this.method.required ?? []).filter((name) =>
-      this.box.match.given.some((one) => one.argument.name === name && one.value === null),
+      name === FURTHER_FIELD
+        ? (this.layout.further ?? "").trim() === ""
+        : this.box.match.given.some((one) => one.argument.name === name && one.value === null),
     );
   }
 
@@ -442,7 +585,7 @@ export class OpenBox {
       const slot = slots.find((one) => one.id === id);
       const field = this.fields.find((one) => one.name === slot?.field);
       if (id === null || slot === undefined || field === undefined) return;
-      if (refusedBy(slots, id).has(variable)) return;
+      if (this.refuses(id, variable)) return;
       const done = await this.#change(
         () => put(this.box, field, slot, variable),
         field.name,
@@ -848,9 +991,18 @@ async function openedNew(
 ): Promise<OpenBox> {
   const read = await pageOf(asks, method);
   const design = await readBy(asks, `${method.lines.join("\n")}\n`);
-  const start = begun(design, read, on, onlyOf(method, read));
-  const [lines, others] = await Promise.all([readBy(asks, start.text), readBy(asks, above)]);
+  const others = await readBy(asks, above);
   if (others.faults > 0) throw new NotOpened(UNREAD);
+  // A box for after a fit is made on the last fit above it that it can take (step 23);
+  // where the script has none, on the design's own, which is then written first.
+  if (method.on === "fit" && on === null) {
+    const control = read.receiver === null ? null : controlOf(read.receiver);
+    const kinds = control?.kind === "fit" ? control.kinds : null;
+    const fits = fitsOf(others, place("").from).filter((fit) => takesFit(method.fit, kinds, fit));
+    on = fits.at(-1)?.name ?? null;
+  }
+  const start = begun(design, read, on, onlyOf(method, read));
+  const lines = await readBy(asks, start.text);
   const placed = place(
     movedOn(lines, namesOf(others), (name) => onFrame(name, start.on, on ?? start.on)),
   );

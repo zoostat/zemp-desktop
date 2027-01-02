@@ -47,13 +47,13 @@ const OF_NO_WORDS: [type: string, control: string][] = [
   ["Date | DateTime", "text"],
   ["Distribution", "distribution"],
   ["Type", "text"],
-  ["Result", "text"],
+  ["Result", "fit"],
   ["Result | List<Result>", "text"],
   ["Table | Result | Plot | Record", "text"],
-  ["RegFit | GlmFit", "text"],
-  ["RegFit | IvFit | GlmFit", "text"],
-  ["IvFit", "text"],
-  ["GlmFit", "text"],
+  ["RegFit | GlmFit", "fit"],
+  ["RegFit | IvFit | GlmFit", "fit"],
+  ["IvFit", "fit"],
+  ["GlmFit", "fit"],
   ["Fn(Any) -> Any", "text"],
 ];
 

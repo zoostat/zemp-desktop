@@ -7,7 +7,14 @@ import { engineOver, OnDisk } from "../../tests/bridge";
 import { WindowEngines } from "../engine/engines";
 import { callOf, madeAbove, readCalls, type Call } from "./calls";
 import { METHODS, methodOf, needOf, type Method } from "./methods";
-import { asksOf, openedOn, openedUnder, type Asks, type OpenBox } from "./open.svelte";
+import {
+  asksOf,
+  FURTHER_FIELD,
+  openedOn,
+  openedUnder,
+  type Asks,
+  type OpenBox,
+} from "./open.svelte";
 import { readHashed } from "./parity";
 
 const LONG = 240_000;
@@ -267,10 +274,13 @@ describe("the slot a click passes to", () => {
 describe("an option a run needs", () => {
   const needing = METHODS.filter((one) => one.required !== undefined);
 
-  it("is named by the table for the instruments and for the family, and for no other", () => {
+  it("is named by the table for these, and for no other", () => {
+    // `...` is what is written between the brackets after the function's own arguments.
     expect(needing.map((one) => [one.code, one.required])).toEqual([
       ["iv", ["instruments"]],
       ["lp", ["family"]],
+      ["te", ["..."]],
+      ["pd", ["newdata"]],
     ]);
   });
 
@@ -313,16 +323,20 @@ describe("an option a run needs", () => {
           const call = callOf(reading, first);
           if (call === null) throw new Error(`${one.code}: its line is no call`);
           const box = await openedOn(asks, reading, call);
-          await box.set(name, null);
+          const all = name === FURTHER_FIELD;
+          await (all ? box.setFurther("") : box.set(name, null));
           await settled(box);
           const where = `${one.code}, without ${name}`;
-          expect(box.statement, where).not.toContain(`${name}:`);
+          if (all) expect(box.statement, where).toMatch(/\(\)$/);
+          else expect(box.statement, where).not.toContain(`${name}:`);
           expect(errors(box), where).toEqual([]);
           expect(box.lacking, where).toEqual([name]);
           const ran = readHashed(await engines.hashed(SCRIPT, box.text));
           expect(ran.exitCode, where).not.toBe(0);
           expect(ran.stderr, where).toMatch(
-            new RegExp(`^error\\[Z0406\\]: \`\\w+\` needs \`${name}:\``, "m"),
+            all
+              ? /^error\[Z0406\]: `\w+` needs at least one/m
+              : new RegExp(`^error\\[Z0406\\]: \`\\w+\` needs \`${name}:\``, "m"),
           );
         }
       }

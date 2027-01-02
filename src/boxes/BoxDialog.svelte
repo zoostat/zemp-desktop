@@ -18,9 +18,9 @@
   import type { Said } from "$lite/output/run";
   import { DISTRIBUTIONS, familyOf, writtenOf } from "./controls";
   import { functionOf } from "./codes";
+  import { comparable, takesFit, type Fit } from "./fits";
   import {
     inUse,
-    refusedBy,
     slotName,
     slotsAmong,
     slotsOf,
@@ -80,10 +80,8 @@
 
   const layout = $derived(open.layout);
   const fields = $derived(open.fields);
-  const slots = $derived(open.slots);
   const active = $derived(into === null ? open.active : null);
   const used = $derived(inUse(slotsAmong([...layout.front, ...layout.more])));
-  const refused = $derived(active === null ? new Set<string>() : refusedBy(slots, active));
   const listed = $derived(foundBy(variables, search));
   const unable = $derived(open.unable);
   const made = $derived(open.madeOn);
@@ -121,6 +119,10 @@
 
   const wordsOf = (field: Field): string[] =>
     field.shown?.kind === "ticks" ? field.shown.words : [];
+
+  /** What a fit is, in a few words, for the pointer over its name. */
+  const fittedBy = (fit: Fit): string =>
+    fit.frame === null ? `A fit by ${fit.by}.` : `A fit by ${fit.by}, on ${fit.frame}.`;
 
   /** What a slot is called where it is said aloud. */
   const nameOfSlot = slotName;
@@ -383,7 +385,12 @@
           data-kind="form"
           class="mono"
           aria-pressed={wordOf(field) === word}
-          title={word === field.argument.default ? "the default" : undefined}
+          disabled={open.wordsOut(field.name).includes(word)}
+          title={open.wordsOut(field.name).includes(word)
+            ? "For another kind of fit."
+            : word === field.argument.default
+              ? "the default"
+              : undefined}
           onclick={() => void open.set(field.name, word)}>{word}</button
         >
       {/each}
@@ -429,6 +436,32 @@
           onclick={() => void open.set(field.name, frame)}>{frame}</button
         >
       {/each}
+    </div>
+  {:else if control.kind === "fit"}
+    <!-- Another fit (`other` of `compare`): one of the kind of the fit the box is made on. -->
+    {@const now = field.shown === null ? null : writtenOf(field.shown)}
+    {@const on = open.fitOn}
+    {@const others = open.fits.filter((one) => one.name !== on?.name)}
+    <div class="words" role="group" aria-label={field.name}>
+      {#if now !== null && !others.some((one) => one.name === now)}
+        <button type="button" data-kind="form" class="mono" aria-pressed="true">{now}</button>
+      {/if}
+      {#each others as fit (fit.name)}
+        {@const takes =
+          takesFit(undefined, control.kinds, fit) && (on === null || comparable(on.kind, fit.kind))}
+        <button
+          type="button"
+          data-kind="form"
+          class="mono"
+          aria-pressed={now === fit.name}
+          disabled={!takes}
+          title={takes ? fittedBy(fit) : `${fittedBy(fit)} The two are to be of one kind.`}
+          onclick={() => void open.set(field.name, fit.name)}>{fit.name}</button
+        >
+      {/each}
+      {#if now === null && others.length === 0}
+        <span class="none">no other fit</span>
+      {/if}
     </div>
   {:else if control.kind === "distribution"}
     <div class="words" role="group" aria-label={`${field.name}, its family`}>
@@ -501,6 +534,27 @@
               class="mono"
               aria-pressed={made === frame}
               onclick={() => void open.makeOn(frame)}>{frame}</button
+            >
+          {/each}
+        </div>
+      {:else if on.control.kind === "fit" && on.shown?.kind !== "written"}
+        <!-- The fits the script makes, and greyed those the method cannot be made on. -->
+        {@const kinds = on.control.kinds}
+        {@const now = on.shown?.kind === "fit" ? on.shown.name : null}
+        <div class="words" role="group" aria-label="Made on">
+          {#if now !== null && !open.fits.some((one) => one.name === now)}
+            <button type="button" data-kind="form" class="mono" aria-pressed="true">{now}</button>
+          {/if}
+          {#each open.fits as fit (fit.name)}
+            {@const takes = takesFit(open.method.fit, kinds, fit)}
+            <button
+              type="button"
+              data-kind="form"
+              class="mono"
+              aria-pressed={now === fit.name}
+              disabled={!takes}
+              title={takes ? fittedBy(fit) : `${fittedBy(fit)} This method is for another kind.`}
+              onclick={() => void open.set(on.name, fit.name)}>{fit.name}</button
             >
           {/each}
         </div>
@@ -580,7 +634,7 @@
                 type="button"
                 data-kind="row"
                 class:used={used.has(variable.name)}
-                disabled={refused.has(variable.name)}
+                disabled={active !== null && open.refuses(active, variable.name)}
                 title={layout.datasets ? variable.label : saidOf(variable)}
                 onclick={() => clicked(variable.name)}
               >
@@ -681,7 +735,22 @@
           />
         </div>
       {/if}
-      {#if fields.length === 0 && definitions === null && further === null}
+      {#if open.tab === "first" && open.companions.length > 0}
+        <span class="label">also</span>
+        <div class="control also">
+          {#each open.companions as one (one.line)}
+            <label>
+              <input
+                type="checkbox"
+                checked={one.ticked}
+                onchange={(event) => void open.accompany(one.line, event.currentTarget.checked)}
+              />
+              <code class="mono">{one.written}</code>
+            </label>
+          {/each}
+        </div>
+      {/if}
+      {#if fields.length === 0 && definitions === null && further === null && open.companions.length === 0}
         <p class="none">Nothing to set.</p>
       {/if}
     </div>
@@ -712,7 +781,24 @@
     {#if open.mistyped === null && !(open.verdict.kind === "read" && open.verdict.errors.length > 0)}
       {#each open.lacking as name (name)}
         <p class="error">
-          <code class="mono">{name}:</code> is still to set. The engine refuses a run without it.
+          {#if name === FURTHER_FIELD}
+            Nothing is typed yet. The engine refuses a run with nothing between the brackets.
+          {:else}
+            <code class="mono">{name}:</code> is still to set. The engine refuses a run without it.
+          {/if}
+        </p>
+      {/each}
+      {#each open.misplaced as one (one.what)}
+        <p class="error">
+          <code class="mono">{one.what}</code>
+          {#if one.with.length === 0}
+            is for another kind of fit.
+          {:else}
+            goes with
+            {#each one.with as word, at (word)}{at > 0 ? " or " : ""}<code class="mono">{word}</code
+              >{/each}.
+          {/if}
+          The engine refuses a run with it.
         </p>
       {/each}
       {#each open.early as name (name)}
@@ -1008,6 +1094,17 @@
   /* The slot shows where the keyboard is, by its own outline. */
   .slot input.choose:focus-visible {
     outline: none;
+  }
+  /* The companions a box offers to write with its line, each with its tick. */
+  .also {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+  .also label {
+    align-items: center;
+    display: flex;
+    gap: 6px;
   }
   .sides {
     display: grid;

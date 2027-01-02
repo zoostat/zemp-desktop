@@ -188,15 +188,19 @@ describe("the dialog of a box, drawn", () => {
       }
       // 256 arguments on first tabs and 39 under More options, 6 tables of definitions, one
       // field of further values, and 5 names of a variable the call makes; the 124 slots of step 14e less the columns of a file to
-      // be read, which are typed (step 17), holding 125 things.
+      // be read, which are typed (step 17), holding 125 things. Three options less than the
+      // pages have (step 23): two that are for another kind of fit than the one the line is
+      // made on (a standardised table of a logit fit, the kind of residual of a linear one),
+      // and the number of bins, which goes with two kinds of residual plot only. The 11
+      // arguments that are a fit have a button for each fit, and no field.
       expect(tally).toEqual({
         boxes: 83,
-        labels: 306,
+        labels: 303,
         slots: 122,
         held: 125,
-        ticks: 26,
-        fields: 252,
-        pressed: 157,
+        ticks: 25,
+        fields: 240,
+        pressed: 168,
         withList: 58,
       });
       // The boxes with the most to set on their first tab, which the size must hold.

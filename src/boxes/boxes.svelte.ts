@@ -39,6 +39,8 @@ export const BUILT: readonly string[] = [
   ...["tt", "av", "wx", "kw", "pt", "ch", "fi", "mn", "ev", "sw", "ks", "pa", "pr"],
   // Model (step 22).
   ...["lg", "iv", "lp"],
+  // After a fit (step 23).
+  ...["ft", "te", "cf", "me", "pd", "dg", "ro", "wk"],
 ];
 
 /** Why a box cannot be opened where no script is shown. */
@@ -177,7 +179,8 @@ export class Boxes {
   get listed(): string | null {
     if (this.shown === null) return null;
     const { names, front } = this.#around.frames(this.shown.script);
-    const made = this.shown.open.madeOn;
+    // A box made on a fit lists the variables of the frame the fit was fitted on.
+    const made = this.shown.open.madeOn ?? this.shown.open.fitOn?.frame ?? null;
     return made !== null && names.includes(made) ? made : front;
   }
 

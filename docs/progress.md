@@ -178,21 +178,22 @@ beside a result, or from a menu with the variable chosen in Data; a line a metho
 result has Change, with or without a box; the needed lines are the example project's, in every project; Data gives one
 chosen variable (more is asked of Lite, point 43).
 
-**17, the boxes of Files** (fe12462). In the Mac's File menu: open a data file, open a shipped dataset, type in a
-small table, save a frame; in Output, Results: export. A path is typed without quotation marks. GitHub's checks of 17
-and 18 failed in one picture of the Intel Mac, whose macOS draws tick boxes its own way; the app draws them itself
-since step 19. **18, Rows and Variables** (f8ab5be), and **19, Compute, and Combine and reshape** (44116ff). In Data,
-a menu **Transform** with 24 items in two columns. A box of several tasks has a tab for each; a result is named after
-its frame (`pay_sorted`) and a new variable after the one it is made of (`lag_hours`), until he types a name;
-conditions, expressions, lists and pairs are typed plainly. **20, Describe** (8117bca): Statistic with a tab for each
-of twelve functions; Table 1 in Output's new menu Report. **21, Test** (bc6a09d): a menu **Test** with twelve items,
-and the probability calculator; a distribution is pressed by its family. **22, Model** (2 January): a menu **Model**
-with regression, instrumental variables and logit or probit. Terms are clicked from the list or typed where the names
-went (`log(distance)`, `age * tenure`); a long line is shown whole at the foot; **Change** beside a fit opens its box.
-GitHub's check of step 21 failed in one test, by a fault of timing in the box of Lag, found and mended at step 22.
-*For the Zeff session:* part 1.19 (three calls the check passes and a run refuses). *For the owner to decide:* whether
-a test's alternative and level should stand in sight, not under More options (a model's kind of standard error now
-does); which seven settings of a data file are in sight; whether old and new values (Recode, value labels) should be a
-small table to fill rather than one typed line.
+**17, the boxes of Files** (fe12462). In the Mac's File menu: open a data file or a shipped dataset, type in a table,
+save a frame; in Output: export. **18, Rows and Variables** (f8ab5be), and **19, Compute, and Combine and reshape**
+(44116ff). In Data, a menu **Transform** with 24 items in two columns. A box of several tasks has a tab for each; a
+result is named after its frame (`pay_sorted`) and a new variable after the one it is made of (`lag_hours`), until he
+types a name; conditions, expressions, lists and pairs are typed plainly. **20, Describe** (8117bca): Statistic with a
+tab for each of twelve functions; Table 1 in Output's new menu Report. **21, Test** (bc6a09d): a menu **Test** with
+twelve items, and the probability calculator. **22, Model** (28ad661): a menu **Model** with regression, instrumental
+variables and logit or probit. Terms are clicked from the list or typed where the names went (`log(distance)`, `age *
+tenure`); **Change** beside a fit opens its box. GitHub's check of step 21 failed in one test, by a fault of timing
+found and mended at step 22. **23, After a fit** (2 January): eight boxes under **Model**, each made on a fit of the
+script, which stand as buttons in its head; the wrong kind is greyed. The box follows the fit (odds ratios for a
+logit, the model's own variables for marginal effects); companion lines are ticks. *To overrule if he wishes:* a new
+box opens on the last fit it can take; the companions' lines are read beside their ticks, not at the foot. *For the
+Zeff session:* part 1.19 (thirteen kinds of line the check passes and a run refuses). *For the owner to decide:*
+whether a test's alternative and level should stand in sight, not under More options (a model's kind of standard error
+now does); which seven settings of a data file are in sight; whether old and new values (Recode, value labels) should
+be a small table to fill rather than one typed line.
 
-**Next.** Step 23, the boxes for after a fit (ft, te, cf, me, pd, dg, ro, wk), `[function]`, model 1 at high effort.
+**Next.** Step 24, plots and causal graphs, `[function]`, model 2 at high effort.

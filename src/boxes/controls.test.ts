@@ -39,6 +39,7 @@ describe("the control of an argument", () => {
       "choice or whole number",
       "definitions",
       "distribution",
+      "fit",
       "formula",
       "frame",
       "instruments",
@@ -87,6 +88,29 @@ describe("the control of an argument", () => {
     expect(controlOf(argument("Int"))).toEqual({ kind: "number", whole: true });
     expect(controlOf(argument("Float"))).toEqual({ kind: "number", whole: false });
     expect(controlOf(argument("name = Var"))).toEqual({ kind: "definitions" });
+  });
+
+  it("is a fit for a result and for the kinds of fit, with the kinds its type names", () => {
+    expect(controlOf(argument("Result"))).toEqual({ kind: "fit", kinds: null });
+    expect(controlOf(argument("IvFit"))).toEqual({ kind: "fit", kinds: ["iv"] });
+    expect(controlOf(argument("RegFit | GlmFit"))).toEqual({
+      kind: "fit",
+      kinds: ["linear", "binary"],
+    });
+    expect(controlOf(argument("RegFit | IvFit | GlmFit"))).toEqual({
+      kind: "fit",
+      kinds: ["linear", "iv", "binary"],
+    });
+    // Beside another type it is no fit alone, and stays a text.
+    for (const type of [
+      "Result | List<Result>",
+      "Table | Result | Plot | Record",
+      "Result | Var",
+    ]) {
+      expect(controlOf(argument(type)).kind, type).toBe("text");
+    }
+    // A fit is written by its name.
+    expect(writtenOf({ kind: "fit", name: "m1" })).toBe("m1");
   });
 
   it("is a text field for a type the table does not name, whatever its shape", () => {

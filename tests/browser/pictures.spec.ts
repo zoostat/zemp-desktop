@@ -80,6 +80,12 @@ const PLOTTED =
 
 const WAGES = "let wages = dataset(wages)\n";
 const FRAMES = 'let staff = dataset(staff)\nlet pay = import("data/pay.csv")\n';
+/** A fit of each kind, which the boxes for after a fit are made on (step 23). */
+const FITS = `let staff = dataset(staff)
+let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)
+let m2 = staff.reg(productivity ~ training + age + tenure + region, se: robust)
+let m3 = staff.ivreg(productivity ~ training + age + tenure + region, instruments: training ~ offer, se: robust)
+`;
 
 const foot = (page: Page) => page.getByRole("contentinfo", { name: "Status" });
 const places = (page: Page) => page.getByRole("navigation", { name: "Places" });
@@ -709,6 +715,55 @@ const OVER_DATA: Record<string, { title: string; done: Done[]; line: string; scr
       { word: ["link", "probit"] },
     ],
     line: "let m1 = staff.glm(training ~ offer + age + distance, family: binomial, link: probit)",
+  },
+  // After a fit (step 23): the fits of the script in the head, those of another kind greyed.
+  ft: {
+    title: "The fit as a table",
+    script: FITS,
+    done: [{ on: "m1" }, { tick: "exponentiate" }, { tick: "fit_measures" }],
+    line: "m1.summary(fit_measures: true, exponentiate: true)",
+  },
+  te: {
+    title: "Test restrictions",
+    script: FITS,
+    done: [{ on: "m2" }, { type: ["further values", "age == 0, tenure == 0"] }],
+    line: "m2.test(age == 0, tenure == 0)",
+  },
+  cf: {
+    title: "Compare two fits",
+    script: `${FITS}let m0 = staff.glm(training ~ age + distance + region, family: binomial)\n`,
+    done: [{ on: "m1" }, { word: ["other", "m0"] }],
+    line: "m1.compare(m0)",
+  },
+  me: {
+    title: "Marginal effects",
+    script: FITS,
+    done: [{ click: "training" }, { click: "age" }, { word: ["type", "mem"] }],
+    line: "m2.margins([training, age], type: mem)",
+  },
+  pd: {
+    title: "Predictions and residuals",
+    script: FITS,
+    done: [{ on: "m1" }, { word: ["newdata", "staff"] }, { word: ["type", "link"] }],
+    line: "m1.predict(newdata: staff, type: link)",
+  },
+  dg: {
+    title: "Diagnostics of a linear fit",
+    script: FITS,
+    done: [{ word: ["kind", "histogram"] }, { type: ["bins", "12"] }, { tick: "m2.vif()" }],
+    line: "m2.residual_plot(kind: histogram, bins: 12)",
+  },
+  ro: {
+    title: "ROC curve and confusion table",
+    script: FITS,
+    done: [{ word: ["type", "roc"] }, { tick: "m1.confusion()" }, { tick: "m1.calibration()" }],
+    line: "m1.curve(type: roc)",
+  },
+  wk: {
+    title: "Weak instruments, first stage",
+    script: FITS,
+    done: [{ tick: "m3.ar_test()" }],
+    line: "m3.first_stage()",
   },
   // Describe (step 20), and Table 1.
   fr: {

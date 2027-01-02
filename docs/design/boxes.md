@@ -48,6 +48,7 @@ default, whether it is shared with other functions, and its text. The type decid
 | `Terms` (`fe:`) | A slot of fixed effects, clicked or typed (`region:offer`) |
 | `instruments:` | Two slots, the instrumented terms and the instruments left out of the equation |
 | `Frame` | A choice among the frames of the session |
+| A fit (`Result`, `RegFit`, `GlmFit`, `IvFit`, or several of these) | A choice among the fits the script makes above the box's line, each by its name; one of a kind the method cannot take is greyed |
 | `Distribution` | A choice among sixteen families, and a field for the parameters |
 | Definitions (`add`, `update`, `aggregate`, `rename`, `frame`) | A table of new names and expressions, written `name = expr` |
 | `Int`, `Float` | A number field showing the default |
@@ -272,11 +273,25 @@ One entry for each code, by family, in the order of steps 17 to 25 of the releas
 | `first` | The arguments of the first tab, in its order, where the function has more of its own than a tab should hold or its own order is not the one to read |
 | `required` | The options a run refuses to go without and the engine's check before a run does not ask for; the box holds **Insert** and **Run** until each is set |
 | `not_yet` | The options the engine's page names and a run refuses in the Zeff carried; the box has no control for one, unless the line it opens on writes it |
+| `makes` | For a method that fits a model, the kind of fit it gives: `linear`, `binary`, `iv` |
+| `only_for` | The options, and the words of an option (`kind: binned`), that are for some kinds of fit only, each with those kinds; on a fit of another kind the box has no control for the option and greys the word |
+| `goes_with` | The options that go with some words of another only (`bins:` with `kind: histogram`); the box has no control for one until the other is set to such a word |
+| `of_model` | The arguments that take variables of the fitted model only; their slots grey the variables the fit's formula does not name |
 | `list` | What the box lists, where that is not the variables of a frame: `datasets`, or `none` |
 | `named` | The argument a new box names its result after |
 | `lines` | The lines the box opens with in the first example project, "Taking up training" |
-| `also` | Companion statements of the same method, offered in the box as ticks |
+| `also` | Companion statements of the same method, offered in a new box as ticks, each with its line; a ticked one is written under the box's own line, on the fit the box is made on |
 | `special` | One of the three boxes that are not one function's call |
+
+`required`, `not_yet`, `only_for`, `goes_with` and `of_model` each say what a run refuses and the
+engine's check before a run passes. Each entry is held true by a test that runs such a line on the
+carried engine (`models.node.test.ts`, `fits.node.test.ts`); on the day a later Zeff's check says it,
+the test fails and the entry is taken out.
+
+A box for after a fit (step 23) is made on a fit of the script: a name a statement above the box's
+line binds to a call of a method that `makes` one. A new box is made on the last such fit that its
+method can take, and lists the variables of the frame that fit was fitted on. Where the script has
+none, it is made on the design's own fit, whose line is then written first (rule 7).
 
 Three boxes are not one function's call and are made for their task: a causal graph (`dag { }`, code
 `da`), a function of the user's own (`fn`), and a new paper (`pp`).

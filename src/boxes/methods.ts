@@ -2,6 +2,7 @@
 // `docs/design/methods.json`, which the design says the menus, the boxes and the search
 // start from. What each part means is said in `docs/design/boxes.md`.
 import design from "../../docs/design/methods.json" with { type: "json" };
+import type { FitKind } from "./controls";
 
 /** What a method's call is made on. */
 export type MadeOn = "frame" | "fit" | "graph" | "plot" | "dist" | "none";
@@ -45,6 +46,27 @@ export interface Method {
    * same test). A box has no control for one, unless the line it opens on writes it.
    */
   not_yet?: string[];
+  /** For a method that fits a model, the kind of fit it gives. */
+  makes?: FitKind;
+  /**
+   * The options that are for some kinds of fit only, each with those kinds, and the words of
+   * an option that are (`kind: binned`): a run refuses one on a fit of another kind, and the
+   * check before a run does not say so (held to be so by `fits.node.test.ts`). A box has no
+   * control for such an option on a fit it is not for, and greys such a word.
+   */
+  only_for?: Record<string, FitKind[]>;
+  /**
+   * The options that go with some words of another only (`bins:` with `kind: histogram`): a
+   * run refuses one without, and the check before a run does not say so (held by the same
+   * test). A box has no control for one until the other is set to such a word.
+   */
+  goes_with?: Record<string, Record<string, string[]>>;
+  /**
+   * The arguments that take variables of the fitted model only: a run refuses any other,
+   * and the check before a run does not (`vars` of `margins`; held to be so by the same
+   * test). Their slots grey the variables the fit's formula does not name.
+   */
+  of_model?: string[];
   /** The other functions of the method, each a tab beside the first: `tail` beside `head`. */
   tasks?: Task[];
   /**

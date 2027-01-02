@@ -4021,3 +4021,48 @@ Each choice below is the engineer's and can be overruled.
 - **A long statement goes on to a second and a third line at the foot of the box.** It was cut off at
   the right. *Reason:* rule 4, what runs is in sight. The box keeps its 440 pixels.
 - **No dependency added.**
+
+## 2 January 2027: step 23, the boxes for after a fit
+
+- **A fit has a control of its own:** a button for each fit the script makes above the box's line.
+  It stands in the head of the eight boxes, after "on", and for `other` of `compare`. *Reason:* a
+  text field for a name the script already holds asks for typing where a click will do, and a name
+  mistyped is found only by the engine.
+- **The fits are read from the script, not from the last run.** A fit is a name a statement binds to a
+  call of `reg`, `glm` or `ivreg` (`makes` of the table); bound anew, it is what it was last bound to.
+  *Reason:* the box's line is written into the script and runs with it; a result of the last run may be
+  of a line since changed, and carries no kind.
+- **A new box is made on the last fit above it that its method can take.** By the kind the table names
+  (`fit`) and by the kinds the function's page takes. Where the script has none, it is made on the
+  design's fit, and that fit's line is written first, as rule 7 has it.
+- **A fit the method cannot take is greyed, not hidden,** and says on hover what it is. *Reason:* a
+  reader who looks for `m1` and does not find it learns nothing; greyed, it says why.
+- **Known and left:** where the script has no fit the method takes and the design's name (`m1`) is a
+  fit of another kind, the box opens on `m1` and the engine's check refuses the line in its own words
+  (`cannot be called on a RegFit`). The name is not changed for the reader.
+- **The table names what a run refuses on a fit and the engine's check passes** (rule 4), each held
+  true by a test on the carried engine:
+  - `only_for`: `exponentiate:` is for a logit fit and `standardized:` for a regression (`summary`);
+    `type:` and `kind: binned` are for a fit by `glm` (`residual_plot`). On another fit the option has
+    no control and the word is greyed.
+  - `goes_with`: `bins:` goes with `kind: histogram` and `kind: binned`. It has no control until the
+    kind is one of the two.
+  - `of_model`: `margins` takes variables of the model. The others of the frame are greyed in the list.
+  - `required`: `predict` needs `newdata:`, and `test` at least one restriction.
+  - `compare` takes two regressions (`reg`, `ivreg`) or two fits by maximum likelihood. The other fit
+    is chosen among those of the kind of the first.
+  A line written by hand that holds one of these opens with its control, so that it can be taken out;
+  the box says what a run would say and holds **Insert** and **Run**.
+- **Left to a run's own words:** `exponentiate:` on a probit fit (the table knows a fit by `glm`, not
+  its link), a name in `test` that is no term of the model, a variable of `margins` where the fit's
+  formula is kept under a name, and two fits of one kind that are not nested.
+- **The companions are ticks in a new box,** each with its line beside it: `vif()` with the
+  diagnostics, `confusion()` and `calibration()` with the ROC curve, `ar_test()` with the first stage.
+  A ticked line is written under the box's own, on the fit the box is made on, in the table's order.
+  The foot shows the box's own statement; the companions' lines are read beside their ticks. A box
+  opened on a line already written offers none: it rewrites that line alone. A companion's own result
+  has no box, and **Change** beside it says so.
+- **`methods.json` gained** `makes` (lg, iv, lp), `only_for` (ft, dg), `goes_with` (dg), `of_model`
+  (me) and `required` (te, pd). No line of the design was changed: the eight methods' lines ran on
+  Zeff 0.11.0 as written.
+- **No dependency added.**

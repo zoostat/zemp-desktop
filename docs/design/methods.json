@@ -600,6 +600,7 @@
           "page": "reg",
           "on": "frame",
           "first": ["formula", "fe", "se", "cluster", "weights"],
+          "makes": "linear",
           "lines": [
             "let m2 = staff.reg(productivity ~ training + age + tenure + region, se: robust)",
             "m2"
@@ -612,6 +613,7 @@
           "page": "ivreg",
           "on": "frame",
           "first": ["formula", "instruments", "fe", "se", "cluster", "weights", "first"],
+          "makes": "iv",
           "required": ["instruments"],
           "lines": [
             "let m3 = staff.ivreg(productivity ~ training + age + tenure + region, instruments: training ~ offer, se: robust)",
@@ -625,6 +627,7 @@
           "page": "glm",
           "on": "frame",
           "first": ["formula", "family", "link", "se", "cluster", "weights"],
+          "makes": "binary",
           "required": ["family"],
           "not_yet": ["fe"],
           "lines": [
@@ -644,6 +647,7 @@
           "page": "summary of a result",
           "on": "fit",
           "fit": "any",
+          "only_for": { "exponentiate": ["binary"], "standardized": ["linear", "iv"] },
           "need": [
             "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)"
           ],
@@ -658,6 +662,7 @@
           "page": "test",
           "on": "fit",
           "fit": "any",
+          "required": ["..."],
           "need": [
             "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)"
           ],
@@ -687,6 +692,7 @@
           "page": "margins",
           "on": "fit",
           "fit": "any",
+          "of_model": ["vars"],
           "need": [
             "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)"
           ],
@@ -701,6 +707,7 @@
           "page": "predict",
           "on": "fit",
           "fit": "any",
+          "required": ["newdata"],
           "need": [
             "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)"
           ],
@@ -715,6 +722,8 @@
           "page": "residual_plot",
           "on": "fit",
           "fit": "linear",
+          "only_for": { "type": ["binary"], "kind: binned": ["binary"] },
+          "goes_with": { "bins": { "kind": ["histogram", "binned"] } },
           "plot": true,
           "need": [
             "let m2 = staff.reg(productivity ~ training + age + tenure + region, se: robust)"

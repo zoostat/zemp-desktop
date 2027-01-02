@@ -8,6 +8,13 @@
 import type { ParityCase } from "./parity";
 
 const STAFF = ["let staff = dataset(staff)"];
+/** A fit of each kind, as the boxes of Model write them: the boxes for after a fit are made on these. */
+const FITS = [
+  ...STAFF,
+  "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)",
+  "let m2 = staff.reg(productivity ~ training + age + tenure + region, se: robust)",
+  "let m3 = staff.ivreg(productivity ~ training + age + tenure + region, instruments: training ~ offer, se: robust)",
+];
 
 export const CASES: readonly ParityCase[] = [
   // Summary statistics (step 14c).
@@ -1058,5 +1065,95 @@ export const CASES: readonly ParityCase[] = [
       "let m1 = staff.glm(training ~ offer + age, family: binomial, cluster: site, level: 0.9)",
       "m1",
     ],
+  },
+  // After a fit (step 23): each box made on a fit of the script, the last it takes unless
+  // another is clicked; the companions a box writes under its line.
+  {
+    code: "ft",
+    what: "odds ratios of a logit fit, with its measures of fit",
+    above: FITS,
+    on: null,
+    choices: [{ on: "m1" }, { set: ["exponentiate", "true"] }, { set: ["fit_measures", "true"] }],
+    typed: ["m1.summary(exponentiate: true, fit_measures: true)"],
+  },
+  {
+    code: "ft",
+    what: "standardised coefficients of the last fit, which has instruments",
+    above: FITS,
+    on: null,
+    choices: [{ set: ["standardized", "true"] }],
+    typed: ["m3.summary(standardized: true)"],
+  },
+  {
+    code: "te",
+    what: "two restrictions on a linear fit",
+    above: FITS,
+    on: null,
+    choices: [{ on: "m2" }, { further: "age == 0, tenure == 0" }],
+    typed: ["m2.test(age == 0, tenure == 0)"],
+  },
+  {
+    code: "cf",
+    what: "a logit fit with a smaller one nested in it",
+    above: [...FITS, "let m0 = staff.glm(training ~ age + distance + region, family: binomial)"],
+    on: null,
+    choices: [{ on: "m1" }, { set: ["other", "m0"] }],
+    typed: ["m1.compare(m0)"],
+  },
+  {
+    code: "cf",
+    what: "a fit with instruments and a regression, which are one kind",
+    above: [...FITS, "let r0 = staff.reg(productivity ~ age + tenure)"],
+    on: null,
+    choices: [{ on: "m3" }, { set: ["other", "r0"] }],
+    typed: ["m3.compare(r0)"],
+  },
+  {
+    code: "me",
+    what: "two variables of a linear fit, at the means",
+    above: FITS,
+    on: null,
+    choices: [{ click: "training" }, { click: "age" }, { set: ["type", "mem"] }],
+    typed: ["m2.margins([training, age], type: mem)"],
+  },
+  {
+    code: "me",
+    what: "one variable of a logit fit, at an age",
+    above: FITS,
+    on: null,
+    choices: [{ on: "m1" }, { click: "offer" }, { type: ["at", "{age: 40}"] }],
+    typed: ["m1.margins(offer, at: {age: 40})"],
+  },
+  {
+    code: "pd",
+    what: "the linear predictor of a logit fit, for the frame's own rows",
+    above: FITS,
+    on: null,
+    choices: [{ on: "m1" }, { set: ["newdata", "staff"] }, { set: ["type", "link"] }],
+    typed: ["m1.predict(newdata: staff, type: link)"],
+  },
+  {
+    code: "dg",
+    what: "a histogram of the residuals in twelve bins, and the inflation factors",
+    above: FITS,
+    on: null,
+    choices: [{ set: ["kind", "histogram"] }, { set: ["bins", "12"] }, { also: "m2.vif()" }],
+    typed: ["m2.residual_plot(kind: histogram, bins: 12)", "m2.vif()"],
+  },
+  {
+    code: "ro",
+    what: "the precision and recall curve, with the confusion table and the calibration",
+    above: FITS,
+    on: null,
+    choices: [{ set: ["type", "pr"] }, { also: "m1.calibration()" }, { also: "m1.confusion()" }],
+    typed: ["m1.curve(type: pr)", "m1.confusion()", "m1.calibration()"],
+  },
+  {
+    code: "wk",
+    what: "the first stage, and the test that is robust to weak instruments",
+    above: FITS,
+    on: null,
+    choices: [{ also: "m3.ar_test()" }],
+    typed: ["m3.first_stage()", "m3.ar_test()"],
   },
 ];

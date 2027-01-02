@@ -45,6 +45,11 @@ export type Control =
   | { kind: "instruments" }
   /** `Frame`: a choice among the frames of the session. */
   | { kind: "frame" }
+  /**
+   * A fit (`Result`, `RegFit`, `GlmFit`, `IvFit`): a choice among the fits the script makes;
+   * `kinds` where the type takes only some kinds of fit.
+   */
+  | { kind: "fit"; kinds: FitKind[] | null }
   /** Definitions: a table of new names and expressions, written `name = expr`. */
   | { kind: "definitions" }
   /** `Int`, `Float`: a number field showing the default. */
@@ -85,6 +90,17 @@ export const familyOf = (written: string): string | null =>
 const OF_NAMES = new Set(["Var", "Vars", "Expr", "Formula", "Terms", "Term", "Column"]);
 
 const isOfNames = (one: Alternative): boolean => one.kind === "type" && OF_NAMES.has(one.name);
+
+/** The kinds of fit: by `reg`, by `glm` and by `ivreg`. */
+export type FitKind = "linear" | "binary" | "iv";
+
+/** The types a fit is given as, each with the kind it is of; `null` for any. */
+const FITS: ReadonlyMap<string, FitKind | null> = new Map([
+  ["Result", null],
+  ["RegFit", "linear"],
+  ["GlmFit", "binary"],
+  ["IvFit", "iv"],
+]);
 
 /** The name of an alternative that is a type with nothing between brackets; else `null`. */
 const plain = (one: Alternative | undefined): string | null =>
@@ -136,6 +152,12 @@ export function controlOf(argument: Argument): Control {
         return { kind: "number", whole: false };
       default:
     }
+  }
+  // A fit, of any kind or of those its type names (`RegFit | GlmFit`).
+  const fits = types.map((one) => FITS.get(plain(one) ?? ""));
+  if (fits.length > 0 && fits.every((one) => one !== undefined)) {
+    const kinds = fits.filter((one) => one !== null && one !== undefined);
+    return { kind: "fit", kinds: kinds.length === fits.length ? kinds : null };
   }
   // One variable or several.
   if (types.length === 2 && [plain(first), plain(second)].sort().join(" ") === "Var Vars") {
@@ -306,6 +328,7 @@ export type Shown =
   | { kind: "terms"; terms: Signed[] }
   | { kind: "instruments"; instrumented: Signed[]; instruments: Signed[] }
   | { kind: "frame"; name: string }
+  | { kind: "fit"; name: string }
   | { kind: "number"; text: string }
   | { kind: "text"; text: string }
   /** As it is written: its control cannot show it. */
@@ -369,6 +392,8 @@ export function shownOf(control: Control, reading: Reading, value: Span & { shap
         : written;
     case "frame":
       return shape.kind === "name" ? { kind: "frame", name: text } : written;
+    case "fit":
+      return shape.kind === "name" ? { kind: "fit", name: text } : written;
     case "number":
       return shape.kind === "number" ? { kind: "number", text } : written;
     case "distribution":
@@ -409,6 +434,7 @@ export function writtenOf(shown: Shown): string {
       return `[${shown.words.join(", ")}]`;
     case "variable":
     case "frame":
+    case "fit":
       return shown.name;
     case "variables": {
       const [only] = shown.names;

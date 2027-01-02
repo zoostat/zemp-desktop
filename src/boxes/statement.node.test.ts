@@ -479,6 +479,8 @@ function sample(control: Control, argument: Argument, now: string | null): strin
       return other(["zz_a ~ zz_z"]);
     case "frame":
       return other(["zz_frame"]);
+    case "fit":
+      return other(["zz_fit"]);
     case "number":
       return other(control.whole ? ["7", "8"] : ["0.25", "0.5"]);
     case "text":
@@ -627,12 +629,13 @@ describe("each of the 86 methods' boxes, opened on its own lines", () => {
         "choice or text": 2,
         "choice or whole number": 1,
         distribution: 3,
+        fit: 11,
         formula: 3,
         frame: 55,
         instruments: 1,
         number: 18,
         terms: 3,
-        text: 65,
+        text: 54,
         "text with names": 24,
         tick: 24,
         ticks: 3,

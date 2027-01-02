@@ -125,7 +125,9 @@ export type Choice =
   /** The name of the variable the box's call makes is typed. */
   | { made: string }
   /** The name the result is kept under is typed. */
-  | { keepAs: string };
+  | { keepAs: string }
+  /** A companion of the box's line is ticked, by the line as the design writes it. */
+  | { also: string };
 
 /** A case of the parity check. */
 export interface ParityCase {
@@ -135,7 +137,7 @@ export interface ParityCase {
   what: string;
   /** The lines of the script the box is opened under. */
   above: readonly string[];
-  /** The frame in front when the box is opened; `null` for a method made on none. */
+  /** The frame in front when the box is opened; `null` for a method made on none, or on a fit. */
   on: string | null;
   /** The choices made in the box, in order. */
   choices: readonly Choice[];
@@ -216,6 +218,9 @@ export async function choose(open: OpenBox, choice: Choice): Promise<void> {
   } else if ("define" in choice) {
     if (open.layout.definitions === null) no("the box takes no definitions");
     await open.define(...choice.define);
+  } else if ("also" in choice) {
+    if (!open.companions.some((one) => one.line === choice.also)) no("the box offers no such line");
+    await open.accompany(choice.also, true);
   } else {
     if (open.kept === null) no("the box keeps its result under no name");
     await open.keepAs(choice.keepAs);
