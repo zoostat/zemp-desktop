@@ -4368,3 +4368,18 @@ Each choice below is the engineer's and can be overruled.
 - **The notes are finished at the release,** by the closing routine: the date, the version without `-dev`,
   and what step 29d saw.
 - **No dependency added.**
+
+## 2 January 2027: after step 29c, a box that opened too slowly for its test
+
+- **GitHub's check of the notes' commit (4682f94, run 53325687492) failed in one browser test of 1,018,** on
+  the Intel Mac: the first test of the run, in WebKit, typed `?SU` on an empty line, and the box had not
+  opened when the five seconds an expectation has by itself were over. The page showed no box and no note,
+  so the box was still waiting for the engine. The commit changes documents only. The Mac with Apple's chip
+  passed throughout.
+- **It is read as a slow cold start, and the test is given patience, not the app changed.** That Mac's
+  first two tests took 19 and 21 seconds, against 9 in the run before; a box opens on what the engine says
+  of its function and of the line. The five waits for a box in `asking.spec.ts` now allow thirty seconds,
+  as a run is allowed sixty. What the tests demand is as it was.
+- **Not proved:** where the seconds went. The tests keep no trace of a page.
+- **It is a known issue too:** a box shows nothing until the engine has answered, which on a cold, slow Mac
+  can be seconds. Whether a box should say that it is opening is for 0.2.

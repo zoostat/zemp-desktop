@@ -51,6 +51,15 @@ async function cursorAt(page: Page, line: number, column: number): Promise<void>
 
 const inBrackets = "let s1 = staff.summary(age".length;
 
+/**
+ * How long a box is given to open once it is asked for. A box opens on what the engine says of
+ * its function and of the line, and these are the first tests of a run: on a Mac that is
+ * starting cold the engine's first answers are slow. On GitHub's Intel Mac, on 2 January 2027
+ * (step 29c), the first test of the run waited the five seconds an expectation has by itself
+ * and the box had not opened; in the run before it the same test took nine seconds in all.
+ */
+const OPENING = 30_000;
+
 test.describe("a box asked for by its code on an empty line of Code", () => {
   test("shows the codes that match, opens the box, and writes in place of what was typed", async ({
     page,
@@ -79,7 +88,7 @@ test.describe("a box asked for by its code on an empty line of Code", () => {
     await expect(codes(page).locator("[aria-disabled]")).toHaveCount(0);
     await page.keyboard.type("u");
     // The code is whole: the list goes, and the box opens on the frame in front.
-    await expect(box(page)).toBeVisible();
+    await expect(box(page)).toBeVisible({ timeout: OPENING });
     await expect(codes(page)).toHaveCount(0);
     await expect(statement(page)).toHaveText("staff.summary()");
     await expect(lines(page).nth(2)).toHaveText("?su");
@@ -116,7 +125,7 @@ test.describe("a box asked for by its code on an empty line of Code", () => {
     await ranToCode(page, disk);
     await cursorAt(page, 3, 0);
     await page.keyboard.type("?SU");
-    await expect(box(page)).toBeVisible();
+    await expect(box(page)).toBeVisible({ timeout: OPENING });
     await page.keyboard.press("Escape");
     await expect(box(page)).toHaveCount(0);
     // The script is as it was, and the cursor where the mark was typed.
@@ -127,7 +136,7 @@ test.describe("a box asked for by its code on an empty line of Code", () => {
     // From the list, by a click: the code is written, and its box opens.
     await page.keyboard.type("?");
     await codes(page).locator('[data-code="su"]').click();
-    await expect(box(page)).toBeVisible();
+    await expect(box(page)).toBeVisible({ timeout: OPENING });
     await expect(lines(page).nth(2)).toHaveText("?su");
     // Run writes the line and runs the script.
     await button(page, "Run").click();
@@ -169,7 +178,7 @@ test.describe("a box asked for by a question mark typed inside a call", () => {
     await ranToCode(page, disk);
     await cursorAt(page, 4, inBrackets);
     await page.keyboard.type(", ?");
-    await expect(box(page)).toBeVisible();
+    await expect(box(page)).toBeVisible({ timeout: OPENING });
     // The statement is the one in Code, without the mark and the comma typed to reach it.
     await expect(statement(page)).toHaveText("let s1 = staff.summary(age)");
     await expect(slot(page, "vars").locator(".held")).toHaveText(["age"]);
@@ -203,7 +212,7 @@ test.describe("a box asked for by a question mark typed inside a call", () => {
     await ranToCode(page, disk);
     await cursorAt(page, 4, inBrackets);
     await page.keyboard.type(", weights: ?");
-    await expect(box(page)).toBeVisible();
+    await expect(box(page)).toBeVisible({ timeout: OPENING });
     await expect(statement(page)).toHaveText("let s1 = staff.summary(age)");
     // The slot of that option is the outlined one: a click on a variable goes there.
     await expect(slot(page, "weights")).toHaveClass(/active/);
