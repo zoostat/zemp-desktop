@@ -3984,3 +3984,40 @@ Each choice below is the engineer's and can be overruled.
 - **The app's check of itself lists only the menus it reads,** Code's and Output's. Its rows for Data
   and Paper were read by nothing and had gone out of date.
 - **No dependency added.**
+
+## 2 January 2027: step 22, the boxes of Model
+
+- **A term may be typed into every slot of terms:** the two sides of a formula, the fixed effects and
+  the two sides of the instruments. `log(distance)`, `age * tenure`, `region:offer` and `- 1` are typed
+  and end with Return or the Tab key. *Reason:* the list gives names only, and a model without a
+  transformed term or an interaction is the lesser part of what is fitted. A click still puts a name
+  in; a term pressed is taken out; a name clicked while a term is half typed goes in at the cursor.
+  What the engine cannot read stays in its slot, with the engine's words, and the line stays as it was.
+- **After a click the keyboard stands in the slot the next click fills,** at once and not when the
+  engine has answered. *Reason:* a name clicked and `* tenure` typed after it are one way of working,
+  and what was typed in the meantime was lost in one browser when the keyboard came late.
+- **The table's `first` gives the order of the first tab as well as what it holds.** The kind of
+  standard error is in sight in the three boxes, and the instruments stand under the formula.
+  *Reason:* both are set for nearly every model; the engine's own order put the instruments below the
+  fixed effects. `op` kept what it shows: its list was put in the function's order.
+- **The table names the options a run needs and the engine's check does not ask for** (`required`):
+  `family:` of `glm` and `instruments:` of `ivreg`. The check before a run passes a line without
+  them, and a run refuses it. A box lacking one says so and holds **Insert** and **Run**. *Reason:*
+  rule 4, a box hands over no call the engine would refuse. A test runs each such line on the carried
+  engine and fails on the day the check says it, when the entry has done its work. For the Zeff
+  session: part 1.19 of `docs/releases/0.1-built.md`.
+- **A logit begins with `family: binomial` written,** the one word Zeff 0.11.0 takes there.
+- **The fixed effects of `glm` have no control** (`not_yet` of the table). The engine's page names
+  them, its check passes them, and a run answers that they are not available in this release. A line
+  that writes them by hand opens with the control, so that they can be taken out, and the box says
+  what a run would say. The same test holds the entry to be true.
+- **A field shows what the line holds only once its own latest change is answered.** The engine's
+  answer to an earlier change of a field had been shown in it over what a later change put there.
+  *Reason:* GitHub's check of step 21 failed by it once, in the box of Lag; see the record of step 22.
+  A field's change is also noted after the field's own handler has read it, not before.
+- **Change beside a fit shown by its name opens the box of the line that fitted it.** A box of a model
+  writes `let m1 = …` and `m1`; the result stands under `m1`, which is no call. The same holds for a
+  frame shown by its name. *Reason:* without it no model in Output could be changed by its box.
+- **A long statement goes on to a second and a third line at the foot of the box.** It was cut off at
+  the right. *Reason:* rule 4, what runs is in sight. The box keeps its 440 pixels.
+- **No dependency added.**

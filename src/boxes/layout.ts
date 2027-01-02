@@ -106,7 +106,7 @@ export const writtenIn = (box: Box): Set<string> =>
 export function layoutOf(
   box: Box,
   first: ReadonlySet<string>,
-  method: Pick<Method, "first" | "list" | "defines"> = {},
+  method: Pick<Method, "first" | "list" | "defines" | "not_yet"> = {},
 ): Layout {
   const { reading, match, read } = box;
   const defines = read.arguments.some((one) => one.further && one.type.definition);
@@ -132,6 +132,8 @@ export function layoutOf(
   };
   for (const given of match.given) {
     const { argument, value } = given;
+    // An option a run refuses as yet has no control, unless the line writes it.
+    if (value === null && method.not_yet?.includes(argument.name) === true) continue;
     let { control } = given;
     let typed = false;
     if (
@@ -165,6 +167,14 @@ export function layoutOf(
     ) {
       layout.front.push(field);
     } else layout.more.push(field);
+  }
+  // Where the table names the first tab's arguments they stand in its order, and what the
+  // line wrote beside them after those.
+  const { first: named } = method;
+  if (named !== undefined) {
+    const place = (one: Field): number =>
+      named.includes(one.name) ? named.indexOf(one.name) : named.length;
+    layout.front.sort((a, b) => place(a) - place(b));
   }
   const fields = [...layout.front, ...layout.more];
   // A call made on a frame has the list too where a field or a definition takes names.
@@ -308,6 +318,34 @@ function valueWith(field: Field, slot: Slot, holds: Signed[]): string | null {
 /** The line after a click on a variable of the list, with a slot chosen. */
 export function put(box: Box, field: Field, slot: Slot, name: string): Change {
   return argumentSet(box, field.name, valueWith(field, slot, withName(slot, name)));
+}
+
+/** What a slot is called: its argument, and its side of it where the argument has two. */
+export const slotName = (slot: Slot): string =>
+  slot.label === null ? slot.field : `${slot.field}, ${slot.label}`;
+
+/** The slots a term may be typed into: those of a formula, of fixed effects, of instruments. */
+export const takesTerms = (field: Field): boolean =>
+  field.control.kind === "formula" ||
+  field.control.kind === "terms" ||
+  field.control.kind === "instruments";
+
+/**
+ * The line after a term is typed into a slot of terms (`log(wage)`, `age * tenure`, `- 1`):
+ * instead of what a slot of one held, and after what a slot of several holds. One it holds
+ * already is not put in twice, and is not taken out as a click takes it.
+ */
+export function typedInto(box: Box, field: Field, slot: Slot, typed: string): Change {
+  const text = typed.trim();
+  const minus = slot.many && text.startsWith("-");
+  const term: Signed = { text: minus ? text.slice(1).trim() : text, minus };
+  const held = slot.holds.some((one) => one.text === term.text && one.minus === term.minus);
+  const holds = !slot.many
+    ? [term]
+    : held
+      ? slot.holds
+      : [...(isConstant(slot.holds) && !minus ? [] : slot.holds), term];
+  return argumentSet(box, field.name, valueWith(field, slot, holds));
 }
 
 /** The line with one of the things a slot holds taken out of it. */

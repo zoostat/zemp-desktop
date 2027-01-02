@@ -27,10 +27,24 @@ export interface Method {
   fit?: string;
   plot?: boolean;
   /**
-   * The arguments of the first tab, where the function has more of its own than a tab
-   * should hold; the others stand under More options.
+   * The arguments of the first tab, in their order there, where the function's own rule
+   * (its own options in front, in its order) does not serve: it has more than a tab should
+   * hold, or one it shares with others is what a reader sets first. The others stand under
+   * More options.
    */
   first?: string[];
+  /**
+   * The options the engine refuses a run without, where its check before a run does not yet
+   * say so (`family:` of `glm`; `models.node.test.ts` holds each to be so). A box does not
+   * write its lines while one is lacking.
+   */
+  required?: string[];
+  /**
+   * The options the engine's page names and a run refuses as yet, where its check before a
+   * run does not say so (`fe:` of `glm`, which a later Zeff brings; held to be so by the
+   * same test). A box has no control for one, unless the line it opens on writes it.
+   */
+  not_yet?: string[];
   /** The other functions of the method, each a tab beside the first: `tail` beside `head`. */
   tasks?: Task[];
   /**

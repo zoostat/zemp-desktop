@@ -15,8 +15,11 @@ Zemp Specification, read under the owner's rules for boxes of 5 and 6 December 2
    180 pixels wide, with a search. Each has a short word for its type (int, num, 0/1, lab, cat, date,
    text) and, on hover, its label, its levels and its count of missing values. A click puts the name
    into the outlined slot. A name a slot cannot take is greyed. A filled slot passes the focus to the
-   next empty one. A text field that takes names receives them at the cursor.
-4. **The statement is shown as it is built**, at the foot of the box, and is what runs. The engine
+   next empty one. A text field that takes names receives them at the cursor. A slot of terms (a
+   formula, fixed effects, instruments) is also typed into: after a click the keyboard stands in it,
+   and a term such as `log(distance)` or `age * tenure` ends with Return or the Tab key.
+4. **The statement is shown as it is built**, at the foot of the box, whole, on up to three lines, and
+   is what runs. The engine
    checks it as it changes, so a box cannot hand over a call the engine would refuse. What the engine
    says is shown in a strip above the foot, in the engine's own words.
 5. **Insert, Run, Esc.** **Insert** writes the lines into Code and leaves the cursor on an empty line
@@ -41,8 +44,8 @@ default, whether it is shared with other functions, and its text. The type decid
 | A list of words from a fixed list | Several ticks |
 | `Var` | One slot filled from the list of variables |
 | `Vars`, a list of `Var` | A slot that takes several variables, in the order clicked |
-| `Formula` | An outcome slot and a slot of terms; the formula's text follows them |
-| `Terms` (`fe:`) | A slot of fixed-effect variables |
+| `Formula` | An outcome slot and a slot of terms, each clicked or typed into; the formula's text follows them |
+| `Terms` (`fe:`) | A slot of fixed effects, clicked or typed (`region:offer`) |
 | `instruments:` | Two slots, the instrumented terms and the instruments left out of the equation |
 | `Frame` | A choice among the frames of the session |
 | `Distribution` | A choice among sixteen families, and a field for the parameters |
@@ -225,6 +228,8 @@ lines that ran still stand on their lines: else the notes say that the script ha
 ran. The box's statement is the line as it was typed, spaces and all, and only what is changed in
 the box is written anew. **Run** writes the line and runs the script, and Output shows the new
 result; **Insert** writes it and brings Code to the front with the cursor at the statement's end.
+A result shown by its name alone (`m1`, under `let m1 = staff.reg(…)`) opens the box of the line
+above that made it (step 22).
 
 From a menu, with what Data has chosen (step 16d). The variable whose column is chosen in Data goes
 into the box as a click on it in the box's list would put it: into the first slot to fill, and not
@@ -264,7 +269,9 @@ One entry for each code, by family, in the order of steps 17 to 25 of the releas
 | `tasks` | The method's other functions, each a tab of its box: the page and the lines of each |
 | `defines` | For a call that is the value of a definition, the argument the definition is named after |
 | `told_by` | Of two methods that share a function, the option a call of this one writes: By group, `by:` |
-| `first` | The arguments of the first tab, where the function has more of its own than a tab should hold |
+| `first` | The arguments of the first tab, in its order, where the function has more of its own than a tab should hold or its own order is not the one to read |
+| `required` | The options a run refuses to go without and the engine's check before a run does not ask for; the box holds **Insert** and **Run** until each is set |
+| `not_yet` | The options the engine's page names and a run refuses in the Zeff carried; the box has no control for one, unless the line it opens on writes it |
 | `list` | What the box lists, where that is not the variables of a frame: `datasets`, or `none` |
 | `named` | The argument a new box names its result after |
 | `lines` | The lines the box opens with in the first example project, "Taking up training" |

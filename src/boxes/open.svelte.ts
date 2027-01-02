@@ -14,7 +14,7 @@ import { said as messagesIn, type Said } from "$lite/output/run";
 import type { Check } from "../engine/engines";
 import type { HelpData } from "../engine/carried";
 import { readFunction, type FunctionRead } from "./arguments";
-import { typedAs } from "./controls";
+import { controlOf, typedAs } from "./controls";
 import { Misread, readCalls, writtenAt, type Call, type Reading, type Span } from "./calls";
 import {
   firstSlot,
@@ -22,9 +22,11 @@ import {
   put,
   refusedBy,
   slotAfter,
+  slotName,
   slotsAmong,
   taken,
   ticked,
+  typedInto,
   writtenIn,
   type Field,
   type Layout,
@@ -242,6 +244,13 @@ export class OpenBox {
   mistyped = $state.raw<Mistyped | null>(null);
 
   #doing: Promise<unknown> = Promise.resolve();
+  /**
+   * How many things have been asked of the box, and how many of them are over. A field that
+   * was typed into shows what the line holds only once its own change is over: the answer
+   * to an earlier one says nothing of what the field holds by then.
+   */
+  asked = 0;
+  answered = $state(0);
   #checks = 0;
 
   constructor(given: Given) {
@@ -333,10 +342,11 @@ export class OpenBox {
   }
 
   get layout(): Layout {
-    const { first, list, defines } = this.method;
-    // The table's word on the first tab is of the method's own function.
+    const { first, list, defines, not_yet } = this.method;
+    // The table's word on the first tab, and on what is not offered yet, is of the method's
+    // own function.
     const own = this.read.asked === this.method.page;
-    return layoutOf(this.box, this.first, { ...(own && { first }), list, defines });
+    return layoutOf(this.box, this.first, { ...(own && { first, not_yet }), list, defines });
   }
 
   /** The pages of the box's functions, a tab each: the method's own, and its other tasks'. */
@@ -385,7 +395,32 @@ export class OpenBox {
     if (this.verdict.kind === "read" && this.verdict.errors.length > 0) {
       return "The engine refuses the line as it stands.";
     }
-    return null;
+    const [lacking] = this.lacking;
+    if (lacking !== undefined) return `The engine refuses a run without \`${lacking}:\`.`;
+    const [early] = this.early;
+    return early === undefined ? null : `The engine refuses a run with \`${early}:\` as yet.`;
+  }
+
+  /**
+   * The options the line writes that a run refuses as yet, where the table names any
+   * (`not_yet`): the engine's check before a run does not say so.
+   */
+  get early(): string[] {
+    if (this.read.asked !== this.method.page) return [];
+    return (this.method.not_yet ?? []).filter((name) =>
+      this.box.match.given.some((one) => one.argument.name === name && one.value !== null),
+    );
+  }
+
+  /**
+   * The options a run needs that the line does not write, where the table names any
+   * (`required`): the engine's check before a run does not yet say so.
+   */
+  get lacking(): string[] {
+    if (this.read.asked !== this.method.page) return [];
+    return (this.method.required ?? []).filter((name) =>
+      this.box.match.given.some((one) => one.argument.name === name && one.value === null),
+    );
   }
 
   // What a click does. Each is done after the one before it is over.
@@ -414,8 +449,29 @@ export class OpenBox {
         variable,
       );
       if (done) {
-        this.chosen = slotAfter(this.slots, id, this.#design.fills);
+        // Another slot the reader chose while the engine read the line stays the one chosen.
+        if (this.chosen === null || this.chosen === id) {
+          this.chosen = slotAfter(this.slots, id, this.#design.fills);
+        }
         await this.#follow(field.name);
+      }
+    });
+  }
+
+  /** A term is typed into a slot of terms: it stands after what the slot holds. */
+  typeInto(id: string, typed: string): Promise<void> {
+    return this.#then(async () => {
+      const slot = this.slots.find((one) => one.id === id);
+      const field = this.fields.find((one) => one.name === slot?.field);
+      if (slot === undefined || field === undefined || typed.trim() === "") return;
+      const done = await this.#change(
+        () => typedInto(this.box, field, slot, typed),
+        slotName(slot),
+        typed,
+      );
+      // As for a click: another slot chosen meanwhile (the Tab key went on to it) stays.
+      if (done && (this.chosen === null || this.chosen === id)) {
+        this.chosen = slotAfter(this.slots, id, this.#design.fills);
       }
     });
   }
@@ -620,9 +676,14 @@ export class OpenBox {
   }
 
   #then(what: () => Promise<void>): Promise<void> {
+    const mine = ++this.asked;
     const next = this.#doing.then(what);
     // One that fails does not stop those after it; whoever asked hears of it.
-    this.#doing = next.catch(() => undefined);
+    this.#doing = next
+      .catch(() => undefined)
+      .then(() => {
+        this.answered = mine;
+      });
     return next;
   }
 
@@ -759,6 +820,23 @@ export function openedAt(
 /** Why a script that the engine cannot read takes no box. */
 export const UNREAD = "The engine cannot read the script as it stands. Mend it in Code first.";
 
+/**
+ * What a new box's call is written with from the start: each option the table says a run
+ * needs that can be one word only (`family: binomial`).
+ */
+function onlyOf(method: Method, read: FunctionRead): string {
+  return (method.required ?? [])
+    .flatMap((name) => {
+      const argument = read.arguments.find((one) => one.name === name);
+      const control = argument === undefined ? null : controlOf(argument);
+      const [word] = control?.kind === "choice" ? control.words : [];
+      return control?.kind === "choice" && control.words.length === 1 && word !== undefined
+        ? [`${name}: ${word}`]
+        : [];
+    })
+    .join(", ");
+}
+
 /** A new box: its method's call with nothing set, placed in a script whose other lines are `above`. */
 async function openedNew(
   asks: Asks,
@@ -770,7 +848,7 @@ async function openedNew(
 ): Promise<OpenBox> {
   const read = await pageOf(asks, method);
   const design = await readBy(asks, `${method.lines.join("\n")}\n`);
-  const start = begun(design, read, on);
+  const start = begun(design, read, on, onlyOf(method, read));
   const [lines, others] = await Promise.all([readBy(asks, start.text), readBy(asks, above)]);
   if (others.faults > 0) throw new NotOpened(UNREAD);
   const placed = place(

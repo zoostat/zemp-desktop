@@ -376,6 +376,24 @@ export function callOf(reading: Reading, statement: number): Call | null {
   );
 }
 
+/**
+ * The statement that made what a statement shows: for `m1` alone on its line, the last
+ * `let m1 = …` above it, where that is a call. `null` for any other statement. **Change**
+ * beside a fit shown by its name opens the box of the line that fitted it.
+ */
+export function madeAbove(reading: Reading, statement: number): number | null {
+  const one = reading.statements[statement];
+  if (one === undefined || one.binds !== null || one.value === null) return null;
+  const name = reading.text.slice(one.value.from, one.value.to).trim();
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return null;
+  for (let at = statement - 1; at >= 0; at -= 1) {
+    if (reading.statements[at]?.binds?.name === name) {
+      return callOf(reading, at) === null ? null : at;
+    }
+  }
+  return null;
+}
+
 /** The option of a call written under a name, if it is written. */
 export const optionOf = (call: Call, name: string): Written | undefined =>
   call.args.find((arg) => arg.kind === "option" && arg.name === name);

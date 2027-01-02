@@ -14,7 +14,7 @@
           "short": "Open a data file",
           "page": "import",
           "on": "none",
-          "first": ["path", "header", "skip", "delim", "decimal", "na_values", "names"],
+          "first": ["path", "delim", "decimal", "header", "skip", "na_values", "names"],
           "list": "none",
           "named": "path",
           "lines": [
@@ -599,6 +599,7 @@
           "short": "Regression",
           "page": "reg",
           "on": "frame",
+          "first": ["formula", "fe", "se", "cluster", "weights"],
           "lines": [
             "let m2 = staff.reg(productivity ~ training + age + tenure + region, se: robust)",
             "m2"
@@ -610,6 +611,8 @@
           "short": "IV",
           "page": "ivreg",
           "on": "frame",
+          "first": ["formula", "instruments", "fe", "se", "cluster", "weights", "first"],
+          "required": ["instruments"],
           "lines": [
             "let m3 = staff.ivreg(productivity ~ training + age + tenure + region, instruments: training ~ offer, se: robust)",
             "m3"
@@ -621,6 +624,9 @@
           "short": "Logit, probit",
           "page": "glm",
           "on": "frame",
+          "first": ["formula", "family", "link", "se", "cluster", "weights"],
+          "required": ["family"],
+          "not_yet": ["fe"],
           "lines": [
             "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)",
             "m1"

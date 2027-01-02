@@ -61,13 +61,15 @@ export interface Begun {
  * The lines a new box begins with, from the design's lines of its method as the engine read
  * them: the call with nothing between its brackets, made on `on` where one is given; or,
  * where it is made on nothing and stands in a call that is made on a value, that one.
+ * `within` is what the call begins with between its brackets: what it can only be written
+ * with (`family: binomial`).
  */
-export function begun(design: Reading, read: FunctionRead, on: string | null): Begun {
+export function begun(design: Reading, read: FunctionRead, on: string | null, within = ""): Begun {
   const call = callIn(design, read);
   if (call === null || call.statement === null) {
     throw new Misread(`the design's lines hold no call of \`${read.name}\``);
   }
-  const cuts: Cut[] = [{ from: call.open + 1, to: call.close, put: "" }];
+  const cuts: Cut[] = [{ from: call.open + 1, to: call.close, put: within }];
   const { family } = writtenName(read);
   const receiver =
     family === null ? (call.receiver ?? around(design, call)?.receiver ?? null) : null;

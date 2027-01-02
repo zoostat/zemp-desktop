@@ -191,12 +191,12 @@ describe("the dialog of a box, drawn", () => {
       // be read, which are typed (step 17), holding 125 things.
       expect(tally).toEqual({
         boxes: 83,
-        labels: 307,
-        slots: 123,
+        labels: 306,
+        slots: 122,
         held: 125,
         ticks: 26,
         fields: 252,
-        pressed: 159,
+        pressed: 157,
         withList: 58,
       });
       // The boxes with the most to set on their first tab, which the size must hold.

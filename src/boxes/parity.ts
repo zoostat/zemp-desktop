@@ -108,6 +108,8 @@ export type Choice =
   | { set: [field: string, written: string | null] }
   /** Another task of the box is turned to, by the page of its function. */
   | { task: string }
+  /** A term is typed into a slot of terms: `log(wage)` into the terms of a formula. */
+  | { term: [slot: string, typed: string] }
   /** Something is typed into a field, as a reader types it: a text without quotation marks. */
   | { type: [field: string, typed: string] }
   /** A word of a list of words is clicked: ticked, or its tick taken away. */
@@ -179,6 +181,9 @@ export async function choose(open: OpenBox, choice: Choice): Promise<void> {
   } else if ("set" in choice) {
     const [name, written] = choice.set;
     await open.set(fieldOf(name).name, written);
+  } else if ("term" in choice) {
+    const [id, typed] = choice.term;
+    await open.typeInto(slotOf(id).id, typed);
   } else if ("type" in choice) {
     const [name, typed] = choice.type;
     await open.type(fieldOf(name).name, typed);

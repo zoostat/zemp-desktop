@@ -64,6 +64,7 @@ interface Method {
   page: string | null;
   special?: string;
   first?: string[];
+  not_yet?: string[];
   list?: "datasets" | "none";
   lines: string[];
 }
@@ -436,8 +437,13 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
         const names = [layout.on, ...layout.front, ...layout.more].flatMap((one) =>
           one === null ? [] : [one.name],
         );
+        // But for an option a run refuses as yet, which has none until a line writes it.
+        const early = (name: string): boolean => method.not_yet?.includes(name) === true;
         expect(names.sort(), method.code).toEqual(
-          box.match.given.map((one) => one.argument.name).sort(),
+          box.match.given
+            .filter((one) => one.value !== null || !early(one.argument.name))
+            .map((one) => one.argument.name)
+            .sort(),
         );
         expect(layout.kept, method.code).toEqual([]);
         for (const field of [...layout.front, ...layout.more]) {
@@ -507,10 +513,10 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
         withMore: 17,
         withDefinitions: 6,
         front: 256,
-        more: 39,
-        slots: 123,
-        put: 123,
-        same: 121,
+        more: 38,
+        slots: 122,
+        put: 122,
+        same: 120,
         taken: 125,
         asWritten: 3,
       });
@@ -527,7 +533,7 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
         frame: 5,
         instruments: 1,
         number: 18,
-        terms: 3,
+        terms: 2,
         text: 49,
         "text with names": 5,
         tick: 27,
@@ -554,7 +560,7 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
         "mn: weight_type",
         "lg: weight_type level",
         "iv: weight_type level",
-        "lp: se weight_type level",
+        "lp: weight_type level",
         "im: level",
       ]);
       // A variable put in and taken out again gives the very lines in 122 slots of 124. In

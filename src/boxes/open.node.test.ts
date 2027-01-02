@@ -131,7 +131,7 @@ describe("a new box under a script", () => {
         "pr: dist.normal().cdf()",
         "lg: let m2 = staff.reg() / m2",
         "iv: let m2 = staff.ivreg() / m2",
-        "lp: let m2 = staff.glm() / m2",
+        "lp: let m2 = staff.glm(family: binomial) / m2",
         "ft: m1.summary()",
         "sp: staff.scatter()",
         "ly: staff.plot().points(alpha: 0.3)",

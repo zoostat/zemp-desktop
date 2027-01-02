@@ -680,6 +680,36 @@ const OVER_DATA: Record<string, { title: string; done: Done[]; line: string; scr
     done: [{ type: ["x", "1.96"] }, { tick: "upper" }],
     line: "dist.normal().cdf(1.96, upper: true)",
   },
+  // Model (step 22).
+  lg: {
+    title: "Linear regression",
+    done: [
+      ...["productivity", "training", "age", "tenure"].map((click) => ({ click })),
+      { type: ["Fill formula, terms", "log(distance)"] },
+      { word: ["se", "robust"] },
+    ],
+    line: "let m1 = staff.reg(productivity ~ training + age + tenure + log(distance), se: robust)",
+  },
+  iv: {
+    title: "Instrumental variables",
+    done: [
+      ...["productivity", "training", "age"].map((click) => ({ click })),
+      { slot: "instruments, instrumented" },
+      { click: "training" },
+      { slot: "instruments, instruments" },
+      { click: "offer" },
+      { word: ["se", "robust"] },
+    ],
+    line: "let m1 = staff.ivreg(productivity ~ training + age, instruments: training ~ offer, se: robust)",
+  },
+  lp: {
+    title: "Logit or probit",
+    done: [
+      ...["training", "offer", "age", "distance"].map((click) => ({ click })),
+      { word: ["link", "probit"] },
+    ],
+    line: "let m1 = staff.glm(training ~ offer + age + distance, family: binomial, link: probit)",
+  },
   // Describe (step 20), and Table 1.
   fr: {
     title: "Frequency table",
@@ -749,7 +779,8 @@ for (const [code, { title, done, line, script }] of Object.entries(OVER_DATA)) {
           .click();
       } else if ("tick" in one) await box.getByRole("checkbox", { name: one.tick }).check();
       else if ("slot" in one) {
-        await box.getByRole("button", { name: `Fill ${one.slot}`, exact: true }).click();
+        // A slot is a button, or a field where a term may be typed into it.
+        await box.getByLabel(`Fill ${one.slot}`, { exact: true }).click();
       } else if ("on" in one) {
         await box
           .getByRole("group", { name: "Made on" })

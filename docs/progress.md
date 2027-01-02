@@ -16,23 +16,17 @@ released; an app that is not signed needs **Open Anyway** in System Settings on 
 
 **Step 1, the repository** (74818d3): Zemp Lite became the base, a submodule at `lite/` at 6a7aab72, with the first
 routine, GitHub's check (`words`, and `routine` on a Mac) and the design. Question 10 of the checklist was answered as
-recommended; a preview `docs/releases/0.1.html` was found and left.
+recommended; a preview `docs/releases/0.1.html` was found and left. **Step 2, one code, two builds** (b2f541e):
+Desktop's own build reads Lite's code from `lite/`. **Step 3, the window on the Mac** (d38b645): an app for the Mac on
+Tauri 2 and the Mac's own web view: the start window, a window and a lock to each project, the menu bar, and the core.
+For the Zeff session (`0.1-built.md`, part 1.4): five MPL-2.0 crates that come with Tauri, and `serde` 1.0.229.
 
-**Step 2, one code, two builds** (b2f541e): Desktop's own build reads Lite's code from `lite/`. **Step 3, the window
-on the Mac** (d38b645): an app for the Mac on Tauri 2 and the Mac's own web view: the start window, a window and a
-lock to each project, the menu bar, and the core. For the Zeff session (`0.1-built.md`, part 1.4): five MPL-2.0 crates
-that come with Tauri, and `serde` 1.0.229.
-
-**Step 4a, a project's folder on disk** (889bb7c): Lite's six actions on a project's files, each held inside the
-folder. Limits: Finder tags go when a file is written anew; removing is not yet the Trash. **Step 4b, files edited and
-saved** (0c5b82c): what is typed is written 0.3 seconds after the last key and within two seconds at most; a window
-closes only when what was typed is on the disk, and asks where a file cannot be written. A fault of the window library
-was met and worked round (part 1.5). **Step 4c, New project** (33055cf): **New project** (Command-N) makes what `zeff
-new` makes, in Documents/Zeff unless another place is chosen. Not seen here: the Mac asking whether the app may write
-in the documents folder. Two findings for the Zeff session are in part 1.6. **Step 4d, changes outside noticed**
-(79cfae8): a window looks at its folder every 3 seconds and before any file is written, and asks which to keep where
-both the reader and another program changed a file. A paragraph for section 4 of the Zemp Specification is in part
-1.7.
+**Steps 4a to 4d, a project on disk** (889bb7c, 0c5b82c, 33055cf, 79cfae8): Lite's six actions on a project's files,
+each held inside the folder; what is typed is written 0.3 seconds after the last key and within two seconds at most,
+and a window closes only when it is on the disk; **New project** (Command-N) makes what `zeff new` makes, in
+Documents/Zeff unless another place is chosen; a window looks at its folder every 3 seconds and before any file is
+written, and asks which to keep where both the reader and another program changed a file. Limits: Finder tags go when
+a file is written anew; removing is not yet the Trash. For the Zeff session: parts 1.5 to 1.7.
 
 **Steps 4e and 4f, Open a zip** (d0255cd, 0fdf34e): **Open a zip** (Shift-Command-O) proves a zip with Lite's own
 reader and makes it a new folder, whole or not at all; the most a zip may hold is 250 MB, which could be lowered.
@@ -191,9 +185,14 @@ since step 19. **18, Rows and Variables** (f8ab5be), and **19, Compute, and Comb
 a menu **Transform** with 24 items in two columns. A box of several tasks has a tab for each; a result is named after
 its frame (`pay_sorted`) and a new variable after the one it is made of (`lag_hours`), until he types a name;
 conditions, expressions, lists and pairs are typed plainly. **20, Describe** (8117bca): Statistic with a tab for each
-of twelve functions; Table 1 in Output's new menu Report. **21, Test** (2 January): a menu **Test** with twelve items,
-and the probability calculator; a distribution is pressed by its family. *For the owner to decide:* whether a test's
-alternative and level should stand in sight, not under More options; which seven settings of a data file are in sight;
-whether old and new values (Recode, value labels) should be a small table to fill rather than one typed line.
+of twelve functions; Table 1 in Output's new menu Report. **21, Test** (bc6a09d): a menu **Test** with twelve items,
+and the probability calculator; a distribution is pressed by its family. **22, Model** (2 January): a menu **Model**
+with regression, instrumental variables and logit or probit. Terms are clicked from the list or typed where the names
+went (`log(distance)`, `age * tenure`); a long line is shown whole at the foot; **Change** beside a fit opens its box.
+GitHub's check of step 21 failed in one test, by a fault of timing in the box of Lag, found and mended at step 22.
+*For the Zeff session:* part 1.19 (three calls the check passes and a run refuses). *For the owner to decide:* whether
+a test's alternative and level should stand in sight, not under More options (a model's kind of standard error now
+does); which seven settings of a data file are in sight; whether old and new values (Recode, value labels) should be a
+small table to fill rather than one typed line.
 
-**Next.** Step 22, the boxes of Model (lg, iv, lp), `[function]`, model 1 at high effort.
+**Next.** Step 23, the boxes for after a fit (ft, te, cf, me, pd, dg, ro, wk), `[function]`, model 1 at high effort.

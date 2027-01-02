@@ -154,10 +154,10 @@ test.describe("a box asked for by its code on an empty line of Code", () => {
     await expect(lines(page).nth(2)).toHaveText("?zq");
     // A letter taken back and the mark typed again asks again.
     for (let at = 0; at < 3; at += 1) await page.keyboard.press("Backspace");
-    await page.keyboard.type("?lg");
-    await expect(notes(page)).toHaveText(["Linear regression has no box yet."]);
+    await page.keyboard.type("?ls");
+    await expect(notes(page)).toHaveText(["Lists has no box yet."]);
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(lines(page).nth(2)).toHaveText("?lg");
+    await expect(lines(page).nth(2)).toHaveText("?ls");
   });
 });
 

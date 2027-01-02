@@ -3,7 +3,7 @@
 // typed where a variable may be clicked, the name of the variable made, a click that goes
 // into a new definition and not into the groups, and the order of the slots of a reshape.
 import type { Locator, Page } from "@playwright/test";
-import { ZEFF } from "./core";
+import { rescript, ZEFF } from "./core";
 import { expect, open, test } from "./project";
 
 const SCRIPT = "scripts/main.zeff";
@@ -83,6 +83,49 @@ test.describe("the boxes of Compute, and of Combine and reshape", () => {
     await expect
       .poll(() => disk.text(SCRIPT))
       .toBe(`${WAGES}let wages_diff = wages.add(wage_growth = diff(wage))\n`);
+  });
+
+  test("a field keeps what it holds while the engine answers an earlier change of it", async ({
+    page,
+    project,
+  }) => {
+    // Met on GitHub's slower Mac at step 21: the answer to `exp(` came after the name was
+    // clicked into it, and the field showed `exp(` again.
+    const disk = await project({ [SCRIPT]: WAGES });
+    await opened(page, disk, "ld");
+    await variable(page, "hours").click();
+    await expect(statement(page)).toHaveText("let wages_lag = wages.add(lag_hours = lag(hours))");
+    // Every message to the engine is late, and each thing written into the field is noted.
+    await rescript(page, { slow: { engine_send: 300 } });
+    await slot(page, "x").evaluate((field: HTMLInputElement) => {
+      const own = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+      const written: string[] = [];
+      Object.defineProperty(field, "value", {
+        configurable: true,
+        get: () => own?.get?.call(field) as string,
+        set: (text: string) => {
+          written.push(text);
+          own?.set?.call(field, text);
+        },
+      });
+      (window as unknown as { written: string[] }).written = written;
+    });
+    await slot(page, "x").fill("exp(");
+    await variable(page, "exper").click();
+    await expect(slot(page, "x")).toHaveValue("exp(exper");
+    // Both changes are answered: the engine can read neither, and says so of the later one.
+    await expect(box(page).getByRole("status")).toContainText("is not set to exp(exper");
+    const written = await page.evaluate(() => (window as unknown as { written: string[] }).written);
+    expect(written.slice(written.indexOf("exp(exper"))).not.toContain("exp(");
+    await expect(slot(page, "x")).toHaveValue("exp(exper");
+    await rescript(page, { slow: {} });
+    await slot(page, "x").focus();
+    await page.keyboard.press("End");
+    await page.keyboard.type(")");
+    await page.keyboard.press("Enter");
+    await expect(statement(page)).toHaveText(
+      "let wages_lag = wages.add(lag_hours = lag(exp(exper)))",
+    );
   });
 
   test("a click goes into the new variable, and into the groups once they are pressed", async ({

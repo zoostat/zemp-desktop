@@ -18,7 +18,16 @@
   import type { Said } from "$lite/output/run";
   import { DISTRIBUTIONS, familyOf, writtenOf } from "./controls";
   import { functionOf } from "./codes";
-  import { inUse, refusedBy, slotsAmong, slotsOf, type Field, type Slot } from "./layout";
+  import {
+    inUse,
+    refusedBy,
+    slotName,
+    slotsAmong,
+    slotsOf,
+    takesTerms,
+    type Field,
+    type Slot,
+  } from "./layout";
   import { FURTHER_FIELD, KEEP_AS, NEW_VARIABLE, type OpenBox } from "./open.svelte";
   import { foundBy, saidOf, typeWord, type Listed } from "./variables";
 
@@ -114,8 +123,7 @@
     field.shown?.kind === "ticks" ? field.shown.words : [];
 
   /** What a slot is called where it is said aloud. */
-  const nameOfSlot = (slot: Slot): string =>
-    slot.label === null ? slot.field : `${slot.field}, ${slot.label}`;
+  const nameOfSlot = slotName;
 
   function choose(id: string): void {
     into = null;
@@ -133,7 +141,26 @@
           : null;
     if (field === null) {
       into = null;
-      void open.click(name);
+      // The keyboard goes to the slot outlined, where a term may be typed into it: a click
+      // on `age` and a term typed after it are one way of working. It goes there at once,
+      // and not when the engine has answered, so that nothing typed meanwhile is lost; and
+      // then on to the slot the click passes to, unless the reader has gone elsewhere or is
+      // typing.
+      const toSlot = (): void => {
+        const slot = open.active;
+        if (slot === null) return;
+        dialog?.querySelector<HTMLInputElement>(`input[data-term][data-fills="${slot}"]`)?.focus();
+      };
+      toSlot();
+      void open
+        .click(name)
+        .then(tick)
+        .then(() => {
+          const now = document.activeElement;
+          const waits =
+            now instanceof HTMLInputElement && now.dataset.term !== undefined && now.value === "";
+          if (waits) toSlot();
+        });
       return;
     }
     // At the cursor of a field the reader is in, and else after what the field holds.
@@ -156,10 +183,11 @@
     const target = event.target;
     if (target instanceof HTMLInputElement) {
       // A slot that may be typed into is the one a click fills, until something is typed.
-      const { fills } = target.dataset;
+      const { fills, term } = target.dataset;
       if (fills !== undefined) {
         choose(fills);
-        if (target === pressed && target.value !== "") into = target;
+        // A term half typed (`log(`) takes the next name clicked at its cursor.
+        if ((target === pressed || term !== undefined) && target.value !== "") into = target;
         return;
       }
       const takes = target.dataset.names !== undefined;
@@ -180,18 +208,37 @@
   const showing =
     (text: string): Attachment<HTMLInputElement> =>
     (field) => {
-      if (!typing.has(field)) field.value = text;
+      // Nor over what a later change put there, while the engine still reads an earlier one:
+      // its answer would bring back what the field held then.
+      const answered = open.answered >= (changed.get(field) ?? 0);
+      if (answered && !typing.has(field)) field.value = text;
     };
+  /** What had been asked of the box when a field was last given to it. */
+  const changed = new WeakMap<HTMLInputElement, number>();
   /** The expression a slot holds in the line as it is now; asked anew at each change of the line. */
   const writtenNow = (slot: Slot, line: string): string =>
     line === "" ? "" : (slot.written ?? "");
+  /**
+   * What the field of a slot of terms shows: nothing, once the line holds what was typed
+   * there, and what was typed where the engine did not take it.
+   */
+  const termNow = (slot: Slot, line: string): string =>
+    line !== "" && open.mistyped?.field === slotName(slot) ? open.mistyped.typed : "";
   /** The fields typed in since they were last given to the box. */
   const typing = new WeakSet<HTMLInputElement>();
   function begins(event: Event): void {
     if (event.target instanceof HTMLInputElement) typing.add(event.target);
   }
+  /**
+   * A field is given to the box. Heard after the field's own handler, which has read what
+   * the field holds and asked the box for the change: nothing is shown in the field between
+   * the two.
+   */
   function given(event: Event): void {
-    if (event.target instanceof HTMLInputElement) typing.delete(event.target);
+    const field = event.target;
+    if (!(field instanceof HTMLInputElement)) return;
+    typing.delete(field);
+    changed.set(field, open.asked);
   }
 
   /** A part of a definition is typed: the one at a place, or the new one once it has both parts. */
@@ -231,7 +278,7 @@
   const firstLine = (one: Said): string => one.raw.split("\n")[0] ?? "";
 </script>
 
-{#snippet slotOf(slot: Slot, typed: boolean)}
+{#snippet slotOf(slot: Slot, typed: boolean, terms = false)}
   <div
     class="slot"
     class:active={active === slot.id || into?.dataset.fills === slot.id}
@@ -268,6 +315,21 @@
           if (value.trim() !== "") void open.type(slot.field, value);
           else if (slot.written !== null) void open.set(slot.field, null);
         }}
+      />
+    {:else if terms}
+      <!-- A variable from the list, or a term typed here (`log(wage)`, `age * tenure`). -->
+      <input
+        class="mono choose"
+        aria-label={`Fill ${nameOfSlot(slot)}`}
+        aria-invalid={open.mistyped?.field === nameOfSlot(slot) ? "true" : undefined}
+        data-names=""
+        data-term=""
+        data-fills={slot.id}
+        placeholder={slot.holds.length === 0 ? "none" : ""}
+        spellcheck="false"
+        autocomplete="off"
+        {@attach showing(termNow(slot, open.statement))}
+        onchange={(event) => void open.typeInto(slot.id, event.currentTarget.value)}
       />
     {:else}
       <button
@@ -390,13 +452,13 @@
   {:else}
     {@const own = slotsOf(field)}
     {#if own.length === 1 && own[0] !== undefined}
-      {@render slotOf(own[0], field.typed)}
+      {@render slotOf(own[0], field.typed, takesTerms(field))}
     {:else}
       <div class="sides">
         {#each own as slot (slot.id)}
           <div class="side" class:wide={slot.side === "right"}>
             <span class="sub">{slot.label}</span>
-            {@render slotOf(slot, false)}
+            {@render slotOf(slot, false, takesTerms(field))}
           </div>
         {/each}
       </div>
@@ -541,7 +603,7 @@
         begins(event);
         typedIn(event);
       }}
-      onchangecapture={given}
+      onchange={given}
     >
       {#if open.tab === "first" && layout.defined !== null}
         <span class="label">{NEW_VARIABLE}</span>
@@ -646,6 +708,18 @@
       {/each}
     {:else if open.verdict.kind === "unchecked"}
       <p class="warning">{open.verdict.why}</p>
+    {/if}
+    {#if open.mistyped === null && !(open.verdict.kind === "read" && open.verdict.errors.length > 0)}
+      {#each open.lacking as name (name)}
+        <p class="error">
+          <code class="mono">{name}:</code> is still to set. The engine refuses a run without it.
+        </p>
+      {/each}
+      {#each open.early as name (name)}
+        <p class="error">
+          <code class="mono">{name}:</code> comes with a later Zeff. The engine refuses a run with it.
+        </p>
+      {/each}
     {/if}
   </div>
   {#if open.needs.length > 0}
@@ -931,10 +1005,14 @@
     padding: 0 4px;
     text-align: left;
   }
+  /* The slot shows where the keyboard is, by its own outline. */
+  .slot input.choose:focus-visible {
+    outline: none;
+  }
   .sides {
     display: grid;
     gap: 8px;
-    grid-template-columns: 1fr 2fr;
+    grid-template-columns: 2fr 3fr;
   }
   .side {
     min-width: 0;
@@ -1010,9 +1088,11 @@
     flex: none;
     font-size: calc(12.5px * var(--ui-scale, 1));
     gap: 12px;
-    overflow: hidden;
+    /* A long statement goes on to a second and a third line: what runs is in sight whole. */
+    max-height: calc(4.5em + 12px);
+    overflow: hidden auto;
     padding: 6px 14px;
-    white-space: nowrap;
+    white-space: normal;
   }
   .kept {
     color: var(--ink-3);

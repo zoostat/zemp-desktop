@@ -9,7 +9,7 @@
 // are built are listed in `BUILT`, and each later step adds its own with its parity case.
 import type { Deed } from "../shell/menus";
 import { callAround, givenPlace, readAsked } from "./asked";
-import { callOf, readCalls, type Span } from "./calls";
+import { callOf, madeAbove, readCalls, type Span } from "./calls";
 import { methodOf, type Method } from "./methods";
 import {
   methodOfCall,
@@ -37,6 +37,8 @@ export const BUILT: readonly string[] = [
   ...["fr", "co", "st", "de", "rl", "ta"],
   // Test, and the probability calculator (step 21).
   ...["tt", "av", "wx", "kw", "pt", "ch", "fi", "mn", "ev", "sw", "ks", "pa", "pr"],
+  // Model (step 22).
+  ...["lg", "iv", "lp"],
 ];
 
 /** Why a box cannot be opened where no script is shown. */
@@ -305,7 +307,10 @@ export class Boxes {
       const at = reading.statements.findIndex(
         (one) => text.slice(0, one.from).split("\n").length === ran.line,
       );
-      const call = at < 0 ? null : callOf(reading, at);
+      // A result shown by its name (`m1`) is of the statement above that made it.
+      const made = at < 0 ? null : madeAbove(reading, at);
+      const call =
+        at < 0 ? null : (callOf(reading, at) ?? (made === null ? null : callOf(reading, made)));
       if (call === null) throw new NotOpened(NO_CALL);
       const { method } = await methodOfCall(asks, reading, call);
       const refused = this.#refused(method, script);
