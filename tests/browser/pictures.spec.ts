@@ -1010,6 +1010,17 @@ for (const [code, { title, done, line, script }] of Object.entries(OVER_DATA)) {
   };
 }
 
+// The search with what it found (step 26): by a name's beginning, its words, and R's names.
+SCENES["project-search"] = async (page, project) => {
+  await dataShown(page, await project({ [SCRIPT]: FRAMES }));
+  const field = page.getByRole("combobox", { name: "Search" });
+  await field.fill("reg");
+  await expect(page.getByRole("listbox", { name: "Found" })).toContainText("Stata regress");
+  await field.press("ArrowDown");
+  await page.mouse.move(0, 0);
+  return [];
+};
+
 // The graph being drawn (step 24b): five lines, one of them typed, and an arrow half made.
 SCENES["project-box-da"] = async (page, project) => {
   await dataShown(page, await project({ [SCRIPT]: FRAMES }));
@@ -1187,6 +1198,9 @@ const styled =
     await page.addStyleTag({ content });
   };
 
+/** The bar at the head of the window, which holds the menus and the search (step 26). */
+const BAR = ".bar:has(> [role='menubar'])";
+
 // The comparison bites: the very thing the rules are against, a bar in a pastel of its own,
 // is not the picture kept; nor is a result drawn as a rounded card; nor is the window with
 // one word more in its menu bar, or with one hairline in another colour. Nor is the window
@@ -1200,12 +1214,12 @@ for (const [what, changed, scene] of [
   ],
   [
     "a hairline in another colour",
-    styled('[role="menubar"] { border-bottom-color: rgb(200 60 60) !important; }'),
+    styled(`${BAR} { border-bottom-color: rgb(200 60 60) !important; }`),
     "project-code",
   ],
   [
     "a bar in a pastel of its own",
-    styled('[role="menubar"] { background: rgb(240 245 255) !important; }'),
+    styled(`${BAR} { background: rgb(240 245 255) !important; }`),
     "project-code",
   ],
   [

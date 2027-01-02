@@ -7,10 +7,19 @@
   // back to its word. An item that cannot be used now is greyed and says why in its tooltip;
   // an item that opens a box shows its two-letter code at its right. An item that is a
   // choice bears a tick at its left when it is the one chosen, or is on.
-  import { tick } from "svelte";
+  import { tick, type Snippet } from "svelte";
   import { inColumns, type ShownItem, type ShownMenu } from "./menus";
 
-  let { own, common }: { own: ShownMenu[]; common: ShownMenu[] } = $props();
+  let {
+    own,
+    common,
+    before,
+  }: {
+    own: ShownMenu[];
+    common: ShownMenu[];
+    /** What stands at the bar's left, before the menus: the search. */
+    before?: Snippet;
+  } = $props();
 
   /** The menu that is open, by its name. */
   let open = $state<string | null>(null);
@@ -185,10 +194,13 @@
 
 <!-- The bar stands in every place, also where the place in front has no menu yet, so that
      nothing under it moves when another place comes to the front. -->
-<div class="bar" role="menubar" aria-label="Menus" bind:this={bar}>
-  {@render menus(own)}
-  {#if own.length > 0 && common.length > 0}<span class="line" aria-hidden="true"></span>{/if}
-  {@render menus(common)}
+<div class="bar">
+  {@render before?.()}
+  <div class="menus" role="menubar" aria-label="Menus" bind:this={bar}>
+    {@render menus(own)}
+    {#if own.length > 0 && common.length > 0}<span class="line" aria-hidden="true"></span>{/if}
+    {@render menus(common)}
+  </div>
 </div>
 
 <style>
@@ -201,6 +213,11 @@
     gap: 2px;
     min-height: calc(var(--ctl) + 6px);
     padding: 2px 12px;
+  }
+  .menus {
+    align-items: center;
+    display: flex;
+    gap: 2px;
   }
   .line {
     align-self: stretch;

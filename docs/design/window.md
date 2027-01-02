@@ -361,8 +361,14 @@ chosen there is put in the line. Control-` puts the cursor there.
 ## The search
 
 One search, at the left of the menu bar, over menu items, methods, codes, and the names of R, Stata and
-SPSS (`lm`, `regress`, `CROSSTABS`). The R and Stata names come from the engine's own pages. Its
-placeholder is one word: Search.
+SPSS (`lm`, `regress`, `CROSSTABS`). The R and Stata names come from the engine's own pages, those of
+SPSS from this app's table (`methods.json`). Its placeholder is one word: Search.
+
+From the second letter a list stands under the field, of ten matches at most: the method or item, the
+other program's name that found it, the menu it lies in, and its code. A code or a name typed in full
+comes first. The arrows move through the list; Return or a click does what the item of the menu does, from
+any place; Esc closes the list, and then leaves the field. What cannot be done now is greyed, with its
+reason in the tooltip. ⌘K puts the cursor in the field, unless a box is open.
 
 ## The status bar
 

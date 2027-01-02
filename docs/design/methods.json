@@ -13,6 +13,7 @@
           "title": "Open a CSV or TSV file",
           "short": "Open a data file",
           "page": "import",
+          "spss": ["GET DATA", "GET"],
           "on": "none",
           "first": ["path", "delim", "decimal", "header", "skip", "na_values", "names"],
           "list": "none",
@@ -36,6 +37,7 @@
           "code": "ty",
           "title": "Type in a small table",
           "page": "frame",
+          "spss": ["DATA LIST"],
           "on": "none",
           "lines": [
             "let scores = frame(name = [\"Ann\", \"Bob\", \"Cy\"], score = [12, 15, 9])"
@@ -45,6 +47,7 @@
           "code": "sv",
           "title": "Save a frame",
           "page": "save",
+          "spss": ["SAVE"],
           "on": "frame",
           "lines": [
             "staff.save(\"output/staff.csv\")"
@@ -55,6 +58,7 @@
           "title": "Export a table or a plot",
           "short": "Export",
           "page": "export",
+          "spss": ["OUTPUT EXPORT"],
           "on": "plot",
           "need": [
             "let p1 = staff.histogram(distance)"
@@ -73,6 +77,7 @@
           "title": "Keep rows where",
           "short": "Keep rows",
           "page": "where",
+          "spss": ["SELECT IF", "FILTER"],
           "on": "frame",
           "lines": [
             "let staff_30 = staff.where(age >= 30)"
@@ -104,6 +109,7 @@
           "title": "Sort",
           "short": "Sort",
           "page": "sort",
+          "spss": ["SORT CASES"],
           "on": "frame",
           "lines": [
             "let staff_sorted = staff.sort([region, age])"
@@ -114,6 +120,7 @@
           "title": "Draw a random sample",
           "short": "Sample",
           "page": "sample",
+          "spss": ["SAMPLE"],
           "on": "frame",
           "first": ["n", "frac", "with_replacement", "seed"],
           "lines": [
@@ -125,6 +132,7 @@
           "title": "First or last rows",
           "short": "First, last",
           "page": "head",
+          "spss": ["N OF CASES"],
           "on": "frame",
           "tasks": [{ "page": "tail", "lines": ["staff.tail()"] }],
           "lines": [
@@ -141,6 +149,7 @@
           "title": "Keep, drop or order variables",
           "short": "Keep, drop",
           "page": "select",
+          "spss": ["DELETE VARIABLES"],
           "on": "frame",
           "tasks": [{ "page": "drop", "lines": ["let staff_few = staff.drop([site, distance])"] }],
           "lines": [
@@ -152,6 +161,7 @@
           "title": "Rename",
           "short": "Rename",
           "page": "rename",
+          "spss": ["RENAME VARIABLES"],
           "on": "frame",
           "lines": [
             "let staff_renamed = staff.rename(km = distance)"
@@ -162,6 +172,7 @@
           "title": "Recode values",
           "short": "Recode",
           "page": "recode",
+          "spss": ["RECODE", "AUTORECODE"],
           "on": "frame",
           "lines": [
             "let staff_recoded = staff.recode(region, [\"North\" => \"North and East\", \"East\" => \"North and East\"])"
@@ -172,6 +183,7 @@
           "title": "Labels and value labels",
           "short": "Labels",
           "page": "label",
+          "spss": ["VARIABLE LABELS", "VALUE LABELS"],
           "on": "frame",
           "lines": [
             "let staff_labelled = staff.label(distance, \"Distance to the training centre, km\")"
@@ -182,6 +194,7 @@
           "title": "Category: levels, order, base",
           "short": "Levels",
           "page": "base",
+          "spss": ["VARIABLE LEVEL"],
           "on": "frame",
           "tasks": [{ "page": "category", "lines": ["let staff_levels = staff.add(region = category(region))"] }],
           "defines": "var",
@@ -199,6 +212,7 @@
           "title": "A new variable",
           "short": "New variable",
           "page": "add",
+          "spss": ["COMPUTE"],
           "on": "frame",
           "lines": [
             "let staff_new = staff.add(log_distance = log(distance))"
@@ -209,6 +223,7 @@
           "title": "Change values where",
           "short": "Change where",
           "page": "update",
+          "spss": ["IF", "DO IF"],
           "on": "frame",
           "lines": [
             "let staff_changed = staff.update(productivity = NA, where: productivity > 75)"
@@ -219,6 +234,7 @@
           "title": "Cut into groups",
           "short": "Bins",
           "page": "bin",
+          "spss": ["RECODE"],
           "on": "frame",
           "defines": "x",
           "lines": [
@@ -230,6 +246,7 @@
           "title": "Within groups",
           "short": "By group",
           "page": "add",
+          "spss": ["AGGREGATE"],
           "on": "frame",
           "told_by": "by",
           "lines": [
@@ -241,6 +258,7 @@
           "title": "Lags and differences",
           "short": "Lags",
           "page": "lag",
+          "spss": ["SHIFT VALUES", "CREATE"],
           "on": "frame",
           "tasks": [{ "page": "lead", "lines": ["let wages_lead = wages.add(lead_hours = lead(hours))"] }, { "page": "diff", "lines": ["let wages_diff = wages.add(diff_wage = diff(wage))"] }],
           "defines": "x",
@@ -256,6 +274,7 @@
           "title": "Across variables: a scale score",
           "short": "Score",
           "page": "row",
+          "spss": ["COMPUTE"],
           "on": "frame",
           "need": [
             "let engagement = dataset(engagement)"
@@ -289,6 +308,7 @@
           "title": "Merge two frames",
           "short": "Merge",
           "page": "merge",
+          "spss": ["MATCH FILES", "STAR JOIN"],
           "on": "frame",
           "need": [
             "let wages = dataset(wages)",
@@ -303,6 +323,7 @@
           "title": "Append rows",
           "short": "Append",
           "page": "append of a frame",
+          "spss": ["ADD FILES"],
           "on": "frame",
           "lines": [
             "let staff_appended = staff.where(region == \"North\").append(staff.where(region == \"South\"))"
@@ -313,6 +334,7 @@
           "title": "Longer: columns into rows",
           "short": "Longer",
           "page": "to_long",
+          "spss": ["VARSTOCASES"],
           "on": "frame",
           "need": [
             "let engagement = dataset(engagement)"
@@ -326,6 +348,7 @@
           "title": "Wider: rows into columns",
           "short": "Wider",
           "page": "to_wide",
+          "spss": ["CASESTOVARS"],
           "on": "frame",
           "need": [
             "let wages = dataset(wages)"
@@ -339,6 +362,7 @@
           "title": "Aggregate by groups",
           "short": "Aggregate",
           "page": "aggregate",
+          "spss": ["AGGREGATE"],
           "on": "frame",
           "lines": [
             "let staff_by_group = staff.aggregate(productivity = mean(productivity), took = mean(training), employees = n(), by: [site, region])"
@@ -367,6 +391,7 @@
           "title": "Summary statistics",
           "short": "Summary",
           "page": "summary of a frame",
+          "spss": ["DESCRIPTIVES", "EXAMINE"],
           "on": "frame",
           "lines": [
             "staff.summary([age, distance, tenure, productivity])"
@@ -377,6 +402,7 @@
           "title": "Frequency table",
           "short": "Frequencies",
           "page": "tabulate",
+          "spss": ["CROSSTABS", "FREQUENCIES"],
           "on": "frame",
           "lines": [
             "staff.tabulate([offer, training], percent: row)"
@@ -387,6 +413,7 @@
           "title": "Correlations",
           "short": "Correlations",
           "page": "correlation",
+          "spss": ["CORRELATIONS", "NONPAR CORR"],
           "on": "frame",
           "lines": [
             "staff.correlation([age, distance, tenure, productivity])"
@@ -397,6 +424,7 @@
           "title": "One statistic",
           "short": "Statistic",
           "page": "mean",
+          "spss": ["MEANS"],
           "on": "frame",
           "tasks": [{ "page": "median", "lines": ["staff.median(productivity)"] }, { "page": "quantile of a frame", "lines": ["staff.quantile(productivity, p: [0.1, 0.5, 0.9])"] }, { "page": "sd", "lines": ["staff.sd(productivity)"] }, { "page": "variance", "lines": ["staff.variance(productivity)"] }, { "page": "iqr", "lines": ["staff.iqr(productivity)"] }, { "page": "mad", "lines": ["staff.mad(productivity)"] }, { "page": "min of a frame", "lines": ["staff.min(productivity)"] }, { "page": "max of a frame", "lines": ["staff.max(productivity)"] }, { "page": "sum", "lines": ["staff.sum(productivity)"] }, { "page": "skewness", "lines": ["staff.skewness(productivity)"] }, { "page": "kurtosis", "lines": ["staff.kurtosis(productivity)"] }],
           "lines": [
@@ -408,6 +436,7 @@
           "title": "Describe the frame",
           "short": "Describe",
           "page": "describe",
+          "spss": ["CODEBOOK"],
           "on": "frame",
           "lines": [
             "staff.describe()"
@@ -418,6 +447,7 @@
           "title": "Reliability of a scale",
           "short": "Reliability",
           "page": "reliability",
+          "spss": ["RELIABILITY"],
           "on": "frame",
           "need": [
             "let engagement = dataset(engagement)"
@@ -431,6 +461,7 @@
           "title": "Table 1: describe the sample",
           "short": "Table 1",
           "page": "summary of a frame",
+          "spss": ["CTABLES", "MEANS"],
           "on": "frame",
           "lines": [
             "staff.summary([age, distance, tenure, productivity], by: offer)"
@@ -446,6 +477,7 @@
           "title": "t test: one sample, two groups, paired",
           "short": "t test",
           "page": "t_test",
+          "spss": ["T-TEST"],
           "on": "frame",
           "lines": [
             "staff.t_test(productivity, group: training)"
@@ -456,6 +488,7 @@
           "title": "Analysis of variance",
           "short": "ANOVA",
           "page": "anova",
+          "spss": ["ONEWAY", "UNIANOVA"],
           "on": "frame",
           "lines": [
             "staff.anova(productivity, group: region)"
@@ -466,6 +499,7 @@
           "title": "Wilcoxon: one sample, two groups, paired",
           "short": "Wilcoxon",
           "page": "wilcoxon_test",
+          "spss": ["NPAR TESTS", "NPTESTS"],
           "on": "frame",
           "lines": [
             "staff.wilcoxon_test(productivity, group: training)"
@@ -476,6 +510,7 @@
           "title": "Kruskal–Wallis",
           "short": "Kruskal–Wallis",
           "page": "kruskal_test",
+          "spss": ["NPAR TESTS", "NPTESTS"],
           "on": "frame",
           "lines": [
             "staff.kruskal_test(productivity, group: region)"
@@ -486,6 +521,7 @@
           "title": "Proportions",
           "short": "Proportions",
           "page": "proportion_test",
+          "spss": ["PROPORTIONS", "NPAR TESTS"],
           "on": "frame",
           "lines": [
             "staff.proportion_test(training, group: offer)"
@@ -496,6 +532,7 @@
           "title": "Chi-squared: association or fit",
           "short": "Chi-squared",
           "page": "chi2_test",
+          "spss": ["CROSSTABS", "NPAR TESTS"],
           "on": "frame",
           "lines": [
             "staff.chi2_test(training, offer)"
@@ -506,6 +543,7 @@
           "title": "Fisher exact",
           "short": "Fisher",
           "page": "fisher_test",
+          "spss": ["CROSSTABS"],
           "on": "frame",
           "lines": [
             "staff.fisher_test(offer, training)"
@@ -516,6 +554,7 @@
           "title": "McNemar, paired",
           "short": "McNemar",
           "page": "mcnemar_test",
+          "spss": ["CROSSTABS", "NPAR TESTS"],
           "on": "frame",
           "need": [
             "let engagement = dataset(engagement)"
@@ -529,6 +568,7 @@
           "title": "Equal variances",
           "short": "Variances",
           "page": "variance_test",
+          "spss": ["ONEWAY", "EXAMINE"],
           "on": "frame",
           "lines": [
             "staff.variance_test(productivity, group: region)"
@@ -539,6 +579,7 @@
           "title": "Shapiro–Wilk normality",
           "short": "Shapiro–Wilk",
           "page": "shapiro_test",
+          "spss": ["EXAMINE"],
           "on": "frame",
           "lines": [
             "staff.shapiro_test(productivity)"
@@ -549,6 +590,7 @@
           "title": "Kolmogorov–Smirnov",
           "short": "K–S test",
           "page": "ks_test",
+          "spss": ["NPAR TESTS"],
           "on": "frame",
           "lines": [
             "staff.ks_test(productivity, dist.normal(mean: 53, sd: 6.5))"
@@ -598,6 +640,7 @@
           "title": "Linear regression",
           "short": "Regression",
           "page": "reg",
+          "spss": ["REGRESSION", "UNIANOVA"],
           "on": "frame",
           "first": ["formula", "fe", "se", "cluster", "weights"],
           "makes": "linear",
@@ -611,6 +654,7 @@
           "title": "Instrumental variables",
           "short": "IV",
           "page": "ivreg",
+          "spss": ["2SLS"],
           "on": "frame",
           "first": ["formula", "instruments", "fe", "se", "cluster", "weights", "first"],
           "makes": "iv",
@@ -625,6 +669,7 @@
           "title": "Logit or probit",
           "short": "Logit, probit",
           "page": "glm",
+          "spss": ["LOGISTIC REGRESSION", "PROBIT", "GENLIN"],
           "on": "frame",
           "first": ["formula", "family", "link", "se", "cluster", "weights"],
           "makes": "binary",
@@ -740,6 +785,7 @@
           "title": "ROC curve and confusion table",
           "short": "ROC",
           "page": "curve",
+          "spss": ["ROC", "ROC ANALYSIS"],
           "on": "fit",
           "fit": "binary",
           "need": [
@@ -942,6 +988,7 @@
           "title": "Histogram",
           "short": "Histogram",
           "page": "histogram of a frame",
+          "spss": ["GRAPH", "GGRAPH"],
           "on": "frame",
           "plot": true,
           "lines": [
@@ -964,6 +1011,7 @@
           "title": "Box plot",
           "short": "Box",
           "page": "boxplot of a frame",
+          "spss": ["EXAMINE", "GGRAPH"],
           "on": "frame",
           "plot": true,
           "lines": [
@@ -975,6 +1023,7 @@
           "title": "Bar chart",
           "short": "Bars",
           "page": "bar",
+          "spss": ["GRAPH", "GGRAPH"],
           "on": "frame",
           "plot": true,
           "lines": [
@@ -986,6 +1035,7 @@
           "title": "Scatter plot",
           "short": "Scatter",
           "page": "scatter",
+          "spss": ["GRAPH", "GGRAPH"],
           "on": "frame",
           "plot": true,
           "lines": [
@@ -997,6 +1047,7 @@
           "title": "Line plot",
           "short": "Line",
           "page": "line",
+          "spss": ["GRAPH", "GGRAPH"],
           "on": "frame",
           "plot": true,
           "need": [
@@ -1011,6 +1062,7 @@
           "title": "Q–Q plot",
           "short": "Q–Q",
           "page": "qq_plot",
+          "spss": ["PPLOT"],
           "on": "frame",
           "plot": true,
           "lines": [
@@ -1033,6 +1085,7 @@
           "title": "Layered plot",
           "short": "Layered",
           "page": "plot of a frame",
+          "spss": ["GGRAPH"],
           "on": "frame",
           "plot": true,
           "first": ["x", "y", "color", "size"],
@@ -1128,6 +1181,7 @@
           "title": "Make a function",
           "short": "Function",
           "page": null,
+          "spss": ["DEFINE"],
           "on": "none",
           "special": "fn",
           "lines": [
@@ -1143,6 +1197,7 @@
           "title": "Checks and messages",
           "short": "Messages",
           "page": "assert",
+          "spss": ["ECHO"],
           "on": "none",
           "lines": [
             "assert(staff.n_rows() == 2400, \"the staff data should have 2,400 rows\")"
@@ -1158,6 +1213,7 @@
           "title": "Repeat over a list",
           "short": "Repeat",
           "page": "map",
+          "spss": ["LOOP", "DO REPEAT"],
           "on": "none",
           "lines": [
             "map([1, 2, 3, 4], fn(i) i * 2)"
@@ -1172,6 +1228,7 @@
           "title": "Seed, timer, attempt",
           "short": "Seed, timer",
           "page": "seed",
+          "spss": ["SET SEED"],
           "on": "none",
           "once": true,
           "lines": [

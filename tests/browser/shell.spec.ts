@@ -68,7 +68,9 @@ for (const theme of ["light", "dark"] as const) {
       ] as const) {
         await place(page, name).click();
         await expect(place(page, name)).toHaveAttribute("aria-current", "page");
-        expect(await lineOf(page, "[role='menubar']", "Top")).toBe(colour(token, theme));
+        expect(await lineOf(page, ".bar:has(> [role='menubar'])", "Top")).toBe(
+          colour(token, theme),
+        );
       }
       expect(faults).toEqual([]);
     });

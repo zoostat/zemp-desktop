@@ -261,6 +261,7 @@ One entry for each code, by family, in the order of steps 17 to 25 of the releas
 | `code` | The two-letter code |
 | `title` | The method's name in full, as the search and Help show it |
 | `short` | Its name in a menu, where that is shorter |
+| `spss` | The names SPSS has for it, by which the search finds it; the names of R and Stata come from the engine's own pages |
 | `page` | The engine's help page the box is generated from, by the name the page is asked by (`reg`, or `histogram of a frame` where two functions share a name); none for two of the three boxes below |
 | `later` | The release of Zeff that brings the function, where the engine the app carries has it not; no entry has one on Zeff 0.11.0 |
 | `on` | What the call is made on: `frame`, `fit`, `graph`, `plot`, `dist`, or `none` |

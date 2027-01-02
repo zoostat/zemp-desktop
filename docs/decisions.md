@@ -4166,3 +4166,18 @@ Each choice below is the engineer's and can be overruled.
 - **Known and left:** a value typed in one tab is carried to the next by its name, so a message typed under
   `assert` stands as `note(message: "…")`. It is the same call.
 - **No dependency added.**
+
+## 2 January 2027: step 26, the search
+
+- **The names of SPSS are this app's own table.** The engine's pages give the names R and Stata have for a
+  function, and none of SPSS's. So each method of `docs/design/methods.json` lists its own (`spss`, 85 names
+  in all), and the search says from which program a name comes. *The owner may overrule any of them.*
+- **The order of what is found:** a code typed in full, a name typed in full, a name of another program in
+  full, then names that begin with what is typed, words that do, the other programs' names that begin with
+  it, the menu or group, and last a slip of one letter. Ten at most, from the second letter on.
+- **Choosing does what the menu's item does,** from any place: a method's box opens over the place in front.
+  What cannot be done now is shown greyed, with its reason, and is not left out: a reader learns where it is.
+- **⌘K puts the cursor in the search.** With a box open it does nothing: the box has the keys.
+- **The search is sent to no server.** The engine's own index of its help is read when the field is first
+  gone into.
+- **No dependency added.**

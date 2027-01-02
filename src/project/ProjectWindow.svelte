@@ -121,6 +121,7 @@
     type Results,
   } from "./running";
   import MenuBar from "../shell/MenuBar.svelte";
+  import Search from "../shell/Search.svelte";
   import HelpTab from "../help/HelpTab.svelte";
   import { HelpState } from "../help/help.svelte";
   import { Papers } from "$lite/paper/lazy";
@@ -1315,6 +1316,8 @@
     ),
   });
   const inFront = $derived(place === "help" ? HELP_TAB : placeOf(place));
+  /** The search at the left of the menu bar; Command-K puts the cursor in it. */
+  let search = $state<ReturnType<typeof Search> | null>(null);
   const ownMenus = $derived(shownOf(inFront.menus, deeds));
   const commonMenus = $derived(shownOf(COMMON, deeds));
 
@@ -1600,6 +1603,17 @@
         commandLine.focus();
         return;
       }
+      if (
+        event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key === "k"
+      ) {
+        event.preventDefault();
+        if (boxes.shown === null) search?.focus();
+        return;
+      }
       const next = placeOfKey(event);
       if (next === null) return;
       event.preventDefault();
@@ -1700,7 +1714,16 @@
     <!-- The project's name; resting on it says where its folder lies. -->
     <h1 title={here.shown} data-where={here.shown}>{here.name}</h1>
   </header>
-  <MenuBar own={ownMenus} common={commonMenus} />
+  <MenuBar own={ownMenus} common={commonMenus}>
+    {#snippet before()}
+      <Search
+        bind:this={search}
+        index={help.helpIndex}
+        {deeds}
+        onfocus={() => void help.indexHelp()}
+      />
+    {/snippet}
+  </MenuBar>
   <div class="notes" role="status">
     {#if notes.length > 0}
       <div class="said">

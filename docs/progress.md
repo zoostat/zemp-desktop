@@ -185,13 +185,15 @@ January): eight boxes under **Model**, each made on a fit of the script, which s
 kind is greyed; companion lines are ticks. **24a, Plots** (2 January): a menu **Graphics** with ten plots; the layers
 of a layered plot are buttons. **24b, Causal graphs** (2 January): seven more there; the graph is drawn in a form, by
 two clicks to an arrow or by typed lines, and the questions list its own variables. **25, Report and Script** (2
-January): the regression table, a table of one's own, Cite, and five boxes that write code. **Every one of the 86 codes
-is now answered.** *To overrule if he wishes:* the line that draws a graph is ticked from the start; a new box opens
-on the last fit it can take; the companions' lines are read beside their ticks, not at the foot; a function the script
-has is changed in Code, not in its box. *For the Zeff session:* part 1.19 (the kinds of line the check passes and a
-run refuses). *For the owner to decide:* whether a test's alternative and level should stand in sight, not under More
-options (a model's kind of standard error now does); which seven settings of a data file are in sight; whether old and
-new values (Recode, value labels) should be a small table to fill rather than one typed line.
+January): the regression table, a table of one's own, Cite, and five boxes that write code. **Every one of the 86
+codes is now answered.** **26, the search** (2 January): one field at the left of the menu bar, over menus, methods,
+codes and the names of R, Stata and SPSS; ⌘K goes to it. *To overrule if he wishes:* the names of SPSS are a table of
+this app's own; the line that draws a graph is ticked from the start; a new box opens on the last fit it can take; the
+companions' lines are read beside their ticks, not at the foot; a function the script has is changed in Code, not in
+its box. *For the Zeff session:* part 1.19 (the kinds of line the check passes and a run refuses). *For the owner to
+decide:* whether a test's alternative and level should stand in sight, not under More options (a model's kind of
+standard error now does); which seven settings of a data file are in sight; whether old and new values (Recode, value
+labels) should be a small table to fill rather than one typed line.
 
-**Next.** Step 26, the search, `[function]`, model 2 at high effort. The owner asked on 2 January that steps 25 to 28
-follow one another without a stop, all at high effort.
+**Next.** Step 27, the eight example projects, `[function]`, model 2 at high effort. The owner asked on 2 January that
+steps 25 to 28 follow one another without a stop, all at high effort.

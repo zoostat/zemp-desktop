@@ -24,6 +24,11 @@ export interface Method {
   short?: string;
   /** The engine's help page the box is generated from, by the name the page is asked by. */
   page: string | null;
+  /**
+   * The commands of SPSS that do it, by which the search finds it. What R and Stata call it
+   * is the engine's to say; of SPSS the engine's pages say nothing (step 26).
+   */
+  spss?: string[];
   on: MadeOn;
   /** For a method after a fit, the kind of fit it needs. */
   fit?: string;
