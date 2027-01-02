@@ -2,31 +2,29 @@
 
 ## 23 December 2026: the repository, and release 0.1 opened
 
-The repository was created with the specification copied from Zeff (5c273c5e). The owner said "Start release
-zemp-desktop 0.1", allowed what the work needs to be downloaded, and asked that each question be decided as
-recommended, that each step follow the last without waiting, and that 0.1 and the two releases after it be for the Mac
-alone. The plan is `docs/releases/0.1.md`; the choices are in `docs/decisions.md`. Standing: an unsigned app needs
-**Open Anyway** on macOS 15 and later; #443 needs its fourth amendment copied in the Zeff repository (`0.1-built.md`,
-part 1.1).
+The owner said "Start release zemp-desktop 0.1", allowed what the work needs to be downloaded, and asked that each
+question be decided as recommended, that each step follow the last without waiting, and that 0.1 and the two releases
+after it be for the Mac alone. The plan is `docs/releases/0.1.md`; the choices are in `docs/decisions.md`. Standing:
+an unsigned app needs **Open Anyway** on macOS 15 and later; #443 needs its fourth amendment copied in the Zeff
+repository (`0.1-built.md`, part 1.1).
 
 ## 23 December 2026: steps 1 to 4f, folded on 31 December
 
-**Step 1, the repository** (74818d3): Zemp Lite became the base, a submodule at `lite/` at 6a7aab72, with the first
-routine, GitHub's check (`words`, and `routine` on a Mac) and the design. **Step 2, one code, two builds** (b2f541e):
-Desktop's own build reads Lite's code from `lite/`. **Step 3, the window on the Mac** (d38b645): an app for the Mac on
-Tauri 2 and the Mac's own web view: the start window, a window and a lock to each project, the menu bar, and the core.
-For the Zeff session (`0.1-built.md`, part 1.4): five MPL-2.0 crates that come with Tauri, and `serde` 1.0.229.
+**Steps 1 to 3** (74818d3, b2f541e, d38b645): Zemp Lite the base, a submodule at `lite/`, read by Desktop's own build;
+the first routine and GitHub's check; an app for the Mac on Tauri 2 and the Mac's own web view, with the start window,
+a window and a lock to each project, the menu bar, and the core. For the Zeff session (`0.1-built.md`, part 1.4): five
+MPL-2.0 crates that come with Tauri, and `serde` 1.0.229.
 
 **Steps 4a to 4d, a project on disk** (889bb7c, 0c5b82c, 33055cf, 79cfae8): Lite's six actions on a project's files,
-each held inside the folder; what is typed is written 0.3 seconds after the last key and within two seconds at most,
-and a window closes only when it is on the disk; **New project** (Command-N) makes what `zeff new` makes, in
-Documents/Zeff unless another place is chosen; a window looks at its folder every 3 seconds and before any file is
-written, and asks which to keep where both the reader and another program changed a file. Limits: Finder tags go when
-a file is written anew; removing is not yet the Trash. For the Zeff session: parts 1.5 to 1.7.
+each held inside the folder; what is typed is written 0.3 seconds after the last key, and a window closes only when it
+is on the disk; **New project** makes what `zeff new` makes, in Documents/Zeff unless another place is chosen; a
+window looks at its folder every 3 seconds, and asks which to keep where both the reader and another program changed a
+file. Limits: Finder tags go when a file is written anew; removing is not yet the Trash. For the Zeff session: parts
+1.5 to 1.7.
 
-**Steps 4e and 4f, Open a zip** (d0255cd, 0fdf34e): **Open a zip** (Shift-Command-O) proves a zip with Lite's own
-reader and makes it a new folder, whole or not at all; the most a zip may hold is 250 MB, which could be lowered.
-#448, **Create data**, is for Desktop 0.2. A paragraph for the specification is in part 1.8.
+**Steps 4e and 4f, Open a zip** (d0255cd, 0fdf34e): a zip is proved with Lite's own reader and made a new folder,
+whole or not at all; the most it may hold is 250 MB. #448, **Create data**, is for Desktop 0.2. For the specification:
+part 1.8.
 
 ## 24 to 31 December 2026: steps 5a, 5b and 4g, folded on 31 December
 
@@ -116,24 +114,19 @@ check green). The ground for the boxes: the engine program gives a function's he
 all 286 functions are read whole. **All 84 codes that name a function are found in Zeff 0.11.0; none waits for a later
 release.** *For the Zeff session:* part 1.16. *For the Lite session:* point 39.
 
-**14, the box generator**, in five parts (42d609f to 2884c2c; GitHub's checks green). A line is read by the engine's
-own parser; a box's state is its line, and a change of one argument leaves every other character as written. **14c:
-the first box can be used:** in Data, **Describe › Summary** opens it, 720 by 440; the engine checks the statement at
-every change; **Insert** writes it into Code, **Run** writes and runs it, Esc writes nothing. *To overrule if he
-wishes:* a click outside the box does not close it; the list is 180 wide (the mock-up drew 220); one variable alone is
-written bare (`vars: age`); what a fit or a graph method is called on is a text field; a first regression is `m1`;
-only the other side of a formula is greyed in the list. *For the Zeff session:* part 1.17. *For the Lite session:*
-points 40 and 41.
-
-**15, parity** (0952c44): the check behind every box: its lines and the same line typed by hand are run by the real
-engine and compared by the hash of each result and by what each printed. **For the owner to decide, in a Zeff session
-(part 1.18):** the hash holds a summary table only as it prints. *For the Lite session:* point 42.
-
-**16, opening a box** (215f316 to 7c34ba7): by a `?` typed inside a call, by `?su` on an empty line, by **Change**
-beside a result, or from a menu with the variable chosen in Data; a line a method needs is written first and said so.
-*To overrule if he wishes:* the box opens at the second letter, without Return; Esc takes `?su` out again; every
-result has Change, with or without a box; the needed lines are the example project's, in every project; Data gives one
-chosen variable (more is asked of Lite, point 43).
+**14, the box generator**, in five parts (42d609f to 2884c2c). A line is read by the engine's own parser; a box's
+state is its line, and a change of one argument leaves every other character as written. A box is 720 by 440; the
+engine checks the statement at every change; **Insert** writes it into Code, **Run** writes and runs it, Esc writes
+nothing. *To overrule if he wishes:* a click outside the box does not close it; the list is 180 wide (the mock-up drew
+220); one variable alone is written bare (`vars: age`); what a fit or a graph method is called on is a text field; a
+first regression is `m1`; only the other side of a formula is greyed in the list. **15, parity** (0952c44): a box's
+lines and the same line typed by hand are run by the real engine and compared by the hash of each result and by what
+each printed. *For the owner to decide, in a Zeff session (part 1.18):* the hash holds a summary table only as it
+prints. **16, opening a box** (215f316 to 7c34ba7): by a `?` typed inside a call, by `?su` on an empty line, by
+**Change** beside a result, or from a menu with the variable chosen in Data; a line a method needs is written first
+and said so. *To overrule if he wishes:* the box opens at the second letter, without Return; Esc takes `?su` out
+again; every result has Change, with or without a box; the needed lines are the example project's, in every project;
+Data gives one chosen variable. *For the Zeff session:* part 1.17. *For the Lite session:* points 40 to 43.
 
 **17, the boxes of Files** (fe12462). In the Mac's File menu and in Output. **18, Rows and Variables** (f8ab5be), and
 **19, Compute, and Combine and reshape** (44116ff). In Data, a menu **Transform** with 24 items in two columns. A box
@@ -196,6 +189,10 @@ late, as the Dock settled; the check is mended. *To overrule if he wishes:* the 
 adjectives in which the forbidden words stand; they are in the app and in no file of the repository. *For the Lite
 session:* point 47.
 
-**Next.** Step 29c, the notices, the known issues and the notes, `[engine]`, model 1 at high effort. Then 29d, the
-trials by hand, which needs the owner: leave to use his screen, and his own two trials, a project in a folder that
-iCloud keeps and one on a share.
+**29c, the notes** (2 January): `docs/releases/0.1-notes.md` is written, with twenty known issues, and says what is
+not yet tried. The notices were read as the image's app carries them. *For the owner to know:* one of Typst's licence
+texts speaks of a font under the GPL, which the app does not carry.
+
+**Next.** Step 29d, the app tried by hand, `[engine]`, model 1 at high effort. It needs the owner: leave to use his
+screen for the trial of the app, and his own two trials, a project in a folder that iCloud keeps and one on a share.
+Then the owner's word, "Release 0.1".

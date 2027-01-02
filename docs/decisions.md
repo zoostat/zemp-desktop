@@ -4347,3 +4347,24 @@ Each choice below is the engineer's and can be overruled.
 - **A check asked to run again keeps its first answer.** GitHub's record of run 53298088120 has both
   attempts, and this file and `0.1-built.md` give both.
 - **No dependency added.**
+
+## 2 January 2027: step 29c, the notices, the known issues and the notes
+
+- **The notes are written before the trials by hand,** and say so. `docs/releases/0.1-notes.md` holds what
+  was checked up to step 29c and names step 29d as not yet made; that step adds what it sees. *Reason:* the
+  trials need the owner, and nothing else should wait for them.
+- **The known issues are a part of the notes,** as in Zemp Lite's, and not a file of their own. They are
+  gathered from `docs/progress.md`, from this file and from parts 1 and 2 of `0.1-built.md`: what a reader
+  would meet, what was met once and not explained, and what was not tried.
+- **The notices were read as the app of GitHub's disk image carries them** (run 53312464500). They name the
+  app, Zemp Lite 0.5.0 and Zeff 0.11.0 at their commits, then 498 things with 257 texts. No licence outside
+  the permitted kinds is named for anything carried.
+- **One text speaks of the GNU General Public License, and nothing carried is under it.** It is the licence
+  file of `typst-assets` (Apache-2.0), given whole: it lists the fonts that crate can bundle, one of them (a
+  face of New Computer Modern) under the GPL with a font exception. The app carries none of those fonts.
+  The typesetting module was searched: it holds font names in a table and no font. The fonts for papers are
+  nine files, Libertinus Serif, Libertinus Math and DejaVu Sans Mono, as Zemp Lite chose at its release 0.3
+  for this reason. The notes say so, since a reader of the notices will meet the words.
+- **The notes are finished at the release,** by the closing routine: the date, the version without `-dev`,
+  and what step 29d saw.
+- **No dependency added.**
