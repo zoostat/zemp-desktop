@@ -16,7 +16,10 @@ const TWO = 'let staff = dataset(staff)\nlet pay = import("data/pay.csv")\n';
  * keeps rows by running again the statements that the frame needs, and only those.
  */
 const LASTING =
-  "let counts = [for i in 1..4000 {\n    dataset(wages).where(year == 2015).n_rows()\n}]\n" +
+  // It draws under a seed the engine chose, so the engine keeps no result of it: each run of
+  // the script, and each figure read after it, takes its time anew.
+  "let counts = if dist.normal().draw(1)[1] < 100 { [for i in 1..4000 {\n" +
+  "    dataset(wages).where(year == 2015).n_rows()\n}] } else { [0] }\n" +
   'let pay = import("data/pay.csv").add(all = counts[1])\n';
 const NOT_HELD =
   "The engine that held the frames of this run was ended. Run the script again to see them.";
@@ -87,7 +90,10 @@ test.describe("Data", () => {
     await page.setViewportSize({ width: 800, height: 600 });
     await shown(page, await project({ [SCRIPT]: TWO, "data/pay.csv": PAY }));
     await expect(rows(page).first()).toContainText("South");
-    await expect(data(page).getByTestId("frame-header")).toContainText("2,400 rows × 9 variables");
+    await expect(data(page).getByTestId("frame-header")).toHaveAttribute(
+      "title",
+      "staff: 2,400 rows × 9 variables",
+    );
 
     const first = head(page, "employee");
     const last = head(page, "productivity");
@@ -163,10 +169,7 @@ test.describe("Data", () => {
     expect(whole).toBe(true);
     await expect(tab(page, "frame_number_30")).not.toBeInViewport();
     // Chosen in Lite's own list of the frames, at the head of the place.
-    await data(page)
-      .getByRole("button", { name: /^frame_number_1\b/ })
-      .first()
-      .click();
+    await data(page).getByRole("button", { name: "Open frame" }).click();
     await page.getByRole("menuitem", { name: /frame_number_30/ }).click();
     await expect(tab(page, "frame_number_30")).toHaveAttribute("aria-current", "true");
     await expect(tab(page, "frame_number_30")).toBeInViewport({ ratio: 0.9 });

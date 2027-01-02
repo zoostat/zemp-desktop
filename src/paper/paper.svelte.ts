@@ -39,6 +39,7 @@ import {
 } from "$lite/paper/written";
 import { newPaper } from "$lite/project/files";
 import type { Folder } from "$lite/project/folder";
+import type { TreeNode } from "$lite/project/projects";
 import { sameBytes } from "../core/kept";
 import { byPath } from "./by-path";
 import { inside, without } from "../project/listing";
@@ -76,6 +77,8 @@ interface File {
 interface Buffer {
   text: string;
   loaded: boolean;
+  /** Whether what it holds is on the disk: Lite says so beside the paper's name. */
+  saved: boolean;
 }
 
 /**
@@ -154,6 +157,21 @@ export class PaperState {
   });
   /** Every file of the project that the window's list of files would show. */
   #files = $state.raw<File[]>([]);
+  /**
+   * The same files with their sizes and when each was last written, in one list: the papers
+   * of the project are listed from it while none is open. Lite lists a paper by its settings
+   * file, and sends the reader of one that has none to a menu this window has not: so such a
+   * paper is given the settings file it would have, which names no template, and is listed by
+   * its name. What a script exports into `output/` is no paper.
+   */
+  tree = $state.raw<TreeNode[]>([]);
+  /** Lite's list of the papers reads the settings of each, for its title and its template. */
+  readonly project = {
+    readText: async (path: string): Promise<string | null> =>
+      (await this.#around.text(path)) ?? "template: none",
+  };
+  /** Lite marks here a line its search has changed in a file; no search here changes one. */
+  readonly lineChanges: Readonly<Record<string, { before: string; after: string }>> = {};
   /** When the files were last listed, and how long it took: a large folder is listed less often. */
   #listed = { at: -Infinity, took: 0 };
   /** How each file that is held lies on the disk, and its bytes as they were last read. */
@@ -205,18 +223,27 @@ export class PaperState {
   async #list(): Promise<void> {
     const begun = performance.now();
     const found: File[] = [];
+    const tree: TreeNode[] = [];
     const listed = new Listed(this.#around.folder);
     const walk = async (folder: string): Promise<void> => {
-      for (const { name, kind } of await listed.list(folder)) {
-        const path = inside(folder, name);
-        if (kind === "file") found.push({ kind, path });
-        else await walk(path);
+      for (const entry of await listed.list(folder)) {
+        const path = inside(folder, entry.name);
+        if (entry.kind === "file") {
+          found.push({ kind: entry.kind, path });
+          tree.push({ ...entry, path, children: [] });
+        } else await walk(path);
       }
     };
     await walk("");
+    for (const paper of papersOf(found)) {
+      const path = settingsOf(paper);
+      if (paper.startsWith("output/") || found.some((file) => file.path === path)) continue;
+      tree.push({ name: nameOf(path), kind: "file", size: 0, path, children: [] });
+    }
     const now = performance.now();
     this.#listed = { at: now, took: now - begun };
     if (JSON.stringify(found) !== JSON.stringify(this.#files)) this.#files = found;
+    if (JSON.stringify(tree) !== JSON.stringify(this.tree)) this.tree = tree;
   }
 
   #holds(path: string): boolean {
@@ -239,7 +266,7 @@ export class PaperState {
   #put(path: string, text: string): void {
     const held = this.buffers[path];
     if (held?.loaded === true && held.text === text) return;
-    this.buffers[path] = { text, loaded: true };
+    this.buffers[path] = { text, loaded: true, saved: held?.saved ?? true };
     const live = this.paperLive;
     if (live?.main === path) live.edit(text);
     else if (live?.takes(path) === true) live.editFile(path, text);
@@ -258,6 +285,7 @@ export class PaperState {
     if (unsaved !== null) {
       this.#forms.set(path, unsaved.form);
       this.#put(path, unsaved.text);
+      this.stand();
       return;
     }
     const bytes = await this.#around.folder.read(path);
@@ -289,6 +317,14 @@ export class PaperState {
       if (saved.state === "asked" || saved.state === "refused") return { path, saved };
     }
     return null;
+  }
+
+  /** What a file held here has come to, where its text was written or waits to be. */
+  stand(): void {
+    for (const [path, held] of Object.entries(this.buffers)) {
+      const saved = this.#around.saving.state(path).state === "saved";
+      if (held.saved !== saved) held.saved = saved;
+    }
   }
 
   /** The reader keeps what was typed here, over another program's change of the file. */

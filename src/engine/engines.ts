@@ -57,11 +57,11 @@ import type {
   View,
 } from "$lite/engine/messages";
 import type { CompletionItem } from "$lite/app/workspace-state.svelte";
-import type { Shown } from "$lite/help/hover";
 import { NOT_BEGUN } from "$lite/project/session";
 import type { HelpEngine } from "../help/help.svelte";
 import { Carried, type At, type Budget, type HelpData, type Kept, type Left } from "./carried";
-import { Questions, type Usage } from "./language";
+import type { Usage } from "$lite/editor/usage";
+import { Questions, type Said } from "./language";
 import { pipeTo, saidOf, type EngineCommands, type Piped, type Which } from "./piped";
 
 /** How long a check may take, in milliseconds, before its program is ended. */
@@ -99,7 +99,7 @@ export interface Hears {
 export const NOT_HELD =
   "The engine that held the frames of this run was ended. Run the script again to see them.";
 
-/** What is said of a figure asked after the project's files have changed, as the engine program says it of a filter. */
+/** What is said of a figure asked after the project's files have changed. */
 export const FILES_CHANGED =
   "the project's files have changed since this run: run the script again";
 
@@ -437,14 +437,30 @@ export class WindowEngines {
    * Rows of a frame of the last run, kept to a condition, sorted and searched as `view` says,
    * each cell as the engine prints it.
    */
-  async rows(name: string, offset: number, limit: number, view: View): Promise<Rows> {
+  async rows(
+    name: string,
+    offset: number,
+    limit: number,
+    view: View,
+    filtered?: () => void,
+  ): Promise<Rows> {
     if (!this.holding) throw new Error(NOT_HELD);
     const one = this.#runs;
     try {
-      return await one.engine.rows(name, offset, limit, view);
+      return await one.engine.rows(name, offset, limit, view, filtered);
     } catch (why) {
       throw new Error(this.holding ? one.said(why) : NOT_HELD, { cause: why });
     }
+  }
+
+  /** Whether the program holds the rows of this condition already, so that none are kept anew. */
+  hasFilter(name: string, condition: string): boolean {
+    return this.#runs.engine.hasFilter(name, condition);
+  }
+
+  /** Stop the keeping of rows that is going, before the engine's next step; the frames stay. */
+  cancelFilter(): void {
+    this.#runs.engine.cancelFilter();
   }
 
   /**
@@ -526,13 +542,8 @@ export class WindowEngines {
     );
   }
 
-  /** What is known of the word at a place of a script. */
-  hover(script: string, text: string, line: number, character: number): Promise<Shown | null> {
-    return this.#told(script, text, () => this.#questions.hover(script, text, line, character));
-  }
-
-  /** The same, as the language server says it: a function's page. */
-  said(script: string, text: string, line: number, character: number): Promise<string | null> {
+  /** What the language server says of a place of a script, and the word it says it of. */
+  said(script: string, text: string, line: number, character: number): Promise<Said | null> {
     return this.#told(script, text, () => this.#questions.said(script, text, line, character));
   }
 

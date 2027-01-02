@@ -12,7 +12,8 @@
 // started again knows nothing of the conversation, which then begins afresh.
 import type { CompletionItem } from "$lite/app/workspace-state.svelte";
 import { uriOf } from "$lite/engine/language";
-import { shownFor, type Shown } from "$lite/help/hover";
+import { usageOf, type Signature, type Usage } from "$lite/editor/usage";
+import { wordIn } from "$lite/help/hover";
 
 /** As much of the program as the questions use. */
 export interface Answers {
@@ -22,11 +23,10 @@ export interface Answers {
   send: (body: string) => Promise<string[]>;
 }
 
-/** The usage of a call, as the editor shows it. */
-export interface Usage {
-  usage: string;
-  active: [number, number] | null;
-  summary: string;
+/** What the server says of a place of a script, and the word it says it of. */
+export interface Said {
+  text: string;
+  word: string;
 }
 
 /** A text the server reads beside the scripts, for a name bound further down. */
@@ -62,21 +62,17 @@ export class Questions {
     );
   }
 
-  /** What is known of the word at a place: a function's card, or the server's own words. */
-  async hover(path: string, text: string, line: number, character: number): Promise<Shown | null> {
-    const said = await this.said(path, text, line, character);
-    return said === null ? null : shownFor(said);
-  }
-
   /** What the server says of the word at a place, as it says it. */
-  said(path: string, text: string, line: number, character: number): Promise<string | null> {
+  said(path: string, text: string, line: number, character: number): Promise<Said | null> {
     return this.#turn(async () => {
       const found = (await this.#ask(path, text, "textDocument/hover", line, character)) as {
         contents?: string | { value?: unknown };
+        range?: Parameters<typeof wordIn>[1];
       } | null;
       const contents = found?.contents;
       const said = typeof contents === "string" ? contents : contents?.value;
-      return typeof said !== "string" || said.trim() === "" ? null : said;
+      if (typeof said !== "string" || said.trim() === "") return null;
+      return { text: said, word: found?.range === undefined ? "" : wordIn(text, found.range) };
     });
   }
 
@@ -89,22 +85,9 @@ export class Questions {
         "textDocument/signatureHelp",
         line,
         character,
-      )) as {
-        signatures?: {
-          label: string;
-          documentation?: string;
-          parameters?: { label: [number, number] }[];
-          activeParameter?: number;
-        }[];
-      } | null;
+      )) as { signatures?: Signature[] } | null;
       const one = found?.signatures?.[0];
-      if (one === undefined) return null;
-      const at = one.activeParameter;
-      return {
-        usage: one.label,
-        active: at === undefined ? null : (one.parameters?.[at]?.label ?? null),
-        summary: one.documentation ?? "",
-      };
+      return one === undefined ? null : usageOf(one);
     });
   }
 

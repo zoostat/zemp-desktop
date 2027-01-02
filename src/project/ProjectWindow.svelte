@@ -123,6 +123,8 @@
   import MenuBar from "../shell/MenuBar.svelte";
   import Search from "../shell/Search.svelte";
   import HelpTab from "../help/HelpTab.svelte";
+  import CallStrip from "$lite/app/CallStrip.svelte";
+  import type { Calling } from "$lite/editor/signature";
   import { HelpState } from "../help/help.svelte";
   import { Papers } from "$lite/paper/lazy";
   import { chooseEditing, editing } from "$lite/theme/editing.svelte";
@@ -250,7 +252,11 @@
     copy: core.copyText,
   });
   /** Help: the pages of the engine this window carries, in a tab of its own. */
-  const help = new HelpState({ engines: engines.help, front: () => front("help") });
+  const help = new HelpState({
+    engines: engines.help,
+    front: () => front("help"),
+    script: () => (chosen !== null && runs(chosen) && reading?.kind === "text" ? reading.text : ""),
+  });
   /**
    * The boxes (step 14c): one open at a time, over the window. It writes its lines under the
    * script a command runs after, and is made on the frames of that script's last run.
@@ -1103,12 +1109,24 @@
       oncomplete: (line: number, character: number) =>
         engines.complete(path, text(), line, character),
       onlater: (name: string, line: number) => engines.completeLater(path, text(), name, line),
-      onhover: (line: number, character: number) => engines.hover(path, text(), line, character),
+      onhover: async (line: number, character: number) => {
+        const script = { path, text: text() };
+        return help.cardOf(await engines.said(path, script.text, line, character), script);
+      },
       onusage: (line: number, character: number) => engines.usage(path, text(), line, character),
       onhelp: (name: string, line: number, character: number) =>
-        void help.showHelpAt(name, () => engines.said(path, text(), line, character)),
+        void help.showHelpAt(name, { path, text: text() }, () =>
+          engines.said(path, text(), line, character),
+        ),
+      onshowusage: (now: Calling | null) => (calling = now),
     };
   }
+
+  /** The call being written in the script shown, whose usage stands at the script's foot. */
+  let calling = $state.raw<Calling | null>(null);
+  const usage = $derived(calling?.strip === true ? calling.usage : null);
+  /** How much of the script's foot the usage lies over, in pixels. */
+  let covered = $state(0);
 
   /** Check was pressed, and is not answered yet. */
   let asking = $state(false);
@@ -1899,7 +1917,9 @@
                   diagnostics={found !== null && found.path === chosen ? found.marks : []}
                   added={runs(chosen) ? codeAsks.extension : undefined}
                   {...runs(chosen) ? questionsOf(chosen) : {}}
+                  covered={usage === null ? 0 : covered}
                 />
+                {#if usage !== null}<CallStrip {usage} bind:height={covered} />{/if}
               {/key}
             {:else if reading.refused}
               <p class="lost" role="alert">{reading.said}</p>
@@ -2086,6 +2106,8 @@
     flex-direction: column;
     min-height: 0;
     min-width: 0;
+    /* The usage of a call stands at its foot. */
+    position: relative;
   }
   h2 {
     color: var(--ink-2);

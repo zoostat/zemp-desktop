@@ -66,8 +66,22 @@ test.describe("the language server in the editor", () => {
   test("shows the usage of the call being written", async ({ page, project }) => {
     await opened(page, await project({ [SCRIPT]: `${LOAD}\n`, "data/pay.csv": PAY }));
     await cursorOn(page, 2);
-    await page.keyboard.type("mean(");
-    await expect(page.locator(".cm-editor")).toContainText("data.mean(var, by: Vars", ANSWERED);
+    await page.keyboard.type("pay.mean(");
+    // At the foot of the script, over its last lines: the argument being written is marked.
+    const usage = file(page).getByRole("note", { name: "The usage of the call" });
+    await expect(usage).toContainText("data.mean(var, by: Vars", ANSWERED);
+    await expect(usage.getByTestId("usage-now")).toHaveText(/^var\b/);
+    await expect(usage.getByTestId("usage-summary")).toHaveText("Mean of a variable");
+    await expect(page.locator(".cm-editor")).not.toContainText("data.mean(var, by: Vars");
+    const over = await usage.boundingBox();
+    const script = await page.locator(".cm-editor").boundingBox();
+    if (over === null || script === null) throw new Error("the usage or the script is not drawn");
+    expect(Math.abs(over.y + over.height - (script.y + script.height))).toBeLessThanOrEqual(1);
+    await page.keyboard.press("Escape");
+    await expect(usage).toHaveCount(0);
+    // Once hidden it stays so for this call, and is there again for the next.
+    await page.keyboard.type("wage)\npay.mean(");
+    await expect(usage).toBeVisible(ANSWERED);
   });
 
   test("says what the word under the pointer is", async ({ page, project }) => {

@@ -36,8 +36,8 @@ describe("the questions of the editor", () => {
   it("open the conversation once, and tell a text only where the server has another", async () => {
     const { heard, questions, methods } = server();
     await questions.complete("scripts/main.zeff", "pay.", 0, 4);
-    await questions.hover("scripts/main.zeff", "pay.", 0, 1);
-    await questions.hover("scripts/main.zeff", "pay.m", 0, 1);
+    await questions.said("scripts/main.zeff", "pay.", 0, 1);
+    await questions.said("scripts/main.zeff", "pay.m", 0, 1);
     expect(methods()).toEqual([
       ...OPENING,
       "textDocument/didOpen",
@@ -101,10 +101,15 @@ describe("the questions of the editor", () => {
     }));
     expect(await one.questions.usage("a.zeff", "mean(", 0, 5)).toEqual({
       usage: "mean(x, na: ...)",
-      active: [8, 15],
+      parts: [
+        [5, 6],
+        [8, 15],
+      ],
+      active: 1,
       summary: "The mean",
+      docs: ["", ""],
     });
     expect(await server().questions.usage("a.zeff", "1", 0, 1)).toBeNull();
-    expect(await server().questions.hover("a.zeff", "1", 0, 1)).toBeNull();
+    expect(await server().questions.said("a.zeff", "1", 0, 1)).toBeNull();
   });
 });

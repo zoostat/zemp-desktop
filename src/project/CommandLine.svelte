@@ -106,6 +106,7 @@
       bind:this={box}
       bind:value={typing}
       onkeydown={key}
+      oninput={() => before.typed()}
       readonly={going}
       disabled={script === null}
       aria-label="Command"

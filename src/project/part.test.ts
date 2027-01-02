@@ -24,7 +24,10 @@ const need = (line: number, needs: number[]): Needs => ({
   makes: null,
   reads: [],
   seeds: false,
+  draws: false,
+  writes: false,
   needs,
+  runs: needs,
 });
 const NEEDS = [need(2, [2]), need(3, [2, 3]), need(7, [2, 7]), need(8, [2, 3, 8])];
 
@@ -44,6 +47,13 @@ describe("a run from a line", () => {
     expect(fromLine(TEXT, RANGES, NEEDS, 5)?.from).toBe(7);
     expect(fromLine(TEXT, RANGES, NEEDS, 6)?.from).toBe(7);
     expect(fromLine(TEXT, RANGES, NEEDS, 1)).toEqual({ text: TEXT, from: 2 });
+  });
+
+  it("takes with it what draws before it, where it draws itself", () => {
+    // The engine gives the lines a run of a statement alone runs: for one that draws, those
+    // above it that draw too, which it does not read.
+    const drawn = NEEDS.map((one) => (one.line === 8 ? { ...one, runs: [2, 3, 7, 8] } : one));
+    expect(fromLine(TEXT, RANGES, drawn, 8)?.text).toBe(TEXT);
   });
 
   it("is nothing where no statement stands there or under it", () => {

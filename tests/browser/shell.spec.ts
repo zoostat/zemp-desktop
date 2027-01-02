@@ -90,7 +90,7 @@ test.describe("the places of a project's window", () => {
     const said = {
       data: /Run the script: the frames it makes are shown here\./,
       output: "",
-      paper: /This project has no paper yet\./,
+      paper: /None yet\. New paper makes one\./,
     };
     for (const [name, words] of Object.entries(said)) {
       await place(page, name).click();

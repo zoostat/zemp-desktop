@@ -16,3 +16,11 @@
 </script>
 
 {#if front}<HelpPlace {workspace} />{/if}
+
+<style>
+  /* Lite's front of Help says that F1 opens Help beside the script. Here it opens this tab, so
+     the line is not shown, until Lite lets the window around it say its own. */
+  :global([data-place="help"] [data-testid="help-hint"]) {
+    display: none;
+  }
+</style>

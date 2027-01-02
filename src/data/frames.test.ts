@@ -58,7 +58,7 @@ const rowsOf = (name: string, filter: Rows["filter"] = null): Rows => ({
 function scripted() {
   const after: string[] = [];
   const views: View[] = [];
-  const state = { holding: true, fails: "", late: Promise.resolve() };
+  const state = { holding: true, fails: "", late: Promise.resolve(), cancelled: 0 };
   const copied: string[] = [];
   const around: Around = {
     engines: {
@@ -71,6 +71,8 @@ function scripted() {
         if (!state.holding) throw new Error(NOT_HELD);
         return rowsOf(name, view.where === "" ? null : { ok: true, rows: 3, said: "" });
       },
+      hasFilter: () => false,
+      cancelFilter: () => (state.cancelled += 1),
       after: async (_script, text, listener, wanted) => {
         await state.late;
         if (!wanted()) throw new Error("not wanted");
@@ -228,8 +230,13 @@ describe("what lasts", () => {
     expect(frames.doing).toBeNull();
     await vi.advanceTimersByTimeAsync(1);
     expect(frames.doing).toEqual({ frame: "a", said: "Keeping rows", ends: "stop" });
+    // Lite's place counts what waits for the condition, and can end the waiting.
+    expect(frames.filtering).toBe(1);
+    frames.cancelFilter();
+    expect(state.cancelled).toBe(1);
     go();
     await asked;
+    expect(frames.filtering).toBe(0);
     expect(frames.doing).toBeNull();
 
     state.late = new Promise<void>((resolve) => (go = resolve));

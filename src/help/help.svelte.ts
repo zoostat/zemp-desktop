@@ -14,7 +14,6 @@
 // that the reader's frames and folder are no part of.
 import type { ComingShown } from "$lite/app/workspace-state.svelte";
 import { millimetres } from "$lite/plots/figures";
-import { topicOpen, type ViewState } from "$lite/app/views";
 import { Examples } from "$lite/engine/examples";
 import { EXAMPLE_LIMIT, type Engine } from "$lite/engine/engine";
 import type {
@@ -25,7 +24,7 @@ import type {
   MethodsIndex,
   RunEvent,
 } from "$lite/engine/messages";
-import { askedOf, formIn, formsOf } from "$lite/help/forms";
+import { askedFor, askedOf, formOf, formsOf } from "$lite/help/forms";
 import {
   after,
   back,
@@ -39,11 +38,16 @@ import {
   type History,
   type Stop,
 } from "$lite/help/history";
+import { pageIn, shownFor, type Shown as Card } from "$lite/help/hover";
+import { readNow } from "$lite/help/lately";
 import type { PageOfParts } from "$lite/help/methods";
 import { once } from "$lite/help/once";
+import type { Detail } from "$lite/help/preview";
+import type { HelpFound, HelpRecord } from "$lite/help/record";
 import type { Drawn, ExampleRuns } from "$lite/help/runs.svelte";
 import { homesOf } from "$lite/help/trail";
 import { usingText } from "$lite/using/pages";
+import type { Said } from "../engine/language";
 import { comingOf } from "./coming";
 
 /** What Help asks of the engine, by the window's second program. */
@@ -64,6 +68,14 @@ export interface Around {
   engines: HelpEngine;
   /** Bring Help to the front. */
   front: () => void;
+  /** The script shown in Code, whose functions the front of Help lists; empty where none is. */
+  script: () => string;
+}
+
+/** A script as Help is asked about it: its path, and its text as it stands. */
+export interface Script {
+  path: string;
+  text: string;
 }
 
 /** What is shown of a page. */
@@ -71,12 +83,11 @@ interface Shown {
   title: string;
   page: string;
   stop: Stop | null;
+  /** The engine's record of a name or of a code, or its sentence where it has none. */
+  found?: HelpFound;
   parts?: PageOfParts;
   coming?: ComingShown;
 }
-
-/** The narrowest and the widest the Topics pane may be drawn. */
-const WIDTHS = [180, 480] as const;
 
 export class HelpState {
   readonly #around: Around;
@@ -87,25 +98,25 @@ export class HelpState {
   helpMethods = $state.raw<MethodsIndex | null>(null);
   helpLanguage = $state.raw<LanguageIndex | null>(null);
   helpSearchAsked = $state(false);
-  /** A code is explained from Lite's own lines; nothing here opens one from a line yet. */
-  readonly raisedNow = null;
+  /**
+   * Lite's Help keeps the line of a script a page was opened from, with the way back to it.
+   * Here the script is one press away, in Code, and no page keeps a line.
+   */
+  readonly cameNow = null;
+  readonly scripts = [];
+  /** The script whose functions the front lists, under the one name Lite asks it by. */
+  readonly scriptPath = "script";
+  get buffers(): Record<string, { text: string }> {
+    return { [this.scriptPath]: { text: this.#around.script() } };
+  }
+  /** The pages read lately in this window, the newest first: the front of Help lists them. */
+  helpLately = $state.raw<Stop[]>([]);
   /**
    * In a browser the engine comes without the rest of its help pages, which follow in a file
    * of their own, and Lite's Help says so while a page waits for them (Zeff 0.11.0). The
    * engine program has every page inside: no page is ever without its rest.
    */
   readonly helpRest = null;
-  views = $state<{
-    help: ViewState["help"];
-    panes: { help: { topics: boolean } };
-    left: { width: number };
-    right: { width: number };
-  }>({
-    help: { topics: {} },
-    panes: { help: { topics: true } },
-    left: { width: 260 },
-    right: { width: 260 },
-  });
   readonly #examples: Examples;
   #asked = 0;
 
@@ -148,22 +159,78 @@ export class HelpState {
     if (first.kind === "method" || first.kind === "language") return this.showHelpStop(first);
     // A function of the project's own is in no index: the engine is asked for its page.
     const found = await this.#page(name).catch(() => null);
-    if (found !== null && found.page !== null) return this.showHelp(name);
+    if (found !== null && found.record !== null) return this.showHelp(name);
     await this.showHelpStop(first);
   }
 
   /**
-   * The page of a name in a script. Where the name has two functions, `said` (the engine's
-   * hover at the place) tells which of them the call there would run.
+   * The page of a name in a script. Where the name has two functions, `said` (what the
+   * language server says at the place) tells which of them the call there would run.
    */
-  async showHelpAt(name: string, said: () => Promise<string | null>): Promise<void> {
+  async showHelpAt(name: string, script: Script, said: () => Promise<Said | null>): Promise<void> {
     const forms = formsOf(await this.indexHelp(), name);
     if (forms.length > 1) {
       const hover = await said().catch(() => null);
-      const one = hover === null ? null : formIn(hover, forms);
+      const on = hover === null ? null : pageIn(hover.text, await this.#records(hover, script));
+      const one = on?.kind === "function" ? formOf(on.page, forms) : null;
       if (one !== null) return this.showHelpStop({ kind: "name", name, form: one.form });
     }
     await this.showHelp(name);
+  }
+
+  /**
+   * What the card under the pointer shows of a word of a script: a function's name, what it
+   * does and its usage, set from the engine's record of it, or the language server's own words.
+   */
+  async cardOf(said: Said | null, script: Script): Promise<Card | null> {
+    if (said === null) return null;
+    return shownFor(said.text, await this.#records(said, script), this.helpIndex);
+  }
+
+  /**
+   * The engine's records of the word the language server spoke of: the page of its name, a
+   * function the script defines itself first; with a namespace (`dist.normal`) and without;
+   * and, where the name has two functions, the page of each. This is Lite's own rule.
+   */
+  async #records({ word }: Said, script: Script): Promise<(HelpRecord | null)[]> {
+    if (word === "") return [];
+    const index = this.helpIndex ?? (await this.indexHelp());
+    const bare = word.slice(word.lastIndexOf(".") + 1);
+    const forms = [word, bare].flatMap((name) => formsOf(index, name));
+    const names = [word, bare, ...(forms.length > 1 ? forms.map(askedFor) : [])];
+    const found = await Promise.all(
+      names
+        .filter((name, at) => names.indexOf(name) === at)
+        .map((name) => this.#page(name, script).catch(() => null)),
+    );
+    return found.map((one) => one?.record ?? null);
+  }
+
+  /** What the engine has on a match of the search, for the preview beside the list. */
+  async helpPreview(stop: Stop): Promise<Detail | null> {
+    const { engines } = this.#around;
+    if (stop.kind === "name") {
+      const name = askedOf(this.helpIndex, stop.name, stop.form);
+      return { kind: "record", record: (await this.#page(name)).record };
+    }
+    if (stop.kind === "code") {
+      return { kind: "record", record: (await this.#page(stop.code)).record };
+    }
+    if (stop.kind === "method" && stop.name !== null) {
+      const { name } = stop;
+      const page = await engines.asked((engine) => engine.methodPage(name));
+      return { kind: "method", page };
+    }
+    if (stop.kind === "language" && stop.name !== null) {
+      const { name } = stop;
+      const page = await engines.asked((engine) => engine.languagePage(name));
+      return { kind: "language", page };
+    }
+    return null;
+  }
+  /** The engine program has every page whole (`helpRest`). */
+  helpWhole(): Promise<boolean> {
+    return Promise.resolve(true);
   }
 
   async showHelpStop(stop: Stop): Promise<void> {
@@ -181,7 +248,6 @@ export class HelpState {
   searchHelp(): void {
     this.#around.front();
     this.readyHelp();
-    this.setPane("help", "topics", true);
     this.helpSearchAsked = true;
   }
 
@@ -225,26 +291,11 @@ export class HelpState {
     return this.helpIndex;
   }
 
-  // The panes.
-
-  toggleTopic(key: string): void {
-    const open = topicOpen(this.views as unknown as ViewState, key);
-    this.views.help.topics = { ...this.views.help.topics, [key]: !open };
-  }
-  setPane(_place: "help", pane: "topics", open: boolean): void {
-    this.views.panes.help[pane] = open;
-  }
-  setLeftWidth(width: number): void {
-    this.views.left.width = Math.min(Math.max(width, WIDTHS[0]), WIDTHS[1]);
-  }
-  setRightWidth(width: number): void {
-    this.views.right.width = Math.min(Math.max(width, WIDTHS[0]), WIDTHS[1]);
-  }
   /** Lite's "Try again" for the rest of a page, which is never waited for here (`helpRest`). */
   bringHelp(): void {}
 
-  /** Lite's way back to a line that raised a code; there is none while `raisedNow` is none. */
-  backToRaised(): Promise<void> {
+  /** Lite's way back to the line a page was opened from; there is none (`cameNow`). */
+  backToScript(): Promise<void> {
     return Promise.resolve();
   }
 
@@ -303,8 +354,8 @@ export class HelpState {
     }
   }
 
-  #page(name: string): Promise<{ page: string | null; message: string }> {
-    return this.#around.engines.asked((engine) => engine.help(name));
+  #page(name: string, script?: Script): Promise<HelpFound> {
+    return this.#around.engines.asked((engine) => engine.help(name, script));
   }
   readonly #indexed = once(() => this.#around.engines.asked((engine) => engine.helpIndex()));
   readonly #coded = once(() => this.#around.engines.asked((engine) => engine.codes()));
@@ -316,12 +367,17 @@ export class HelpState {
   async #show(stop: Stop): Promise<void> {
     const asked = ++this.#asked;
     const index = await this.indexHelp();
+    // What could not be read is said in the page's place, as the engine's own sentence is
+    // for a name it has no page of.
     const shown = await this.#read(stop, index).catch((why: Error): Shown => ({
       title: called(stop),
       page: why.message,
       stop,
+      found: { record: null, message: why.message },
     }));
-    if (asked === this.#asked) this.help = shown;
+    if (asked !== this.#asked) return;
+    this.help = shown;
+    if (shown.found?.record !== null) this.helpLately = readNow(this.helpLately, stop);
   }
 
   async #read(stop: Stop, index: HelpIndex | null): Promise<Shown> {
@@ -329,11 +385,10 @@ export class HelpState {
     const { engines } = this.#around;
     if (stop.kind === "name") {
       const found = await this.#page(askedOf(index, stop.name, stop.form));
-      return { title, page: found.page ?? found.message, stop };
+      return { title, page: "", stop, found };
     }
     if (stop.kind === "code") {
-      const { text } = await engines.asked((engine) => engine.explain(stop.code));
-      return { title, page: text, stop };
+      return { title, page: "", stop, found: await this.#page(stop.code) };
     }
     if (stop.kind === "method" && stop.name !== null) {
       const { name } = stop;

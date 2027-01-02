@@ -118,6 +118,11 @@ test.describe("the command line", () => {
     await history(page).getByRole("button", { name: "print(2)" }).click();
     await expect(line(page)).toHaveValue("print(2)");
     await expect(history(page)).toBeHidden();
+    // ↑ goes back over the lines that begin with what is typed, and over all where nothing is.
+    await line(page).fill("let");
+    await line(page).press("ArrowUp");
+    await expect(line(page)).toHaveValue('let other = import("data/none.csv")');
+    await line(page).fill("");
     await line(page).press("ArrowUp");
     await expect(line(page)).toHaveValue(/^for i in /);
     await line(page).press("Control+r");

@@ -102,6 +102,36 @@ async function holds(held: Held, file: string): Promise<string | null> {
 
 const text = (said: unknown): string => String(said);
 
+/** Project files that cannot be read, and what `zeff run` of Zeff 0.11.0 says and ends with. */
+const UNREADABLE = [
+  {
+    manifest: "this is no TOML [",
+    exit: 1,
+    said:
+      "error[Z0712]: zeff.toml is not valid TOML: key with no value, expected `=`\n" +
+      " --> zeff.toml:1:6\n  |\n1 | this is no TOML [\n" +
+      "  |      ^ key with no value, expected `=`\n  |\n" +
+      '  = help: a project file looks like `[project]` followed by `name = "..."` lines\n',
+  },
+  {
+    manifest: manifestOf("wages").replace('edition = "preview"', 'edition = "2031"'),
+    exit: 4,
+    said:
+      "error[Z0706]: `2031` is not an edition this Zeff knows\n" +
+      ' --> zeff.toml:4:11\n  |\n4 | edition = "2031"\n' +
+      "  |           ^^^^^^ unknown edition\n  |\n" +
+      '  = help: before Zeff 1.0.0 the only edition is `"preview"`\n',
+  },
+  {
+    manifest: "",
+    exit: 1,
+    said:
+      "error[Z0713]: zeff.toml needs a [project] table\n" +
+      " --> zeff.toml:1:1\n  |\n1 | \n  | ^ no [project]\n  |\n" +
+      '  = help: start the file with `[project]`, `name = "..."`, `zeff = "0.11.0"` and `edition = "preview"`\n',
+  },
+];
+
 describe("the engine program reads the project's folder itself", () => {
   it("a run reads a data file that was never sent to it", { timeout: LONG }, async () => {
     const disk = onDisk({ "data/pay.csv": PAY });
@@ -600,7 +630,7 @@ describe("the engine program reads the project's folder itself", () => {
   );
 
   it(
-    "a filter of the last run's rows is refused once the project's files have changed since that run",
+    "a filter keeps the last run's own rows, whatever the project's files have become since",
     { timeout: LONG },
     async () => {
       const disk = onDisk({ "data/pay.csv": PAY, "notes.md": "a note" });
@@ -616,16 +646,12 @@ describe("the engine program reads the project's folder itself", () => {
       disk.write("data/pay.csv", PAY);
       await asked(held, { type: "check", script: SCRIPT, text: COUNT });
       expect(await asked(held, filter)).toMatchObject({ ok: true, rows: 2 });
-      // The data changes on the disk: until something looks, the engine has the run's file.
+      // The data changes on the disk, and the engine has looked at it: the filter's rows are
+      // still those of the frame the run left.
       disk.write("data/pay.csv", `${PAY}4,400\n5,500\n6,600\n`);
       expect(await asked(held, filter)).toMatchObject({ ok: true, rows: 2 });
       await asked(held, { type: "check", script: SCRIPT, text: COUNT });
-      expect(await asked(held, filter)).toMatchObject({
-        type: "filter",
-        ok: false,
-        rows: 0,
-        said: "the project's files have changed since this run: run the script again",
-      });
+      expect(await asked(held, filter)).toMatchObject({ ok: true, rows: 2 });
       // Taking the filter away is no filter; and the run made again, its rows are its own.
       expect(await asked(held, { ...filter, condition: "" })).toMatchObject({ ok: true });
       expect((await ran(held, COUNT)).stdout).toBe("6\n");
@@ -634,14 +660,11 @@ describe("the engine program reads the project's folder itself", () => {
   );
 
   it(
-    "a filter runs the script again, held as it is: after draws with no seed it shows another draw",
+    "a filter after draws with no seed shows the rows the run drew",
     { timeout: LONG },
     async () => {
-      // Lite's host answers a filter by running the last script again, in a browser too. The
-      // case where that second run is not the run is pinned here as it stands, so that the
-      // day the base filters the run's own rows is seen. (Until Zeff 0.11.0 there was a second
-      // case, a run that saved over a file it had read: the engine now refuses such a run,
-      // Z0718, which is held below with what a run may write.)
+      // Until Zemp Lite 0.5 a filter was answered by running the script again, and after such
+      // a run it showed another draw. It now works on the frame the run left.
       const disk = onDisk({ "data/pay.csv": PAY });
       const held = await started(disk);
       const shown = async (name: string, filtered: boolean): Promise<unknown[]> => {
@@ -655,7 +678,7 @@ describe("the engine program reads the project's folder itself", () => {
       expect(await asked(held, { type: "filter", name: "d", condition: "x > -100" })).toMatchObject(
         { ok: true, rows: 6 },
       );
-      expect(await shown("d", true)).not.toEqual(drawn);
+      expect(await shown("d", true)).toEqual(drawn);
       // With a seed the second run draws as the first did, and the filter shows the run's rows.
       await ran(held, `seed(7)\n${draws}`);
       const seeded = await shown("d", false);
@@ -687,6 +710,20 @@ describe("the engine program reads the project's folder itself", () => {
   );
 
   it(
+    "a project's file that cannot be read is told as `zeff run` tells it, whatever is wrong with it",
+    { timeout: LONG },
+    async () => {
+      // Until Zemp Lite 0.5 one sentence of its host stood for all of these.
+      for (const { manifest, said, exit } of UNREADABLE) {
+        const disk = onDisk({ "zeff.toml": manifest });
+        const held = await started(disk);
+        const done = await ran(held, "print(1)\n");
+        expect([done.exit_code, done.stderr], manifest).toEqual([exit, said]);
+      }
+    },
+  );
+
+  it(
     "a folder with no `zeff.toml` is no project, and the engine says so in its own words",
     { timeout: LONG },
     async () => {
@@ -694,16 +731,15 @@ describe("the engine program reads the project's folder itself", () => {
       const held = await started(disk);
       expect((await ran(held, "print(1)\n")).stdout).toBe("1\n");
       fs.rmSync(disk.at("zeff.toml"));
+      // A file that is gone is as an empty one.
+      const none = UNREADABLE.at(-1)?.said;
       const done = await ran(held, "print(1)\n");
-      expect(done.exit_code).toBe(1);
-      expect(done.stderr).toBe("error[Z0709]: the project's `zeff.toml` could not be read\n");
+      expect([done.exit_code, done.stderr]).toEqual([1, none]);
       // And one that never had one, opened: the same, not a project of the program's making.
       const bare = new OnDisk({ [SCRIPT]: "print(1)\n" });
       disks.push(bare);
       const other = await started(bare);
-      expect((await ran(other, "print(1)\n")).stderr).toBe(
-        "error[Z0709]: the project's `zeff.toml` could not be read\n",
-      );
+      expect((await ran(other, "print(1)\n")).stderr).toBe(none);
       expect(bare.files()).toEqual([SCRIPT]);
     },
   );
@@ -823,7 +859,10 @@ describe("the memory a run may use", () => {
       const refused = await ran(held, WAGES);
       expect(refused.exit_code).toBe(1);
       expect(text(refused.stderr)).toMatch(/error\[Z0704\]: .* more than the budget of 3\.0 MB/);
-      // A filter of the rows runs that text again.
+      // A filter keeps rows of the frame a run left, judged against the same budget: the
+      // dataset is bound within it, and keeping rows of it is not.
+      const bound = await ran(held, "let w = dataset(wages)\nprint(w.n_rows())\n");
+      expect(text(bound.stderr)).toMatch(/Z0704.* more than the budget of 3\.0 MB/);
       const filtered = await asked(held, { type: "filter", name: "w", condition: "year >= 2010" });
       expect(filtered.ok).toBe(false);
       expect(text(filtered.said)).toMatch(/Z0704.* more than the budget of 3\.0 MB/);
@@ -2023,24 +2062,6 @@ describe("the clock of a project's runs", () => {
 
 describe("what differs from `zeff run` in release 0.1, held as it is", () => {
   it(
-    "a project's file that cannot be read is told in one sentence of Lite's host, whatever is wrong with it",
-    { timeout: LONG },
-    async () => {
-      const sentence = "error[Z0709]: the project's `zeff.toml` could not be read\n";
-      for (const manifest of [
-        "this is no TOML [",
-        manifestOf("wages").replace('edition = "preview"', 'edition = "2031"'),
-        "",
-      ]) {
-        const disk = onDisk({ "zeff.toml": manifest });
-        const held = await started(disk);
-        const done = await ran(held, "print(1)\n");
-        expect([done.exit_code, done.stderr], manifest).toEqual([1, sentence]);
-      }
-    },
-  );
-
-  it(
     "a file with two names is two files to a run: written by one name, it is read by the other as it was",
     { timeout: LONG },
     async () => {
@@ -2118,6 +2139,55 @@ describe("the answers the program takes apart and puts together again", () => {
       const ranges = held.said.filter((said) => said.type === "ranges");
       expect(ranges.length).toBe(1);
       expect(moving(ranges, "ranges", [])).toEqual([]);
+    },
+  );
+});
+
+describe("what came with Zemp Lite 0.5, and Lite's tests of the messages do not ask", () => {
+  it(
+    "the runs of a project, its last output and its package are answered where none is recorded",
+    { timeout: LONG },
+    async () => {
+      // A run is recorded only where the page asks for it, and this release's page does not.
+      const held = await started(onDisk({ "data/pay.csv": PAY }));
+      expect((await ran(held, COUNT)).stdout).toBe("3\n");
+      expect(await asked(held, { type: "runs" })).toMatchObject({
+        type: "runs",
+        list: { type: "runs", runs: [] },
+      });
+      for (const message of [
+        { type: "runShown", run: "no-such-run" },
+        { type: "runsCompared", first: "a", second: "b" },
+      ]) {
+        const none = await asked(held, message);
+        expect([none.type, none.ok]).toEqual([message.type, false]);
+        expect(none.message).toMatch(/\S/);
+      }
+      expect(await asked(held, { type: "lastOutput", script: SCRIPT, kept: null })).toMatchObject({
+        type: "lastOutput",
+        last: null,
+      });
+      expect(
+        await asked(held, { type: "standing", script: SCRIPT, text: COUNT, width: 80 }),
+      ).toMatchObject({ type: "standing", script: SCRIPT, run: null });
+      expect(await asked(held, { type: "verify", shown: "wages", runs: [] })).toMatchObject({
+        type: "verified",
+      });
+    },
+  );
+
+  it(
+    "a damaged Arrow file is refused in its preview, and the program goes on",
+    { timeout: LONG },
+    async () => {
+      // In a browser the engine ends at this file (Lite's own test of it, open decision #454).
+      const damaged = new Uint8Array(fs.readFileSync("lite/tests/data-files/r_frame.arrow"));
+      damaged[1568] = 255;
+      const held = await started(onDisk({ "data/damaged.arrow": damaged, "data/pay.csv": PAY }));
+      const preview = (file: string) =>
+        asked(held, { type: "importPreview", script: SCRIPT, call: `import("${file}")`, rows: 2 });
+      expect(await preview("data/damaged.arrow")).toMatchObject({ type: "preview", ok: false });
+      expect(await preview("data/pay.csv")).toMatchObject({ ok: true, total: 3 });
     },
   );
 });

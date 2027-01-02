@@ -51,7 +51,7 @@ export const DEFINED = [
   "async function opened(t, deviceBytes, which, clock)",
 ];
 /** How many tests Lite's file holds at the base carried. */
-export const LITE_TESTS = 37;
+export const LITE_TESTS = 45;
 
 const WHOLE =
   "the engine in the program is whole: it has its help pages, its sample datasets and its readers inside, and is given no file of its build";
@@ -75,6 +75,14 @@ export const LEFT_OUT = [
   {
     name: "a Parquet file or a workbook put into the project wants the readers, and a Stata file is read without them",
     why: WHOLE,
+  },
+  {
+    name: "a workbook's preview says it wants the readers, and then has the names of the sheets",
+    why: WHOLE,
+  },
+  {
+    name: "a damaged Arrow file ends the engine in its preview, and a new worker goes on",
+    why: "it is how the engine ends in a browser, where it cannot refuse the file; what the program does with such a file is held by a test of its own",
   },
   {
     name: "the device's clock is the wall's: the instant's count less the zone's offset then, in microseconds",

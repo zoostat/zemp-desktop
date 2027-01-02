@@ -10,7 +10,7 @@ describe("the paper's parts of the status bar", () => {
     expect(footParts(null)).toEqual([]);
   });
 
-  it("makes a part of each fact Lite joins with a raised dot, in Lite's order", () => {
+  it("makes a part of each fact Lite joins with a comma, in Lite's order", () => {
     const foot = {
       length: lengthWords(412, [{ kind: "table" }, { kind: "figure" }, { kind: "figure" }]),
       from: comesFrom([
@@ -38,6 +38,23 @@ describe("the paper's parts of the status bar", () => {
     ).toEqual([
       { of: "typst", said: "Typst 0.14.2", does: null },
       { of: "typst", said: "setting the paper", does: null },
+    ]);
+  });
+
+  it("keeps a number whole, and the scripts the tables and figures come from in one part", () => {
+    const from = comesFrom(
+      ["a", "b", "c"].map((name) => ({
+        script: `scripts/${name}.zeff`,
+        files: [`output/${name}.svg`],
+      })),
+    );
+    expect(footParts({ length: lengthWords(1412, []), from, typst: "" })).toEqual([
+      { of: "length", said: "1,412 words", does: LENGTH_COUNTS },
+      {
+        of: "from",
+        said: "figures from scripts/a.zeff, scripts/b.zeff and scripts/c.zeff",
+        does: FROM_NAMES,
+      },
     ]);
   });
 

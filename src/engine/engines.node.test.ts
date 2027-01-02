@@ -12,6 +12,7 @@ import { engineOver, NO_CLOCK, OnDisk, type Given } from "../../tests/bridge";
 import { readFunction } from "../boxes/arguments";
 import { callOf, optionSet, readCalls } from "../boxes/calls";
 import { comingOf } from "../help/coming";
+import { HelpState } from "../help/help.svelte";
 import { drawAll, ENDED_BEFORE, plotsIn, type Drawn } from "../output/plots";
 import { reportable, resultsIn, wholeOf, type Result } from "../output/results";
 import { fromLine, refusedBy } from "../project/part";
@@ -475,7 +476,7 @@ describe("what the Data place asks (step 8)", () => {
   );
 
   it(
-    "gives no figure of files that have changed since the run, as the engine gives no filter of them",
+    "gives no figure of files that have changed since the run, and keeps the run's own rows under a filter",
     async () => {
       const { disk, engines } = await windowOn();
       await engines.open();
@@ -483,8 +484,10 @@ describe("what the Data place asks (step 8)", () => {
       const text = `${FRAME}print(pay.n_rows())\n`;
       disk.put("data/pay.csv", `${PAY}4,40\n`);
       await expect(engines.after(SCRIPT, text, quiet, always)).rejects.toThrow(FILES_CHANGED);
-      const { filter } = await engines.rows("pay", 0, 10, { ...PLAIN, where: "wage > 10" });
-      expect(filter).toMatchObject({ ok: false, said: FILES_CHANGED });
+      // A filter reads the frame the run left (Zemp Lite 0.5), not the files as they are now.
+      const kept = await engines.rows("pay", 0, 10, { ...PLAIN, where: "wage > 10" });
+      expect(kept.filter).toMatchObject({ ok: true });
+      expect(kept.kept).toBe(2);
       // The rows of the run are still the run's; and the run made again, all is of one piece.
       expect((await engines.rows("pay", 0, 10, PLAIN)).total).toBe(3);
       await engines.run(SCRIPT, FRAME);
@@ -822,18 +825,23 @@ describe("what Code asks (step 10)", () => {
       const { engines } = await windowOn();
       await engines.open();
       const text = 'let pay = import("data/pay.csv")\nprint(mean(pay.wage))\n';
-      expect(await engines.hover(SCRIPT, text, 1, 8)).toMatchObject({
+      const help = new HelpState({ engines: engines.help, front: () => {}, script: () => text });
+      const script = { path: SCRIPT, text };
+      const mean = await engines.said(SCRIPT, text, 1, 8);
+      expect(mean?.word).toBe("mean");
+      // Set from the engine's record of the function, which is the page the server gives.
+      expect(await help.cardOf(mean, script)).toMatchObject({
         kind: "function",
         card: { name: "mean", does: "Mean of a variable" },
       });
       // The frame is known by what is in the project's own file.
-      expect(await engines.hover(SCRIPT, text, 1, 12)).toEqual({
+      expect(await help.cardOf(await engines.said(SCRIPT, text, 1, 12), script)).toEqual({
         kind: "words",
         text: "pay: Frame\n2 variables",
       });
       expect(await engines.usage(SCRIPT, text, 1, 12)).toMatchObject({
         usage: expect.stringContaining("data.mean(var") as string,
-        active: [0, 4],
+        active: 0,
         summary: "Mean of a variable",
       });
       const writing = 'let pay = import("data/pay.csv")\nlet few = pay.where(\n';
@@ -859,7 +867,7 @@ describe("what Code asks (step 10)", () => {
       const { run, pass } = slowRun(engines);
       await pass;
       const text = "let n = 1\nprint(n)\n";
-      expect((await engines.hover(SCRIPT, text, 1, 6))?.kind).toBe("words");
+      expect((await engines.said(SCRIPT, text, 1, 6))?.text).toMatch(/^n: Int/);
       expect(engines.running).toBe(true);
       engines.stop();
       await run;
@@ -869,10 +877,10 @@ describe("what Code asks (step 10)", () => {
       await expect
         .poll(
           async () =>
-            (await engines.hover(SCRIPT, `${text}// ${String((typed += 1))}\n`, 1, 6))?.kind,
+            (await engines.said(SCRIPT, `${text}// ${String((typed += 1))}\n`, 1, 6))?.text,
           { timeout: 10_000 },
         )
-        .toBe("words");
+        .toMatch(/^n: Int/);
     },
     LONG,
   );

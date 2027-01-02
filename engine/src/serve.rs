@@ -44,9 +44,6 @@
 //!   folder, its own, a share of the computer's memory (see `budget`).
 //! - The clock of a project's runs is the Mac's, read by the program (see `clock`), where
 //!   the worker's script reads the browser's.
-//! - A filter of the last run's rows is refused where a look has changed the project's files
-//!   since that run: the host would answer it from the files as they are now, beside rows of
-//!   the files as they were.
 //! - An answer too long for a frame is answered by an `error` that says so.
 //! - The report of a failure names this machine, as `zeff report-bug` names it; so the hash
 //!   in a report's file name is another than a browser's.
@@ -91,12 +88,9 @@ fn say(port: &dyn Port, id: Option<&str>, head: &str, body: &[u8]) {
 /// The project's file, by its path.
 const MANIFEST: &str = "zeff.toml";
 
-/// What is said of a filter asked after the project's files have changed.
-const FILES_CHANGED: &str = "the project's files have changed since this run: run the script again";
-
 /// The messages that need a project, each with what the worker says of one that came before a
 /// project was opened. The last two are the program's own.
-const OF_A_PROJECT: [(&str, &str); 17] = [
+const OF_A_PROJECT: [(&str, &str); 26] = [
     ("file", "a file was sent"),
     ("remove", "a file was to be forgotten"),
     ("run", "a run was asked for"),
@@ -105,13 +99,22 @@ const OF_A_PROJECT: [(&str, &str); 17] = [
     ("check", "a check was asked for"),
     ("printedAt", "the prints were asked for at another width"),
     ("plotSvg", "a plot was asked for at a size"),
+    ("plotScene", "the scene of a plot was asked for"),
+    ("plotWrites", "the statement of a plot was asked for"),
     ("dependencies", "the dependencies were asked for"),
     ("language", "the language server was asked"),
     ("help", "a help page was asked for"),
     ("rows", "rows of a frame were asked for"),
     ("filter", "a filter was asked for"),
+    ("importPreview", "a preview of a data file was asked for"),
     ("vars", "the bindings were asked for"),
     ("report", "a report was asked for"),
+    ("runs", "the runs were asked for"),
+    ("runShown", "a run was asked for by its name"),
+    ("runsCompared", "two runs were to be compared"),
+    ("verify", "a package was to be verified"),
+    ("lastOutput", "the last output of a script was asked for"),
+    ("standing", "it was asked which results still stand"),
     ("keep", "files were to be kept"),
     ("hashed", "a text was to be run with its hashes"),
 ];
@@ -218,6 +221,17 @@ fn with(object: &str, key: &str, value: &str) -> String {
         ", "
     };
     format!("{inner}{comma}{}: {value}}}", Value::from(key))
+}
+
+/// The texts of a list; what is no text is passed over.
+fn texts(list: Option<&Value>) -> Vec<String> {
+    list.and_then(Value::as_array)
+        .map(|all| {
+            all.iter()
+                .filter_map(|one| one.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Files left, each with the reason, as a list of a message.
@@ -399,6 +413,15 @@ impl<'a> Served<'a> {
                     None => named,
                 };
                 host.give_budget(budget);
+                // From how long a statement's result is kept in the result cache, where a
+                // test says so; the engine's own figure otherwise.
+                if let Some(micros) = said
+                    .get("keptFrom")
+                    .and_then(Value::as_f64)
+                    .filter(|micros| *micros >= 0.0)
+                {
+                    host.keep_results_from(Some(micros as i64));
+                }
                 self.project = Some(host);
                 self.given.clear();
                 flags::project_opened(said.get("flag").and_then(Value::as_u64));
@@ -519,6 +542,8 @@ impl<'a> Served<'a> {
                     width: width(said.get("width")),
                     only: None,
                     aside: false,
+                    record: false,
+                    fresh: false,
                 };
                 let done = host.run(EXAMPLES_SCRIPT, &ran, &asked, flags::cancelled, &|event| {
                     say(port, None, &with(event, "example", "true"), &[]);
@@ -584,7 +609,21 @@ impl<'a> Served<'a> {
         // what reads a file from the engine (`read`), looks at nothing.
         if matches!(
             kind,
-            "run" | "check" | "dependencies" | "language" | "help" | "vars" | "report" | "hashed"
+            "run"
+                | "check"
+                | "dependencies"
+                | "language"
+                | "help"
+                | "vars"
+                | "report"
+                | "hashed"
+                | "importPreview"
+                | "runs"
+                | "runShown"
+                | "runsCompared"
+                | "verify"
+                | "lastOutput"
+                | "standing"
         ) {
             self.look();
         }
@@ -658,6 +697,8 @@ impl<'a> Served<'a> {
                     width: width(said.get("width")),
                     only: only.as_deref(),
                     aside,
+                    record: said.get("record") == Some(&Value::Bool(true)),
+                    fresh: said.get("fresh") == Some(&Value::Bool(true)),
                 };
                 let done = project.run(&script, &ran, &asked, flags::cancelled, &|event| {
                     say(port, None, event, &[]);
@@ -666,15 +707,7 @@ impl<'a> Served<'a> {
                 // asks for it to be kept.
                 if let Some(folder) = self.folder.as_mut() {
                     let written: Vec<String> = serde_json::from_str::<Value>(&done)
-                        .ok()
-                        .and_then(|done| {
-                            done.get("written").and_then(Value::as_array).map(|paths| {
-                                paths
-                                    .iter()
-                                    .filter_map(|path| path.as_str().map(str::to_string))
-                                    .collect()
-                            })
-                        })
+                        .map(|done| texts(done.get("written")))
                         .unwrap_or_default();
                     folder.ran(&written);
                 }
@@ -759,19 +792,59 @@ impl<'a> Served<'a> {
                     None | Some(Value::Null) => String::new(),
                     some => text(some),
                 };
-                if !condition.trim().is_empty() && self.folder.as_ref().is_some_and(Folder::changed)
-                {
-                    // As the host answers a filter that did not run.
-                    answer(
-                        &json!({ "type": "filter", "ok": false, "rows": 0, "said": FILES_CHANGED })
-                            .to_string(),
-                        &[],
-                    );
-                } else {
-                    answer(&project.filter(&text(said.get("name")), &condition), &[]);
-                }
+                // The rows are those of the frame the run left, whatever the files have
+                // become since, and the flag stops it between two steps.
+                answer(
+                    &project.filter(&text(said.get("name")), &condition, flags::cancelled),
+                    &[],
+                );
             }
-            "help" => answer(&project.help(&text(said.get("name"))), &[]),
+            "importPreview" => {
+                let part = |key: &str| match said.get(key) {
+                    None | Some(Value::Null) => String::new(),
+                    some => text(some),
+                };
+                answer(
+                    &project.preview(
+                        &script,
+                        &part("call"),
+                        whole(number(said.get("rows")).max(0.0)) as usize,
+                        &part("look"),
+                        &part("member"),
+                    ),
+                    &[],
+                );
+            }
+            "runs" => answer(&project.runs(), &[]),
+            "runShown" => answer(&project.run_shown(&text(said.get("run"))), &[]),
+            "runsCompared" => answer(
+                &project.runs_compared(&text(said.get("first")), &text(said.get("second"))),
+                &[],
+            ),
+            "verify" => {
+                let authors = texts(said.get("runs"));
+                let authors: Vec<&str> = authors.iter().map(String::as_str).collect();
+                answer(&project.verify(&text(said.get("shown")), &authors), &[]);
+            }
+            "lastOutput" => answer(
+                &project.last_output(&script, said.get("kept").and_then(Value::as_str)),
+                &[],
+            ),
+            "standing" => answer(
+                &project.standing(&script, &ran, self.device, width(said.get("width"))),
+                &[],
+            ),
+            "help" => {
+                let name = text(said.get("name"));
+                // With the script the name stands in, a function that script defines first.
+                let page = match said.get("script").filter(|one| one.is_object()) {
+                    Some(own) => {
+                        project.help_in(&text(own.get("path")), &text(own.get("text")), &name)
+                    }
+                    None => project.help(&name),
+                };
+                answer(&page, &[]);
+            }
             "language" => answer(
                 &format!(
                     "{{\"type\": \"language\", \"messages\": {}}}",
@@ -780,17 +853,33 @@ impl<'a> Served<'a> {
                 &[],
             ),
             "check" => answer(&project.check(&script, &ran), &[]),
-            "plotSvg" => answer(
-                &project.plot_shown(
-                    &script,
-                    &ran,
-                    whole(number(said.get("line"))),
-                    number(said.get("width")),
-                    number(said.get("height")),
-                    screen(said.get("screen")).as_deref(),
-                ),
-                &[],
-            ),
+            "plotSvg" => {
+                let line = whole(number(said.get("line")));
+                let (wide, high) = (number(said.get("width")), number(said.get("height")));
+                let screen = screen(said.get("screen"));
+                let laid = match said.get("view").and_then(Value::as_str) {
+                    Some(view) => project.plot_seen(
+                        &script,
+                        &ran,
+                        line,
+                        (wide, high),
+                        screen.as_deref(),
+                        view,
+                    ),
+                    None => project.plot_shown(&script, &ran, line, wide, high, screen.as_deref()),
+                };
+                answer(&laid, &[]);
+            }
+            "plotScene" | "plotWrites" => {
+                let line = whole(number(said.get("line")));
+                let view = said.get("view").and_then(Value::as_str).unwrap_or("{}");
+                let seen = if kind == "plotScene" {
+                    project.plot_scene(&script, &ran, line, view)
+                } else {
+                    project.plot_writes(&script, &ran, line, view)
+                };
+                answer(&seen, &[]);
+            }
             "printedAt" => answer(
                 &project.printed_at(&script, &ran, whole(number(said.get("width"))) as usize),
                 &[],

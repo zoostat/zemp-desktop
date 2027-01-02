@@ -80,6 +80,11 @@ const HOLDERS: Holder[] = [
     entry: "app/HelpPlace.svelte",
     source: "src/help/help.svelte.ts",
     name: "HelpState",
+    // Lite's frame of a place asks these of a pane at its side, and Help has none.
+    unreached: {
+      names: ["views", "setLeftWidth", "setRightWidth"],
+      while: /<Place \{workspace\} name="Help" bar=\{controls\}>/,
+    },
   },
   {
     place: "Data",

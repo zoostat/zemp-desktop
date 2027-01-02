@@ -3,6 +3,7 @@
   // "The four places"): Zemp Lite's own Paper, over the papers of the project's folder
   // (`paper.svelte.ts`). Above it, what is to be said of a file of the paper that is not
   // saved, as Code says it of its own; and at the foot, what came of what was last asked.
+  import { untrack } from "svelte";
   import PaperPlace from "$lite/app/PaperPlace.svelte";
   import type { Workspace } from "$lite/app/workspace-state.svelte";
   import NotSaved from "../project/NotSaved.svelte";
@@ -26,6 +27,12 @@
   // Lite's Paper asks a part of what Lite's window holds; `PaperState` has that part.
   // svelte-ignore state_referenced_locally
   const workspace = paper as unknown as Workspace;
+
+  // Lite says beside the paper's name whether it is saved.
+  $effect(() => {
+    void turn;
+    untrack(() => paper.stand());
+  });
 
   const waits = $derived.by(() => {
     void turn;

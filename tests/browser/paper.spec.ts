@@ -103,7 +103,7 @@ test.describe("Paper in a project's window", () => {
       },
     );
     await place(page, "paper").click();
-    await expect(paper(page)).toContainText("This project has no paper yet.");
+    await expect(paper(page)).toContainText("None yet. New paper makes one.");
     await choose(page, "pp");
     await paper(page).getByLabel("The new paper's name").fill("wages");
     await paper(page).getByRole("button", { name: "Make", exact: true }).click();
@@ -123,6 +123,7 @@ test.describe("Paper in a project's window", () => {
     await expect
       .poll(() => disk.text("paper/wages.typ"))
       .toBe("= Introduction\n\nSchooling pays.\n\n= Data\n");
+    await expect(paper(page).getByTestId("shown-file")).toHaveText(/^wages\.typ\s+saved$/);
     expect(elsewhere).toEqual([]);
     expect(faults).toEqual([]);
   });
@@ -266,7 +267,13 @@ test.describe("Paper in a project's window", () => {
     expect(saved[0]?.text.startsWith("%PDF-")).toBe(true);
     await choose(page, "paper-close");
     await expect(pages(page)).toHaveCount(0);
-    await expect(paper(page).getByRole("button", { name: "paper/wages.typ" })).toBeVisible();
+    await expect(
+      paper(page)
+        .getByTestId("paper-row")
+        .getByRole("button", { name: /paper\/wages\.typ/ }),
+    ).toBeVisible();
+    // It has no settings file, and so no template.
+    await expect(paper(page).getByTestId("paper-row")).toContainText("None, A4");
     // Nothing of it but the PDF was sent out of the window's folder.
     expect((await asked(page)).filter((one) => one.command === "export_result")).toHaveLength(1);
   });

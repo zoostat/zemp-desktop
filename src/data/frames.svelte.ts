@@ -35,7 +35,10 @@ import { NOT_HELD, type WindowEngines } from "../engine/engines";
 
 /** What the place asks of the window it is in. */
 export interface Around {
-  engines: Pick<WindowEngines, "rows" | "after" | "statements" | "holding">;
+  engines: Pick<
+    WindowEngines,
+    "rows" | "hasFilter" | "cancelFilter" | "after" | "statements" | "holding"
+  >;
   /** The text of a script as it stands now, typed or on the disk; `null` where it cannot be had. */
   text: (script: string) => Promise<string | null>;
   /** Write a statement into a script, on a line of its own after a line, and show it there. */
@@ -143,6 +146,10 @@ export class Frames {
   copied = $state("");
   /** Lite's search asks for the list of columns this way; Desktop's search joins at its step. */
   freezeAsked = $state(false);
+  /** Lite asks for a row of a frame from a point of a plot; nothing here asks for one yet. */
+  rowAsked = $state<{ frame: string; row: number } | null>(null);
+  /** How many askings for rows wait for the engine to keep the rows of a condition. */
+  filtering = $state(0);
   /** The scripts whose text the window has shown, as each stands there. */
   #texts = $state<Record<string, string>>({});
 
@@ -320,9 +327,17 @@ export class Frames {
     await this.#awake();
     if (made === undefined || made !== this.framesBy[frame.script]) throw new Error(PAST);
     const view = $state.snapshot(this.viewOf(frame)) as View;
+    const { engines } = this.#around;
     const over = this.#at({ frame: frame.name, said: viewSaid(view), ends: "stop" });
+    // Rows that wait for a condition say so in the place, where the waiting can be ended.
+    let waits = view.where.trim() !== "" && !engines.hasFilter(frame.name, view.where);
+    if (waits) this.filtering += 1;
+    const kept = (): void => {
+      if (waits) this.filtering -= 1;
+      waits = false;
+    };
     try {
-      const found = await this.#around.engines.rows(frame.name, offset, limit, view);
+      const found = await engines.rows(frame.name, offset, limit, view, kept);
       if (made === this.framesBy[frame.script]) {
         const where = found.filter?.ok === true ? view.where.trim() : "";
         this.heads = { ...this.heads, [frame.key]: { variables: found.variables, where } };
@@ -332,8 +347,14 @@ export class Frames {
       this.ended();
       throw why;
     } finally {
+      kept();
       over();
     }
+  }
+
+  /** Stop keeping the rows of a condition: every row of the frame is shown, and it says so. */
+  cancelFilter(): void {
+    this.#around.engines.cancelFilter();
   }
 
   /**

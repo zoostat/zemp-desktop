@@ -22,7 +22,7 @@ function helped(said: { fails?: string } = {}) {
     help: (name: string) =>
       said.fails === undefined
         ? new Promise((resolve) =>
-            waiting.set(name, (page) => resolve({ page, message: "", plain: "" })),
+            waiting.set(name, (page) => resolve({ record: null, message: page })),
           )
         : Promise.reject(new Error(said.fails)),
   } as unknown as Engine;
@@ -33,6 +33,7 @@ function helped(said: { fails?: string } = {}) {
       stopExample: () => false,
     },
     front: () => (fronted += 1),
+    script: () => "print(1)\n",
   });
   return { help, waiting, fronted: () => fronted };
 }
@@ -47,7 +48,9 @@ describe("Help in a project's window", () => {
     await second;
     waiting.get("mean")?.("the page of mean");
     await first;
-    expect(help.help.page).toBe("the page of median");
+    expect(help.help.found?.message).toBe("the page of median");
+    // A name the engine has no page of is not one read lately.
+    expect(help.helpLately).toEqual([]);
     expect(fronted()).toBe(2);
   });
 

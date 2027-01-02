@@ -2,15 +2,12 @@
 
 ## 23 December 2026: the repository, and release 0.1 opened
 
-The repository was created with the specification copied from Zeff (commit 5c273c5e), with no code; a
-draft of the release's steps and its mockup are outside it, in `~/dev/handbook/`. The owner said "Start
-release zemp-desktop 0.1", allowed what the work needs to be downloaded, and asked that each question be
-decided as recommended, that each step follow the last without waiting, that the finished steps of Zeff
-0.11 and Zemp Lite 0.4.1 be built on, and that 0.1 and the two releases after it be for the Mac alone.
-The plan is `docs/releases/0.1.md`, and the choices are in `docs/decisions.md`. Three things to know
-stand: the app is built on unreleased work and is released only once Zemp Lite 0.4.1 and Zeff 0.11.0 are
-released; an app that is not signed needs **Open Anyway** in System Settings on macOS 15 and later; and
-#443 needs its fourth amendment copied in the Zeff repository (`docs/releases/0.1-built.md`, part 1.1).
+The repository was created with the specification copied from Zeff (commit 5c273c5e). The owner said "Start release
+zemp-desktop 0.1", allowed what the work needs to be downloaded, and asked that each question be decided as
+recommended, that each step follow the last without waiting, and that 0.1 and the two releases after it be for the Mac
+alone. The plan is `docs/releases/0.1.md`, and the choices are in `docs/decisions.md`. Two things to know stand: an
+app that is not signed needs **Open Anyway** in System Settings on macOS 15 and later; and #443 needs its fourth
+amendment copied in the Zeff repository (`docs/releases/0.1-built.md`, part 1.1).
 
 ## 23 December 2026: steps 1 to 4f, folded on 31 December
 
@@ -32,8 +29,6 @@ a file is written anew; removing is not yet the Trash. For the Zeff session: par
 reader and makes it a new folder, whole or not at all; the most a zip may hold is 250 MB, which could be lowered.
 #448, **Create data**, is for Desktop 0.2. A paragraph for the specification is in part 1.8.
 
-Every choice of these steps was taken as recommended and can be overruled (`docs/decisions.md`).
-
 ## 24 to 31 December 2026: steps 5a, 5b and 4g, folded on 31 December
 
 **Step 5a, the engine program** (07406d7, 41a6e5e): the engine is a program of its own, `zemp-engine`: Zemp Lite's
@@ -41,8 +36,7 @@ engine host, linked natively and unchanged. It reads a project's folder itself, 
 window. To know of it: **a run may use three eighths of the computer's memory**; **a run's files are written into the
 folder only when asked, each once**; a file that may not be written is never replaced; a project moved away while open
 is neither read nor written, which is said. **Known limits** (`0.1-built.md`, parts 1.9 and 2): a file reached under
-two names is two files to a run; **a filter in the Data view runs the script again, so after a simulation with no seed
-it shows another draw (Lite's own, in a browser too)**; the reading of a large table is not bounded by the budget.
+two names is two files to a run; the reading of a large table is not bounded by the budget.
 
 **Step 5b, the engine in the window** (cf4ada8): each window starts two engine programs, one for runs and one for the
 editor's checks, and ends both with the window. **Run** (Command-Return) shows what a script printed, what the engine
@@ -194,6 +188,11 @@ its box. *For the Zeff session:* part 1.19 (the kinds of line the check passes a
 decide:* whether a test's alternative and level should stand in sight, not under More options (a model's kind of
 standard error now does); which seven settings of a data file are in sight; whether old and new values (Recode, value
 labels) should be a small table to fill rather than one typed line.
+
+**13e, the base moved to Zemp Lite 0.5.0** (2 January), its released version by its tag, before step 27. A filter in
+Data now keeps the run's own rows and can be stopped by itself; the usage of a call stands at the foot of the script;
+Help has a new front; Paper lists the papers. No figure moved. *To overrule if he wishes:* a paper with no settings
+file is listed too; Lite's card of arguments in the margin is not taken. *For the Lite session:* point 44.
 
 **Next.** Step 27, the eight example projects, `[function]`, model 2 at high effort. The owner asked on 2 January that
 steps 25 to 28 follow one another without a stop, all at high effort.

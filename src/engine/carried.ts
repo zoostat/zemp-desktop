@@ -312,7 +312,7 @@ interface Given {
   flag: Flag | null;
 }
 
-/** A run or an example asked for and not yet answered: the `id` it was asked with, and its flag. */
+/** A run, a filter or an example asked for and not yet answered: the `id` it was asked with, and its flag. */
 interface Asked {
   id: unknown;
   flag: Flag | null;
@@ -412,8 +412,9 @@ export class Carried implements WorkerLike {
   #waiting: Given[] = [];
   /** Whether the program last said what it is at, and has said nothing since. */
   #at = false;
-  /** The runs and the examples asked for and not yet answered. */
+  /** The runs, the filters of rows and the examples asked for and not yet answered. */
   #runs: Asked[] = [];
+  #filters: Asked[] = [];
   #examples: Asked[] = [];
   #looking: ReturnType<typeof setInterval> | null = null;
   /** The keepings asked for and not yet answered, by their `id`. */
@@ -500,6 +501,10 @@ export class Carried implements WorkerLike {
     } else if (said.type === "run") {
       this.#tell(flag);
       this.#runs.push({ id: said.id, flag });
+    } else if (said.type === "filter") {
+      // A filter is stopped by the flag a run is stopped by (Zemp Lite 0.5), as it stands.
+      this.#tell(this.#project);
+      this.#filters.push({ id: said.id, flag: this.#project });
     }
     this.#pipe.send(frame);
     this.#look();
@@ -591,10 +596,8 @@ export class Carried implements WorkerLike {
       const flag = given.flag;
       if (this.#ended || flag === null) return;
       flag.raised = raised;
-      // Told at once while its run or its example is going; else with the next, before it.
-      if ([...this.#runs, ...this.#examples].some((asked) => asked.flag === flag)) {
-        this.#tell(flag);
-      }
+      // Told at once while what it stops is going; else with the next, before it.
+      if (this.#going.some((asked) => asked.flag === flag)) this.#tell(flag);
     };
     return { raise: () => set(true), lower: () => set(false), shared: null };
   }
@@ -626,6 +629,11 @@ export class Carried implements WorkerLike {
     }
   }
 
+  /** All that is going and can be stopped by a flag. */
+  get #going(): Asked[] {
+    return [...this.#runs, ...this.#filters, ...this.#examples];
+  }
+
   /** Send a flag's value, where it is not the value last sent. */
   #tell(flag: Flag | null): void {
     if (flag === null) return;
@@ -635,20 +643,18 @@ export class Carried implements WorkerLike {
     flag.sent = value;
   }
 
-  /** Look at the flags from time to time while a run or an example is going. */
+  /** Look at the flags from time to time while a run, a filter or an example is going. */
   #look(): void {
     // Only memory that a message brought needs looking at: a flag given to Lite's class is
     // told the moment it is raised.
-    const going = [...this.#runs, ...this.#examples].some(
-      (asked) => asked.flag !== null && asked.flag.shared !== null,
-    );
+    const going = this.#going.some((asked) => asked.flag !== null && asked.flag.shared !== null);
     if (!going) {
       this.#still();
       return;
     }
     if (this.#looking !== null) return;
     this.#looking = setInterval(() => {
-      for (const asked of [...this.#runs, ...this.#examples]) this.#tell(asked.flag);
+      for (const asked of this.#going) this.#tell(asked.flag);
     }, this.#every);
     // Under Node, a timer of this kind keeps no test from ending.
     (this.#looking as { unref?: () => void }).unref?.();
@@ -768,16 +774,17 @@ export class Carried implements WorkerLike {
   }
 
   /**
-   * A run or an example has its answer: its outcome, or the program's refusal of it, which
+   * A run, a filter or an example has its answer: its outcome, or the program's refusal of it, which
    * carries its `id`. Asked without an `id`, it is known by its outcome alone; one that was
    * refused is then looked at until the worker is ended (Lite's class gives every message
    * an `id`).
    */
   #answered(said: Record<string, unknown>): void {
-    const outcome = said.type === "done" || said.type === "exampleDone";
+    const outcome = ["done", "filter", "exampleDone"].includes(String(said.type));
     if (!outcome && (said.type !== "error" || said.id === undefined)) return;
     for (const [asked, kind] of [
       [this.#runs, "done"],
+      [this.#filters, "filter"],
       [this.#examples, "exampleDone"],
     ] as const) {
       const at = asked.findIndex((one) => one.id === said.id);

@@ -1,9 +1,9 @@
 {
   "lite": {
     "repository": "https://github.com/zoostat/zemp-lite",
-    "commit": "41b0da160fdf2fdb09461f5d5f07e978b3466e45",
-    "version": "0.5.0-dev",
-    "stands": "release 0.5, step 7: the commit that records GitHub's checks of that step"
+    "commit": "01195c640df8844e95ddc484540f637b45d11a61",
+    "version": "0.5.0",
+    "stands": "the tag v0.5.0"
   },
   "zeff": {
     "repository": "https://github.com/zoostat/zeff",

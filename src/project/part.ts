@@ -1,7 +1,9 @@
 // Running a part of a script (release 0.1, step 10; decisions #181 and #443): **Run from
 // cursor** runs the statement the cursor is on, or the next one under it, and every statement
 // after it. The engine keeps nothing between two runs, so what those statements read from
-// above runs with them, by the engine's own graph of what each needs. What is run is the
+// above runs with them, by the engine's own graph of what each needs; and where any of it
+// draws at random, so does every statement before it that draws, so that it draws the numbers
+// it draws in a run of the whole script (`runs`, from Zemp Lite 0.5). What is run is the
 // script's text with its other statements blank, every line where it was: the engine names
 // the script's own lines, and all that is asked later of the run (its plots, its figures, a
 // report) is asked of the text that ran.
@@ -54,7 +56,7 @@ export function fromLine(
   const lines = new Set(asked.map((one) => one.line));
   for (const one of needs) {
     if (asked.some((statement) => statement.line === one.line)) {
-      for (const needed of one.needs) lines.add(needed);
+      for (const needed of one.runs) lines.add(needed);
     }
   }
   return { text: blanked(text, ranges, lines), from: first.line };

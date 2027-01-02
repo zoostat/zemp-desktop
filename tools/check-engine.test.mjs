@@ -915,7 +915,7 @@ test("the messages are read from Lite's worker script and from the program as ea
   const programs = programsMessages(
     fs.readFileSync(path.join(ROOT, "engine/src/serve.rs"), "utf8"),
   );
-  assert.equal(hosts.length, 28);
+  assert.equal(hosts.length, 37);
   assert.deepEqual(programs, [...hosts, ...OWN_MESSAGES].sort());
 });
 

@@ -1021,6 +1021,33 @@ SCENES["project-search"] = async (page, project) => {
   return [];
 };
 
+// What came with Zemp Lite 0.5: the usage of the call being written, at the foot of Code,
+// and the front of Help, with what the open script calls and the page read last.
+SCENES["project-usage"] = async (page, project) => {
+  await opened(page, await project({ [SCRIPT]: FRAMES }));
+  await places(page).locator('[data-place="code"]').click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.type("staff.reg(productivity ~ age, by");
+  await expect(page.getByTestId("usage")).toContainText("se:", { timeout: 20_000 });
+  await page.mouse.move(0, 0);
+  return [];
+};
+SCENES["project-help-home"] = async (page, project) => {
+  await opened(page, await project({ [SCRIPT]: FRAMES }));
+  await bar(page).locator('[data-menu="Help"]').click();
+  await bar(page).locator('[role="menu"] [data-item="help-home"]').click();
+  const help = page.getByTestId("help");
+  await help.getByRole("combobox").fill("median");
+  await expect(help.getByRole("option").first()).toContainText("median");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("help-title")).toHaveText("median");
+  await help.getByRole("button", { name: "Home", exact: true }).click();
+  await expect(help.getByTestId("help-in-script")).toContainText("dataset", { timeout: 20_000 });
+  await page.mouse.move(0, 0);
+  return [];
+};
+
 // The graph being drawn (step 24b): five lines, one of them typed, and an arrow half made.
 SCENES["project-box-da"] = async (page, project) => {
   await dataShown(page, await project({ [SCRIPT]: FRAMES }));

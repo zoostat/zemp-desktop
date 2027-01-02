@@ -4181,3 +4181,35 @@ Each choice below is the engineer's and can be overruled.
 - **The search is sent to no server.** The engine's own index of its help is read when the field is first
   gone into.
 - **No dependency added.**
+
+## 2 January 2027: step 13e, the base moved to Zemp Lite 0.5.0
+
+- **Taken before step 27, and as a commit of its own.** The plan had the move inside 11b. Zemp Lite 0.5 was
+  released today; the eighth example project came with it, so the move goes first and can be read alone.
+- **A filter of the rows is no longer refused** once the project's files have changed. Lite now keeps rows of
+  the frame the run left, and no longer runs the script again, so the reason for the refusal is gone. A figure
+  read after the run is still refused then: that is a run of the files as they are.
+- **A filter can be stopped by itself.** **Cancel** in Data stops it before its next step, and every row is
+  shown. **Stop** at the foot ends the engine, as before.
+- **Run from cursor takes with it what draws at random above,** where anything it runs draws (`runs` of the
+  engine's own graph, and no longer `needs`), so that the numbers are those of a run of the whole script.
+- **The usage of a call is a strip at the foot of the script,** as in Lite, and no longer a note under the
+  line. Lite's second form of it, a card of every argument in the margin, is not taken: a box does that here.
+- **Help has no list of topics at its side any more,** as Lite's has none. Its front lists the functions of
+  the script in Code and the pages read lately in this window; the second list is not kept from one opening to
+  the next.
+- **Lite's line on F1 at the front of Help is hidden.** It says that Help opens beside the script, and here
+  Help is a tab.
+- **Every paper is listed in Paper, with or without a settings file;** one without says that it has no
+  template. Lite leaves such a paper out and names a menu this window has not. A table a script wrote into
+  `output/` is no paper.
+- **↑ in the command line goes back over the lines that begin with what is typed,** Lite's new rule; with
+  nothing typed, over all.
+- **Seven messages are answered that no window here sends yet** (the runs of a project, its last output, what
+  still stands, a package verified, a data file previewed, a plot's scene and its statement), since the
+  program answers all that Lite's worker does. **No run is recorded at 0.1:** Lite's host could keep a record
+  now, and the page does not ask for one.
+- **Two more of Lite's tests are not run on the program,** each with its reason: one of files the program has
+  inside, one of how a browser's engine ends at a damaged Arrow file. The program refuses that file and goes
+  on, which a test of its own holds.
+- **No dependency added.**

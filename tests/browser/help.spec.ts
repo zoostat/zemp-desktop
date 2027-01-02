@@ -33,6 +33,8 @@ test.describe("Help in a project's window", () => {
     await choose(page, "help-home");
     await expect(tab(page)).toHaveAttribute("aria-current", "page");
     await expect(help(page)).toContainText("packages");
+    // Lite's words on F1 are of a column beside the script, which this window has not.
+    await expect(page.getByTestId("help-hint")).toBeHidden();
     // Help ends where the status bar begins: it scrolls within itself.
     const box = await help(page).boundingBox();
     const status = await page.getByRole("contentinfo", { name: "Status" }).boundingBox();
@@ -70,9 +72,9 @@ test.describe("Help in a project's window", () => {
     await opened(page, await project({ [SCRIPT]: "print(1)\n" }));
     for (const [id, name] of [
       ["help-language", "The language"],
-      ["help-functions", "Packages"],
+      ["help-functions", "Functions"],
       ["help-methods", "Methods"],
-      ["help-codes", "Errors and warnings"],
+      ["help-codes", "Messages"],
     ] as const) {
       await choose(page, id);
       await expect(title(page)).toHaveText(name);
