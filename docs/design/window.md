@@ -106,6 +106,10 @@ Built at step 3.
   is cleared only at the reader's word (**Clear the lock**). A lock left on this computer by a program
   that has ended is cleared, and the window says so.
 - **A folder with no `zeff.toml` is not a project,** and is said so plainly. Nothing is written in it.
+- **A project that names another engine** than the app's runs on no other, so it does not run here (step
+  27b). A line under the menu bar says which engine the project names and which the app has, and offers
+  **Move to Zeff 0.11.0**, which writes that version in the one line of `zeff.toml` and changes nothing
+  else. The line then says what was done, until it is closed. The project is read and edited meanwhile.
 - **Where a window goes.** The first project's window lies in the middle of what the menu bar and the
   Dock leave free, 1200 by 800 points where the screen has the room. Another goes a step down and to
   the right of the window it is opened from, never exactly over one, so that each title stays in view;

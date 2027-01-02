@@ -1047,6 +1047,25 @@ SCENES["project-usage"] = async (page, project) => {
   await page.mouse.move(0, 0);
   return [];
 };
+// A project that names another engine, with the one way on; the pair once it is moved.
+const OLD = '[project]\nname = "Wages panel"\nzeff = "0.10.0"\nedition = "preview"\n';
+SCENES["project-other-engine"] = async (page, project) => {
+  const disk = await project({ [SCRIPT]: TRAINING });
+  disk.put("zeff.toml", OLD);
+  await opened(page, disk);
+  await expect(page.locator("[data-other-engine]")).toBeVisible();
+  await page.mouse.move(0, 0);
+  return [];
+};
+SCENES["project-moved-engine"] = async (page, project) => {
+  const disk = await project({ [SCRIPT]: TRAINING });
+  disk.put("zeff.toml", OLD);
+  await opened(page, disk);
+  await page.locator("[data-other-engine] button").click();
+  await expect(page.locator("[data-moved-engine]")).toBeVisible();
+  await page.mouse.move(0, 0);
+  return [];
+};
 SCENES["project-help-home"] = async (page, project) => {
   await opened(page, await project({ [SCRIPT]: FRAMES }));
   await bar(page).locator('[data-menu="Help"]').click();

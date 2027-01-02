@@ -173,7 +173,9 @@
     type Command,
   } from "./command";
   import CommandLine from "./CommandLine.svelte";
+  import EngineLine from "./EngineLine.svelte";
   import NotSaved from "./NotSaved.svelte";
+  import { MANIFEST, movedTo, otherEngine } from "./other-engine";
   import {
     coloursOf,
     editable,
@@ -182,6 +184,7 @@
     readingOf,
     sameReading,
     tooLarge,
+    written as bytesWritten,
     type Reading,
   } from "./reading";
   import { Saving, type Saved } from "./saving";
@@ -1057,6 +1060,48 @@
   /** In a check of the app by itself: what came of the export it asked for. */
   let exported = $state<{ shown: string; bytes: number; name: string } | null>(null);
 
+  /**
+   * The project's `zeff.toml` as the disk had it when the window last looked; where it is the
+   * file shown, its text as it stands in the editor says which engine the project names.
+   */
+  // svelte-ignore state_referenced_locally
+  let manifest = $state<string | null>(here.manifest);
+  const other = $derived(
+    otherEngine(chosen === MANIFEST && reading?.kind === "text" ? reading.text : manifest, engine),
+  );
+  /** The engine the project named before it was moved to this one, while that is said. */
+  let movedFrom = $state<string | null>(null);
+
+  /**
+   * Move the project to the engine this app carries: the version in the one line of its
+   * `zeff.toml`, and nothing else. Where the file is shown, the editor shows the line as it now
+   * is, and it is saved as anything typed is.
+   */
+  async function moveEngine(): Promise<void> {
+    const from = other;
+    if (from === null || engine === null) return;
+    try {
+      await saving.idle();
+      const text = await textNow(MANIFEST);
+      if (text === null) return;
+      const moved = movedTo(text, engine);
+      if (chosen === MANIFEST && reading?.kind === "text") {
+        if (fileShown !== null) showAnew(fileShown, moved);
+        typed(moved);
+        await saving.idle();
+      } else {
+        const now = readingOf(MANIFEST, await folder.read(MANIFEST));
+        if (now.kind !== "text") return;
+        await core.files.write(MANIFEST, bytesWritten(moved, now.form));
+      }
+      manifest = moved;
+      movedFrom = from;
+      await again();
+    } catch (why) {
+      note(isRefusal(why) ? why.said : said(why));
+    }
+  }
+
   /** Say something in the window's notes, once: a sentence said before is said anew. */
   function note(sentence: string): void {
     notes = [...notes.filter((one) => one !== sentence), sentence];
@@ -1441,9 +1486,32 @@
     await show(path);
   }
 
+  /** What the listing said of `zeff.toml` when `manifest` was read: its size and its time. */
+  let manifestAs: string | null = null;
+
+  /**
+   * Read the project's `zeff.toml` again where the folder's listing says that it has changed
+   * since it was last read, and only then. It was read once as the project was opened, before
+   * any listing: the first listing is held to that text's size.
+   */
+  async function readManifest(): Promise<void> {
+    const entry = entryAt(held, MANIFEST);
+    if (entry?.kind !== "file") return;
+    const as = `${entry.size} ${entry.changed}`;
+    if (as === manifestAs) return;
+    const asOpened = manifestAs === null && new Blob([manifest ?? ""]).size === entry.size;
+    if (!asOpened) {
+      const text = await textNow(MANIFEST).catch(() => null);
+      if (text === null) return;
+      manifest = text;
+    }
+    manifestAs = as;
+  }
+
   /** Read again what the window shows: the folders that are open, and the file. */
   async function again(): Promise<void> {
     if (!(await list(""))) return;
+    await readManifest();
     const before = Object.keys(unlisted);
     await listOpenIn("");
     // A folder that could not be listed is tried again, so that what is said of it stays true.
@@ -1760,6 +1828,16 @@
       <button data-kind="tool" onclick={() => (notes = [])}>Close</button>
     {/if}
   </div>
+  {#if engine !== null && unlisted[""] === undefined}
+    <EngineLine
+      {other}
+      moved={movedFrom}
+      carried={engine}
+      unable={engineBusy}
+      onmove={() => void moveEngine()}
+      onclose={() => (movedFrom = null)}
+    />
+  {/if}
   {#if engineShown !== null || left.length > 0}
     <div class="engine" aria-label="Engine">
       {#if engineShown !== null}<p role="alert" data-engine-said>{engineShown}</p>{/if}

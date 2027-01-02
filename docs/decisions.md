@@ -4235,3 +4235,14 @@ Each choice below is the engineer's and can be overruled.
 - **The page names an example by a plain name,** of small letters, digits and hyphens, and the core finds the
   file. It can thus ask for no other file of the app's.
 - **No dependency added.**
+
+## 2 January 2027: step 27b, a project that names another engine
+
+- **The line is read and rewritten by Lite's own two functions** (`engineIn`, `movedTo`), and its words are
+  Lite's but for the app's name. The start window's column reads the same line.
+- **The line stands as soon as the project is open,** before any run, and goes as soon as the file names the
+  app's engine, whoever wrote it. **Nothing is moved without the press,** and a run is not stopped by the
+  window: the engine refuses it in its own words (Z0710), as it does on the command line.
+- **`zeff.toml` is read again only when its size or its time in the folder's listing has moved,** not at each
+  look, which comes every three seconds.
+- **No dependency added.**

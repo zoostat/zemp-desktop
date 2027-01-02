@@ -187,5 +187,8 @@ file is listed too; Lite's card of arguments in the margin is not taken. *For th
 copy in Documents/Zeff, and the app's check of itself verifies all eight as identical. They add 4.5 MB. *To overrule
 if he wishes:* a press opens the copy at once, with nothing asked.
 
-**Next.** Step 27b, a project that names another engine, `[function]`. The owner asked on 2 January that steps 25 to
+**27b, a project that names another engine** (2 January): a line under the menus says so, and one press moves it to
+the app's version, changing one line of its `zeff.toml`.
+
+**Next.** Step 11b, the gallery of ready-made equations, `[function]`. The owner asked on 2 January that steps 25 to
 28 follow one another without a stop, all at high effort; after 28 comes 29a, `[engine]`, model 1 at high effort.
