@@ -19,6 +19,7 @@ export type PaneName = (typeof PANES)[number];
 
 /** The name the table of menus gives the item of a file of the paper. */
 export const sourceItem = (which: Source): string => `paper-${which}`;
+export const EQUATIONS_ITEM = "paper-equations";
 export const WRAP_ITEM = "paper-wrap";
 export const SPELLING_ITEM = "paper-spelling";
 /** The name the table gives the item of a pane. */
@@ -27,6 +28,9 @@ export const paneItem = (pane: PaneName): string => `paper-${pane}`;
 /** What the items say when the pointer rests on them. */
 export const WRAP_DOES =
   "Long lines of the source go on under themselves. Where it is off, each is kept on one line.";
+export const EQUATIONS_DOES =
+  "Shows or hides sixteen ready-made equations under the paper. A click writes one.";
+export const EQUATIONS_UNABLE = "An equation goes into the paper's writing, which is not shown.";
 export const SPELLING_DOES =
   "Underlines the misspelt words of the text. Code, labels, file names and equations are never underlined.";
 export const OUTLINE_DOES =
@@ -42,6 +46,8 @@ export interface PaperNow {
   references: string | null;
   /** The file the source shows. */
   source: string | null;
+  /** Whether the ready-made equations are shown. */
+  equations: boolean;
   wrap: boolean;
   spelling: boolean;
   panes: Record<PaneName, boolean>;
@@ -50,6 +56,7 @@ export interface PaperNow {
 /** What the window does for the items. */
 export interface PaperDoes {
   show(which: Source): void;
+  equations(open: boolean): void;
   wrap(on: boolean): void;
   spelling(on: boolean): void;
   pane(pane: PaneName, open: boolean): void;
@@ -83,6 +90,13 @@ export function paperDeeds(now: PaperNow, does: PaperDoes): Record<string, Deed>
       does: SHOWS[which](file),
     };
   }
+  const writing = now.source === now.path;
+  deeds[EQUATIONS_ITEM] = {
+    run: () => does.equations(!now.equations),
+    ticked: writing && now.equations,
+    does: EQUATIONS_DOES,
+    ...(writing ? {} : { unable: EQUATIONS_UNABLE }),
+  };
   deeds[WRAP_ITEM] = { run: () => does.wrap(!now.wrap), ticked: now.wrap, does: WRAP_DOES };
   deeds[SPELLING_ITEM] = {
     run: () => does.spelling(!now.spelling),

@@ -278,7 +278,7 @@ has 24. No menu runs past the window's foot; in a window too low for it, it scro
 | | Write code | Function `fn`, Repeat `rp`, Lists `ls`, Messages `ck`, Seed, timer `sd` |
 | Paper | Open | Writing, Settings, References: the files of the paper that is open, each where the paper has it, the one shown ticked (step 13c; they were a menu of Lite's own bar) |
 | | Paper | New `pp`, Cite `cn`, and the commands Lite's Paper has, under Lite's own names. At step 11c: New, Export PDF, Close; Cite came with step 25, and writes the works a fit rests on into the script; Lite's Insert has Citation, which puts one into the paper |
-| | Equations | The gallery of sixteen ready-made equations (step 11b) |
+| | Equations | Ready-made: the gallery of sixteen ready-made equations, shown or hidden under the paper (step 11b) |
 
 ### Share, View and Help
 
@@ -360,6 +360,14 @@ the cursor stands when Code is next opened.
 The source of a paper stands at the left and its page at the right, set by the Typst the app carries as
 one types, with no network. ⌘↵ in the source runs the script whose files the paper uses; Paper stays in
 front, and Output's name counts the results. A paper in Code's list of files opens in Paper.
+
+**Ready-made** (step 11b) opens a strip under the paper, of one height, with sixteen equations, each under its
+name as Typst sets it: the linear model, in matrices, least squares, its variance, the robust variance, logit,
+probit, the normal density, the mean and variance, the t statistic, the confidence interval, the likelihood,
+Bayes' rule, R squared, two-stage least squares and two-way fixed effects. Pointed at, one is tried on the page
+as Lite tries a choice of its Insert. A press writes it on lines of its own after the cursor's paragraph, and ⌘Z
+takes it back. The strip stays until it is closed, by its cross, by Esc or by the same item. Where the cursor is in
+an equation nothing is written, and the window says so.
 
 From Lite 0.4.1 (step 13c) the bar over the source has **Insert**, **Find** and **Show in page**, and
 Lite's Paper has no **Run** button of its own. Lite gave that bar two menus as well, **Paper** and

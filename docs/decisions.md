@@ -4246,3 +4246,20 @@ Each choice below is the engineer's and can be overruled.
 - **`zeff.toml` is read again only when its size or its time in the folder's listing has moved,** not at each
   look, which comes every three seconds.
 - **No dependency added.**
+
+## 2 January 2027: step 11b, the gallery of ready-made equations
+
+- **Each equation is written in the notation of Lite's own pieces:** a hat for an estimate, a line over a mean,
+  bold for vectors and matrices, upright operators, and a conditioning bar that Typst spaces as a relation.
+- **The robust variance has the factor n/(n − k),** which is HC1, what `se: robust` computes in Zeff; the
+  variance of least squares is the classical one, given X. *The owner may overrule any of the sixteen: they are
+  one short table, `src/paper/equations.ts`.*
+- **The pictures are Typst's own, set at the build** by Lite's tool over this app's list. The build stops where
+  Typst says anything of one.
+- **The equation is put in by Lite's own means:** the change by `notationAt`, the trial by its page, the writing
+  by its editor, found on the screen as Code's is. Lite's Paper has no seam for a command of the app around it
+  (`0.1-built.md`, part 2, point 45).
+- **A strip under the paper, and no box:** an equation is chosen by its looks, several one after another, with the
+  page in sight. The plan's word is a gallery.
+- **The step is done at high effort,** by the owner's word of 2 January, where its line recommends medium.
+- **No dependency added.**

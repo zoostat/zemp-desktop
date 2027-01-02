@@ -7,7 +7,10 @@
   import PaperPlace from "$lite/app/PaperPlace.svelte";
   import type { Workspace } from "$lite/app/workspace-state.svelte";
   import NotSaved from "../project/NotSaved.svelte";
+  import Equations from "./Equations.svelte";
+  import type { Equation } from "./equations";
   import type { PaperState } from "./paper.svelte";
+  import { IN_EQUATION, putIn, triedIn } from "./writes";
 
   let {
     paper,
@@ -38,6 +41,29 @@
     void turn;
     return paper.standing();
   });
+  /** The gallery of equations, whose place in the window leads to Lite's Paper over it. */
+  let gallery = $state<HTMLElement | null>(null);
+  /** The paper's writing is what the source shows: an equation goes nowhere else. */
+  const writing = $derived(
+    paper.paperShown.kind !== "none" && paper.paperSource === paper.paperShown.path,
+  );
+
+  /** An equation pointed at is shown in the paper, where its pages are in view and are its text's. */
+  function tryOne(one: Equation): void {
+    const live = paper.paperLive;
+    const within = gallery?.parentElement;
+    if (live === null || within === null || within === undefined) return;
+    const shown = paper.views.panes.paper.page && writing && live.outcome?.ok === true;
+    const tried = shown ? triedIn(within, one) : null;
+    if (tried === null) live.untry();
+    else live.try(tried.text, tried.from, tried.to);
+  }
+
+  function put(one: Equation): void {
+    const within = gallery?.parentElement;
+    if (within === null || within === undefined) return;
+    paper.status = putIn(within, one) ? "" : IN_EQUATION;
+  }
 </script>
 
 {#if waits !== null}
@@ -49,6 +75,16 @@
   />
 {/if}
 <PaperPlace {workspace} />
+{#if paper.equations && writing}
+  <div bind:this={gallery}>
+    <Equations
+      ontry={tryOne}
+      onuntry={() => paper.paperLive?.untry()}
+      onput={put}
+      onclose={() => (paper.equations = false)}
+    />
+  </div>
+{/if}
 {#if paper.status !== ""}<p class="did" role="status" data-paper-said>{paper.status}</p>{/if}
 
 <style>

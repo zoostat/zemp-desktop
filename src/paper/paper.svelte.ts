@@ -133,6 +133,8 @@ export class PaperState {
   paperStale = $state.raw<Stale[]>([]);
   /** Set by Lite's place while a paper is shown, and shown in the window's status bar. */
   paperFoot = $state.raw<PaperFoot | null>(null);
+  /** Whether the gallery of ready-made equations is open under the paper (step 11b). */
+  equations = $state(false);
   /**
    * Set by Lite's place, which in Zemp Lite lists what its bar does among the commands of
    * ⌘K. This window has no such list yet (step 26), so they are held and not shown.

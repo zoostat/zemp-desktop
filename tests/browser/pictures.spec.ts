@@ -1066,6 +1066,39 @@ SCENES["project-moved-engine"] = async (page, project) => {
   await page.mouse.move(0, 0);
   return [];
 };
+/**
+ * How long Typst took is another number each time, and is the last part of the foot before its
+ * gap: it is waited for, and then not drawn.
+ */
+async function untimed(page: Page): Promise<void> {
+  const took = foot(page).locator('[data-paper="typst"]').last();
+  await expect(took).toHaveText(/^set in \d+ ms$/);
+  await took.evaluate((part: HTMLElement) => (part.style.visibility = "hidden"));
+}
+
+// The gallery of ready-made equations, under a paper.
+SCENES["project-equations"] = async (page, project) => {
+  await opened(
+    page,
+    await project({
+      [SCRIPT]: TRAINING,
+      "paper/wages.typ": "= Introduction\n\nWe ask what a year of school adds.\n",
+      "paper/wages.yml": "title: Wages and schooling\n",
+    }),
+  );
+  await places(page).locator('[data-place="paper"]').click();
+  await page.getByRole("button", { name: "paper/wages.typ" }).click();
+  await expect(page.getByTestId("paper-page").first().locator("img")).toBeVisible({
+    timeout: 30_000,
+  });
+  await bar(page).locator('[data-menu="Paper"]').click();
+  await bar(page).locator('[role="menu"] [data-item="paper-equations"]').click();
+  await expect(page.locator("[data-equation] .set")).toHaveCount(16);
+  await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
+  await untimed(page);
+  await page.mouse.move(0, 0);
+  return [];
+};
 SCENES["project-help-home"] = async (page, project) => {
   await opened(page, await project({ [SCRIPT]: FRAMES }));
   await bar(page).locator('[data-menu="Help"]').click();

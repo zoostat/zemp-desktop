@@ -283,6 +283,7 @@ export const PLACES: readonly Place[] = [
               deed("Close", "paper-close"),
             ],
           },
+          { name: "Equations", items: [deed("Ready-made", "paper-equations")] },
         ],
       },
     ],

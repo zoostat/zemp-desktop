@@ -54,26 +54,17 @@ library's fault of step 4b to its authors; nothing has been sent. Whether a wind
 destroyed displeases the eye. To try before the release: a project in a folder kept in iCloud, and one on a share. For
 the other sessions: parts 1 and 2 of `0.1-built.md`.
 
-## 31 December 2026: steps 5c to 5e, folded on 31 December
+## 31 December 2026: steps 5c to 6c, folded on 2 January
 
-**5c, Progress, Cancel and Stop** (aac7ae1): a run tells where it is; **Cancel** ends it before its next step with the
-engine staying, and **Stop** ends the engine at once; an engine the system ends is said and started again. **5d, the
-identity checks inside the app** (1a33229 to 8768d33): `zemp-engine --selftest` runs the engine's own identity cases
-inside the program the app carries, and every one matches the published result on both kinds of Mac; GitHub's check
-has a third job, `intel`, the whole routine on an Intel Mac. One installer serves both kinds of Mac. **5e, writing
-where a disk refuses the full flush** (85074ae): a project on such a share can be written to, by the app and by the
-engine program, with one line of unsafe code in each of the two, held to its place by a check. Tried by hand on a
-WebDAV share. For the owner: not tried on SMB or NFS, nor the real app in its window on a share; both stay on the list
-of trials before the release.
-
-## 31 December 2026: steps 6a to 6c, folded on 31 December
-
-**6a, the app's notices** (fa64f23): a tool reads everything the app carries from what is truly built, refuses a
-licence that is not permissive or has no text, keeps `docs/DEPENDENCIES.md` and writes the notices the app carries.
-For the owner: some crates hold no licence text in their packages, and the notices give the standard text of the
-licence each states. **6b, the disk image** (3f4616b): `npm run pack` makes the app for both kinds of Mac, sealed with
-no one's name, and a disk image holding it. For the owner: the image opens as a plain window, without a picture.
-**6c** (f0a8b1f, 11c93f9): GitHub's check packs the image, keeps it for thirty days, and tries it on each kind of Mac.
+**5c** (aac7ae1): a run tells where it is; **Cancel** ends it before its next step, **Stop** ends the engine at once;
+an engine the system ends is said and started again. **5d** (1a33229 to 8768d33): the engine's own identity cases run
+inside the app's program, and every one matches the published result on both kinds of Mac; GitHub runs the whole
+routine on an Intel Mac too. **5e** (85074ae): a project on a share that refuses the full flush can be written to. For
+the owner: not tried on SMB or NFS, nor the real app on a share; both stay on the list of trials before the release.
+**6a** (fa64f23): the notices of everything carried, read from what is built; for the owner: some crates hold no
+licence text, and the notices give the standard text. **6b, the disk image** (3f4616b): `npm run pack`, for both kinds
+of Mac, sealed with no one's name; for the owner: it opens as a plain window, without a picture. **6c** (f0a8b1f,
+11c93f9): GitHub packs the image and tries it on each kind of Mac.
 
 ## 31 December 2026 to 1 January 2027: steps 7a to 7d and 6d, folded on 1 January
 
@@ -190,5 +181,9 @@ if he wishes:* a press opens the copy at once, with nothing asked.
 **27b, a project that names another engine** (2 January): a line under the menus says so, and one press moves it to
 the app's version, changing one line of its `zeff.toml`.
 
-**Next.** Step 11b, the gallery of ready-made equations, `[function]`. The owner asked on 2 January that steps 25 to
-28 follow one another without a stop, all at high effort; after 28 comes 29a, `[engine]`, model 1 at high effort.
+**11b, the ready-made equations** (2 January): sixteen equations under the paper, opened by **Ready-made** in the menu
+Paper. Each is shown as Typst sets it, tried on the page when pointed at, and written by a press. *To overrule if he
+wishes:* the robust variance is written with the factor n/(n − k), as Zeff's `se: robust` computes it.
+
+**Next.** Step 28, the pages of Using Zemp Desktop, `[function]`. The owner asked on 2 January that steps 25 to 28
+follow one another without a stop, all at high effort; after 28 comes 29a, `[engine]`, model 1 at high effort.

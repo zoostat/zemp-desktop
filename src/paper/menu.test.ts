@@ -2,14 +2,30 @@
 // 0.1, step 13c).
 import { describe, expect, it, vi } from "vitest";
 import { COMMON, PLACES, shownOf } from "../shell/menus";
-import { paneItem, paperDeeds, sourceItem, SPELLING_ITEM, WRAP_ITEM, type PaperNow } from "./menu";
+import {
+  EQUATIONS_ITEM,
+  EQUATIONS_UNABLE,
+  paneItem,
+  paperDeeds,
+  sourceItem,
+  SPELLING_ITEM,
+  WRAP_ITEM,
+  type PaperNow,
+} from "./menu";
 
-const does = () => ({ show: vi.fn(), wrap: vi.fn(), spelling: vi.fn(), pane: vi.fn() });
+const does = () => ({
+  show: vi.fn(),
+  equations: vi.fn(),
+  wrap: vi.fn(),
+  spelling: vi.fn(),
+  pane: vi.fn(),
+});
 const NOW: PaperNow = {
   path: "paper/wages.typ",
   settings: "paper/wages.yml",
   references: null,
   source: "paper/wages.typ",
+  equations: false,
   wrap: true,
   spelling: false,
   panes: { outline: false, page: true },
@@ -31,6 +47,7 @@ describe("the items of Lite's Paper in the window's menus", () => {
     expect(Object.keys(deeds)).toEqual([
       "paper-writing",
       "paper-settings",
+      "paper-equations",
       "paper-wrap",
       "paper-spelling",
       "paper-outline",
@@ -59,6 +76,7 @@ describe("the items of Lite's Paper in the window's menus", () => {
       deed.run();
     }
     expect(did.show.mock.calls).toEqual([["writing"], ["settings"]]);
+    expect(did.equations.mock.calls).toEqual([[true]]);
     expect(did.wrap.mock.calls).toEqual([[false]]);
     expect(did.spelling.mock.calls).toEqual([[true]]);
     expect(did.pane.mock.calls).toEqual([
@@ -67,10 +85,24 @@ describe("the items of Lite's Paper in the window's menus", () => {
     ]);
   });
 
+  it("offers the ready-made equations where the paper's writing is shown, and says why not elsewhere", () => {
+    expect(paperDeeds({ ...NOW, equations: true }, does())[EQUATIONS_ITEM]).toMatchObject({
+      ticked: true,
+    });
+    const settings = paperDeeds({ ...NOW, equations: true, source: NOW.settings }, does());
+    expect(settings[EQUATIONS_ITEM]).toMatchObject({ ticked: false, unable: EQUATIONS_UNABLE });
+  });
+
   it("stands in the window's Paper and View under the table's names", () => {
     const deeds = paperDeeds({ ...NOW, references: "paper/refs.bib" }, does());
     expect(names(shownOf(PAPER, deeds))).toEqual([
-      ["Paper", [["Open", ["Writing", "Settings", "References"]]]],
+      [
+        "Paper",
+        [
+          ["Open", ["Writing", "Settings", "References"]],
+          ["Equations", ["Ready-made"]],
+        ],
+      ],
     ]);
     expect(names(shownOf(COMMON, deeds))).toEqual([
       ["View", [["Paper", ["Wrap long lines", "Spelling", "Outline", "Page"]]]],

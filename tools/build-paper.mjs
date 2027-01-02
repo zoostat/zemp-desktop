@@ -63,11 +63,20 @@ async function main() {
     throw new Error("target/paper/fonts is not the link this build makes");
   fs.symlinkSync(path.join(crate, "fonts"), fonts, "dir");
   // Lite's tool reads Lite's own list of the pieces: it is asked for only when it is used.
-  const { PicturesError, written } = await import("../lite/tools/math-pictures.mjs");
+  const { made, PicturesError, picturesFile, written } =
+    await import("../lite/tools/math-pictures.mjs");
   try {
     const pictures = written(path.join(root, "target"));
     console.log(
       `The pictures of the notation are made in target/paper/pkg/math: ${pictures.count} of them, ${pictures.bytes} bytes.`,
+    );
+    // The ready-made equations of this app's own gallery (step 11b), set the same way.
+    const { wanted } = await import("../src/paper/equations.ts");
+    const own = made(path.join(root, "target"), wanted());
+    const file = path.join(path.dirname(picturesFile(path.join(root, "target"))), "equations.json");
+    fs.writeFileSync(file, `${JSON.stringify(own)}\n`);
+    console.log(
+      `The ready-made equations are set in target/paper/pkg/math: ${Object.keys(own.pictures).length} of them, ${fs.statSync(file).size} bytes.`,
     );
   } catch (why) {
     if (!(why instanceof PicturesError)) throw why;
