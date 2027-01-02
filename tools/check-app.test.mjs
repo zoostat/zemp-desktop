@@ -212,7 +212,11 @@ const good = (listed = false, noted = []) => ({
   project: projectWindow(noted),
   project_title: "wages-panel",
   // A 14-inch MacBook: the menu bar above, the Dock below, and the window in the middle.
-  placed: { area: [0, 33, 1512, 880], window: [156, 73, 1200, 800] },
+  placed: {
+    area: [0, 33, 1512, 880],
+    window: [156, 73, 1200, 800],
+    made: { area: [0, 33, 1512, 880], asked: [156, 73, 1200, 800] },
+  },
   folder: "/Users/reader/Documents/Zeff/wages",
   lock_while_open: lockText({
     machine: "readers-mac",
@@ -838,36 +842,36 @@ test("a start window that miscounts the projects open beside it is told so", () 
 
 test("a project's window that does not lie in the middle of what its screen has free is told so", () => {
   const laptop = [0, 33, 1512, 880];
-  assert.deepEqual(placedFaults({ area: laptop, window: [156, 73, 1200, 800] }), []);
+  const middle = [156, 73, 1200, 800];
+  // A window, on a screen that has `area` free, made for that area and asked to lie at `asked`.
+  const lying = (area, window, asked = window) => ({ area, window, made: { area, asked } });
+  assert.deepEqual(placedFaults(lying(laptop, middle)), []);
   // An edge rounded to a whole point of the screen is no fault.
-  assert.deepEqual(placedFaults({ area: laptop, window: [156, 73, 1200, 801] }), []);
+  assert.deepEqual(placedFaults(lying(laptop, [156, 73, 1200, 801], middle)), []);
   // A small screen has a smaller window, and a second screen is measured from where it lies.
-  assert.deepEqual(placedFaults({ area: [0, 25, 1280, 705], window: [40, 25, 1200, 705] }), []);
-  assert.deepEqual(
-    placedFaults({ area: [-1920, -200, 1920, 1055], window: [-1560, -73, 1200, 800] }),
-    [],
-  );
+  assert.deepEqual(placedFaults(lying([0, 25, 1280, 705], [40, 25, 1200, 705])), []);
+  assert.deepEqual(placedFaults(lying([-1920, -200, 1920, 1055], [-1560, -73, 1200, 800])), []);
 
-  assert.deepEqual(placedFaults({ area: laptop, window: [0, 33, 1200, 800] }), [
+  assert.deepEqual(placedFaults(lying(laptop, [0, 33, 1200, 800])), [
     "the project's window lies at 0, 33, not in the middle of what its screen has free, at 156, 73",
   ]);
   // A window measured in the screen's dots where points were meant is twice too large.
-  assert.deepEqual(placedFaults({ area: laptop, window: [312, 146, 2400, 1600] }), [
+  assert.deepEqual(placedFaults(lying(laptop, [312, 146, 2400, 1600])), [
     "the project's window is 2400 by 1600 points, not 1200 by 800, on a screen with 1512 by 880 free",
     "the project's window lies at 312, 146, not in the middle of what its screen has free, at 156, 73",
   ]);
-  assert.deepEqual(placedFaults({ area: [0, 25, 1280, 705], window: [40, 25, 1200, 800] }), [
+  assert.deepEqual(placedFaults(lying([0, 25, 1280, 705], [40, 25, 1200, 800])), [
     "the project's window is 1200 by 800 points, not 1200 by 705, on a screen with 1280 by 705 free",
   ]);
 
   assert.deepEqual(placedFaults(null), [
     "the app does not say where the project's window lies: null",
   ]);
-  assert.deepEqual(placedFaults({ area: [0, 33, 1512], window: [156, 73, 1200, 800] }), [
-    'the app does not say where the project\'s window lies: {"area":[0,33,1512],"window":[156,73,1200,800]}',
+  assert.deepEqual(placedFaults(lying([0, 33, 1512], middle)), [
+    'the app does not say where the project\'s window lies: {"area":[0,33,1512],"window":[156,73,1200,800],"made":{"area":[0,33,1512],"asked":[156,73,1200,800]}}',
   ]);
-  assert.deepEqual(placedFaults({ area: laptop, window: [156, 73, null, 800] }), [
-    'the app does not say where the project\'s window lies: {"area":[0,33,1512,880],"window":[156,73,null,800]}',
+  assert.deepEqual(placedFaults(lying(laptop, [156, 73, null, 800], middle)), [
+    'the app does not say where the project\'s window lies: {"area":[0,33,1512,880],"window":[156,73,null,800],"made":{"area":[0,33,1512,880],"asked":[156,73,1200,800]}}',
   ]);
   assert.equal(
     fault((report) => {
@@ -875,6 +879,48 @@ test("a project's window that does not lie in the middle of what its screen has 
     }),
     "the app does not say where the project's window lies: nothing",
   );
+});
+
+test("a project's window is held to the screen as it stood when the window was made", () => {
+  // GitHub's Mac at step 29b: the Dock settled after the window was made, and the screen
+  // had three points more free when the check looked. The window is what it was made to be.
+  const small = [0, 31, 1024, 674];
+  const settled = [0, 31, 1024, 677];
+  assert.deepEqual(
+    placedFaults({ area: settled, window: small, made: { area: small, asked: small } }),
+    [],
+  );
+  // The other way about: made for a larger area than the screen has now.
+  assert.deepEqual(
+    placedFaults({ area: small, window: settled, made: { area: settled, asked: settled } }),
+    [],
+  );
+  // A window that is not what the app asked for is told, though it fills what is free now.
+  assert.deepEqual(
+    placedFaults({ area: settled, window: small, made: { area: settled, asked: settled } }),
+    [
+      "the project's window is 1024 by 674 points, not 1024 by 677, on a screen with 1024 by 677 free",
+      "the project's window is 1024 by 674 points at 0, 31, not the 1024 by 677 at 0, 31 the app asked for",
+    ],
+  );
+  // An app that asked for another place than the middle of what was free is told too.
+  assert.deepEqual(
+    placedFaults({
+      area: [0, 33, 1512, 880],
+      window: [156, 73, 1200, 800],
+      made: { area: [0, 33, 1512, 880], asked: [0, 33, 1200, 800] },
+    }),
+    [
+      "the project's window is 1200 by 800 points at 156, 73, not the 1200 by 800 at 0, 33 the app asked for",
+    ],
+  );
+  // What the window was made for is to be said.
+  for (const made of [undefined, null, { area: [0, 33, 1512, 880] }, { asked: [1, 2, 3, 4] }]) {
+    const placed = { area: [0, 33, 1512, 880], window: [156, 73, 1200, 800], made };
+    assert.deepEqual(placedFaults(placed), [
+      `the app does not say what the project's window was made for: ${JSON.stringify(placed)}`,
+    ]);
+  }
 });
 
 test("a lock that is not the engine's, or is not given up, is told so", () => {

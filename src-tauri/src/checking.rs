@@ -924,12 +924,20 @@ fn press(app: &AppHandle, asked: &str) -> Result<(), String> {
 }
 
 /// Where a window lies on its screen: the free area of the screen, and the window, each as
-/// its left, its top, its width and its height in points.
+/// its left, its top, its width and its height in points; and what the window was made for,
+/// the free area as it stood then and where the window was asked to lie in it.
 fn placed(app: &AppHandle, label: &str) -> Option<Value> {
     let window = app.get_webview_window(label)?;
     let (area, frame) = crate::windows::lies(&window)?;
     let listed = |rect: zemp_desktop_core::place::Rect| [rect.x, rect.y, rect.width, rect.height];
-    Some(json!({ "area": listed(area), "window": listed(frame) }))
+    let made = app
+        .state::<Shared>()
+        .with(|held| held.placed.get(label).copied());
+    Some(json!({
+        "area": listed(area),
+        "window": listed(frame),
+        "made": made.map(|(area, asked)| json!({ "area": listed(area), "asked": listed(asked) })),
+    }))
 }
 
 /// Ask a project's window to type a line in the file it shows.

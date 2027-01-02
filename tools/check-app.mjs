@@ -965,8 +965,15 @@ export const PROJECT_WINDOW = [1200, 800];
 /**
  * What is wrong with where the first project's window lies. `placed` gives the free area of
  * its screen (what the menu bar and the Dock leave) and the window, each as left, top, width
- * and height in points. The window is to be as large as asked, or as the area allows, and to
- * lie in the middle of the area.
+ * and height in points; and, as `made`, what the window was made for: the free area as it
+ * stood then, and where the app asked the window to lie. The window is to be as large as
+ * asked, or as the area allowed, to lie in the middle of the area, and to be what the app
+ * asked for.
+ *
+ * The area is the one the window was made for, not the one the screen has when the check
+ * looks: the Dock settles around a new app, and a moment later the screen may have some
+ * points more or less free (met on GitHub's Mac on 2 January 2027, at step 29b: a first start
+ * made its window for 674 points, and the screen had 677 free when the check looked).
  */
 export function placedFaults(placed) {
   const four = (list) =>
@@ -974,7 +981,11 @@ export function placedFaults(placed) {
   if (placed === null || typeof placed !== "object" || !four(placed.area) || !four(placed.window)) {
     return [`the app does not say where the project's window lies: ${quoted(placed)}`];
   }
-  const [left, top, width, height] = placed.area;
+  const made = placed.made;
+  if (made === null || typeof made !== "object" || !four(made.area) || !four(made.asked)) {
+    return [`the app does not say what the project's window was made for: ${quoted(placed)}`];
+  }
+  const [left, top, width, height] = made.area;
   const [x, y, wide, high] = placed.window;
   const wanted = [Math.min(PROJECT_WINDOW[0], width), Math.min(PROJECT_WINDOW[1], height)];
   const middle = [
@@ -992,6 +1003,11 @@ export function placedFaults(placed) {
   if (!near(x, middle[0]) || !near(y, middle[1])) {
     said.push(
       `the project's window lies at ${x}, ${y}, not in the middle of what its screen has free, at ${middle[0]}, ${middle[1]}`,
+    );
+  }
+  if (made.asked.some((part, at) => !near(part, placed.window[at]))) {
+    said.push(
+      `the project's window is ${wide} by ${high} points at ${x}, ${y}, not the ${made.asked[2]} by ${made.asked[3]} at ${made.asked[0]}, ${made.asked[1]} the app asked for`,
     );
   }
   return said;

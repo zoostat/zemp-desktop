@@ -266,7 +266,14 @@ pub fn make_project(
     make(app, move |app| {
         let window = builder(app, &label, &name).min_inner_size(PROJECT.least.0, PROJECT.least.1);
         match placed(app, from.as_ref()) {
-            Some(at) => window.inner_size(at.width, at.height).position(at.x, at.y),
+            Some((area, at)) => {
+                // A check holds the window to what it was made for (`checking::placed`).
+                let shared = app.state::<Shared>();
+                if shared.checking() {
+                    shared.with(|held| held.placed.insert(label.clone(), (area, at)));
+                }
+                window.inner_size(at.width, at.height).position(at.x, at.y)
+            }
             // The screen could not be asked about: the Mac places the window itself.
             None => window.inner_size(PROJECT.wanted.0, PROJECT.wanted.1),
         }
@@ -276,8 +283,8 @@ pub fn make_project(
 
 /// Where the next project's window goes: a step from the project's window in front or, with
 /// none in front, from the one made last; on that window's screen, or the screen of the
-/// window that asked, or the main one.
-fn placed(app: &AppHandle, from: Option<&WebviewWindow>) -> Option<Rect> {
+/// window that asked, or the main one. With it, the free area of that screen as it stands.
+fn placed(app: &AppHandle, from: Option<&WebviewWindow>) -> Option<(Rect, Rect)> {
     let mut open: Vec<(u32, WebviewWindow)> = app
         .webview_windows()
         .into_iter()
@@ -300,7 +307,7 @@ fn placed(app: &AppHandle, from: Option<&WebviewWindow>) -> Option<Rect> {
         .map(|(_, frame)| (frame.x, frame.y))
         .collect();
     let from = beside.and_then(lies).map(|(_, frame)| (frame.x, frame.y));
-    Some(place::place(area, PROJECT, from, &others))
+    Some((area, place::place(area, PROJECT, from, &others)))
 }
 
 /// What the menu bar and the Dock leave free of a screen, in points.

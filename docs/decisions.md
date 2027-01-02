@@ -4303,3 +4303,47 @@ Each choice below is the engineer's and can be overruled.
   is brought up to date at the start of each Desktop release. No test here reads a line that differs: they all
   pass on the engine carried.
 - **No dependency added.**
+
+## 2 January 2027: step 29b, the pre-release routine, the machine's part
+
+- **Step 29b is split in three:** what a machine proves (29b), the documents (29c), and what is tried by
+  hand (29d). *Reason:* the three are of different kinds, and the last needs the owner at his Mac and his own
+  two trials, so it stands last and nothing waits for it.
+- **Features frozen.** #443 was read again. Each thing it asks of 0.1 is built: projects as folders, the
+  zip both ways, the four places with their menus, a box for every code with parity, the three ways to open
+  one, the gallery of equations, and the eight studies carried and verified. Nothing is added after this.
+- **A mend of a check is not a feature.** What the routine finds wrong is mended in this step, with its
+  test. What would change how the app behaves for a reader waits for 0.2.
+- **The disk image GitHub packed is the one tried,** here as well: fetched from run 53285680620, read, and
+  its engine program proved on both halves with the tool's quiet setting, which shows no window.
+- **The windows are counted again at the pre-release routine,** 1,000 starts on GitHub's Macs, and once more
+  on the commit of the mend below, since that commit touches the making of a window.
+- **A page that ended once in the test tool's browser is recorded and not built against** (`0.1-built.md`,
+  part 1.20). GitHub's first run of the check of 43fc0a3 failed in one browser test of 1,018, "Page
+  crashed" as Typst started. It was asked to run again, and passed; here the test passed 150 times of 150.
+  *Reason for not building:* loading a window's page anew when it ends changes how a window lives (its lock,
+  its two engine programs, what it had typed), and could not be tried as it deserves at the release's last
+  step. As the code reads, nothing typed is lost and the window closes. It is a known issue of 0.1 and is
+  recommended for 0.2. *The owner may overrule,* and have it built before the release.
+- **A window is held to the screen as it stood when the window was made.** GitHub's second run then failed
+  in the trial of the image on the Mac with Apple's chip: on the first start the project's window was 1,024
+  by 674 points where the check found 1,024 by 677 free. The later start of the same trial was exact. The
+  app sizes a window by the free area it reads as it makes the window; the check read the area again,
+  seconds later. On a Mac that has just started an app the Dock is still settling, and the free area
+  moved by three points in between. The app now keeps, in a check only, the area each project's window
+  was made for and where it asked the window to lie, and the check holds the window to those. A window the
+  Mac changed after it was asked for is now told apart from a screen that changed. *Not done:* the check's
+  allowance of two points was not widened, which would have hidden both.
+- **Not proved:** that it was the Dock. The report of the failed start has the area only as the check read
+  it. The mended check reports both, so the next such start will say.
+- **Lite's own check is read, not run** (the decision of step 2). At its tag one of GitHub's two runs on
+  the commit failed in two browser tests that passed in the other. It is told to the Lite session
+  (`0.1-built.md`, part 2, point 47) and does not touch what this app takes from Lite.
+- **The two forbidden words were searched for in the app a reader downloads,** beyond what the rule asks.
+  No file name and no text of the app's own holds either. The two English word lists of Spelling, which are
+  other people's packages (`dictionary-en`, `dictionary-en-gb`), hold a given name and four adjectives of
+  English in which the words stand. They are in no file of the repository. *Left as it is; told to the
+  owner.*
+- **A check asked to run again keeps its first answer.** GitHub's record of run 53298088120 has both
+  attempts, and this file and `0.1-built.md` give both.
+- **No dependency added.**

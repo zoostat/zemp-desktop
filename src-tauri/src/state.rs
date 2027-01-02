@@ -13,6 +13,7 @@ use zemp_desktop_core::engine::{self, Engines};
 use zemp_desktop_core::keeping::Saver;
 use zemp_desktop_core::leaving::Leaving;
 use zemp_desktop_core::making::Places;
+use zemp_desktop_core::place::Rect;
 use zemp_desktop_core::recent::Recents;
 use zemp_desktop_core::view::{View, Views};
 use zemp_desktop_core::zipped::Unpacking;
@@ -49,6 +50,10 @@ pub struct Held {
     pub loads: Vec<String>,
     /// In a check: what each window said it drew, by the window's label.
     pub drawn: BTreeMap<String, serde_json::Value>,
+    /// In a check: what each project's window was made for, by the window's label: the free
+    /// area of its screen as it stood then, and where the window was asked to lie in it. The
+    /// free area can change a moment later, as the Dock settles around a new app.
+    pub placed: BTreeMap<String, (Rect, Rect)>,
 }
 
 /// The app's state, shared by its windows.
