@@ -3,6 +3,7 @@
 // GitHub (`npm run pack`, `npm run try:image`), since they need the app built for both
 // kinds of Mac.
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -33,6 +34,26 @@ import {
 } from "./try-image.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+// The tools read Zemp Lite's sources, and a job on GitHub has them only where it asks for the
+// base: the job that packs the image did not, and failed there alone (step 27).
+test("every job on GitHub that runs a tool of this repository has the base", () => {
+  const folder = path.join(ROOT, ".github/workflows");
+  let held = 0;
+  for (const file of fs.readdirSync(folder)) {
+    const text = fs.readFileSync(path.join(folder, file), "utf8");
+    const jobs = text
+      .slice(text.indexOf("\njobs:\n"))
+      .split(/\n(?= {2}[\w-]+:\n)/)
+      .slice(1);
+    for (const job of jobs) {
+      if (!/\b(node tools\/|npm (run|test))/.test(job)) continue;
+      assert.match(job, /\n {10}submodules: true\n/, `${file}: ${job.split("\n")[0].trim()}`);
+      held += 1;
+    }
+  }
+  assert.ok(held >= 4, `${held} jobs were read`);
+});
 const FACTS = {
   name: "Zemp Desktop",
   identifier: "dev.zeff-lang.zemp-desktop",

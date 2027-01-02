@@ -310,8 +310,11 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - name: Check out the repository
+      # With its base: the packer holds the example projects in the app to Zemp Lite's list.
+      - name: Check out the repository with its base
         uses: actions/checkout@v7
+        with:
+          submodules: true
 
       - name: Install the pinned Node
         uses: actions/setup-node@v7
