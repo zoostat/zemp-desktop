@@ -100,14 +100,12 @@ points 25 and 26.
 ## 1 January 2027: steps 10 to 12
 
 **10, Code** (60cd94f): the editor completes names, shows a call's usage and says what a word is; **Run all**, **Run
-from cursor** and **Check** stand over the script. *To overrule if he wishes:* an action in Data no longer brings Code
-to the front; Run from cursor checks the whole script first. **11a, Help** (c9f1fda): a tab after the four places, its
-pages those of the engine carried. **11c, Paper** (3e54ec0): Lite's Paper over the project's folder, set by the Typst
-the app carries, with no network. The app's program grows from 11.8 to 20.7 MB. *To overrule if he wishes:* **Run** in
-Paper leaves Paper in front; Spelling is off until asked for. *Asked of Lite:* part 2, point 28. **12, the command
-line**: one line at the foot of Data, Output and Code; a line that runs goes into the script, one that fails stays in
-History. *To overrule if he wishes:* the place in front stays; each line runs the whole script with it, as the engine
-must.
+from cursor** and **Check** stand over the script. **11a, Help** (c9f1fda): a tab after the four places, its pages
+those of the engine carried. **11c, Paper** (3e54ec0): Lite's Paper over the project's folder, set by the Typst the
+app carries, with no network. **12, the command line**: one line at the foot of Data, Output and Code; a line that
+runs goes into the script. *To overrule if he wishes:* an action in Data no longer brings Code to the front; **Run**
+in Paper leaves Paper in front; Spelling is off until asked for; each command line runs the whole script with it, as
+the engine must.
 
 **13c, the base moved to Zemp Lite 0.4.1** (4e761d1), before 13a. Paper is Lite's new one, run with ⌘↵. *To overrule
 if he wishes:* Lite's own Paper and View menus are not shown. *Asked of Lite:* points 29 to 31. *To look at before the
@@ -189,5 +187,12 @@ wishes:* the robust variance is written with the factor n/(n − k), as Zeff's `
 of this app's own, and three of Lite's on Paper that hold here. Their pictures are those the tests hold the app to.
 *To overrule if he wishes:* Lite's other pages, which speak of a browser, are not shown.
 
-**Next.** Step 29a, the released versions carried, `[engine]`, model 1 at high effort. It is the owner's to set the
-model before it begins. Zemp Lite 0.5.0 is carried by its tag since 13e.
+**29a, the released versions carried** (2 January): nothing had to move. The app already stood on Zemp Lite 0.5.0
+(since 13e) and Zeff 0.11.0 (since 13a), and GitHub holds each tag at the very commit carried. A new check,
+`check:released`, asks GitHub so on every push, and refuses a release on anything else. Every check was run again; no
+kept output and no picture moved. *For the owner to know:* Lite's releases on GitHub are all marked "Pre-release"; the
+specification kept here is of 23 December, three days before Zeff's tag, and is brought up to date when release 0.2
+starts.
+
+**Next.** Step 29b, the pre-release routine, `[engine]`, model 1 at high effort. It needs the owner for two trials: a
+project in a folder that iCloud keeps, and one on a share.

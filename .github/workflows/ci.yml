@@ -122,6 +122,10 @@ jobs:
       - name: Base check (Zemp Lite at its pinned commit, untouched; the shared tools at its versions)
         run: npm run check:base
 
+      # It asks GitHub for two tags, so it is run here and not in `npm run routine`.
+      - name: Released check (what base.json says stands at a tag is the commit GitHub holds that tag at; both must, where the app's own version is a release's)
+        run: npm run check:released
+
       - name: Names check (no control, menu item or command ends in an ellipsis)
         run: npm run check:names
 

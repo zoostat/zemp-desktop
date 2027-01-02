@@ -4281,3 +4281,25 @@ Each choice below is the engineer's and can be overruled.
 - **Every piece of code in a page is run or held.** What a page says a line gives is compared with what the
   engine gives. A word that is code and is held in no way fails the test.
 - **No dependency added.**
+
+## 2 January 2027: step 29a, the released versions carried
+
+- **Nothing was moved.** The engine has stood at the commit of Zeff's tag `v0.11.0` since step 13a, and the base
+  at the commit of Zemp Lite's tag `v0.5.0` since step 13e. The step proves both, and runs every check again.
+- **A commit is carried, and the tag is asked about.** The manifests go on naming the commit (`rev`), as Lite's
+  host does: a tag can be moved and a commit cannot. `check:released` asks GitHub which commit each tag names,
+  through a tag with words of its own to the commit it leads to, and refuses any other.
+- **The check is strict by itself at a release.** While the app's version ends in `-dev`, an entry of `base.json`
+  may stand at a commit on the way to a release, as both did until 13e; only what the file says is at a tag is
+  asked about. Where the app's own version is a release's, or the check is asked with `--release`, both must
+  stand at tags. So the commit that sets the version to 0.1.0 cannot pass GitHub's check on anything unreleased.
+- **It is not part of `npm run routine`,** which needs no network. GitHub's check runs it on every push, on both
+  kinds of Mac, and step 29b asks it as for a release. Its tests are offline and ride with `check:base`.
+- **A released version is a tag.** Every release of Zemp Lite on GitHub is marked "Pre-release", 0.5.0 among
+  them, while Zeff's are not. The mark is Lite's own matter and is not read here. *The owner may wish the
+  check to read it.*
+- **The specification kept here is not moved.** `docs/spec/` is the Zeff repository's at 5c273c5e, of 23
+  December, three days before the tag; seven of its files differ from the tag's. By the decision of step 1 it
+  is brought up to date at the start of each Desktop release. No test here reads a line that differs: they all
+  pass on the engine carried.
+- **No dependency added.**
