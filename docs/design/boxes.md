@@ -137,8 +137,14 @@ Levels, Bins, Lags, Score and Dates. It follows the variable clicked as the tabl
 Where new names are defined (New variable, Change where, By group, Aggregate) they stand first, and a
 click in the list goes into the new row. It goes into the groups, `by`, once that slot is pressed.
 
+**One statistic** has twelve tabs (step 20): `mean`, `median`, `quantile`, `sd`, `variance`, `iqr`,
+`mad`, `min`, `max`, `sum`, `skewness`, `kurtosis`. They fit on one line at the standard size of text
+and go on to a second at a larger one. **Table 1** is the box of Summary under another title, in
+Output's menu **Report**; **Change** on its line opens Summary.
+
 A list is typed without its brackets too (step 19): `20, 30, 40` for breaks, and `low, high` for
-labels, whose quotation marks are put.
+labels, whose quotation marks are put. Where a field takes one number or a list (`p` of a quantile),
+what has a comma is the list.
 
 Where a method differs from these rules the table says so (step 17). `first` names the options of
 the first tab, where a function has more of its own than a tab should hold: Open a data file shows

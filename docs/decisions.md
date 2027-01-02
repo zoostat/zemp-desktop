@@ -3951,3 +3951,18 @@ Each choice below is the engineer's and can be overruled.
   tick boxes, which macOS drew, and otherwise there than here. *Not chosen:* a wider allowance, since
   the least true change met is 212.
 - **No dependency added.**
+
+## 2 January 2027: step 20, the boxes of Describe
+
+- **One statistic has a tab for each of twelve functions, and opens on the mean.** The table had given
+  it the page of `quantile` alone. *Reason:* its name promises any of them, and **Change** on a line
+  such as `staff.mean(age)` said that no box was made for it. Left out: `n_distinct` and `n`, which
+  Zeff calls on a column or inside a definition and not on a frame.
+- **Table 1 stands in Output**, in the menu Report, as the design has it, and is made on the frame Data
+  has in front. Its line is one of `summary` with groups, so **Change** opens Summary on it: nothing in
+  the line says which of the two wrote it, and the fields are the same.
+- **The checks by eye of every argument's type and control read every tab** since this step. They had
+  read each method's first function only, so the other tabs of steps 18 and 19 were not held by them.
+  Two types were new to the table, `Column | List` and the four words of `contrasts`; both had the
+  right control already.
+- **No dependency added.**

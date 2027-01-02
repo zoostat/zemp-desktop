@@ -2017,7 +2017,7 @@ const runWindow = (engine, over = {}) => ({
 /** The window after a run: Output in front, with its Results menu, and its results counted. */
 const AFTER = {
   place: "output",
-  menus: ["Results", "Share", "View", "Help"],
+  menus: ["Results", "Report", "Share", "View", "Help"],
   status: ["3 results"],
 };
 const ranReport = () => ({
@@ -2094,7 +2094,7 @@ test("a window that does not name its engine, or the memory a run may use, is to
     }),
     [
       'the place in front after the run is "code", not "output"',
-      'the menus after the run is ["Script","Share","View","Help"], not ["Results","Share","View","Help"]',
+      'the menus after the run is ["Script","Share","View","Help"], not ["Results","Report","Share","View","Help"]',
     ],
   );
   assert.deepEqual(

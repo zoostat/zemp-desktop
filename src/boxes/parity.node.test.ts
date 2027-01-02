@@ -139,7 +139,7 @@ describe("parity: a box opened by Change and inserted unchanged", () => {
         for (const script of [written, typed]) {
           const line = scriptOf(one).split("\n").length;
           const open = await changing(script, line, one.code);
-          expect(open.method.code).toBe(one.code);
+          expect(open.method.code).toBe(one.changed ?? one.code);
           expect(open.line).toBe(line);
           expect(open.verdict, open.statement).toEqual({ kind: "read", errors: [], warnings: [] });
           // The text the box is open on, and the text once its lines are written where the

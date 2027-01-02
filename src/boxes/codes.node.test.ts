@@ -44,7 +44,10 @@ const kept = read("tests/kept/zeff-help.json") as {
 };
 const base = read("base.json") as { zeff: { version: string; commit: string } };
 const design = read("docs/design/methods.json") as {
-  families: { family: string; methods: (Method & { special?: string })[] }[];
+  families: {
+    family: string;
+    methods: (Method & { special?: string; tasks?: { page: string }[] })[];
+  }[];
 };
 const METHODS = design.families.flatMap((family) => family.methods);
 
@@ -206,9 +209,13 @@ describe("the page of a function is read with nothing left unread", () => {
     "and the types of the 86 methods' functions are those read by eye, and no other",
     async () => {
       const types = new Set<string>();
-      for (const method of METHODS) {
-        if (typeof method.page !== "string") continue;
-        const one = whole((await given(method.page)).record, method.page);
+      // Of every tab: a method's own function, and those of its other tasks.
+      const pages = METHODS.flatMap((method) => [
+        ...(typeof method.page === "string" ? [method.page] : []),
+        ...(method.tasks ?? []).map((task) => task.page),
+      ]);
+      for (const page of pages) {
+        const one = whole((await given(page)).record, page);
         for (const argument of [one.receiver, ...one.arguments]) {
           if (argument !== null) types.add(argument.typeText);
         }

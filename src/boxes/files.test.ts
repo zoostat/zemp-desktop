@@ -86,6 +86,10 @@ describe("what is typed into a field, as Zeff writes it", () => {
     // A list of anything says not what it holds: only its brackets are put.
     expect(typedAs(of("List"), null, '"West", "South"')).toBe('["West", "South"]');
     expect(typedAs(of("List"), null, "1, 2")).toBe("[1, 2]");
+    // One number stays a number where the field takes either.
+    const either = of("Float | List");
+    expect(typedAs(either, null, "0.1, 0.5")).toBe("[0.1, 0.5]");
+    expect(typedAs(either, null, "0.5")).toBe("0.5");
   });
 
   it("is left alone in every field that takes something else", () => {

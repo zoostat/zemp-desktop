@@ -33,6 +33,8 @@ export const BUILT: readonly string[] = [
   // Compute, and Combine and reshape (step 19).
   ...["nv", "cv", "ct", "wg", "ld", "sc", "dt"],
   ...["mg", "ap", "lo", "wi", "ag", "pn"],
+  // Describe (step 20), and Table 1, in the menus of Output.
+  ...["fr", "co", "st", "de", "rl", "ta"],
 ];
 
 /** Why a box cannot be opened where no script is shown. */

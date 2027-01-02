@@ -137,6 +137,8 @@ export interface ParityCase {
   on: string | null;
   /** The choices made in the box, in order. */
   choices: readonly Choice[];
+  /** Where two methods share a function, the code whose box **Change** opens on the line. */
+  changed?: string;
   /** The same line, as a person types it. */
   typed: readonly string[];
 }

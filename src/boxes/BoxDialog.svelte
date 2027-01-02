@@ -737,6 +737,8 @@
     border-bottom: 1px solid var(--line);
     display: flex;
     flex: none;
+    /* Twelve tabs fit at the standard size of text, and go on below at a larger one. */
+    flex-wrap: wrap;
     padding: 0 6px;
   }
   .body {

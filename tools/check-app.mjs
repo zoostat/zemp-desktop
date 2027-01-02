@@ -575,7 +575,7 @@ export const BUDGET = /^A run may use [\d,]+ MB$/;
  */
 export const PLACE_MENUS = {
   data: ["Share", "View", "Help"],
-  output: ["Results", "Share", "View", "Help"],
+  output: ["Results", "Report", "Share", "View", "Help"],
   code: ["Script", "Share", "View", "Help"],
   paper: ["Share", "View", "Help"],
 };

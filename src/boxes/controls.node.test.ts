@@ -28,6 +28,7 @@ interface Method {
   page: string | null;
   special?: string;
   lines: string[];
+  tasks?: { page: string }[];
 }
 const design = JSON.parse(fs.readFileSync(path.join(root, "docs/design/methods.json"), "utf8")) as {
   families: { family: string; methods: Method[] }[];
@@ -54,8 +55,13 @@ describe("the 86 methods, each with the page of its function", () => {
       const byEye = new Map(CONTROL_BY_EYE);
       const controls: string[] = [];
       const types = new Set<string>();
-      for (const method of METHODS) {
-        if (method.page === null) continue;
+      // Of every tab: a method's own function, and those of its other tasks.
+      const tabs = METHODS.flatMap(({ code, page, tasks = [] }) =>
+        [page, ...tasks.map((task) => task.page)].flatMap((one) =>
+          one === null ? [] : [{ code, page: one }],
+        ),
+      );
+      for (const method of tabs) {
         const { read } = await pageBy(program, method.page);
         const all = read.receiver === null ? read.arguments : [read.receiver, ...read.arguments];
         for (const argument of all) {
@@ -72,24 +78,24 @@ describe("the 86 methods, each with the page of its function", () => {
       }
       // The table by eye holds the types the engine writes for them, and no other.
       expect([...types].sort()).toEqual([...byEye.keys()].sort());
-      // 373 arguments, what a method is called on among them.
+      // 437 arguments, what a method is called on among them.
       expect(tally(controls)).toEqual({
-        choice: 50,
+        choice: 58,
         "choice or text": 2,
         "choice or whole number": 1,
         definitions: 6,
         formula: 3,
-        frame: 55,
+        frame: 69,
         instruments: 1,
-        number: 18,
+        number: 19,
         terms: 3,
-        text: 69,
-        "text with names": 25,
-        tick: 27,
+        text: 75,
+        "text with names": 28,
+        tick: 31,
         ticks: 3,
-        variable: 61,
-        variables: 32,
-        "whole number": 14,
+        variable: 79,
+        variables: 41,
+        "whole number": 18,
       });
     },
     LONG,
@@ -139,7 +145,7 @@ describe("the 86 methods, each with the page of its function", () => {
         frame: 54,
         instruments: 1,
         number: 1,
-        text: 43,
+        text: 42,
         "text with names": 20,
         tick: 4,
         variable: 39,

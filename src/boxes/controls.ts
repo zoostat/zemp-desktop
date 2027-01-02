@@ -226,8 +226,9 @@ export function typedAs(argument: Argument, held: string | null, typed: string):
     if (text.startsWith("[")) return text;
     if (text.includes("=>")) return /^r?"[^"]*"$/.test(text) ? text : `[${text}]`;
   }
-  const [list] = others;
-  if (others.length === 1 && list?.kind === "type" && list.name === "List") {
+  const list = others.find((one) => one.kind === "type" && one.name === "List");
+  // Beside another type (`Float | List`), what has a comma is the list.
+  if (list?.kind === "type" && (others.length === 1 || text.includes(","))) {
     return listed(list.of, text) ?? typed;
   }
   const texts = others.every(

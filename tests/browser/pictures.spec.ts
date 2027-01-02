@@ -609,6 +609,55 @@ const OVER_DATA: Record<string, { title: string; done: Done[]; line: string; scr
     done: [{ click: "worker" }, { slot: "time" }, { click: "year" }],
     line: "let wages_panel = wages.panel(unit: worker, time: year)",
   },
+  // Describe (step 20), and Table 1.
+  fr: {
+    title: "Frequency table",
+    done: [{ click: "offer" }, { click: "training" }, { word: ["percent", "row"] }],
+    line: "staff.tabulate([offer, training], percent: row)",
+  },
+  co: {
+    title: "Correlations",
+    done: [
+      ...["age", "distance", "tenure", "productivity"].map((click) => ({ click })),
+      { tick: "p_values" },
+    ],
+    line: "staff.correlation([age, distance, tenure, productivity], p_values: true)",
+  },
+  st: {
+    title: "One statistic",
+    done: [
+      { task: "quantile" },
+      { click: "productivity" },
+      { type: ["p", "0.1, 0.5, 0.9"] },
+      { slot: "by" },
+      { click: "region" },
+    ],
+    line: "staff.quantile(productivity, p: [0.1, 0.5, 0.9], by: region)",
+  },
+  de: {
+    title: "Describe the frame",
+    done: [{ click: "offer" }],
+    line: "staff.describe(by: offer)",
+  },
+  rl: {
+    title: "Reliability of a scale",
+    script: "let engagement = dataset(engagement)\n",
+    done: [
+      ...["eng1", "eng2", "eng3", "eng4", "eng5", "eng6"].map((click) => ({ click })),
+      { slot: "reverse" },
+      { click: "eng4" },
+    ],
+    line: "engagement.reliability([eng1, eng2, eng3, eng4, eng5, eng6], reverse: eng4)",
+  },
+  ta: {
+    title: "Table 1: describe the sample",
+    done: [
+      ...["age", "distance", "tenure", "productivity"].map((click) => ({ click })),
+      { slot: "by" },
+      { click: "offer" },
+    ],
+    line: "staff.summary(vars: [age, distance, tenure, productivity], by: offer)",
+  },
 };
 for (const [code, { title, done, line, script }] of Object.entries(OVER_DATA)) {
   SCENES[`project-box-${code}`] = async (page, project) => {

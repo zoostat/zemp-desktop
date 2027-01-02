@@ -25,6 +25,7 @@ const OF_NO_WORDS: [type: string, control: string][] = [
   ["Var | Float", "text with names"],
   ["Var | Formula", "text with names"],
   ["Column", "text with names"],
+  ["Column | List", "text with names"],
   ["Column<Bool>", "text with names"],
   ["Column<Int> | Column<Float>", "text with names"],
   ["List<Float> | Column<Float>", "text with names"],
@@ -63,7 +64,7 @@ const OF_WORDS_BESIDE: [type: string, control: string][] = [
   ["one_column | two_column | slide | List<Float>", "choice or text"],
 ];
 
-/** Every type with its control: 84 at Zeff 0.11.0. */
+/** Every type with its control: 86 at Zeff 0.11.0. */
 export const CONTROL_BY_EYE: [type: string, control: string][] = [
   ...OF_NO_WORDS,
   ...DEFINITIONS.map((type): [string, string] => [type, "definitions"]),

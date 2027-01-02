@@ -186,16 +186,16 @@ describe("the dialog of a box, drawn", () => {
           if (tab === "first") sizes.push(`${method.code}: ${shown.length + extra}`);
         }
       }
-      // 257 arguments on first tabs and 39 under More options, 6 tables of definitions, one
+      // 255 arguments on first tabs and 39 under More options, 6 tables of definitions, one
       // field of further values, and 5 names of a variable the call makes; the 124 slots of step 14e less the columns of a file to
       // be read, which are typed (step 17), holding 125 things.
       expect(tally).toEqual({
         boxes: 83,
-        labels: 308,
+        labels: 306,
         slots: 123,
         held: 125,
         ticks: 26,
-        fields: 254,
+        fields: 252,
         pressed: 156,
         withList: 58,
       });

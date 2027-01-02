@@ -396,10 +396,11 @@
           "code": "st",
           "title": "One statistic",
           "short": "Statistic",
-          "page": "quantile of a frame",
+          "page": "mean",
           "on": "frame",
+          "tasks": [{ "page": "median", "lines": ["staff.median(productivity)"] }, { "page": "quantile of a frame", "lines": ["staff.quantile(productivity, p: [0.1, 0.5, 0.9])"] }, { "page": "sd", "lines": ["staff.sd(productivity)"] }, { "page": "variance", "lines": ["staff.variance(productivity)"] }, { "page": "iqr", "lines": ["staff.iqr(productivity)"] }, { "page": "mad", "lines": ["staff.mad(productivity)"] }, { "page": "min of a frame", "lines": ["staff.min(productivity)"] }, { "page": "max of a frame", "lines": ["staff.max(productivity)"] }, { "page": "sum", "lines": ["staff.sum(productivity)"] }, { "page": "skewness", "lines": ["staff.skewness(productivity)"] }, { "page": "kurtosis", "lines": ["staff.kurtosis(productivity)"] }],
           "lines": [
-            "staff.quantile(productivity, p: [0.1, 0.5, 0.9])"
+            "staff.mean(productivity)"
           ]
         },
         {

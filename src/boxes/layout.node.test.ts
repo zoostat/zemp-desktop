@@ -506,7 +506,7 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
         withList: 58,
         withMore: 17,
         withDefinitions: 6,
-        front: 257,
+        front: 255,
         more: 39,
         slots: 123,
         put: 123,
@@ -527,13 +527,13 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
         instruments: 1,
         number: 18,
         terms: 3,
-        text: 52,
+        text: 51,
         "text with names": 5,
         tick: 27,
         ticks: 3,
         variable: 81,
         variables: 31,
-        "whole number": 14,
+        "whole number": 13,
       });
       // What stands under More options, read by eye: the options a method shares with others
       // and its lines do not write.

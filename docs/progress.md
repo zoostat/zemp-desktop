@@ -178,21 +178,22 @@ points 40 and 41.
 engine and compared by the hash of each result and by what each printed. **For the owner to decide, in a Zeff session
 (part 1.18):** the hash holds a summary table only as it prints. *For the Lite session:* point 42.
 
-**16, opening a box**, in four parts (215f316 to 7c34ba7). A `?` typed inside a call in Code opens that call's box,
-filled from it; **`?su` on an empty line opens the box of Summary statistics**; **Change** beside a result in Output
-opens its box on the line that made it; a box from a menu holds the variable chosen in Data; **a line a method needs
-(a frame, a fit, a graph) is written first and said so in the box**. *To overrule if he wishes:* a function several
-codes share opens the first of them (`add` opens New variable); the box opens at the second letter, without Return;
-Esc takes `?su` out again; every result has Change, with or without a box; the needed lines are the example project's,
-in every project; Data gives one chosen variable (more is asked of Lite, point 43).
+**16, opening a box** (215f316 to 7c34ba7): by a `?` typed inside a call, by `?su` on an empty line, by **Change**
+beside a result, or from a menu with the variable chosen in Data; a line a method needs is written first and said so.
+*To overrule if he wishes:* the box opens at the second letter, without Return; Esc takes `?su` out again; every
+result has Change, with or without a box; the needed lines are the example project's, in every project; Data gives one
+chosen variable (more is asked of Lite, point 43).
 
 **17, the boxes of Files** (fe12462). In the Mac's File menu: open a data file, open a shipped dataset, type in a
-small table, save a frame; in Output, Results: export. A path is typed without quotation marks. GitHub's check failed
-in one picture of the Intel Mac, whose macOS draws tick boxes its own way; the app draws them itself since step 19.
-**18, Rows and Variables** (f8ab5be), and **19, Compute, and Combine and reshape** (2 January). In Data, a menu
-**Transform** with 24 items in two columns. A box of several tasks has a tab for each; a result is named after its
-frame (`pay_sorted`) and a new variable after the one it is made of (`lag_hours`), until he types a name; conditions,
-expressions, lists and pairs are typed plainly. *For the owner to decide:* which seven settings of a data file are in
-sight; whether old and new values (Recode, value labels) should be a small table to fill rather than one typed line.
+small table, save a frame; in Output, Results: export. A path is typed without quotation marks. GitHub's checks of 17
+and 18 failed in one picture of the Intel Mac, whose macOS draws tick boxes its own way; the app draws them itself
+since step 19. **18, Rows and Variables** (f8ab5be), and **19, Compute, and Combine and reshape** (44116ff). In Data,
+a menu **Transform** with 24 items in two columns. A box of several tasks has a tab for each; a result is named after
+its frame (`pay_sorted`) and a new variable after the one it is made of (`lag_hours`), until he types a name;
+conditions, expressions, lists and pairs are typed plainly. **20, Describe** (2 January): Statistic with a tab for
+each of twelve functions; Table 1 in Output's new menu Report. *For the owner to decide:* which seven settings of a
+data file are in sight; whether old and new values (Recode, value labels) should be a small table to fill rather than
+one typed line.
 
-**Next.** Step 20, the boxes of Describe (su, fr, co, st, de, rl, ta), `[function]`, model 2 at high effort.
+**Next.** Step 21, the boxes of Test (tt, av, wx, kw, pt, ch, fi, mn, ev, sw, ks, pa, pr), `[function]`, model 2 at
+high effort.

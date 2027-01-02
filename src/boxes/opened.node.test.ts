@@ -119,11 +119,11 @@ describe("the method of a call", () => {
         "summary: ft summary of a result",
         "summary: su summary of a frame",
         "where: wh where",
-        // Four codes share `add`: the first in the table's order.
+        // Two codes share `add`: the first in the table's order.
         "add: nv add",
         "kruskal_test: kw kruskal_test",
         "print: No box is made for `print`.",
-        "mean: No box is made for `mean`.",
+        "mean: st mean",
       ]);
     },
     LONG,
