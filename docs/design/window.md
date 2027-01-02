@@ -1,8 +1,19 @@
-# The window in its first form
+# The window of release 0.1
 
-What decision #443 gives Zemp Desktop 0.1 of the window of decision #423, with the detail of the
-adopted drawing cut to it. The sentences of #443 are the authority; the menus item by item come from
-the drawing's own table of menus and from the list of codes the owner approved on 6 December 2026.
+Written again on 3 January 2027, at step 30, from the drawing the owner approved on 2 and 3 January
+(#496, #497). The register is the authority: #423 gives the window and the plain style, #443 what 0.1
+holds, #496 the look and Settings, #497 the places, Import data, Analysis and Split.
+
+**The pictures of the drawing** are in `look/`, each screen in light and dark: `project`, `import`,
+`data`, `menu`, `box`, `analysis`, `code`, `output`, `paper`, `split`, `split-choose`, and the seven
+groups of Settings. `npm run look` sets each beside the app's own picture on one page, which a step that
+draws a screen reads by eye before it ends. The data and the results in the drawing are fixed: the look
+and the behaviour are taken from it, and never a number.
+
+**How to read this document.** What is built is described as built. What the drawing adds carries the step
+that builds it, "(step 33)", and until that step what stands there today is said under it. The step that
+builds a part takes its mark away and says what came out otherwise. Where the drawing and this document
+differ, the last two sections say so and why.
 
 ## One project, one window
 
@@ -117,16 +128,18 @@ Built at step 3.
 
 ### A project's files
 
-Built at step 4a, to be read; edited and saved from step 4b. It stands until the shell of step 7 puts
-the four places in the window.
+Built at step 4a, to be read; edited and saved from step 4b. From step 7 the list is in Code.
 
-- **The files are at the left,** folders first and then files, each by name. A folder is opened and
-  closed by pressing it, and is read from the disk when it is opened. The engine's own folder
-  (`.zeff`), the app's (`.zemp`), Git's (`.git`) and the Finder's `.DS_Store` are left out.
-- **The file that is chosen is shown at the right,** in Zemp Lite's editor, under a bar that names
-  it. A script is in Zeff's colours, the project file and a YAML file in theirs, and any other text is
-  plain. The window opens on `scripts/main.zeff`, or on `zeff.toml` where the project has no such
-  script.
+- **In every place but Project (step 34),** the files are a pane at the left, under the name of the
+  project's folder. It folds to a thin rail with the word Files, and opens again from it. Its width and
+  whether it is folded are one for the window, not one for each place. Until step 34 it is in Code alone.
+- **Folders first and then files,** each by name. A folder is opened and closed by pressing it, and is
+  read from the disk when it is opened. The engine's own folder (`.zeff`), the app's (`.zemp`), Git's
+  (`.git`) and the Finder's `.DS_Store` are left out.
+- **The file that is chosen is shown in Code,** in Zemp Lite's editor, under a bar that names it. A
+  script is in Zeff's colours, the project file and a YAML file in theirs, and any other text is plain.
+  The window opens on `scripts/main.zeff`, or on `zeff.toml` where the project has no such script. A data
+  file opens Import data (step 44), and a paper opens in Paper.
 - **Where a file cannot be shown, a sentence stands in its place:** it is not text; it is larger than
   the 1.0 MB that is shown here; it is a link that leads out of the project's folder, which is not
   followed; another program has taken it away.
@@ -218,26 +231,59 @@ script, a service that copies files between computers.
 
 ## The top of the window
 
-Four places, in this order: **Data**, **Output**, **Code**, **Paper**. A place's name shows a count in
-brackets when it holds something not yet seen: Code (4) is four lines written by actions elsewhere.
+Three rows, one under another.
 
-Under the places is one menu bar. It holds the menus of the place in front, then a thin line, then
-**Share**, **View** and **Help**, which are the same in every place. A menu with nothing in it is not
-shown. An item that cannot be used now is greyed and says why in its tooltip. An item that opens a box
-shows its two-letter code at its right, where other programs show a shortcut.
+**The bar (step 31).** The window's title is joined to the page. From the left: the Mac's three buttons;
+undo and redo; the project's name; the four places, **Project**, **Data**, **Analysis**, **Paper**; and at
+the right **Split**, **Share**, and the button for light or dark.
+
+- The bar moves the window. A double click on it does what the Mac's own setting says. In full screen the
+  Mac's buttons go, and the bar closes up.
+- The project's name stays the window's title, for the Window menu and for a screen reader.
+- Undo and redo act on the script, whether its last change was typed or written by a box, and are greyed
+  where there is nothing to take back.
+- Each button comes with the step that makes it work (Project at step 42, Analysis at 37, Split at 40 and
+  41), and none stands idle.
+- A place keeps its faint colour as a line under its name and along the top of the menus (rule 4). While
+  the window is split, both places in it are underlined, the one in front in heavier letters.
+- A place's name shows a count in brackets when it holds something not yet seen: Analysis (4) is four
+  lines written by actions elsewhere.
+- Help opens as a tab after the four places. The start window keeps its own bar.
+
+**The menus (step 32).** The menus of the place in front, then a thin line, then **Share**, **View** and
+**Help**, which are the same in every place: plain words on a grey strip, with no border and no shadow. A
+menu with nothing in it is not shown. An item that cannot be used now is greyed and says why in its
+tooltip. An item that opens a box shows its two-letter code at its right, where other programs show a
+shortcut.
 
 | Place | Its menus |
 | --- | --- |
+| Project | None: the list at its left is its menu |
 | Data | Describe, Transform, Test, Model, Graphics |
-| Output | Results, Report |
-| Code | Script |
+| Analysis | Script, Results, Report: one set for its three views |
 | Paper | Paper |
 
-The search sits at the left of the menu bar (see "The search" below).
+**The toolbar (step 33).** Under the menus, from the same table as they are, so that a tool and its menu
+item are one thing: the same name, the same box, greyed for the same reason. **Find a tool** stands first
+in every place (see "The search"). Thin lines part the groups.
+
+| Place | Its tools |
+| --- | --- |
+| Data | Summary, Frequencies, Correlations; Recode, New variable, Keep rows; t test, Chi-squared; Regression, Logit, probit; Histogram, Scatter |
+| Analysis | Run all, Run from cursor, Stop; Check, Tidy; Find, Replace; Copy, Copy code, Export; Regression, Descriptive |
+| Paper | New, Cite, Equation; Export PDF |
+
+"Logit, probit" is one tool. In a window too narrow for them all, the last tools give way whole. Which
+tools are shown is chosen in Settings (step 46). Project has no toolbar.
+
+**As it stands until those steps:** the Mac's own title bar; under it a row with four places, Data, Output,
+Code and Paper, and the project's name at its right; and one row with the search and the menus as raised
+buttons.
 
 ## The menus, item by item
 
-Each item is given with its code. The names in full, the engine's page behind each box and the lines a
+The lists are the drawing's. An item marked with a step is not there before it. Each item is given with
+its code. The names in full, the engine's page behind each box and the lines a
 box opens with are in `methods.json`.
 
 A menu of more than fourteen items stands in two columns, whole groups in each (step 19): **Transform**
@@ -272,21 +318,29 @@ has 24. No menu runs past the window's foot; in a window too low for it, it scro
 
 | Menu | Group | Items |
 | --- | --- | --- |
-| Results | The chosen result | Show in Code, Copy, Export `ex`, Change |
-| Report | Tables | Regression `rt`, Table 1 `ta`, Your own `ot` |
-| Script | Run | Run all, Run from cursor, Stop, Check |
+| Script | Run | Run all, Run from cursor, Stop |
+| | Check | Check; Tidy, Comment (step 33) |
+| | Find | Find, Replace (step 33) |
 | | Write code | Function `fn`, Repeat `rp`, Lists `ls`, Messages `ck`, Seed, timer `sd` |
+| Results | Show | All, Results, Changes, Other (step 38) |
+| | The chosen result | Show in Code, Copy, Export `ex`, Change; Copy code (step 33) |
+| Report | Tables | Regression `rt`, Descriptive `ta`, Your own `ot` |
 | Paper | Open | Writing, Settings, References: the files of the paper that is open, each where the paper has it, the one shown ticked (step 13c; they were a menu of Lite's own bar) |
-| | Paper | New `pp`, Cite `cn`, and the commands Lite's Paper has, under Lite's own names. At step 11c: New, Export PDF, Close; Cite came with step 25, and writes the works a fit rests on into the script; Lite's Insert has Citation, which puts one into the paper |
-| | Equations | Ready-made: the gallery of sixteen ready-made equations, shown or hidden under the paper (step 11b) |
+| | Paper | New `pp`, Cite `cn`, Export PDF, Close. Cite writes the works a fit rests on into the script (step 25); Lite's Insert has Citation, which puts one into the paper |
+| | Equations | Equation (step 32; **Ready-made** until then): the gallery of sixteen ready-made equations, shown or hidden under the paper (step 11b) |
+
+**Descriptive** is the name the owner chose for what other programs call Table 1 (#352, as amended on 24
+December 2026): the item is **Descriptive** and its box **Descriptive table**, and its code stays `ta`
+(step 32). Until step 37, which makes Analysis, Script is the menu of Code, and Results and Report are
+those of Output.
 
 ### Share, View and Help
 
 | Menu | Items at 0.1 |
 | --- | --- |
-| Share | Export project (a zip, written by Lite's own writer), Open a zip |
-| View | Side pane: Files (shown or hidden, in this window). Paper, while a paper is open in front: Wrap long lines, Spelling, Outline, Page, each ticked while it is on (step 13c). Text size: Standard, Large, Larger. Theme: As the computer, Light, Dark. The size and the theme are the whole app's and are kept; the chosen item is ticked (settled at step 7d) |
-| Help | Help home, The language, The functions, The methods, Errors and warnings; Using Zemp Desktop, the pages on the app itself (step 28); the methods and their codes with the boxes. Help opens as a tab after the four places, closed by the button beside its name (settled at step 11a) |
+| Share | Export project (a zip, written by Lite's own writer), Open a zip, Show the folder (in the Finder; step 32). **Share** in the top bar opens the same menu (step 31) |
+| View | Panes: Files, and with the steps that build them Variables (35) and the command line (39). Split, and choosing the two places (step 41). Paper, while a paper is open in front: Wrap long lines, Spelling, Outline, Page, each ticked while it is on (step 13c). Text size: Standard, Large, Larger. Theme: As the computer, Light, Dark. Copy as Zeff, for Data (step 36). The size and the theme are the whole app's and are kept; the chosen item is ticked (settled at step 7d). From step 45 size, theme and panes are the same choices as in Settings |
+| Help | Help home, Using Zemp Desktop (the pages on the app itself, step 28), The language, The functions, The methods, Errors and warnings; the methods and their codes with the boxes. Help opens as a tab after the four places, closed by the button beside its name (settled at step 11a) |
 
 ### The Mac's own menu bar
 
@@ -297,6 +351,9 @@ window, and Data files), **Edit** (Undo, Redo, Cut, Copy, Paste, Select all), **
 | Menu | Group | Items |
 | --- | --- | --- |
 | File | Data files | Open a data file `op`, Open a shipped dataset `ds`, Type in a small table `ty`, Save a frame `sv` |
+
+From step 44 **Import data** (Shift-Command-I) takes the place of **Open a data file**, here and for the
+code `op`. From step 45 **Settings** (Command-comma) stands in **Zemp Desktop**, where every Mac app has it.
 
 A menu gains an item at the step that builds what the item does. From step 3 the bar holds:
 
@@ -316,11 +373,88 @@ its own search of the menus.
 
 ## The four places
 
-**Data.** Lite's Grid, its first column frozen, and Lite's Variables sheet. At the foot, a tab for each
-frame of the run, and beside the tabs the chosen column's summary in Zeff's own figures: what the engine
+### Project
+
+Step 42. The first place, and the one a new project opens on; any other project opens where it was left.
+
+- **At the left its list:** New, Open, Open recent; Import data, Open a shipped dataset, Type in a small
+  table; This project's settings, Show the folder, Export project; Close project. Each with its key.
+- **In the page** the project's name and its folder, and then, each under a heading:
+  - **Data**, with the button **Import data**: each dataset, the file or the script it comes from, its rows
+    and its variables;
+  - **Scripts**: each with its lines and the results of its last run;
+  - **Paper**: the paper, or "No paper yet";
+  - **Engine**: the one the app carries, and what `zeff.toml` asks for.
+- **Each row opens what it names.**
+- **Nothing is run to draw it.** What no run has told yet is left empty.
+
+### Import data
+
+Steps 43 and 44. One way in for every data file, from the button and the list of Project, from **File**,
+from the + beside the datasets, by `?op`, from a data file in Files, and by a file dropped on the page.
+
+- **The Mac's own window chooses the file.** The app's window then shows it, 720 by 440 at most: the
+  file's name; the name the dataset will have; the choices of its kind (the separator, the first row, the
+  decimal mark and what stands for missing; the sheet and the cells; the columns; the file of a zip; the
+  array of a JSON file; the fields of fixed-width text); the count of rows and variables; the first rows,
+  each name with its type under it; what the reader says; and the line that will be written.
+- **The file is copied into the project's `data` folder,** and the original is not touched. Where the name
+  is taken by another file the window asks for replacing or for a new name, and never replaces by itself.
+  A file already in the project is not copied.
+- **The preview is the engine's,** in a run apart from the project's. Nothing is copied or written before
+  **Import**, which writes the line, runs it and opens the dataset in Data.
+- **What is read:** CSV, TSV, text, Excel, OpenDocument, Stata, Parquet, Arrow, JSON, fixed-width and zip,
+  as Zeff 0.11.0 reads them. SPSS and SAS files are told to wait for Zeff 0.12.0.
+
+Until step 44 a data file is opened by the box **Open a data file**, which shows no rows.
+
+### Data
+
+**As drawn.** Files at the left (step 34), the table, and the Variables list at the right (step 35).
+
+- **One strip over the table (step 36):** Grid and Variables, the count of rows and variables, Keep rows
+  where, Search, Columns. The frame's name, its list and the count of frames go, since the tabs at the foot
+  have them. **Copy as Zeff** goes to View, and the line that made the frame to its tab's tooltip.
+- **The table (step 36)** is in the interface's font with figures of equal width. The type stands under the
+  name of a category and of a labelled variable, as Lite writes it. The sort arrows are seen only under the
+  pointer and on the sorted column.
+- **The Variables list (step 35):** each name, its type in words, and under them its range with the unit,
+  its value labels or its levels (rule 14). A click chooses the column in the table. A second click, or
+  Return, opens the card of the variable in the list's place, in the plain style: its chart grey, its
+  numbers a plain table, one way back. The figures are the engine's.
+- **At the foot** a tab for each dataset of the run, the + that adds one, and the chosen column's summary.
+
+**As built (step 8).** Lite's Grid, its first column frozen, and Lite's Variables sheet. At the foot, a tab for
+each frame of the run, and beside the tabs the chosen column's summary in Zeff's own figures: what the engine
 prints for that variable, never worked out by the interface. The summary is of the rows shown: where
 rows are kept to a condition, it is the engine's summary of those rows. A variable that has no mean (a
 category, a text, a date) has the engine's own description of it there.
+
+### Analysis
+
+Steps 37 to 39. The script and its results in one place, with three views at the left of its strip:
+
+- **Code and output,** the usual one: each result beneath the statement that made it. A result folds to its
+  title, and **Fold the results** folds all. What is folded is kept while the window is open.
+- **Code:** the script alone.
+- **Output:** the report of the session alone.
+
+What holds in all three:
+
+- **The results are those of the last run.** One whose statement has been edited since is marked "before the
+  edit" until the next run.
+- **Nothing of a result is written into the script.** The file holds the statements and no more.
+- **A run from a box brings the new result into view.**
+- **Over the script (step 39)** stand its name, its lines and whether it is saved; what the toolbar has is not
+  repeated there.
+
+**The report (step 38)** is a centred column. At its head: This session, since when, and the counts of runs,
+results and warnings; and **All**, **Results**, **Changes**, **Other**. Each entry has its time and its line.
+An earlier run stays as one line with its time, so that no result of a script since changed is read as
+current. **Change**, **Copy**, **Export** and **Show in Code** stand on the result that is chosen or under the
+pointer, and the digest stays. The list of the session is kept while the window is open and is written nowhere.
+
+Until step 37 Output and Code are two places, as follows, and all they do is kept.
 
 **Output.** The session's results in order, set as a report, each under the statement that made it. The
 engine's printed text is shown byte for byte and a plot as the engine draws it. The chosen result is
@@ -356,7 +490,9 @@ Output then says "Results of scripts/main.zeff from line 4". What **Check** says
 the reader where they are: the lines are counted beside the name Code, and the last of them is where
 the cursor stands when Code is next opened.
 
-**Paper.** Lite's Paper with #437, and the gallery of ready-made equations, which is Desktop's alone.
+### Paper
+
+Lite's Paper with #437, and the gallery of ready-made equations, which is Desktop's alone.
 The source of a paper stands at the left and its page at the right, set by the Typst the app carries as
 one types, with no network. ⌘↵ in the source runs the script whose files the paper uses; Paper stays in
 front, and Output's name counts the results. A paper in Code's list of files opens in Paper.
@@ -369,15 +505,38 @@ as Lite tries a choice of its Insert. A press writes it on lines of its own afte
 takes it back. The strip stays until it is closed, by its cross, by Esc or by the same item. Where the cursor is in
 an equation nothing is written, and the window says so.
 
+Files stands at the left of Paper too (step 34), and the toolbar has New, Cite, Equation and Export PDF (step 33).
+
 From Lite 0.4.1 (step 13c) the bar over the source has **Insert**, **Find** and **Show in page**, and
 Lite's Paper has no **Run** button of its own. Lite gave that bar two menus as well, **Paper** and
 **View**, which are the names of two menus of this window. A window has one menu of each name: Lite's two
 are switched off, by the switch Lite gives its reader for them, and what they hold is in the window's own
 (the tables above). The size of the code, which Lite's View has, is not carried: it is not in View at 0.1.
 
+## Split
+
+Steps 40 and 41. Any two of Data, Code, Output and Paper, and Code and output as well, side by side or one
+above the other.
+
+- **Split,** at the top right, opens the choice: **One place**, and six pairs as small pictures (Data and
+  Output, Data and Code, Code and Output, Output and Paper, Code and Paper, Data and Paper); **Side by
+  side** or **One above the other**; and **Swap**. Command-backslash puts a place's usual partner beside it
+  (Data and Output, Code and Output, Output and Paper), and ends the split. View has the same.
+- **Over each half** stand its name, which changes what the half shows, and a cross, which closes it. No place
+  stands in both halves: one chosen twice changes sides.
+- **The bar between the halves drags.** A double click makes them equal, and a half dragged to the window's
+  edge closes. In a window too narrow for two halves of 360 points, the second stands below the first.
+- **The half last clicked** decides the menus, the toolbar and the keys. Each half keeps its own scroll, its
+  selection and its view.
+- **Files and the Variables list fold** while the window is split, and come back after it.
+- **Where things open:** with Output or Analysis beside it, a run from Data leaves Data in front and brings
+  the result into view in the other half. Show in Code opens in the other half.
+- **The split of each window** is kept in the app's own folder and comes back with the project.
+
 ## The command line
 
-At the foot of Data, Output and Code. A line typed there runs. A line that runs goes into the script; a
+At the foot of Data, Output and Code; from step 39 one plain line over the foot of Data and Analysis, with a
+mark at its left and **History** at its end. A line typed there runs. A line that runs goes into the script; a
 line that fails stays in History only, which at 0.1 is the command line's own list of the lines typed.
 Its placeholder is one word: Command.
 
@@ -390,9 +549,10 @@ chosen there is put in the line. Control-` puts the cursor there.
 
 ## The search
 
-One search, at the left of the menu bar, over menu items, methods, codes, and the names of R, Stata and
+One search, at the left of the menu bar, and from step 33 first in the toolbar of every place under the name
+**Find a tool**. It is over menu items, methods, codes, and the names of R, Stata and
 SPSS (`lm`, `regress`, `CROSSTABS`). The R and Stata names come from the engine's own pages, those of
-SPSS from this app's table (`methods.json`). Its placeholder is one word: Search.
+SPSS from this app's table (`methods.json`). Until step 33 its placeholder is one word: Search.
 
 From the second letter a list stands under the field, of ten matches at most: the method or item, the
 other program's name that found it, the menu it lies in, and its code. A code or a name typed in full
@@ -403,7 +563,8 @@ reason in the tooltip. ⌘K puts the cursor in the field, unless a box is open.
 ## The status bar
 
 Parts, not sentences: Ready (or what is running, with its progress and Cancel), the count of results,
-and the engine's version. What the engine is at for Data stands there too, once it has lasted a moment:
+and the engine's version. From step 39 they stand at the right, and at the left the last thing done with its
+time ("10:06, ran linear regression"). What the engine is at for Data stands there too, once it has lasted a moment:
 the frame, what is done with it, and **Cancel** for figures being read, or **Stop** for rows being kept,
 sorted or searched, which end only with the engine.
 
@@ -412,23 +573,74 @@ length ("32 words", "1 table"), where its tables and figures come from ("table f
 and where Typst stands ("Typst 0.15.1", "set in 185 ms"). They are Lite's own words, which Lite writes at
 the foot of its window; a part that says more when the pointer rests on it says it there (step 13c).
 
+## Settings
+
+Steps 45 and 46. **Zemp Desktop**, **Settings**, or Command-comma: one small window of its own, 720 by 440, for
+the whole app. A change is seen in every open window at once. The choices are kept in the app's own folder,
+and nothing is ever written into a project. **Put all back** returns every choice to what it was at first.
+
+| Group | What it holds |
+| --- | --- |
+| Appearance | Theme: Light, Dark, As the computer. Text size: Standard, Large, Larger. Code size, in eight steps. Panes: Files, Variables, Command line |
+| Toolbar | Show the toolbar; the tools of Data, Analysis and Paper, each item of their menus ticked or not; Put back |
+| Code | Close brackets and quotes; Show suggestions: As I type, After 3 letters, Only on Control-Space; Usage of a call: In the margin, At the foot; After Command-Return: Move on, Stay; The run key on the cursor's line |
+| Paper | Wrap long lines; Check spelling; English, where a paper names none: British, American |
+| Projects | New projects go in, with Choose; On opening: The start window, The last project; Recent projects, with Clear the list |
+| Running | After a run: Show the result, Stay where I am; Memory a run may use: A quarter, Three eighths, Half |
+| Keys | The app's keys, to be read |
+
+**No setting changes a result.** Digits, seeds, standard errors and the themes of plots stay in the script or in
+`zeff.toml`, where a co-author sees them. A project's own memory limit, in its `zeff.toml`, comes before the one
+here. Until step 45 the theme and the text size are in View alone.
+
 ## Three choices made here, which the owner may overrule
 
-#443 names the menus but not the place of every item. The drawing gives 73 of the 86 codes a place in
-them; for the other thirteen:
+#443 names the menus but not the place of every item. The first drawing gave 73 of the 86 codes a place in
+them. The other thirteen were placed here at step 1, and the drawing of January 2027 has them so:
 
 1. **The eight methods after a fit** are a group of the Model menu, **After a fit**, each greyed until
-   the session has a fit of the kind it needs. The drawing gives a chosen result a menu of its own
-   (Fit, Figure, Table), which is one of the parts left for later; the owner's list of codes of 6
-   December 2026 already had them under Model.
-2. **The coefficient plot** is in Graphics, under **Of a fit**, as an earlier drawing had it.
+   the session has a fit of the kind it needs, as the owner's list of codes of 6 December 2026 had them.
+2. **The coefficient plot** is in Graphics, under **Of a fit**, as the drawing now has it too.
 3. **The four file methods** are in the Mac's own File menu, under **Data files**, as the drawing has
    them (built at step 17). They act in the project's window in front. The Mac's menu greys none of
    them: where a box cannot open the window's notes say why, and with no project open a message does.
 
-## What 0.1 leaves out of the drawing
+## What of the drawing 0.1 does otherwise, or cannot do
 
-The other views of each place (Variables is kept, as a sheet of Data), split windows, the ribbon look
-and the toolbar under the menus, right-click menus, the marks on items that fit the chosen variables,
-previews, the suggestions of a next step, results marked out of date after a Change, drag and drop that
-writes statements, the import dialog, and all of Share but the zip.
+Read from the pictures at step 30. Each is met again at the step that draws its screen.
+
+| In the drawing | In the app | Why |
+| --- | --- | --- |
+| The letters M and N beside a file | Nothing | They mark what Git has seen change, and 0.1 knows nothing of Git; a mark beside a name is what rule 2 is against |
+| "?xx" and "f(?)" at the right of the script's strip | Nothing | Rules 11 and 13. Help has them, on its page on boxes and their codes |
+| A project of `analysis.zeff`, `README.md`, `data` and `output` | `zeff.toml`, `scripts/main.zeff` and `data`, as `zeff new` makes one | The project is the engine's own, to the character |
+| A box for a new paper, with its title, its authors and a layout | Lite's form, which asks for the name | The layout of a paper is not in 0.1; the title and the authors are in the paper's Settings |
+| Sentences that say what to do: in an empty Paper, under a new paper, at the foot of Import data | One or two words, and the rest in the tooltip | Rule 11 |
+| Words under a dataset that was opened, telling what it holds | What the engine printed, and nothing where it printed nothing | Rule 15 |
+| Option-slash beside Find a tool | Command-K, the key it has | On a Mac Option-slash types a sign of its own, ÷, into the script |
+| "Zeff 0.11.0, native" at the foot | "Zeff 0.11" | One engine is carried, so there is nothing to tell it from; a last figure of 0 is left out, as Lite writes versions |
+| The names of datasets in a box that the project does not have | Those of the project | The drawing's data is fixed |
+| A question mark before each code in a menu (`?lg`) | To be read at step 32; the code alone today | It is what one types in Code |
+| In a box, each field's name over the field, and the types in words ("whole number") | The names at the left of the fields, and short types ("int") | No step builds the box again. With the names at the left more fields stand in the 440 points without scrolling. The words of the types come to the Variables list at step 35, and the boxes are read again there |
+| The heads of whole and decimal numbers higher than the others | All on one line | A slip of the drawing |
+
+**Left for later, by #443:** the ribbon look, right-click menus, the marks on items that fit the chosen
+variables, the previews of a result in a box, the suggestions of a next step, drag and drop that writes
+statements, runs in the background with a notice, the builders, the guides, and all of Share but the zip and
+the folder. Create data (#448) comes with 0.2.
+
+## Three points where the drawing and the rules do not agree
+
+The drawing is approved, and so are the fifteen rules. Where the two differ the owner decides. Each waits for the
+step named, which takes the answer recommended here unless the owner gives another.
+
+1. **The list at the left of Project** is white on solid cobalt. Rule 4 keeps the cobalt for the chosen thing and
+   for links, and has panes neutral. *Recommended: a neutral pane, like Files beside it in every other place*
+   (step 42).
+2. **The project's name on the Project page** is set in the paper's typeface, Newsreader. Rule 9 has one typeface
+   for the interface, Atkinson Hyperlegible Next. *Recommended: the interface's* (step 42).
+3. **A printed result** is drawn as a set table: its first line a heading, its columns in the interface's
+   typeface, rules over and under. Rule 9 has tables in that typeface; rule 15 has the engine's text stand byte
+   for byte, which the app does by showing it as printed, in the code's. *Recommended: the text as printed, until
+   step 37 has found whether the same characters can be set as a table with none lost, moved or added; what it
+   finds is put to the owner there.*

@@ -222,6 +222,14 @@ const SCENES: Record<
     await bar(page).locator('[data-item="run-all"]').hover();
     return [];
   },
+  // Model open over Data: the menu the drawing of the window shows open (`npm run look`).
+  "project-menu-model": async (page, project) => {
+    await dataShown(page, await project({ [SCRIPT]: FRAMES, "data/pay.csv": PAY }));
+    await bar(page).locator('[data-menu="Model"]').click();
+    await expect(bar(page).locator('[role="menu"]')).toBeVisible();
+    await page.mouse.move(0, 0);
+    return [];
+  },
   // View open: a menu of choices, each group under its heading, the chosen ones ticked.
   "project-view": async (page, project) => {
     await opened(page, await project({ [SCRIPT]: TRAINING, "data/pay.csv": PAY }, ["output"]));

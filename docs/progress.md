@@ -170,25 +170,29 @@ wishes:* the robust variance is written with the factor n/(n − k), as Zeff's `
 of this app's own, and three of Lite's on Paper that hold here. Their pictures are those the tests hold the app to.
 *To overrule if he wishes:* Lite's other pages, which speak of a browser, are not shown.
 
-**29a to 29c, the pre-release routine as far as a machine and the documents go** (2 January; f906140, 4682f94,
-6a35adf): the app stands on Zemp Lite 0.5.0 and Zeff 0.11.0 by their tags, and `check:released` asks GitHub so on
-every push. Green on one commit, on both kinds of Mac: the whole routine, parity for all 85 boxes, the eight examples
-verified in the app, identity, the disk image packed and tried; 5,000 starts counted clean since step 4g.
-`docs/releases/0.1-notes.md` is written, with twenty-one known issues. **Three things met and recorded:** a page of
-the test tool's browser ended once as Typst started (a window's page is not loaded anew if it ends: known issue,
-recommended for 0.2; `0.1-built.md`, part 1.20); a check measured a window a moment too late as the Dock settled
-(mended); and on GitHub's Intel Mac a box had not opened in the five seconds its test allowed (the test now allows
-thirty). *To overrule if he wishes:* the page loaded anew before the release. *For the owner to know:* the two English
-word lists of Spelling, other people's packages, hold a given name and four adjectives in which the forbidden words
-stand, in the app and in no file of the repository; one of Typst's licence texts speaks of a font under the GPL, which
-the app does not carry. *For the Lite session:* point 47.
+**29a to 29c, the pre-release routine as far as a machine and the documents go** (2 January): the app stands on Zemp
+Lite 0.5.0 and Zeff 0.11.0 by their tags. Green on one commit, on both kinds of Mac: the whole routine, parity, the
+eight examples, identity, the disk image packed and tried; 5,000 starts counted clean. The notes are written, with
+twenty-one known issues. A page of the test tool's browser ended once as Typst started: a window's page is not loaded
+anew if it ends, a known issue, recommended for 0.2 (`0.1-built.md`, part 1.20). *To overrule if he wishes:* the page
+loaded anew before the release. *For the owner to know:* the two English word lists of Spelling, other people's
+packages, hold a given name and four adjectives in which the forbidden words stand, in the app and in no file of the
+repository; one of Typst's licence texts speaks of a font under the GPL, which the app does not carry. *For the Lite
+session:* point 47.
 
 **Held for the look** (3 January): the owner held the release until its window follows the drawing of 24 December and
 has Settings (#496), with the places Project, Data, Analysis and Paper, Import data, and a window that splits (#497).
-The register's copy here is at the Zeff repository's 8bc8e051, that file alone. The plan gained steps 30 to 49, parts
-G to J, worded in the owner's planning session; 29d, the trial by hand, moved after them. Nothing is built yet. Read
-in the code and said in the steps: Lite's switch for results under statements draws Lite's own block (step 37), and
-the engine program already previews a file inside the project (step 43). *For the Lite session:* points 48, 49.
+The register's copy here is at the Zeff repository's 8bc8e051, that file alone. Steps 30 to 49 are parts G to J of the
+plan, and 29d, the trial by hand, comes after them. *For the Lite session:* points 48, 49.
 
-**Next.** Step 30, the drawing beside the app, `[function]`, model 2 at high effort. The session that wrote the plan
-ran on model 1, so the owner sets the model first.
+**30, the drawing beside the app** (3 January): the drawing's eighteen screens, light and dark, are in
+`docs/design/look/`, and `npm run look` sets each beside the app's own picture. `check:look` holds every screen to a
+partner, and every step to naming it. `docs/design/window.md` is written again from the drawing. Nothing of the app
+changed. **Read by eye, what differs today:** the top of the window (31 to 33), Files in Code alone (34), no Variables
+list (35), Data's strip, lettering and arrows (36), Code and Output apart (37, 38), the command line in a box and the
+foot (39); Split, Project, Import data and Settings are not there yet (40 to 46). What 0.1 will do otherwise than the
+drawing stands at the end of `window.md` with its reasons. *For the owner to decide,* each at its step, with a
+recommendation there: the Project page's list white on cobalt, and its title in the paper's typeface (42); printed
+results set as tables (37).
+
+**Next.** Step 31, one bar at the top, `[engine]`, model 1 at high effort: the owner sets the model first.

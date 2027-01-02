@@ -4409,3 +4409,22 @@ Each choice below is the engineer's and can be overruled.
 - **The notes of the release** say at their head that it is held; step 48 brings them up to date.
 - **No step of the look is begun.** Step 30 is recommended at model 2, high effort, and this session runs on
   model 1: by the owner's rule of 24 December the owner sets the model before it starts.
+
+## 3 January 2027: step 30, the drawing beside the app
+
+- **The drawing's pictures are kept, the drawing is not.** It is a page of 16 MB with data and results fixed in
+  it. Its pictures are 3.7 MB, are read by eye as easily, and hold nothing that runs. They are published with
+  the repository: the owner approved the steps that say so (#496, #497), and each was read first. They show what
+  0.1 builds, and nothing of a later paid edition.
+- **Taken at the size of the app's own pictures,** 1200 by 750, and in the app's own fonts, so that what differs
+  between the two is the design and not the picture. The drawing was made for a window of 1368 by 830; at the
+  smaller size everything in it still stands.
+- **The app's side is the pictures the browser tests hold it to,** not pictures taken anew. They are the app as it
+  stands, or the tests fail. A step that changes a screen takes them again before it looks.
+- **A screen not built names its step, and the check reads the checklist.** When a step is ticked and its screen
+  still has no scene of its own, `check:look` fails. So no step of the look can end with its screen never set
+  beside the drawing, which is how the app and the drawing came apart.
+- **The likeness itself is not measured.** The data differ, and the text. It is read by eye, as #496 asks.
+- **Where the drawing breaks a rule of the plain style, the rule is followed and the owner asked,** at the step
+  that builds the part: the cobalt list and the typeface of the title on the Project page (step 42), and printed
+  results set as tables (step 37). The recommendations are in `docs/design/window.md`.
