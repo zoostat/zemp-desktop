@@ -178,7 +178,17 @@ pub fn chosen(app: &AppHandle, event: MenuEvent) {
                 }
             });
         }
-        _ => {}
+        other => {
+            let Some(code) = menu::code_of(other).map(str::to_string) else {
+                return;
+            };
+            tauri::async_runtime::spawn(async move {
+                if !windows::open_box(&app, &code) {
+                    let on = windows::in_front(&app);
+                    dialogs::say(&app, on, words::no_project_for_box()).await;
+                }
+            });
+        }
     }
 }
 

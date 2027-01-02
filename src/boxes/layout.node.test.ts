@@ -63,6 +63,8 @@ interface Method {
   code: string;
   page: string | null;
   special?: string;
+  first?: string[];
+  list?: "datasets" | "none";
   lines: string[];
 }
 const design = JSON.parse(fs.readFileSync(path.join(root, "docs/design/methods.json"), "utf8")) as {
@@ -416,7 +418,9 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
         const text = `${method.lines.join("\n")}\n`;
         const box = await open(text, method.page);
         const first = writtenIn(box);
-        const layout = layoutOf(box, first);
+        // As the box is drawn: with what the table says of its first tab and its list.
+        const laid = (of: Box): Layout => layoutOf(of, first, method);
+        const layout = laid(box);
         counted.boxes += 1;
         counted.front += layout.front.length;
         counted.more += layout.more.length;
@@ -444,7 +448,7 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
           if (field === undefined) throw new Error(`${method.code} has a slot of no field`);
           const where = `${method.code}, slot ${slot.id}`;
           const again = (of: Box): Slot => {
-            const found = all(layoutOf(of, first)).find((one) => one.id === slot.id);
+            const found = all(laid(of)).find((one) => one.id === slot.id);
             if (found === undefined) throw new Error(`${where} is gone from: ${of.reading.text}`);
             return found;
           };
@@ -456,7 +460,7 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
           );
           expect(held(again(filled)), where).toEqual(slot.many ? [...was, "zz_var"] : ["zz_var"]);
           // And out again: what it held before, and where it is a slot of several the very lines.
-          const fieldNow = [...layoutOf(filled, first).front, ...layoutOf(filled, first).more].find(
+          const fieldNow = [...laid(filled).front, ...laid(filled).more].find(
             (one) => one.name === slot.field,
           );
           if (fieldNow === undefined) throw new Error(`${where} has lost its field`);
@@ -480,7 +484,7 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
           for (let at = 0; at < slot.holds.length; at += 1) {
             counted.taken += 1;
             const less = await after(box, taken(box, field, slot, at));
-            const left = all(layoutOf(less, first)).find((one) => one.id === slot.id);
+            const left = all(laid(less)).find((one) => one.id === slot.id);
             const expected = held(slot).filter((_, place) => place !== at);
             // A formula left with its outcome alone is written with the constant.
             const constant =
@@ -494,14 +498,14 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
       }
       expect(counted).toEqual({
         boxes: 83,
-        withList: 57,
-        withMore: 16,
+        withList: 56,
+        withMore: 17,
         withDefinitions: 8,
-        front: 268,
-        more: 27,
-        slots: 124,
-        put: 124,
-        same: 122,
+        front: 256,
+        more: 39,
+        slots: 123,
+        put: 123,
+        same: 121,
         taken: 123,
         asWritten: 3,
       });
@@ -518,17 +522,18 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
         instruments: 1,
         number: 18,
         terms: 3,
-        text: 51,
+        text: 52,
         "text with names": 5,
         tick: 27,
         ticks: 3,
         variable: 79,
-        variables: 34,
+        variables: 33,
         "whole number": 13,
       });
       // What stands under More options, read by eye: the options a method shares with others
       // and its lines do not write.
       expect(under).toEqual([
+        "op: format file quote widths positions sheet range columns records encoding types thousands",
         "su: weight_type",
         "st: weight_type",
         "rl: level",

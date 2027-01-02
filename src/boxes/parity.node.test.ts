@@ -17,13 +17,20 @@ const LONG = 240_000;
 const SCRIPT = "scripts/main.zeff";
 /** Two files alike but for one figure, which no print of a mean or of a fit shows. */
 const PAY = "id,wage\n1,12\n2,20\n3,30\n4,37\n";
+/** A file as some programs write it: a line before the names, `;` between, `,` for decimals. */
+const MARKS = "Marks of the spring\nPerson Id;Mark Given\n1;12,5\n2;-99\n3;9,25\n";
 const PAY_BY_A_HAIR = "id,wage\n1,12\n2,20\n3,30.0000003\n4,37\n";
 
 let disk: OnDisk;
 let engines: WindowEngines;
 let asks: Asks;
 beforeAll(async () => {
-  disk = await OnDisk.make({ [SCRIPT]: "", "data/pay.csv": PAY, "data/hair.csv": PAY_BY_A_HAIR });
+  disk = await OnDisk.make({
+    [SCRIPT]: "",
+    "data/pay.csv": PAY,
+    "data/hair.csv": PAY_BY_A_HAIR,
+    "data/marks.txt": MARKS,
+  });
   engines = new WindowEngines(engineOver(disk.bridge), disk.bridge.name, {});
   asks = asksOf(engines, SCRIPT);
 });
@@ -66,8 +73,11 @@ describe("parity: a box's statement and the same line typed by hand", () => {
         expect(differing(box, hand, open.line), open.statement).toBeNull();
         // Something was compared: the box's statement has a hash, and printed a result.
         const own = box.statements.filter((each) => each.line >= open.line);
-        expect(own[0]?.hash).toMatch(/^[0-9a-f]{64}$/);
-        expect(own.map((each) => each.stdout).join("")).not.toBe("");
+        // or, of a statement that writes a file, the file.
+        if (box.files.length === 0) expect(own[0]?.hash).toMatch(/^[0-9a-f]{64}$/);
+        const seen = own.map((each) => each.stdout + each.stderr).join("");
+        expect(seen !== "" || box.files.length > 0 || own[0]?.hash != null).toBe(true);
+        expect(box.files.length, one.what).toBe(["sv", "ex"].includes(one.code) ? 1 : 0);
       },
       LONG,
     );
@@ -132,7 +142,10 @@ describe("parity: a box opened by Change and inserted unchanged", () => {
           // And its run gives the same results, from the first line, by the engine's hash.
           const [was, now] = [await hashed(script), await hashed(after)];
           expect(differing(was, now, 1), open.statement).toBeNull();
-          expect(now.statements.find((each) => each.line === line)?.hash).toMatch(/^[0-9a-f]{64}$/);
+          if (now.files.length === 0) {
+            const made = now.statements.find((each) => each.line === line);
+            expect(made?.hash).toMatch(/^[0-9a-f]{64}$/);
+          }
         }
       },
       LONG,

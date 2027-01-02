@@ -67,6 +67,7 @@ const ran = (hash: string | null, stdout: string, more: Partial<Hashed> = {}): H
     { line: 1, stdout: "", stderr: "", hash: A },
     { line: 3, stdout, stderr: "", hash },
   ],
+  files: [],
   ...more,
 });
 
@@ -135,6 +136,25 @@ describe("two runs compared", () => {
   });
 });
 
+describe("two runs that write files, compared", () => {
+  const wrote = (path: string, hash: string): Partial<Hashed> => ({ files: [{ path, hash }] });
+
+  it("are the same where the files are, by their paths and their bytes", () => {
+    const one = ran(null, "", wrote("output/a.csv", A));
+    // A statement that writes a file and gives no value is compared by the file.
+    expect(differing(one, ran(null, "", wrote("output/a.csv", A)), 3)).toBeNull();
+    expect(differing(one, ran(null, "", wrote("output/a.csv", B)), 3)).toBe(
+      "the file output/a.csv is not the same in the two",
+    );
+    expect(differing(one, ran(null, "", wrote("output/b.csv", A)), 3)).toBe(
+      "the files written differ: output/a.csv and output/b.csv",
+    );
+    expect(differing(one, ran(null, ""), 3)).toBe(
+      "the files written differ: output/a.csv and none",
+    );
+  });
+});
+
 describe("the engine's hashed run, read", () => {
   const said = {
     type: "hashed",
@@ -146,6 +166,7 @@ describe("the engine's hashed run, read", () => {
       { line: 1, stdout: "1\n", stderr: "", hash: A },
       { line: 2, stdout: "", stderr: "", hash: null },
     ],
+    files: [{ path: "output/a.csv", hash: `blake3:${B}` }],
     id: "zemp-hashed-1",
   };
 
@@ -158,6 +179,7 @@ describe("the engine's hashed run, read", () => {
         { line: 1, stdout: "1\n", stderr: "", hash: A },
         { line: 2, stdout: "", stderr: "", hash: null },
       ],
+      files: [{ path: "output/a.csv", hash: `blake3:${B}` }],
     });
   });
 
@@ -183,6 +205,11 @@ describe("the engine's hashed run, read", () => {
       expect(ill({ statements: [{ line: 1, stdout: "", stderr: "", hash }] })).toThrow(
         "the hash of statement 1",
       );
+    }
+    // A file's hash has its method's name before it, and is never lacking.
+    expect(ill({ files: null })).toThrow("the files it wrote");
+    for (const hash of [null, B]) {
+      expect(ill({ files: [{ path: "output/a.csv", hash }] })).toThrow("file 1 of those it wrote");
     }
   });
 });

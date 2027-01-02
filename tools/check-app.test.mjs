@@ -342,7 +342,19 @@ test("a menu bar that is not the one drawn, or a Window menu the system is not t
   // A zip is opened from the File menu, after a folder.
   assert.deepEqual(MENUS[1], {
     title: "File",
-    items: ["New project", "Open folder", "Open a zip", "Start window", null, "Close window"],
+    items: [
+      "New project",
+      "Open folder",
+      "Open a zip",
+      "Start window",
+      null,
+      "Open a data file",
+      "Open a shipped dataset",
+      "Type in a small table",
+      "Save a frame",
+      null,
+      "Close window",
+    ],
   });
   assert.ok(
     fault((report) => {

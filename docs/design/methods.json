@@ -14,6 +14,9 @@
           "short": "Open a data file",
           "page": "import",
           "on": "none",
+          "first": ["path", "header", "skip", "delim", "decimal", "na_values", "names"],
+          "list": "none",
+          "named": "path",
           "lines": [
             "let staff_csv = import(\"data/staff.csv\")"
           ]
@@ -23,6 +26,8 @@
           "title": "Open a shipped dataset",
           "page": "dataset",
           "on": "none",
+          "list": "datasets",
+          "named": "name",
           "lines": [
             "let engagement = dataset(engagement)"
           ]

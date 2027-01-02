@@ -376,10 +376,29 @@ pub const TOLD: &str = "zemp-desktop:told";
 /// The name of the event by which a project's page is asked to open Help (`src/core/core.ts`).
 pub const HELPED: &str = "zemp-desktop:help";
 
+/// The name of the event by which a project's page is asked to open the box of a method, with
+/// its code (`src/core/core.ts`).
+pub const BOXED: &str = "zemp-desktop:box";
+
 /// Open Help in the project's window in front or, with none in front, in the one made last,
 /// brought forward. `false` where no project is open, or the last is going: Help is a tab of a
 /// project's window, its pages those of the engine the window carries.
 pub fn help(app: &AppHandle) -> bool {
+    tell_front(app, &format!("new Event('{HELPED}')"))
+}
+
+/// Open the box of a method in the project's window in front, found as Help's is; `false`
+/// where no project is open. `code` is one the menu's own list holds.
+pub fn open_box(app: &AppHandle, code: &str) -> bool {
+    tell_front(
+        app,
+        &format!("new CustomEvent('{BOXED}', {{ detail: '{code}' }})"),
+    )
+}
+
+/// Bring forward the project's window in front or, with none in front, the one made last, and
+/// give its page an event; `false` where no project is open, or the last is going.
+fn tell_front(app: &AppHandle, event: &str) -> bool {
     let going = app.state::<Shared>().with(|held| held.leaving.going());
     let open = app
         .webview_windows()
@@ -392,7 +411,7 @@ pub fn help(app: &AppHandle) -> bool {
         return false;
     };
     bring(&window);
-    let _ = window.eval(format!("window.dispatchEvent(new Event('{HELPED}'))"));
+    let _ = window.eval(format!("window.dispatchEvent({event})"));
     true
 }
 

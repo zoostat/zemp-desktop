@@ -19,6 +19,15 @@ export interface Method {
   /** For a method after a fit, the kind of fit it needs. */
   fit?: string;
   plot?: boolean;
+  /**
+   * The arguments of the first tab, where the function has more of its own than a tab
+   * should hold; the others stand under More options.
+   */
+  first?: string[];
+  /** What the box lists, where that is not the variables of a frame: the shipped datasets, or nothing. */
+  list?: "datasets" | "none";
+  /** The argument a new box names its result after, until the reader types a name. */
+  named?: string;
   /** Lines run first, in the first example project. */
   need?: string[];
   /** The lines the design writes for it in the first example project. */
@@ -35,7 +44,9 @@ export interface Method {
 export const PRELUDE: readonly string[] = design.prelude;
 
 /** The lines a method's own may need above them: the example project's first, then its own. */
-export const needOf = (method: Method): string[] => [...PRELUDE, ...(method.need ?? [])];
+export const needOf = (method: Method): string[] =>
+  // A shipped dataset is named bare in its call, and is no name of the script.
+  method.list === "datasets" ? [] : [...PRELUDE, ...(method.need ?? [])];
 
 export const METHODS: readonly Method[] = (
   design.families as unknown as { methods: Method[] }[]

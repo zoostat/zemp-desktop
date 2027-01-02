@@ -68,6 +68,15 @@ pub const OPEN_FOLDER: &str = "open-folder";
 /// then opened as a new folder.
 pub const OPEN_ZIP: &str = "open-zip";
 
+/// File, the methods of **Data files**: each opens its box in the project's window in front.
+/// The word of each is this, and the two letters of its code.
+pub const BOX: &str = "box-";
+
+/// The code of the method whose box an item opens; `None` for an item that opens none.
+pub fn code_of(id: &str) -> Option<&str> {
+    id.strip_prefix(BOX)
+}
+
 /// File and Window, Start window: the start window shown, or brought forward. It is in both
 /// menus, as drawn, and carries its keys in the first.
 pub const START_WINDOW: &str = "start-window";
@@ -127,6 +136,11 @@ pub fn bar() -> Vec<Menu> {
                 own("Open folder", OPEN_FOLDER, Some("CmdOrCtrl+O")),
                 own("Open a zip", OPEN_ZIP, Some("CmdOrCtrl+Shift+O")),
                 own("Start window", START_WINDOW, Some("CmdOrCtrl+Shift+1")),
+                LINE,
+                own("Open a data file", "box-op", None),
+                own("Open a shipped dataset", "box-ds", None),
+                own("Type in a small table", "box-ty", None),
+                own("Save a frame", "box-sv", None),
                 LINE,
                 system("Close window", System::CloseWindow),
             ],
@@ -252,9 +266,23 @@ mod tests {
                 "Open folder",
                 "Open a zip",
                 "Start window",
+                "Open a data file",
+                "Open a shipped dataset",
+                "Type in a small table",
+                "Save a frame",
                 "Close window"
             ]
         );
+        // The four methods of Data files, each by its code, and no other item has one.
+        let codes: Vec<_> = bar
+            .iter()
+            .flat_map(|menu| &menu.entries)
+            .filter_map(|entry| match entry.kind {
+                Kind::Own { id, .. } => code_of(id),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(codes, vec!["op", "ds", "ty", "sv"]);
         assert!(file
             .entries
             .contains(&own("New project", NEW_PROJECT, Some("CmdOrCtrl+N"))));

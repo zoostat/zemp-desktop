@@ -384,7 +384,8 @@ them; for the other thirteen:
    December 2026 already had them under Model.
 2. **The coefficient plot** is in Graphics, under **Of a fit**, as an earlier drawing had it.
 3. **The four file methods** are in the Mac's own File menu, under **Data files**, as the drawing has
-   them.
+   them (built at step 17). They act in the project's window in front. The Mac's menu greys none of
+   them: where a box cannot open the window's notes say why, and with no project open a message does.
 
 ## What 0.1 leaves out of the drawing
 

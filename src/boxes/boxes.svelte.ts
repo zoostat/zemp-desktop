@@ -24,12 +24,14 @@ import {
 import type { Listed } from "./variables";
 
 /** The codes whose boxes are built, and so stand in their menus. */
-export const BUILT: readonly string[] = ["su"];
+export const BUILT: readonly string[] = ["su", "op", "ds", "ty", "sv", "ex"];
 
 /** Why a box cannot be opened where no script is shown. */
 export const NO_SCRIPT = "Open a script in Code first. A box writes its line there.";
 /** Why a box made on a frame cannot be opened before the script has run. */
 export const NO_FRAME = "Run the script first. This is made on its data.";
+/** Why Export, in the menu of the chosen result, opens no box where none is chosen. */
+export const NO_RESULT = "No result of a statement is chosen.";
 /** Why **Change** opens no box where the statement is no longer the one that ran. */
 export const RAN_OTHER = "The script has changed since this ran. Run it again first.";
 /** Why **Change** opens no box on a statement that is no call. */
@@ -73,6 +75,10 @@ export interface Around {
    * not the place in front (the menus that open a box stand in Data's own bar).
    */
   picked(script: string): string[];
+  /** The shipped datasets, each with its title for a label: what the box of `ds` lists. */
+  datasets(): Promise<Listed[]>;
+  /** The result chosen in Output, where it is of a statement of a script's last run. */
+  chosen(script: string): Ran | null;
   /** The editor that shows a script now; `null` where Code shows another file, or none. */
   editor(script: string): InEditor | null;
   /** Bring a script to the front in Code, and give its editor; `null` where it cannot be shown. */
@@ -84,6 +90,20 @@ export interface Around {
   /** Say something in the window's notes. */
   note(sentence: string): void;
 }
+
+/** A statement as it ran: its lines, from 1, and its text. */
+export interface Ran {
+  line: number;
+  end: number;
+  statement: string;
+}
+
+/** Whether a script still holds, on its lines, a statement that ran. */
+const stillHolds = (text: string, ran: Ran): boolean =>
+  text
+    .split("\n")
+    .slice(ran.line - 1, ran.end)
+    .join("\n") === ran.statement;
 
 /** A box that is open, and the script it writes into. */
 export interface Shown {
@@ -111,6 +131,7 @@ export class Boxes {
     const script = this.#around.script();
     if (script === null) return NO_SCRIPT;
     if (method.on === "frame" && this.#around.frames(script).names.length === 0) return NO_FRAME;
+    if (method.on === "plot" && this.#around.chosen(script) === null) return NO_RESULT;
     return null;
   }
 
@@ -155,10 +176,15 @@ export class Boxes {
       const text = await this.#around.text(script);
       if (text === null) throw new NotOpened(NO_SCRIPT);
       const { front } = this.#around.frames(script);
-      const on = method.on === "frame" ? front : null;
+      const on =
+        method.on === "frame"
+          ? front
+          : method.on === "plot"
+            ? await this.#chosen(script, text)
+            : null;
       // The variables chosen in Data go into their slots, as clicks on them in the box's
       // list would put them; one that no slot takes is left out, and nothing is said of it.
-      const picked = on === null ? [] : this.#around.picked(script);
+      const picked = method.on === "frame" ? this.#around.picked(script) : [];
       const open = await openedUnder(this.#around.asks(script), method, text, on);
       for (const variable of picked) await open.click(variable);
       open.mistyped = null;
@@ -168,6 +194,23 @@ export class Boxes {
     } catch (why) {
       this.#around.note(why instanceof Error ? why.message : String(why));
     }
+  }
+
+  /**
+   * What the box of Export is made on: the result chosen in Output, by the name its
+   * statement keeps it under, or by the statement itself where it keeps it under none;
+   * `null` where none is chosen.
+   */
+  async #chosen(script: string, text: string): Promise<string | null> {
+    const ran = this.#around.chosen(script);
+    if (ran === null) return null;
+    if (!stillHolds(text, ran)) throw new NotOpened(RAN_OTHER);
+    const reading = readCalls(await this.#around.asks(script).calls(text), text);
+    const one = reading.statements.find(
+      (each) => text.slice(0, each.from).split("\n").length === ran.line,
+    );
+    if (one === undefined || one.value === null) return null;
+    return one.binds?.name ?? text.slice(one.value.from, one.value.to);
   }
 
   /** Why a method's box cannot be opened from Code now; `null` where it can. */
@@ -236,24 +279,14 @@ export class Boxes {
    * **Change** on a result (the fourth way a box opens): the box of the statement that made
    * it opens on its line, where the script still holds that statement there.
    */
-  async change(
-    script: string,
-    ran: { line: number; end: number; statement: string },
-  ): Promise<void> {
+  async change(script: string, ran: Ran): Promise<void> {
     if (this.shown !== null) return;
     try {
       const busy = this.#around.busy();
       if (busy !== null) throw new NotOpened(busy);
       const text = await this.#around.text(script);
       if (text === null) throw new NotOpened(NO_SCRIPT);
-      if (
-        text
-          .split("\n")
-          .slice(ran.line - 1, ran.end)
-          .join("\n") !== ran.statement
-      ) {
-        throw new NotOpened(RAN_OTHER);
-      }
+      if (!stillHolds(text, ran)) throw new NotOpened(RAN_OTHER);
       const asks = this.#around.asks(script);
       const reading = readCalls(await asks.calls(text), text);
       if (reading.faults > 0) throw new NotOpened(UNREAD);
@@ -288,14 +321,31 @@ export class Boxes {
     this.#around.editor(shown.script)?.put(shown.open.script, typed.from, typed.to, "", typed.from);
   }
 
-  /** The variables of a frame are asked for the list of the open box. */
+  /**
+   * The box of a code, asked for from the Mac's own File menu, whose items are never greyed:
+   * where it cannot be opened the window says why.
+   */
+  async ask(code: string): Promise<void> {
+    const method = methodOf(code);
+    if (method === null || this.shown !== null) return;
+    const unable = this.unable(method);
+    if (unable !== null) this.#around.note(unable);
+    else await this.open(code);
+  }
+
+  /** The variables of a frame, or the shipped datasets, are asked for the list of the open box. */
   async list(frame: string | null): Promise<void> {
     const count = ++this.#listed;
     const shown = this.shown;
-    const found =
-      shown === null || frame === null
-        ? []
-        : await this.#around.variables(shown.script, frame).catch(() => []);
+    const asked =
+      shown === null
+        ? null
+        : shown.open.method.list === "datasets"
+          ? this.#around.datasets()
+          : frame === null
+            ? null
+            : this.#around.variables(shown.script, frame);
+    const found = asked === null ? [] : await asked.catch(() => []);
     if (count === this.#listed) this.variables = found;
   }
 

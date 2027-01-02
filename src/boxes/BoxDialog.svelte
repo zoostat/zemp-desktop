@@ -33,7 +33,7 @@
     open: OpenBox;
     /** The frames the call may be made on, by their names. */
     frames: readonly string[];
-    /** The variables of the frame the call is made on. */
+    /** The variables of the frame the call is made on; or the shipped datasets, each with its title. */
     variables: readonly Listed[];
     /** Why nothing can be run now, where nothing can. */
     unableToRun?: string | null;
@@ -195,7 +195,7 @@
     autocomplete="off"
     placeholder={field.argument.default ?? ""}
     value={textOf(field)}
-    onchange={(event) => void open.set(field.name, event.currentTarget.value)}
+    onchange={(event) => void open.type(field.name, event.currentTarget.value)}
   />
 {/snippet}
 
@@ -237,7 +237,7 @@
             : field.shown?.kind === "choiceOr"
               ? (field.shown.other ?? "")
               : ""}
-          onchange={(event) => void open.set(field.name, event.currentTarget.value)}
+          onchange={(event) => void open.type(field.name, event.currentTarget.value)}
         />
       {/if}
     </div>
@@ -385,13 +385,13 @@
         <input
           type="search"
           data-kind="field"
-          aria-label="Find a variable"
+          aria-label={layout.datasets ? "Find a dataset" : "Find a variable"}
           placeholder="Find"
           spellcheck="false"
           autocomplete="off"
           bind:value={search}
         />
-        <ul aria-label="Variables">
+        <ul aria-label={layout.datasets ? "Datasets" : "Variables"}>
           {#each listed as variable (variable.name)}
             <li>
               <button
@@ -399,11 +399,11 @@
                 data-kind="row"
                 class:used={used.has(variable.name)}
                 disabled={refused.has(variable.name)}
-                title={saidOf(variable)}
+                title={layout.datasets ? variable.label : saidOf(variable)}
                 onclick={() => clicked(variable.name)}
               >
                 <span class="mono name">{variable.name}</span>
-                <span class="type">{typeWord(variable)}</span>
+                {#if !layout.datasets}<span class="type">{typeWord(variable)}</span>{/if}
               </button>
             </li>
           {/each}

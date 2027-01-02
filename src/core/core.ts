@@ -347,6 +347,13 @@ export const LEAVING = "zemp-desktop:leaving";
  */
 export const HELPED = "zemp-desktop:help";
 
+/**
+ * The event by which the core tells a project's window that a method of **Data files** was
+ * chosen from the Mac's own File menu (`src-tauri/src/windows.rs`), with its code: the window
+ * opens its box, or says why it cannot.
+ */
+export const BOXED = "zemp-desktop:box";
+
 export const core = {
   /** What this window is, and what it is to say. */
   thisWindow: (): Promise<ThisWindow> => invoke<ThisWindow>("this_window"),

@@ -183,17 +183,18 @@ describe("the dialog of a box, drawn", () => {
           if (tab === "first") sizes.push(`${method.code}: ${shown.length + extra}`);
         }
       }
-      // 268 arguments on first tabs and 27 under More options, 8 tables of definitions and
-      // one field of further values; the 124 slots of step 14e, holding 123 things.
+      // 256 arguments on first tabs and 39 under More options, 8 tables of definitions and
+      // one field of further values; the 124 slots of step 14e less the columns of a file to
+      // be read, which are typed (step 17), holding 123 things.
       expect(tally).toEqual({
         boxes: 83,
         labels: 304,
-        slots: 124,
+        slots: 123,
         held: 123,
         ticks: 26,
-        fields: 255,
-        pressed: 161,
-        withList: 57,
+        fields: 256,
+        pressed: 160,
+        withList: 56,
       });
       // The boxes with the most to set on their first tab, which the size must hold.
       const most = sizes
@@ -201,7 +202,7 @@ describe("the dialog of a box, drawn", () => {
         .sort((a, b) => Number(b[1]) - Number(a[1]))
         .slice(0, 6)
         .map((one) => one.join(": "));
-      expect(most).toEqual(["op: 19", "tt: 8", "wx: 8", "ly: 8", "iv: 7", "df: 7"]);
+      expect(most).toEqual(["tt: 8", "wx: 8", "ly: 8", "op: 7", "iv: 7", "df: 7"]);
     },
     LONG,
   );

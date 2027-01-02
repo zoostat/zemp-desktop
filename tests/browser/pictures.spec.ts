@@ -13,7 +13,7 @@
 // showing the engine's version of before at the foot, by fewer dots than the allowance.)
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { Recent } from "../../src/core/core";
 import { standIn, START, ZEFF, zeffToml } from "./core";
 import { expect, open, test, TRAINING } from "./project";
@@ -366,7 +366,85 @@ const SCENES: Record<
     await page.mouse.move(0, 0);
     return [];
   },
+  // The five boxes of Files (step 17), each with a line that runs. The four of Data files are
+  // opened as the Mac's own File menu opens them; Export from Output, on the chosen result.
+  "project-box-op": async (page, project) => {
+    await opened(page, await project({ [SCRIPT]: FRAMES, "data/pay.csv": PAY }));
+    const box = await asked(page, "op", "Open a CSV or TSV file");
+    await typed(box, "path", "data/pay.csv");
+    await typed(box, "na_values", "[-99]");
+    return ready(page, box, 'let pay_csv = import("data/pay.csv", na_values: [-99])');
+  },
+  "project-box-ds": async (page, project) => {
+    await opened(page, await project({ [SCRIPT]: FRAMES, "data/pay.csv": PAY }));
+    const box = await asked(page, "ds", "Open a shipped dataset");
+    await box
+      .getByRole("list", { name: "Datasets" })
+      .getByRole("button", { name: "wages", exact: true })
+      .click();
+    return ready(page, box, "let wages = dataset(wages)");
+  },
+  "project-box-ty": async (page, project) => {
+    await opened(page, await project({ [SCRIPT]: FRAMES, "data/pay.csv": PAY }));
+    const box = await asked(page, "ty", "Type in a small table");
+    for (const [name, value] of [
+      ["name", '["Ann", "Bob", "Cy"]'],
+      ["score", "[12, 15, 9]"],
+    ] as const) {
+      const row = box.locator(".definitions input");
+      await row.nth((await row.count()) - 2).fill(name);
+      await row.nth((await row.count()) - 1).fill(value);
+      await page.keyboard.press("Tab");
+      await expect(box.locator(".writes")).toContainText(`${name} = ${value}`);
+    }
+    return ready(page, box, 'let scores = frame(name = ["Ann", "Bob", "Cy"], score = [12, 15, 9])');
+  },
+  "project-box-sv": async (page, project) => {
+    await dataShown(page, await project({ [SCRIPT]: FRAMES, "data/pay.csv": PAY }));
+    const box = await asked(page, "sv", "Save a frame");
+    await typed(box, "path", "output/staff.csv");
+    return ready(page, box, 'staff.save("output/staff.csv")');
+  },
+  "project-box-ex": async (page, project) => {
+    const script = "let staff = dataset(staff)\nlet ages = staff.histogram(age)\n";
+    await opened(page, await project({ [SCRIPT]: script }));
+    await page.locator("button[data-run]").click();
+    await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
+    await page.locator('[data-result="2"]').click({ position: { x: 4, y: 4 } });
+    await expect(page.locator('[data-result="2"]')).toHaveAttribute("aria-current", "true");
+    await bar(page).locator('[data-menu="Results"]').click();
+    await bar(page).locator('[data-item="ex"]').click();
+    const box = page.getByRole("dialog", { name: "Export a table or a plot" });
+    await typed(box, "path", "output/figure1.svg");
+    return ready(page, box, 'ages.export("output/figure1.svg")');
+  },
 };
+
+/** The box of a code, asked for as the Mac's own File menu asks. */
+async function asked(page: Page, code: string, title: string): Promise<Locator> {
+  await page.evaluate(
+    (detail) => void window.dispatchEvent(new CustomEvent("zemp-desktop:box", { detail })),
+    code,
+  );
+  const box = page.getByRole("dialog", { name: title });
+  await expect(box).toBeVisible();
+  return box;
+}
+
+/** A value typed into a field of a box, and the field left. */
+async function typed(box: Locator, field: string, value: string): Promise<void> {
+  const input = box.getByRole("textbox", { name: field, exact: true });
+  await input.fill(value);
+  await input.press("Tab");
+}
+
+/** A box whose line the engine takes, with nothing under the pointer: the picture. */
+async function ready(page: Page, box: Locator, line: string): Promise<[]> {
+  await expect(box.locator(".writes")).toHaveText(line);
+  await expect(box.getByRole("button", { name: "Insert", exact: true })).toBeEnabled();
+  await page.mouse.move(0, 0);
+  return [];
+}
 
 const folder = fileURLToPath(new URL("./pictures/", import.meta.url));
 const THEMES = ["light", "dark"] as const;

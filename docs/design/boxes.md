@@ -101,6 +101,20 @@ or out of a slot of several. A formula with no terms yet reads `pay ~ 1`, and wi
 other side of a formula is greyed in the list: the engine does not say which types an argument
 takes. Any number of values after the function's own (`fit.test(a == 0, b == 0)`) are one field.
 
+A text is typed without quotation marks (step 17). In a field that takes only text (a path, a
+delimiter) the marks are put round what is typed, and a mark inside it is written as Zeff writes it;
+what is typed with its marks is taken as it is. Where the field takes a text or a whole number (a
+sheet of a workbook), a whole number stays a number. A field that holds more than a text, such as a
+name of the script, is taken as it is typed.
+
+Where a method differs from these rules the table says so (step 17). `first` names the options of
+the first tab, where a function has more of its own than a tab should hold: Open a data file shows
+seven of its nineteen arguments, and the other twelve stand under More options. `list` is for a box
+made on no frame: Open a shipped dataset lists the datasets, by the engine's own index, and Open a
+data file lists nothing, since the columns are those of a file not yet read. `named` is the argument
+a new box names its result after, the file or the dataset, until the reader types a name; a name the
+script has already is not taken again.
+
 The box on screen (step 14c). A box is 720 wide and never taller than 440; with a list of variables
 it is 440 tall, and the fields scroll inside it. Its head names the method, its code and what it is
 made on, a frame of the last run chosen by a click; its list is 180 wide, with **Find** above it.
@@ -116,7 +130,8 @@ does not close it.
 Parity (step 15). Every box that is built has its cases in `src/boxes/parity.cases.ts`: the lines
 it is opened under, the choices made in it, and the same line as a person types it. The box's lines
 and the typed line are run by the real engine, and their statements are compared one by one: by the
-engine's hash of each result, by what each printed and by what each said. A box with no case fails
+engine's hash of each result, by what each printed and by what each said; and the files the two runs
+wrote are compared by the hash of their bytes (step 17). A box with no case fails
 the routine. The hash is the one `zeff run` records. It holds a number, a frame and a fit beyond
 what they print, and a printed table, which a summary is, as its cells of text: for a table, the
 same result is the same print.
@@ -175,6 +190,10 @@ changes. They stand under **Writes first** above the statement, each on one line
 with the box's own lines, checked by the engine with them. A box opened on a call that is already
 written writes nothing but that call.
 
+Export (step 17) is made on the result chosen in Output: on the name its statement keeps it under, or
+on the statement itself where it keeps it under none. With none chosen the menu's item is
+greyed; `?ex` in Code opens it as the table has it, with the plot it needs under **Writes first**.
+
 A code whose function comes in a later Zeff than the one the app carries is shown greyed, with its
 release.
 
@@ -193,6 +212,9 @@ One entry for each code, by family, in the order of steps 17 to 25 of the releas
 | `fit` | For a method after a fit, the kind of fit it needs: `any`, `linear`, `binary`, `iv` |
 | `plot` | The statement draws a plot |
 | `need` | Lines run first, and written to Code only if the script lacks them |
+| `first` | The arguments of the first tab, where the function has more of its own than a tab should hold |
+| `list` | What the box lists, where that is not the variables of a frame: `datasets`, or `none` |
+| `named` | The argument a new box names its result after |
 | `lines` | The lines the box opens with in the first example project, "Taking up training" |
 | `also` | Companion statements of the same method, offered in the box as ticks |
 | `special` | One of the three boxes that are not one function's call |

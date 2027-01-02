@@ -40,6 +40,8 @@ export interface Hashed {
   stdout: string;
   stderr: string;
   statements: HashedStatement[];
+  /** The files the run wrote, each with the hash of its bytes. */
+  files: { path: string; hash: string }[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -51,11 +53,14 @@ export function readHashed(said: unknown): Hashed {
     throw new Error(`the engine's hashed run is not as expected: ${what}`);
   };
   if (!isRecord(said) || said.type !== "hashed") return ill("it is no answer of type `hashed`");
-  const { exitCode, stdout, stderr, statements } = said;
+  const { exitCode, stdout, stderr, statements, files } = said;
   if (typeof exitCode !== "number" || !Number.isInteger(exitCode)) return ill("its exit code");
   if (typeof stdout !== "string" || typeof stderr !== "string") return ill("what it printed");
   if (!Array.isArray(statements)) return ill("its statements");
   const HASH = /^[0-9a-f]{64}$/;
+  // A file's hash stands with its method's name before it, as a run's record writes it.
+  const OF_FILE = /^blake3:[0-9a-f]{64}$/;
+  if (!Array.isArray(files)) return ill("the files it wrote");
   return {
     exitCode,
     stdout,
@@ -74,6 +79,17 @@ export function readHashed(said: unknown): Hashed {
       }
       return { line, stdout: one.stdout, stderr: one.stderr, hash };
     }),
+    files: files.map((one: unknown, at) => {
+      if (
+        !isRecord(one) ||
+        typeof one.path !== "string" ||
+        typeof one.hash !== "string" ||
+        !OF_FILE.test(one.hash)
+      ) {
+        return ill(`file ${at + 1} of those it wrote`);
+      }
+      return { path: one.path, hash: one.hash };
+    }),
   };
 }
 
@@ -90,6 +106,8 @@ export type Choice =
   | { takeOut: [slot: string, at: number] }
   /** A field is set to what Zeff writes for it; to nothing with `null`. */
   | { set: [field: string, written: string | null] }
+  /** Something is typed into a field, as a reader types it: a text without quotation marks. */
+  | { type: [field: string, typed: string] }
   /** A word of a list of words is clicked: ticked, or its tick taken away. */
   | { tick: [field: string, word: string] }
   /** The tab is clicked: the first, or More options. */
@@ -155,6 +173,9 @@ export async function choose(open: OpenBox, choice: Choice): Promise<void> {
   } else if ("set" in choice) {
     const [name, written] = choice.set;
     await open.set(fieldOf(name).name, written);
+  } else if ("type" in choice) {
+    const [name, typed] = choice.type;
+    await open.type(fieldOf(name).name, typed);
   } else if ("tick" in choice) {
     const [name, word] = choice.tick;
     const field = fieldOf(name);
@@ -227,8 +248,8 @@ function firstDifference(one: string, other: string): string {
 /**
  * How the run of a box's lines differs from the run of the same lines typed by hand, in the
  * statements from `line` on, the line both begin on; `null` where the two are the same
- * results exactly: both ran to their end, each statement of the one has the hash of its
- * fellow, and printed and said what its fellow did.
+ * results exactly: both ran to their end and wrote the same files, to the byte, and each
+ * statement of the one has the hash of its fellow, and printed and said what its fellow did.
  */
 export function differing(box: Hashed, typed: Hashed, line: number): string | null {
   for (const [which, ran] of [
@@ -247,8 +268,15 @@ export function differing(box: Hashed, typed: Hashed, line: number): string | nu
   if (ours.length !== theirs.length) {
     return `the box's lines are ${ours.length} statement(s) and the typed lines ${theirs.length}`;
   }
-  // A comparison of results that have no hash would compare nothing by it.
-  if (ours.every((one) => one.hash === null)) {
+  // What a statement writes is its result as much as what it prints: the same files, to the byte.
+  const wrote = (ran: Hashed): string => ran.files.map((one) => one.path).join(", ") || "none";
+  if (wrote(box) !== wrote(typed)) {
+    return `the files written differ: ${wrote(box)} and ${wrote(typed)}`;
+  }
+  const other = box.files.find((one, at) => one.hash !== typed.files[at]?.hash);
+  if (other !== undefined) return `the file ${other.path} is not the same in the two`;
+  // A comparison of results that have no hash, and wrote no file, would compare nothing by it.
+  if (box.files.length === 0 && ours.every((one) => one.hash === null)) {
     return `no statement of the box's lines has a hash: nothing is compared by it`;
   }
   for (const [at, one] of ours.entries()) {

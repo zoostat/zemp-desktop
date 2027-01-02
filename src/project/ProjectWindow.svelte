@@ -43,6 +43,7 @@
   import { drawn } from "../app/drawn";
   import {
     core,
+    BOXED,
     HELPED,
     isRefusal,
     LEAVING,
@@ -268,6 +269,20 @@
     },
     busy: () => engineBusy,
     write: writeLines,
+    datasets: async () =>
+      (await engines.help.asked((engine) => engine.helpIndex())).datasets.map((one) => ({
+        name: one.name,
+        label: one.title,
+        type: "Frame",
+        missing: 0,
+        codes: null,
+        bars: null,
+      })),
+    chosen: (script) => {
+      if (place !== "output" || heard?.script !== script || theChosen === null) return null;
+      const { of, line, end, statement } = theChosen;
+      return of !== "statement" || line === null || end === null ? null : { line, end, statement };
+    },
     picked: (script) => {
       const held = data.chosen;
       return place === "data" && held !== null && held.frame.script === script
@@ -1594,6 +1609,12 @@
     // Help, chosen from the Mac's own menu bar.
     const helped = (): void => void help.showHelpHome();
     window.addEventListener(HELPED, helped);
+    // A method of Data files, chosen from the Mac's own File menu.
+    const boxed = (event: Event): void => {
+      const code: unknown = event instanceof CustomEvent ? event.detail : null;
+      if (typeof code === "string") void boxes.ask(code);
+    };
+    window.addEventListener(BOXED, boxed);
     const checkRuns = (): void => void run().catch(() => undefined);
     const checkAside = (): void => void runAside().catch(() => undefined);
     const checkPaper = (): void =>
@@ -1645,6 +1666,7 @@
       window.removeEventListener(TOLD, afresh);
       window.removeEventListener(LEAVING, leaving);
       window.removeEventListener(HELPED, helped);
+      window.removeEventListener(BOXED, boxed);
       window.removeEventListener(CHECK_TYPE, checkTypes);
       window.removeEventListener(CHECK_RUN, checkRuns);
       window.removeEventListener(CHECK_CANCEL, cancel);

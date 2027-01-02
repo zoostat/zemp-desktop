@@ -17,6 +17,7 @@
 import type { Alternative, Argument } from "./arguments";
 import { writtenAt } from "./calls";
 import { shownOf, writtenOf, type Control, type Shown, type Signed } from "./controls";
+import type { Method } from "./methods";
 import { argumentSet, furtherOf, type Box, type Change } from "./statement";
 
 /** An argument of the box's function, as the box shows it. */
@@ -41,6 +42,8 @@ export interface Layout {
   more: Field[];
   /** The box has a slot, and so shows the list of variables. */
   variables: boolean;
+  /** What the list holds is the shipped datasets, and not the variables of a frame. */
+  datasets: boolean;
   /**
    * The values after the function's own, where it takes any number of them
    * (`fit.test(age == 0, distance == 0)`): one text, as written; `""` where the line gives
@@ -85,9 +88,14 @@ export const writtenIn = (box: Box): Set<string> =>
 
 /**
  * Lay a box out. `first` is what its line wrote when it was opened (`writtenIn`), by which
- * the options of the first tab are told from those under More options.
+ * the options of the first tab are told from those under More options. Of its method, what
+ * the table says of its first tab and of its list, where it says something.
  */
-export function layoutOf(box: Box, first: ReadonlySet<string>): Layout {
+export function layoutOf(
+  box: Box,
+  first: ReadonlySet<string>,
+  method: Pick<Method, "first" | "list"> = {},
+): Layout {
   const { reading, match, read } = box;
   const defines = read.arguments.some((one) => one.further && one.type.definition);
   const takesMore = read.arguments.some((one) => one.further && !one.type.definition);
@@ -99,6 +107,7 @@ export function layoutOf(box: Box, first: ReadonlySet<string>): Layout {
     front: [],
     more: [],
     variables: false,
+    datasets: method.list === "datasets",
     further: takesMore ? (furtherOf(box) ?? "") : null,
     definitions: defines
       ? match.definitions.map((one) => ({
@@ -118,6 +127,10 @@ export function layoutOf(box: Box, first: ReadonlySet<string>): Layout {
     ) {
       control = { kind: "variable" };
     }
+    // With no list there is nothing to fill a slot from: the names are typed.
+    if (method.list === "none" && SLOTTED.has(control.kind)) {
+      control = { kind: "text", names: false };
+    }
     const field: Field = {
       name: argument.name,
       argument,
@@ -127,10 +140,9 @@ export function layoutOf(box: Box, first: ReadonlySet<string>): Layout {
     };
     if (given.on) layout.on = field;
     else if (
-      !argument.named ||
-      !argument.shared ||
       first.has(argument.name) ||
-      SLOTTED.has(control.kind)
+      (method.first?.includes(argument.name) ??
+        (!argument.named || !argument.shared || SLOTTED.has(control.kind)))
     ) {
       layout.front.push(field);
     } else layout.more.push(field);

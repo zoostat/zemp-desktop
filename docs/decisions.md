@@ -3860,3 +3860,36 @@ Each choice below is the engineer's and can be overruled.
   writes that call alone, as #443 says of it.
 - **A frame's box still asks for a run first** where the script has made no frame (step 14c):
   the list of variables is the run's.
+
+## 2 January 2027: step 17, the boxes of Files
+
+- **A text is typed without quotation marks**, in every box: they are put round what is typed in a
+  field that takes only text. *Reason:* a path is the first thing a new reader types, and the
+  engine's answer to one without its marks speaks of names and dots. A field that holds a name of
+  the script now is left as typed, so that a path kept under a name can still be given.
+- **Open a data file shows seven settings first**: the path, the delimiter, the decimal mark, the
+  header, the lines to skip, the missing codes and the names; the other twelve are under More
+  options. *Reason:* the owner's rule 2, the rarer options under a closed More options; nineteen
+  fields would have to be scrolled. Which seven is the owner's to change, a line of the table.
+- **Its columns are typed**, and no list stands beside them: the file is read only by the run. The
+  import dialog, which would show the file first, is not in 0.1 (#443).
+- **Open a shipped dataset lists the datasets** with the engine's own names and titles, asked of the
+  engine for its help, so that a later engine's datasets come with no change here. The name clicked
+  is no frame the script lacks, and no line is written first for it.
+- **The result is named after the file or the dataset** until the reader types a name. A name the
+  script has is not taken again: `staff.csv` beside a frame `staff` gives `staff_csv`, then
+  `staff_2`. *Reason:* Zeff puts the new result in the old one's place without a word.
+- **Export is made on the result chosen in Output**, by its name, or on its statement where it has
+  none. The statement must still stand where it ran, as for Change. *Reason:* the menu's group is
+  "The chosen result". The button Export beside a result, which saves that result where the reader
+  chooses, stays as it was: the box writes a line of the script, and the file is made by each run.
+- **The parity check compares the files a run wrote**, by their paths and the engine's hash of their
+  bytes, and a statement that writes a file counts as compared by it. *Reason:* `save` and `export`
+  give no result of their own to hash.
+- **The Mac's File menu has the four of Data files**, and a method chosen there reaches the
+  project's window in front as Help does, by an event of the page, with its code. The items are
+  never greyed: the menu is the app's and does not follow each window's state, so the window says
+  in its notes why a box cannot open.
+- **The five lines of the table for these methods** were run on the released Zeff 0.11.0 as they
+  stand, and none needed correcting.
+- **No dependency added.**

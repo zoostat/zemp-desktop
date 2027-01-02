@@ -165,34 +165,34 @@ check green). The ground for the boxes: the engine program gives a function's he
 all 286 functions are read whole. **All 84 codes that name a function are found in Zeff 0.11.0; none waits for a later
 release.** *For the Zeff session:* part 1.16. *For the Lite session:* point 39.
 
-**14, the box generator**, in five parts (42d609f to 2884c2c; GitHub's checks of the first four green). A line is read
-by the engine's own parser, so the app has no grammar of Zeff of its own; a box's state is its line, and it changes
-one argument and leaves every other character as written. **14c: the first box can be used.** In Data, **Describe ›
-Summary** opens it, 720 by 440: a click puts a variable into the outlined slot, the statement stands at the foot and
-is checked by the engine at every change. **Insert** writes the line into Code, **Run** writes and runs it, Esc writes
-nothing. The other menu items come with steps 17 to 25. *To overrule if he wishes:* a click outside the box does not
-close it; the list is 180 wide (the mock-up drew 220); one variable alone is written bare (`vars: age`); what a fit or
-a graph method is called on is a text field; a first regression is `m1`; only the other side of a formula is greyed in
-the list. *For the Zeff session:* part 1.17. *For the Lite session:* points 40 and 41.
+**14, the box generator**, in five parts (42d609f to 2884c2c; GitHub's checks green). A line is read by the engine's
+own parser; a box's state is its line, and a change of one argument leaves every other character as written. **14c:
+the first box can be used:** in Data, **Describe › Summary** opens it, 720 by 440; the engine checks the statement at
+every change; **Insert** writes it into Code, **Run** writes and runs it, Esc writes nothing. *To overrule if he
+wishes:* a click outside the box does not close it; the list is 180 wide (the mock-up drew 220); one variable alone is
+written bare (`vars: age`); what a fit or a graph method is called on is a text field; a first regression is `m1`;
+only the other side of a formula is greyed in the list. *For the Zeff session:* part 1.17. *For the Lite session:*
+points 40 and 41.
 
-**15, parity** (0952c44). Nothing new to see: the check behind every box. A box's lines and the same line typed by
-hand are run by the real engine and compared, statement by statement, by the engine's hash of each result and by what
-each printed. The four cases of Summary statistics pass; a box with no case fails the routine. **For the owner to
-decide, in a Zeff session (part 1.18):** the engine's hash holds a number and a regression beyond what they print, and
-a summary table only as it prints. Two summaries whose means are 24.75 and 24.750000075 both print `24.750` and have
-one hash. For that box "the same result" is the same printed table. *For the Lite session:* point 42.
+**15, parity** (0952c44): the check behind every box. Its lines and the same line typed by hand are run by the real
+engine and compared, statement by statement, by the engine's hash of each result and by what each printed; a box with
+no case fails the routine. **For the owner to decide, in a Zeff session (part 1.18):** the hash holds a number and a
+regression beyond what they print, and a summary table only as it prints: for that box "the same result" is the same
+printed table. *For the Lite session:* point 42.
 
-**16, opening a box**, done in four parts. **16a** (215f316): a `?` typed inside a call is taken out by the engine,
-the call around it found, and only that call rewritten; `staff.summary()` and `m1.summary()` open their two different
-boxes. **16b** (2 January 2027): **in Code, `?su` on an empty line opens the box of Summary statistics**, with a short
-list of codes under the mark; **a `?` inside a call opens that call's box**, filled from it. Insert writes in place of
-what was typed, Undo takes it back, Esc leaves the script as it was. **16c** (2 January): **Change** beside a result
-in Output opens its box on the line that made it; inserted unchanged, the script is as it was. **16d** (2 January): a
-box from a menu holds the variable chosen in Data; **a line a method needs (a frame, a fit, a graph) is written first
-and said so in the box**, as Fit summary writes the example's regression where the script has no fit. *To overrule if
-he wishes:* a function several codes share opens the first of them (`add` opens New variable); the box opens at the
-second letter, without Return; Esc takes `?su` out of the line again; every result of a statement has Change, and one
+**16, opening a box**, in four parts (215f316 to 7c34ba7). A `?` typed inside a call in Code opens that call's box,
+filled from it, and only that call is rewritten; **`?su` on an empty line opens the box of Summary statistics**;
+**Change** beside a result in Output opens its box on the line that made it; a box from a menu holds the variable
+chosen in Data; **a line a method needs (a frame, a fit, a graph) is written first and said so in the box**. *To
+overrule if he wishes:* a function several codes share opens the first of them (`add` opens New variable); the box
+opens at the second letter, without Return; Esc takes `?su` out again; every result of a statement has Change, and one
 with no box says so at the click; the needed lines are the example project's, in every project; Data gives one chosen
 variable (more is asked of Lite, point 43).
 
-**Next.** Step 17, the boxes of Files (op, ds, ty, sv, ex), `[function]`, model 2 at high effort.
+**17, the boxes of Files** (2 January 2027; GitHub's checks of 16a to 16d green). In the Mac's File menu: open a data
+file, open a shipped dataset (from their list), type in a small table, save a frame; in Output, Results: export. **A
+path is typed without quotation marks**, and the frame is named after the file. *To overrule if he wishes:* which
+seven settings of a data file are in sight and which twelve under More options.
+
+**Next.** Step 18, the boxes of Rows and Variables (wh, na, du, so, sa, hd; kv, rn, rc, lb, ca), `[function]`, model 2 at high
+effort.

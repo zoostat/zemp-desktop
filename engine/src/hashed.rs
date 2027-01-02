@@ -22,9 +22,10 @@
 use std::path::Path;
 
 use serde_json::{Value, json};
-use zeff_engine::fs::MemoryFileSystem;
+use zeff_engine::fs::{FileSystem, MemoryFileSystem};
 use zeff_engine::project::Project;
 use zeff_engine::run::{RunOptions, run_script_with};
+use zeff_engine::run_record::hash_of;
 use zemp_worker::Host;
 
 /// The folder the copy of the project lies in.
@@ -37,7 +38,8 @@ const MANIFEST: &str = "zeff.toml";
 /// statement's result: a line of JSON of type `hashed`, with the run's exit code, all it
 /// printed and said, and each statement with the line it begins on, what it printed, what it
 /// said and the hash of its result (null for a statement that gives no value, that failed,
-/// or whose value is not of the schema). `memory` is the budget of the run, in bytes, where
+/// or whose value is not of the schema), and each file the run wrote, by its path and the
+/// hash of its bytes: what a statement such as `save` comes to. `memory` is the budget of the run, in bytes, where
 /// the project's own file sets none.
 pub fn hashed<'p>(
     host: &Host,
@@ -60,6 +62,7 @@ pub fn hashed<'p>(
             1,
             "",
             "error[Z0709]: the project's `zeff.toml` could not be read\n",
+            Vec::new(),
             Vec::new(),
         );
     };
@@ -86,12 +89,22 @@ pub fn hashed<'p>(
             })
         })
         .collect();
+    let files = outcome
+        .output
+        .files_written
+        .iter()
+        .map(|path| {
+            let bytes = fs.read(&Path::new(ROOT).join(path)).ok();
+            json!({ "path": path, "hash": bytes.map(|bytes| hash_of(&bytes)) })
+        })
+        .collect();
     answer(
         script,
         outcome.exit_code,
         &outcome.output.stdout,
         &outcome.output.stderr,
         statements,
+        files,
     )
 }
 
@@ -101,6 +114,7 @@ fn answer(
     stdout: &str,
     stderr: &str,
     statements: Vec<Value>,
+    files: Vec<Value>,
 ) -> String {
     json!({
         "type": "hashed",
@@ -109,6 +123,7 @@ fn answer(
         "stdout": stdout,
         "stderr": stderr,
         "statements": statements,
+        "files": files,
     })
     .to_string()
 }
@@ -149,6 +164,33 @@ mod tests {
                 hash
             })
             .collect()
+    }
+
+    #[test]
+    fn each_file_the_run_wrote_is_given_with_the_hash_of_its_bytes() {
+        on_the_engines_stack(|| {
+            let host = Host::new("parity");
+            let files = |text: &str| {
+                let said = run(&host, &[], text);
+                assert_eq!(said["exitCode"], 0, "{said}");
+                said["files"].as_array().unwrap().clone()
+            };
+            let staff = "let staff = dataset(staff)\n";
+            assert_eq!(files(staff), Vec::<Value>::new());
+            let one = files(&format!("{staff}staff.save(\"output/a.csv\")\n"));
+            assert_eq!(one.len(), 1);
+            assert_eq!(one[0]["path"], "output/a.csv");
+            // As a run's record writes the hash of a file: with its method's name before it.
+            let hash = one[0]["hash"].as_str().unwrap();
+            assert_eq!(hash.strip_prefix("blake3:").unwrap().len(), 64, "{hash}");
+            // The same bytes have one hash, and others another.
+            let again = files(&format!("{staff}staff.save(path: \"output/a.csv\")\n"));
+            assert_eq!(one, again);
+            let few = files(&format!("{staff}staff.head(3).save(\"output/a.csv\")\n"));
+            assert_ne!(one[0]["hash"], few[0]["hash"]);
+            // The run is made on a copy: the host holds nothing of it.
+            assert!(host.file("output/a.csv").is_none());
+        });
     }
 
     #[test]

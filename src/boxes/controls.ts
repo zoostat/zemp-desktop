@@ -205,6 +205,29 @@ export function matched(call: Call, read: FunctionRead, family = false): Matched
   return found;
 }
 
+/**
+ * What a reader typed into a field, as Zeff writes it. A field that takes only text (a path,
+ * a delimiter) is typed without quotation marks, and they are put round it; a sheet of a
+ * workbook, a text or a whole number, is a number where a number is typed. What is typed
+ * with its marks is taken as it is, and so is everything in a field that holds more than a
+ * text now (`held`), such as a name of the script. A `\` is Zeff's own (`\t` is a tab).
+ */
+export function typedAs(argument: Argument, held: string | null, typed: string): string {
+  const others = argument.type.alternatives.filter((one) => one.kind !== "word");
+  const named = (name: string): boolean =>
+    others.some((one) => one.kind === "type" && one.name === name);
+  const texts = others.every(
+    (one) => one.kind === "type" && (one.name === "Str" || one.name === "Int"),
+  );
+  if (typed === "" || !texts || !named("Str")) return typed;
+  if (held !== null && !/^(r?"|-?\d)/.test(held)) return typed;
+  // A blank alone is a text too: a file whose values stand apart by one.
+  const text = typed.trim() === "" ? typed : typed.trim();
+  if (/^r?"/.test(text) || (named("Int") && /^-?\d+$/.test(text))) return text;
+  const words = argument.type.alternatives.some((one) => one.kind === "word" && one.word === text);
+  return words ? text : `"${text.replace(/\\.|"/g, (one) => (one === '"' ? '\\"' : one))}"`;
+}
+
 /** A term as a control shows it: its text, and whether a `-` stands before it. */
 export interface Signed {
   text: string;

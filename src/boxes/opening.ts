@@ -81,6 +81,31 @@ export function begun(design: Reading, read: FunctionRead, on: string | null): B
  */
 export const ASKING = /^[ \t]*\?([A-Za-z]{0,2})[ \t]*$/;
 
+/**
+ * The name a result is kept under after what it is of (`named` of the table): the dataset
+ * `wages`, or the file `"data/pay.csv"`, gives `wages`, `pay`. A name the script has already
+ * is not taken again, since Zeff would put the new result in the old one's place without a
+ * word: the file's kind is added (`pay_csv`), and then a number. `null` where what is
+ * written gives no name.
+ */
+export function nameAfter(written: string, taken: readonly string[]): string | null {
+  const text = /^r?"(.*)"$/s.exec(written.trim())?.[1] ?? written;
+  const file = text.split(/[/:]/).at(-1) ?? "";
+  const plain = (piece: string): string =>
+    piece.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+  const [, stem = file, kind = ""] = /^(.+)\.([A-Za-z0-9]+)$/.exec(file) ?? [];
+  const begins = (name: string): string => (/^\d/.test(name) ? `data_${name}` : name);
+  const name = begins(plain(stem));
+  if (name === "") return null;
+  const free = [name, ...(kind === "" ? [] : [`${name}_${kind}`])].find(
+    (one) => !taken.includes(one),
+  );
+  if (free !== undefined) return free;
+  let count = 2;
+  while (taken.includes(`${name}_${count}`)) count += 1;
+  return `${name}_${count}`;
+}
+
 /** A script with a box's lines in it. */
 export interface Placed {
   /** The script with the lines. */

@@ -76,7 +76,7 @@ test.describe("a box asked for by its code on an empty line of Code", () => {
       /^sd/,
     ]);
     await expect(codes(page).locator('[data-code="su"]')).not.toHaveAttribute("aria-disabled");
-    await expect(codes(page).locator('[data-code="sv"]')).toHaveAttribute("aria-disabled", "true");
+    await expect(codes(page).locator('[data-code="sd"]')).toHaveAttribute("aria-disabled", "true");
     await page.keyboard.type("u");
     // The code is whole: the list goes, and the box opens on the frame in front.
     await expect(box(page)).toBeVisible();

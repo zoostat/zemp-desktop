@@ -254,6 +254,17 @@ pub fn no_help() -> Said {
     }
 }
 
+/// What is said when a method of Data files is chosen from the File menu and no project is open.
+pub fn no_project_for_box() -> Said {
+    Said {
+        title: "No project is open".to_string(),
+        body: "Data is opened and saved by a line of a project's script. Open a project, and \
+               choose it again."
+            .to_string(),
+        offer: None,
+    }
+}
+
 /// What is said when the folder of licences cannot be shown.
 pub fn no_licences() -> Said {
     Said {
@@ -1090,6 +1101,10 @@ mod tests {
         assert_eq!(said.title, "No project is open");
         assert!(said.body.contains("in a project's window"));
         assert_eq!(said.offer, None);
+        let boxes = no_project_for_box();
+        assert_eq!(boxes.title, "No project is open");
+        assert!(boxes.body.contains("Open a project"));
+        assert_eq!(boxes.offer, None);
         let licences = no_licences();
         assert!(licences.body.contains("Contents/Resources/notices"));
         assert_eq!(licences.offer, None);

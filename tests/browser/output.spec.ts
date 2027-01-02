@@ -277,12 +277,14 @@ test.describe("Output", () => {
     await ran(page, await project({ [SCRIPT]: THREE, "data/pay.csv": PAY }));
     await menus(page).locator('[data-menu="Results"]').click();
     const menu = menus(page).getByRole("menu", { name: "Results" });
-    await expect(menu.getByRole("menuitem")).toHaveText(["Show in Code", "Copy"]);
+    await expect(menu.getByRole("menuitem")).toHaveText(["Show in Code", "Copy", /Export\s*ex/]);
     await expect(menu.getByRole("group")).toHaveAttribute("aria-label", "The chosen result");
     for (const id of ["show-in-code", "copy-result"]) {
       await expect(item(page, id)).toHaveAttribute("aria-disabled", "true");
       await expect(item(page, id)).toHaveAttribute("title", "No result is chosen.");
     }
+    await expect(item(page, "ex")).toHaveAttribute("aria-disabled", "true");
+    await expect(item(page, "ex")).toHaveAttribute("title", "No result of a statement is chosen.");
     await page.keyboard.press("Escape");
     await result(page, "6").click();
     await menus(page).locator('[data-menu="Results"]').click();

@@ -14,6 +14,7 @@ import { said as messagesIn, type Said } from "$lite/output/run";
 import type { Check } from "../engine/engines";
 import type { HelpData } from "../engine/carried";
 import { readFunction, type FunctionRead } from "./arguments";
+import { typedAs } from "./controls";
 import { Misread, readCalls, writtenAt, type Call, type Reading, type Span } from "./calls";
 import {
   firstSlot,
@@ -30,7 +31,15 @@ import {
   type Slot,
 } from "./layout";
 import { needOf, type Method } from "./methods";
-import { begun, callIn, placedAt, placedUnder, writtenName, type Placed } from "./opening";
+import {
+  begun,
+  callIn,
+  nameAfter,
+  placedAt,
+  placedUnder,
+  writtenName,
+  type Placed,
+} from "./opening";
 import { candidates, lineAndCharacter } from "./which";
 import {
   argumentSet,
@@ -44,6 +53,8 @@ import {
   nameSet,
   namesOf,
   neededBy,
+  ownOf,
+  saidOf,
   type Box,
   type Change,
 } from "./statement";
@@ -173,6 +184,8 @@ export class OpenBox {
   readonly #ends: string;
   readonly #fresh: boolean;
   readonly #need: Reading | null;
+  /** The reader has typed a name to keep the result under: it follows nothing more. */
+  #named = false;
 
   /** The box on the script with its own lines, without the lines it needs above them. */
   box: Box;
@@ -275,7 +288,7 @@ export class OpenBox {
   }
 
   get layout(): Layout {
-    return layoutOf(this.box, this.first);
+    return layoutOf(this.box, this.first, this.method);
   }
 
   /** The fields of the tab in front. */
@@ -325,8 +338,42 @@ export class OpenBox {
         field.name,
         variable,
       );
-      if (done) this.chosen = slotAfter(this.slots, id);
+      if (done) {
+        this.chosen = slotAfter(this.slots, id);
+        await this.#follow(field.name);
+      }
     });
+  }
+
+  /** What a reader typed into a field is set: a text with its quotation marks put round it. */
+  type(name: string, typed: string): Promise<void> {
+    return this.#then(async () => {
+      const argument = this.read.arguments.find((one) => one.name === name);
+      const held = argument === undefined ? null : saidOf(this.box, name);
+      const written = argument === undefined ? typed : typedAs(argument, held, typed);
+      if (await this.#change(() => argumentSet(this.box, name, written), name, typed)) {
+        await this.#follow(name);
+      }
+    });
+  }
+
+  /**
+   * In a new box whose result is named after an argument (the dataset opened, the file
+   * read), the name follows that argument until the reader types one.
+   */
+  async #follow(name: string): Promise<void> {
+    if (!this.#fresh || this.#named || this.method.named !== name) return;
+    const written = saidOf(this.box, name);
+    if (written === null) return;
+    const own = ownOf(this.box);
+    const taken = this.box.reading.statements.flatMap((one) =>
+      one.binds === null || own.includes(one) ? [] : [one.binds.name],
+    );
+    const after = nameAfter(written, taken);
+    // A name Zeff does not take (a word of the language) is left, and nothing is said of it.
+    if (after !== null && !(await this.#change(() => nameSet(this.box, after), KEEP_AS, after))) {
+      this.mistyped = null;
+    }
   }
 
   /** What a slot holds at a place is clicked: it is taken out, and the slot is the active one. */
@@ -393,7 +440,9 @@ export class OpenBox {
         this.mistyped = { field: KEEP_AS, typed: name, errors: [], why: "A name is needed here." };
         return;
       }
-      await this.#change(() => nameSet(this.box, name.trim()), KEEP_AS, name);
+      if (await this.#change(() => nameSet(this.box, name.trim()), KEEP_AS, name)) {
+        this.#named = true;
+      }
     });
   }
 
