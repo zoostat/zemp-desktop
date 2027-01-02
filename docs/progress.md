@@ -173,24 +173,25 @@ beside a result, or from a menu with the variable chosen in Data; a line a metho
 result has Change, with or without a box; the needed lines are the example project's, in every project; Data gives one
 chosen variable (more is asked of Lite, point 43).
 
-**17, the boxes of Files** (fe12462). In the Mac's File menu: open a data file or a shipped dataset, type in a table,
-save a frame; in Output: export. **18, Rows and Variables** (f8ab5be), and **19, Compute, and Combine and reshape**
-(44116ff). In Data, a menu **Transform** with 24 items in two columns. A box of several tasks has a tab for each; a
-result is named after its frame (`pay_sorted`) and a new variable after the one it is made of (`lag_hours`), until he
-types a name; conditions, expressions, lists and pairs are typed plainly. **20, Describe** (8117bca): Statistic with a
-tab for each of twelve functions; Table 1 in Output's new menu Report. **21, Test** (bc6a09d): a menu **Test** with
-twelve items, and the probability calculator. **22, Model** (28ad661): a menu **Model** with regression, instrumental
-variables and logit or probit. Terms are clicked from the list or typed where the names went (`log(distance)`, `age *
-tenure`); **Change** beside a fit opens its box. **23, After a fit** (2 January): eight boxes under **Model**, each
-made on a fit of the script, which stand as buttons in its head; the wrong kind is greyed; companion lines are ticks.
-**24a, Plots** (2 January): a menu **Graphics** with ten plots; the layers of a layered plot are buttons. **24b,
-Causal graphs** (2 January): seven more there; the graph is drawn in a form, by two clicks to an arrow or by typed
-lines, and the questions list its own variables. *To overrule if he wishes:* the line that draws a graph is ticked
-from the start; a new box opens on the last fit it can take; the companions' lines are read beside their ticks, not at
-the foot. *For the Zeff session:* part 1.19 (the kinds of line the check passes and a run refuses). *For the owner to
-decide:* whether a test's alternative and level should stand in sight, not under More options (a model's kind of
-standard error now does); which seven settings of a data file are in sight; whether old and new values (Recode, value
-labels) should be a small table to fill rather than one typed line.
+**17, the boxes of Files** (fe12462). In the Mac's File menu and in Output. **18, Rows and Variables** (f8ab5be), and
+**19, Compute, and Combine and reshape** (44116ff). In Data, a menu **Transform** with 24 items in two columns. A box
+of several tasks has a tab for each; a result is named after its frame (`pay_sorted`) and a new variable after the one
+it is made of (`lag_hours`), until he types a name; conditions, expressions, lists and pairs are typed plainly. **20,
+Describe** (8117bca): Statistic with a tab for each of twelve functions; Table 1 in Output's new menu Report. **21,
+Test** (bc6a09d): a menu **Test** with twelve items, and the probability calculator. **22, Model** (28ad661): a menu
+**Model** with regression, instrumental variables and logit or probit. Terms are clicked from the list or typed where
+the names went (`log(distance)`, `age * tenure`); **Change** beside a fit opens its box. **23, After a fit** (2
+January): eight boxes under **Model**, each made on a fit of the script, which stand as buttons in its head; the wrong
+kind is greyed; companion lines are ticks. **24a, Plots** (2 January): a menu **Graphics** with ten plots; the layers
+of a layered plot are buttons. **24b, Causal graphs** (2 January): seven more there; the graph is drawn in a form, by
+two clicks to an arrow or by typed lines, and the questions list its own variables. **25, Report and Script** (2
+January): the regression table, a table of one's own, Cite, and five boxes that write code. **Every one of the 86 codes
+is now answered.** *To overrule if he wishes:* the line that draws a graph is ticked from the start; a new box opens
+on the last fit it can take; the companions' lines are read beside their ticks, not at the foot; a function the script
+has is changed in Code, not in its box. *For the Zeff session:* part 1.19 (the kinds of line the check passes and a
+run refuses). *For the owner to decide:* whether a test's alternative and level should stand in sight, not under More
+options (a model's kind of standard error now does); which seven settings of a data file are in sight; whether old and
+new values (Recode, value labels) should be a small table to fill rather than one typed line.
 
-**Next.** Step 25, Report and Script, `[function]`, model 2 at high effort. The owner asked on 2 January that steps
-25 to 28 follow one another without a stop, all at high effort.
+**Next.** Step 26, the search, `[function]`, model 2 at high effort. The owner asked on 2 January that steps 25 to 28
+follow one another without a stop, all at high effort.

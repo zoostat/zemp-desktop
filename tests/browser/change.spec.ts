@@ -12,7 +12,7 @@ const TYPED = "staff.summary( [age ,tenure], stats:[mean] )";
 const BEFORE = `// Taking up training
 let staff = dataset(staff)
 ${TYPED}  // as typed
-print(1)
+abs(-1)
 `;
 
 const place = (page: Page, name: string): Locator =>
@@ -109,7 +109,7 @@ test.describe("Change on a result", () => {
     const disk = await project({ [SCRIPT]: BEFORE });
     await ran(page, disk);
     await change(page, 4).click();
-    await expect(notes(page)).toHaveText(["No box is made for `print`."]);
+    await expect(notes(page)).toHaveText(["No box is made for `abs`."]);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     // A line typed above the statement: what ran on line 3 is no longer on line 3.
     await place(page, "code").click();
@@ -121,7 +121,7 @@ test.describe("Change on a result", () => {
     await place(page, "output").click();
     await change(page, 3).click();
     await expect(notes(page)).toHaveText([
-      "No box is made for `print`.",
+      "No box is made for `abs`.",
       "The script has changed since this ran. Run it again first.",
     ]);
     await expect(page.getByRole("dialog")).toHaveCount(0);

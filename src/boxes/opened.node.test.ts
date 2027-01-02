@@ -122,7 +122,7 @@ describe("the method of a call", () => {
         // Two codes share `add`: the first in the table's order.
         "add: nv add",
         "kruskal_test: kw kruskal_test",
-        "print: No box is made for `print`.",
+        "print: ck print",
         "mean: st mean",
       ]);
     },
@@ -215,7 +215,7 @@ describe("a box opened by a question mark typed inside a call", () => {
         expect((await typed(marked)).asked, marked).toBeNull();
       }
       // A function with no method, and a script the engine cannot read.
-      await expect(asking(`${STAFF}print(^)\n`)).rejects.toThrow("No box is made for `print`.");
+      await expect(asking(`${STAFF}abs(^)\n`)).rejects.toThrow("No box is made for `abs`.");
       await expect(asking(`let = 3\n${STAFF}staff.summary(^)\n`)).rejects.toThrow(
         "The engine cannot read the script as it stands. Mend it in Code first.",
       );

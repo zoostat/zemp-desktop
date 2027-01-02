@@ -60,7 +60,7 @@ test.describe("a box asked for by its code on an empty line of Code", () => {
     await ranToCode(page, disk);
     await cursorAt(page, 3, 0);
     await page.keyboard.type("?");
-    // Every code, each with its method; those without a box yet are greyed.
+    // Every code, each with its method; and every one has its box.
     await expect(codes(page)).toBeVisible();
     await expect(codes(page).getByRole("option")).toHaveCount(86);
     await page.keyboard.type("s");
@@ -76,7 +76,7 @@ test.describe("a box asked for by its code on an empty line of Code", () => {
       /^sd/,
     ]);
     await expect(codes(page).locator('[data-code="su"]')).not.toHaveAttribute("aria-disabled");
-    await expect(codes(page).locator('[data-code="sd"]')).toHaveAttribute("aria-disabled", "true");
+    await expect(codes(page).locator("[aria-disabled]")).toHaveCount(0);
     await page.keyboard.type("u");
     // The code is whole: the list goes, and the box opens on the frame in front.
     await expect(box(page)).toBeVisible();
@@ -139,7 +139,7 @@ test.describe("a box asked for by its code on an empty line of Code", () => {
       .toBe(BEFORE.replace("\n\n", "\nstaff.summary()\n\n"));
   });
 
-  test("says that a code is none, and that a method has no box yet", async ({ page, project }) => {
+  test("says that a code is none", async ({ page, project }) => {
     const disk = await project({ [SCRIPT]: BEFORE });
     await ranToCode(page, disk);
     await cursorAt(page, 3, 0);
@@ -155,9 +155,8 @@ test.describe("a box asked for by its code on an empty line of Code", () => {
     // A letter taken back and the mark typed again asks again.
     for (let at = 0; at < 3; at += 1) await page.keyboard.press("Backspace");
     await page.keyboard.type("?ls");
-    await expect(notes(page)).toHaveText(["Lists has no box yet."]);
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(lines(page).nth(2)).toHaveText("?ls");
+    await expect(page.getByRole("dialog", { name: "Lists" })).toBeVisible();
+    await expect(notes(page)).toHaveCount(0);
   });
 });
 
@@ -232,14 +231,14 @@ test.describe("a box asked for by a question mark typed inside a call", () => {
     await page.keyboard.type("?");
     await expect(lines(page).nth(0)).toHaveText("// Taking up training?");
     // In a call of a function that has no box.
-    await cursorAt(page, 5, "print(s1".length);
-    await page.keyboard.type(", ?");
-    await expect(notes(page)).toHaveText(["No box is made for `print`."]);
-    await expect(lines(page).nth(4)).toHaveText("print(s1, ?)");
+    await cursorAt(page, 3, 0);
+    await page.keyboard.type("abs(?");
+    await expect(notes(page)).toHaveText(["No box is made for `abs`."]);
+    await expect(lines(page).nth(2)).toHaveText("abs(?)");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(codes(page)).toHaveCount(0);
     await expect
       .poll(() => disk.text(SCRIPT))
-      .toBe(BEFORE.replace("training\n", "training?\n").replace("print(s1)", "print(s1, ?)"));
+      .toBe(BEFORE.replace("training\n", "training?\n").replace("\n\n", "\nabs(?)\n"));
   });
 });

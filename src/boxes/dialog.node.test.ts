@@ -199,12 +199,12 @@ describe("the dialog of a box, drawn", () => {
       // of a layered plot have one label, and a field for the settings of each that is written.
       expect(tally).toEqual({
         boxes: 83,
-        labels: 304,
+        labels: 303,
         slots: 122,
         held: 125,
         ticks: 25,
-        fields: 234,
-        pressed: 178,
+        fields: 232,
+        pressed: 181,
         withList: 58,
       });
       // The boxes with the most to set on their first tab, which the size must hold.

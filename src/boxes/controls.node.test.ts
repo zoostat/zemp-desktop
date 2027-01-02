@@ -70,7 +70,10 @@ describe("the 86 methods, each with the page of its function", () => {
             method.code,
             argument.name,
             argument.typeText,
-            byEye.get(argument.typeText),
+            // The condition of `assert` must be given, and is an expression and never a tick.
+            method.page === "assert" && argument.name === "condition"
+              ? "text"
+              : byEye.get(argument.typeText),
           ]);
           controls.push(named);
           types.add(argument.typeText);
@@ -78,23 +81,24 @@ describe("the 86 methods, each with the page of its function", () => {
       }
       // The table by eye holds the types the engine writes for them, and no other.
       expect([...types].sort()).toEqual([...byEye.keys()].sort());
-      // 441 arguments, what a method is called on among them.
+      // 465 arguments, what a method is called on among them.
       expect(tally(controls)).toEqual({
         choice: 58,
         "choice or text": 2,
         "choice or whole number": 1,
         definitions: 6,
         distribution: 5,
-        fit: 12,
+        fit: 13,
+        fits: 1,
         formula: 3,
         frame: 69,
         instruments: 1,
-        number: 21,
+        number: 22,
         terms: 3,
         graph: 6,
-        text: 54,
-        "text with names": 28,
-        tick: 31,
+        text: 74,
+        "text with names": 30,
+        tick: 30,
         ticks: 3,
         variable: 79,
         variables: 41,
@@ -145,27 +149,26 @@ describe("the 86 methods, each with the page of its function", () => {
       expect(tally(kinds)).toEqual({
         choice: 9,
         distribution: 3,
-        fit: 12,
+        fit: 13,
+        fits: 1,
         formula: 3,
         frame: 54,
         instruments: 1,
         number: 1,
         graph: 6,
         text: 21,
-        "text with names": 20,
-        tick: 4,
+        "text with names": 19,
+        tick: 3,
         variable: 39,
         variables: 19,
         "whole number": 4,
       });
       // The values no control shows, which a box keeps as written: each read by eye.
-      // A frame that is itself a call, three times; and the condition of `assert`, a `Bool`
-      // that is by its nature an expression and never a tick.
+      // A frame that is itself a call, three times.
       expect(asWritten).toEqual([
         'ap data: staff.where(region == "North")',
         'ap frame: staff.where(region == "South")',
         "pd newdata: staff.head()",
-        "ck condition: staff.n_rows() == 2400",
       ]);
     },
     LONG,
@@ -222,15 +225,16 @@ describe("every argument of the texts the engine ships to read", () => {
         "choice or text": 39,
         "choice or whole number": 8,
         distribution: 94,
-        fit: 160,
+        fit: 163,
+        fits: 11,
         formula: 136,
         frame: 967,
         graph: 43,
         instruments: 20,
         number: 361,
         terms: 29,
-        text: 1367,
-        "text with names": 919,
+        text: 1355,
+        "text with names": 916,
         tick: 96,
         ticks: 10,
         variable: 687,
@@ -248,12 +252,13 @@ describe("every argument of the texts the engine ships to read", () => {
       // And a fit the call is made on without a name of its own (`wages.reg(…).summary()`).
       expect(tally(asWritten)).toEqual({
         fit: 37,
+        // Fits beside one that has no name (`[m1, m1.margins()]`).
+        fits: 8,
         formula: 20,
         frame: 548,
         // A graph drawn with no name of its own, as `dag { … }.plot()`.
         graph: 6,
         number: 163,
-        tick: 7,
         variable: 42,
         variables: 5,
         "whole number": 8,

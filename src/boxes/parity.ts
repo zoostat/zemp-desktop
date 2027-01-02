@@ -22,6 +22,7 @@
 //   `parity.test.ts`).
 //
 // Nothing here asks the engine: the runs are given.
+import type { FunctionBox, Parameter } from "./function.svelte";
 import type { GraphBox, Link } from "./graph.svelte";
 import type { OpenBox } from "./open.svelte";
 
@@ -138,7 +139,15 @@ export type Choice =
   /** A line of the graph is typed: a new one with `null`, or the one at a place. */
   | { row: [at: number | null, typed: string] }
   /** A variable nobody measured is named. */
-  | { latent: string };
+  | { latent: string }
+  /** A fit of a list of fits is pressed: put in after the others, or taken out. */
+  | { fit: [field: string, name: string] }
+  /** Of a function: what it is for, what it gives, its body, or the call that tries it. */
+  | { part: [part: "says" | "gives" | "body" | "tried", typed: string] }
+  /** An argument of it is typed: a new one's name with `null`, or a part of the one at a place. */
+  | { argument: [at: number | null, what: keyof Parameter, typed: string] }
+  /** A type is pressed: of the argument typed last, or of what the function gives. */
+  | { typed: string };
 
 /** A case of the parity check. */
 export interface ParityCase {
@@ -183,6 +192,12 @@ export async function choose(open: OpenBox, choice: Choice): Promise<void> {
   let changes = true;
   if ("arrow" in choice || "row" in choice || "latent" in choice) {
     return no("the box is of no graph");
+  } else if ("part" in choice || "argument" in choice || "typed" in choice) {
+    return no("the box is of no function");
+  } else if ("fit" in choice) {
+    const [name, fit] = choice.fit;
+    if (!open.fits.some((one) => one.name === fit)) no(`the script makes no fit \`${fit}\``);
+    await open.turnFit(fieldOf(name).name, fit);
   } else if ("click" in choice) {
     if (open.slots.length > 0 && open.active === null) no("no slot is outlined");
     await open.click(choice.click);
@@ -275,6 +290,18 @@ export async function draw(open: GraphBox, choice: Choice): Promise<void> {
   else no("the box of a graph has no such choice");
   if (open.mistyped !== null) no(`\`${open.mistyped.field}\` did not take it`);
   if (open.text === before) no("the box's lines are as they were");
+}
+
+/** The same of the box of a function of the reader's own. */
+export async function define(open: FunctionBox, choice: Choice): Promise<void> {
+  const before = open.text;
+  if ("part" in choice) await open.set(...choice.part);
+  else if ("argument" in choice) await open.setParameter(...choice.argument);
+  else if ("typed" in choice) await open.setType(choice.typed);
+  else if ("keepAs" in choice) await open.keepAs(choice.keepAs);
+  else throw new NotChosen(choice, "the box of a function has no such choice");
+  if (open.mistyped !== null) throw new NotChosen(choice, `\`${open.mistyped.field}\` refused it`);
+  if (open.text === before) throw new NotChosen(choice, "the box's lines are as they were");
 }
 
 /**

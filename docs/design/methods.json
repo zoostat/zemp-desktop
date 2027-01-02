@@ -1074,6 +1074,7 @@
           "short": "Regression",
           "page": "report",
           "on": "none",
+          "first": ["fits", "title", "labels", "stats", "digits", "stars"],
           "need": [
             "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)",
             "let m0 = staff.glm(training ~ age + distance + region, family: binomial)"
@@ -1088,6 +1089,8 @@
           "short": "Your own",
           "page": "table",
           "on": "none",
+          "first": ["title", "columns"],
+          "required": ["title", "columns"],
           "lines": [
             "table(title: \"Three employees\", columns: {employee: [1, 2, 3], site: [4, 9, 12]})"
           ]
@@ -1143,6 +1146,11 @@
           "on": "none",
           "lines": [
             "assert(staff.n_rows() == 2400, \"the staff data should have 2,400 rows\")"
+          ],
+          "tasks": [
+            { "page": "note", "lines": ["note(\"Employees with no tenure are left out.\")"] },
+            { "page": "warn", "lines": ["warn(\"Some sites have few employees.\")"] },
+            { "page": "print", "lines": ["print(\"Employees:\", staff.n_rows())"] }
           ]
         },
         {
@@ -1153,6 +1161,10 @@
           "on": "none",
           "lines": [
             "map([1, 2, 3, 4], fn(i) i * 2)"
+          ],
+          "tasks": [
+            { "page": "filter", "lines": ["filter([1, 2, 3, 4], fn(i) i > 2)"] },
+            { "page": "reduce", "lines": ["reduce([1, 2, 3, 4], fn(sum, i) sum + i, 0)"] }
           ]
         },
         {
@@ -1161,8 +1173,13 @@
           "short": "Seed, timer",
           "page": "seed",
           "on": "none",
+          "once": true,
           "lines": [
             "seed(2026)"
+          ],
+          "tasks": [
+            { "page": "timer", "lines": ["timer(staff.reg(productivity ~ age))"] },
+            { "page": "attempt", "lines": ["attempt(staff.reg(productivity ~ age))"] }
           ]
         },
         {
@@ -1173,6 +1190,15 @@
           "on": "none",
           "lines": [
             "sorted([3, 1, 2])"
+          ],
+          "tasks": [
+            { "page": "reversed", "lines": ["reversed([3, 1, 2])"] },
+            { "page": "unique", "lines": ["unique([3, 1, 1])"] },
+            { "page": "append of a list", "lines": ["append([3, 1], 2)"] },
+            { "page": "first", "lines": ["first([3, 1, 2])"] },
+            { "page": "last", "lines": ["last([3, 1, 2])"] },
+            { "page": "len", "lines": ["len([3, 1, 2])"] },
+            { "page": "seq", "lines": ["seq(0, 1, step: 0.25)"] }
           ]
         }
       ]

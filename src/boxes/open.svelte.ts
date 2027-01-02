@@ -13,7 +13,7 @@
 import type { Check } from "../engine/engines";
 import type { HelpData } from "../engine/carried";
 import { readFunction, type FunctionRead } from "./arguments";
-import { controlOf, typedAs } from "./controls";
+import { controlOf, writtenOf, typedAs } from "./controls";
 import { Misread, readCalls, writtenAt, type Call, type Reading } from "./calls";
 import {
   BoxLines,
@@ -457,6 +457,7 @@ export class OpenBox extends BoxLines {
     const [lacking] = this.lacking;
     if (lacking === FURTHER_FIELD) return "The engine refuses a run with nothing set.";
     if (lacking !== undefined) return `The engine refuses a run without \`${lacking}:\`.`;
+    if (this.again) return `The script has \`${this.read.name}\` already. A run takes it once.`;
     const [early] = this.early;
     if (early !== undefined) return `The engine refuses a run with \`${early}:\` as yet.`;
     const [clash] = this.clashing;
@@ -479,6 +480,12 @@ export class OpenBox extends BoxLines {
     return (this.method.not_yet ?? []).filter((name) =>
       this.box.match.given.some((one) => one.argument.name === name && one.value !== null),
     );
+  }
+
+  /** The script has a call of the function already, where a run takes one (`once`). */
+  get again(): boolean {
+    if (this.method.once !== true || this.read.asked !== this.method.page) return false;
+    return this.box.reading.calls.filter((one) => one.name === this.read.name).length > 1;
   }
 
   /**
@@ -702,6 +709,17 @@ export class OpenBox extends BoxLines {
     return this.set(name, ticked(words, now, word));
   }
 
+  /** A fit is put in a list of fits, after those it has, or taken out of it. */
+  turnFit(name: string, fit: string): Promise<void> {
+    return this.next(async () => {
+      const shown = this.fields.find((one) => one.name === name)?.shown;
+      const now = shown?.kind === "fits" ? shown.names : [];
+      const names = now.includes(fit) ? now.filter((one) => one !== fit) : [...now, fit];
+      const written = names.length === 0 ? null : writtenOf({ kind: "fits", names });
+      await this.#change(() => argumentSet(this.box, name, written), name, fit);
+    });
+  }
+
   /** A layer is put in, or the last one of its name taken out. */
   turnLayer(name: string): Promise<void> {
     return this.next(async () => {
@@ -896,9 +914,17 @@ async function openedNew(
   // where the script has none, the design's own, which is then written first.
   const graph = graphsOf(others, place("").from).at(-1)?.name ?? null;
   if (method.on === "graph" && on === null) on = graph;
-  const given = read.arguments.some((one) => controlOf(one).kind === "graph")
-    ? [graph ?? graphsOf(await readBy(asks, `${needOf(method).join("\n")}\n`)).at(-1)?.name ?? ""]
-    : [];
+  const takes = (kind: "graph" | "fits"): boolean =>
+    read.arguments.some((one) => controlOf(one).kind === kind);
+  const needed = async (): Promise<Reading> => readBy(asks, `${needOf(method).join("\n")}\n`);
+  const given = takes("graph") ? [graph ?? graphsOf(await needed()).at(-1)?.name ?? ""] : [];
+  // A box of several fits begins with the last fit above it; where the script has none, with
+  // the design's own, which are then written first.
+  if (takes("fits")) {
+    const last = fitsOf(others, place("").from).at(-1);
+    const names = (last === undefined ? fitsOf(await needed()) : [last]).map((one) => one.name);
+    given.push(writtenOf({ kind: "fits", names }));
+  }
   const within = [...given, onlyOf(method, read)].filter((one) => one !== "").join(", ");
   const start = begun(design, read, on, within);
   const lines = await readBy(asks, start.text);

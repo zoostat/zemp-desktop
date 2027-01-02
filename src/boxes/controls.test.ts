@@ -40,6 +40,7 @@ describe("the control of an argument", () => {
       "definitions",
       "distribution",
       "fit",
+      "fits",
       "formula",
       "frame",
       "graph",
@@ -104,13 +105,13 @@ describe("the control of an argument", () => {
     });
     // Where several may be given too, one is chosen, and a list is written.
     expect(controlOf(argument("Result | List<Result>"))).toEqual({ kind: "fit", kinds: null });
-    // Beside another type it is no fit alone, and stays a text; and so does a list alone.
-    for (const type of [
-      "List<Result>",
-      "Result | List<Var>",
-      "Table | Result | Plot | Record",
-      "Result | Var",
-    ]) {
+    // What is cited is a fit, or a bare name in its place.
+    expect(controlOf(argument("Result | Var"))).toEqual({ kind: "fit", kinds: null });
+    // A list alone is of several, each put in and taken out.
+    expect(controlOf(argument("List<Result>"))).toEqual({ kind: "fits" });
+    expect(writtenOf({ kind: "fits", names: ["m1", "m2"] })).toBe("[m1, m2]");
+    // Beside another type it is no fit alone, and stays a text.
+    for (const type of ["Result | List<Var>", "Table | Result | Plot | Record"]) {
       expect(controlOf(argument(type)).kind, type).toBe("text");
     }
     // A fit is written by its name.

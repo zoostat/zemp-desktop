@@ -174,10 +174,16 @@ test.describe("the menu bar of a project's window", () => {
       "Run from cursor",
       "Stop",
       "Check",
+      /^\s*Function\s*fn\s*$/,
+      /^\s*Repeat\s*rp\s*$/,
+      /^\s*Lists\s*ls\s*$/,
+      /^\s*Messages\s*ck\s*$/,
+      /^\s*Seed, timer\s*sd\s*$/,
     ]);
-    await expect(menu.getByRole("group")).toHaveAttribute("aria-label", "Run");
-    // No name ends in an ellipsis, and none of these opens a box: no code at its right.
-    await expect(menu.locator(".code")).toHaveCount(0);
+    await expect(menu.getByRole("group").nth(0)).toHaveAttribute("aria-label", "Run");
+    await expect(menu.getByRole("group").nth(1)).toHaveAttribute("aria-label", "Write code");
+    // An item that opens a box has its code at its right, and a command has none.
+    await expect(menu.locator(".code")).toHaveText(["fn", "rp", "ls", "ck", "sd"]);
     await expect(item(page, "run-all")).toHaveAttribute("aria-disabled", "false");
     await expect(item(page, "run-all")).toHaveAttribute(
       "title",
@@ -216,12 +222,13 @@ test.describe("the menu bar of a project's window", () => {
     // Down opens the menu on its first item; the arrows go round it; Escape gives the keys
     // back to the word.
     await page.keyboard.press("ArrowDown");
-    for (const id of ["run-all", "run-from-cursor", "stop", "check", "run-all"]) {
+    const ids = ["run-all", "run-from-cursor", "stop", "check", "fn", "rp", "ls", "ck", "sd"];
+    for (const id of [...ids, "run-all"]) {
       await expect(item(page, id)).toBeFocused();
       await page.keyboard.press("ArrowDown");
     }
     await page.keyboard.press("End");
-    await expect(item(page, "check")).toBeFocused();
+    await expect(item(page, "sd")).toBeFocused();
     await page.keyboard.press("Home");
     await expect(item(page, "run-all")).toBeFocused();
     await page.keyboard.press("Escape");
@@ -229,7 +236,8 @@ test.describe("the menu bar of a project's window", () => {
     await expect(word(page, "Script")).toBeFocused();
     // Up opens it on its last item; Return on a greyed item does nothing.
     await page.keyboard.press("ArrowUp");
-    await page.keyboard.press("ArrowUp");
+    await expect(item(page, "sd")).toBeFocused();
+    for (let at = 0; at < 6; at += 1) await page.keyboard.press("ArrowUp");
     await expect(item(page, "stop")).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(item(page, "stop")).toBeVisible();

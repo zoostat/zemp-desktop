@@ -50,6 +50,8 @@ export type Control =
    * `kinds` where the type takes only some kinds of fit.
    */
   | { kind: "fit"; kinds: FitKind[] | null }
+  /** Several fits (`List<Result>`): those the script makes, each put in or taken out. */
+  | { kind: "fits" }
   /** A causal graph (`Dag`): a choice among the graphs the script makes. */
   | { kind: "graph" }
   /** Definitions: a table of new names and expressions, written `name = expr`. */
@@ -115,6 +117,10 @@ export function controlOf(argument: Argument): Control {
   if (argument.wordsOnly) return { kind: "choice", words };
   const types = type.alternatives.filter((one) => one.kind !== "word");
   const [first, second] = types;
+  // A truth a call must give (the condition of `assert`) is an expression, and never a tick.
+  if (types.length === 1 && plain(first) === "Bool" && !argument.named) {
+    return { kind: "text", names: false };
+  }
   if (words.length > 0) {
     const other = types.length === 1 ? plain(first) : null;
     const number = other === "Int" || other === "Float";
@@ -156,6 +162,14 @@ export function controlOf(argument: Argument): Control {
         return { kind: "number", whole: false };
       default:
     }
+  }
+  // What is cited (`Result | Var`): a fit, which the boxes are made on, or a bare name.
+  if (types.length === 2 && plain(first) === "Result" && plain(second) === "Var") {
+    return { kind: "fit", kinds: null };
+  }
+  const [members] = first?.kind === "type" && first.name === "List" ? first.of : [];
+  if (types.length === 1 && members?.length === 1 && plain(members[0]) === "Result") {
+    return { kind: "fits" };
   }
   // A fit, of any kind or of those its type names (`RegFit | GlmFit`); where it may be
   // several too (`Result | List<Result>`) one is chosen, and a list is written.
@@ -248,7 +262,9 @@ export function matched(call: Call, read: FunctionRead, family = false): Matched
   let place = 0;
   if (call.receiver !== null && !family) {
     const first = byPlace[0];
-    if (first !== undefined) first.value = call.receiver;
+    // A function may be called on a value though its page gives it no such argument
+    // (`m1.cite()`, of `cite(name)`): what it is called on is that first one all the same.
+    if (first !== undefined) Object.assign(first, { value: call.receiver, on: true });
     place = 1;
   }
   for (const arg of call.args) {
@@ -339,6 +355,8 @@ export type Shown =
   | { kind: "instruments"; instrumented: Signed[]; instruments: Signed[] }
   | { kind: "frame"; name: string }
   | { kind: "fit"; name: string }
+  /** The fits of a list, in the order they are written. */
+  | { kind: "fits"; names: string[] }
   | { kind: "graph"; name: string }
   | { kind: "number"; text: string }
   | { kind: "text"; text: string }
@@ -405,6 +423,13 @@ export function shownOf(control: Control, reading: Reading, value: Span & { shap
       return shape.kind === "name" ? { kind: "frame", name: text } : written;
     case "fit":
       return shape.kind === "name" ? { kind: "fit", name: text } : written;
+    case "fits": {
+      if (shape.kind !== "list") return written;
+      const names = shape.items.flatMap((one) =>
+        one.shape.kind === "name" ? [one.shape.name] : [],
+      );
+      return names.length === shape.items.length ? { kind: "fits", names } : written;
+    }
     case "graph":
       return shape.kind === "name" ? { kind: "graph", name: text } : written;
     case "number":
@@ -445,6 +470,8 @@ export function writtenOf(shown: Shown): string {
       return shown.word ?? shown.other ?? "";
     case "ticks":
       return `[${shown.words.join(", ")}]`;
+    case "fits":
+      return `[${shown.names.join(", ")}]`;
     case "variable":
     case "frame":
     case "fit":

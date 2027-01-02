@@ -31,7 +31,6 @@ const OF_NO_WORDS: [type: string, control: string][] = [
   ["List<Float> | Column<Float>", "text with names"],
   ["List<Vars>", "text with names"],
   ["Term<Bool>", "text with names"],
-  ["Result | Var", "text with names"],
   ["Str", "text"],
   ["Str | Int", "text"],
   ["Str | Mapping<Int, Str>", "text"],
@@ -39,7 +38,7 @@ const OF_NO_WORDS: [type: string, control: string][] = [
   ["List", "text"],
   ["List<Str>", "text"],
   ["List<Float>", "text"],
-  ["List<Result>", "text"],
+  ["List<Result>", "fits"],
   ["List<Bool | Int | Float | Str | Date | DateTime>", "text"],
   ["Record", "text"],
   ["Mapping", "text"],
@@ -48,6 +47,8 @@ const OF_NO_WORDS: [type: string, control: string][] = [
   ["Distribution", "distribution"],
   ["Type", "text"],
   ["Result", "fit"],
+  // What `cite` is called on: a fit.
+  ["Result | Var", "fit"],
   ["Result | List<Result>", "fit"],
   ["Table | Result | Plot | Record", "text"],
   ["RegFit | GlmFit", "fit"],
@@ -55,6 +56,13 @@ const OF_NO_WORDS: [type: string, control: string][] = [
   ["IvFit", "fit"],
   ["GlmFit", "fit"],
   ["Fn(Any) -> Any", "text"],
+  ["Fn(Any) -> Bool", "text"],
+  ["Fn(Any, Any) -> Any", "text"],
+  ["Any", "text"],
+  ["Code", "text"],
+  ["Int | Float", "text"],
+  ["List | Column", "text with names"],
+  ["List | Str | Column | Mapping", "text with names"],
 ];
 
 /** Words beside another type: a choice with a field for the other type. */
@@ -64,7 +72,7 @@ const OF_WORDS_BESIDE: [type: string, control: string][] = [
   ["one_column | two_column | slide | List<Float>", "choice or text"],
 ];
 
-/** Every type with its control: 86 at Zeff 0.11.0. */
+/** Every type with its control: 93 at Zeff 0.11.0. */
 export const CONTROL_BY_EYE: [type: string, control: string][] = [
   ...OF_NO_WORDS,
   ...DEFINITIONS.map((type): [string, string] => [type, "definitions"]),

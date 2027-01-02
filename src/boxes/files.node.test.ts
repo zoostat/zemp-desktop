@@ -152,6 +152,7 @@ describe("the boxes of Files, opened in a window", () => {
       show: () => Promise.resolve(null),
       run: () => Promise.resolve(),
       help: () => undefined,
+      newPaper: () => undefined,
       note: (sentence) => void said.push(sentence),
       ...more,
     });

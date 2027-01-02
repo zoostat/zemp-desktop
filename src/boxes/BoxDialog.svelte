@@ -461,6 +461,24 @@
         <span class="none">no other fit</span>
       {/if}
     </div>
+  {:else if control.kind === "fits"}
+    <!-- The fits the script makes: each pressed is a column, in the order they are pressed. -->
+    {@const now = field.shown?.kind === "fits" ? field.shown.names : []}
+    {@const all = open.fits.map((one) => one.name)}
+    <div class="words" role="group" aria-label={field.name}>
+      {#each [...now.filter((one) => !all.includes(one)), ...all] as fit (fit)}
+        {@const one = open.fits.find((each) => each.name === fit)}
+        <button
+          type="button"
+          data-kind="form"
+          class="mono"
+          aria-pressed={now.includes(fit)}
+          title={one === undefined ? undefined : fittedBy(one)}
+          onclick={() => void open.turnFit(field.name, fit)}>{fit}</button
+        >
+      {/each}
+      {#if now.length === 0 && all.length === 0}<span class="none">no fit</span>{/if}
+    </div>
   {:else if control.kind === "graph"}
     {@render graphsOf(field, field.name)}
   {:else if control.kind === "distribution"}

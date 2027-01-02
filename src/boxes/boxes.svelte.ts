@@ -19,8 +19,9 @@ import {
   openedUnder,
   UNREAD,
   type Asks,
-  type OpenBox,
+  OpenBox,
 } from "./open.svelte";
+import { functionAt, functionUnder, type FunctionBox } from "./function.svelte";
 import { GraphBox, graphAt, graphOn, graphShown, graphUnder } from "./graph.svelte";
 import { ofNodes, withNodes, type Listed } from "./variables";
 
@@ -46,7 +47,15 @@ export const BUILT: readonly string[] = [
   ...["hi", "dn", "bx", "ba", "sp", "li", "qq", "hm", "ly", "cp"],
   // Causal graphs (step 24b).
   ...["da", "aj", "im", "ig", "cg", "ci", "df"],
+  // Report and Script (step 25).
+  ...["rt", "ot", "cn"],
+  ...["fn", "ck", "rp", "sd", "ls"],
 ];
+
+/** The code of a new paper, which Paper asks the name of: it writes no line, and has no box. */
+export const NEW_PAPER = "pp";
+/** The codes that `?` and two letters take in Code. */
+export const ASKED: readonly string[] = [...BUILT, NEW_PAPER];
 
 /** Why a box cannot be opened where no script is shown. */
 export const NO_SCRIPT = "Open a script in Code first. A box writes its line there.";
@@ -107,6 +116,8 @@ export interface Around {
   show(script: string): Promise<InEditor | null>;
   /** Run a script, whose text is given, and show what it came to. */
   run(script: string, text: string): Promise<unknown>;
+  /** Bring Paper to the front, and ask for the name of a new paper. */
+  newPaper(): void;
   /** Show the help page of a name. */
   help(name: string): void;
   /** Say something in the window's notes. */
@@ -127,9 +138,12 @@ const stillHolds = (text: string, ran: Ran): boolean =>
     .slice(ran.line - 1, ran.end)
     .join("\n") === ran.statement;
 
+/** A box: of a function's call, of a causal graph, or of a function of the reader's own. */
+export type AnyBox = OpenBox | GraphBox | FunctionBox;
+
 /** A box that is open, and the script it writes into. */
 export interface Shown {
-  open: OpenBox | GraphBox;
+  open: AnyBox;
   script: string;
   /** What was typed in Code to ask for the box, which Esc takes out again. */
   typed?: Span;
@@ -186,7 +200,7 @@ export class Boxes {
     const { names, front } = this.#around.frames(this.shown.script);
     // A box made on a fit lists the variables of the frame the fit was fitted on.
     const { open } = this.shown;
-    const made = open instanceof GraphBox ? null : (open.madeOn ?? open.fitOn?.frame ?? null);
+    const made = open instanceof OpenBox ? (open.madeOn ?? open.fitOn?.frame ?? null) : null;
     return made !== null && names.includes(made) ? made : front;
   }
 
@@ -198,7 +212,7 @@ export class Boxes {
   get variables(): Listed[] {
     const open = this.shown?.open;
     if (open instanceof GraphBox) return withNodes(this.#found, open.nodes);
-    if (open?.method.list !== "nodes") return this.#found;
+    if (!(open instanceof OpenBox) || open.method.list !== "nodes") return this.#found;
     return ofNodes(this.#found, open.graphOn?.nodes ?? []);
   }
 
@@ -210,8 +224,9 @@ export class Boxes {
     try {
       const text = await this.#around.text(script);
       if (text === null) throw new NotOpened(NO_SCRIPT);
-      if (method.special === "dag") {
-        const open = await graphUnder(this.#around.asks(script), text);
+      if (method.special !== undefined) {
+        const under = method.special === "dag" ? graphUnder : functionUnder;
+        const open = await under(this.#around.asks(script), text);
         if (this.shown === null) this.#opened({ open, script });
         return;
       }
@@ -274,6 +289,18 @@ export class Boxes {
     const method = methodOf(code);
     const text = this.#around.editor(script)?.text() ?? null;
     if (method === null || text === null || this.shown !== null) return;
+    if (code === NEW_PAPER) {
+      // What was typed goes, and Paper asks for the name.
+      const from =
+        text
+          .split("\n")
+          .slice(0, line - 1)
+          .join("\n").length + (line > 1 ? 1 : 0);
+      const to = from + (text.split("\n")[line - 1] ?? "").length;
+      this.#around.editor(script)?.put(text, from, to, "", from);
+      this.#around.newPaper();
+      return;
+    }
     try {
       const refused = this.#refused(method, script);
       if (refused !== null) throw new NotOpened(refused);
@@ -283,7 +310,9 @@ export class Boxes {
       const open =
         method.special === "dag"
           ? await graphAt(asks, text, line)
-          : await openedAt(asks, method, text, line, on);
+          : method.special === "fn"
+            ? await functionAt(asks, text, line)
+            : await openedAt(asks, method, text, line, on);
       this.#show({ open, script, typed: open.replaces ?? undefined }, text);
     } catch (why) {
       this.#around.note(why instanceof Error ? why.message : String(why));

@@ -255,7 +255,7 @@ has 24. No menu runs past the window's foot; in a window too low for it, it scro
 | Script | Run | Run all, Run from cursor, Stop, Check |
 | | Write code | Function `fn`, Repeat `rp`, Lists `ls`, Messages `ck`, Seed, timer `sd` |
 | Paper | Open | Writing, Settings, References: the files of the paper that is open, each where the paper has it, the one shown ticked (step 13c; they were a menu of Lite's own bar) |
-| | Paper | New `pp`, Cite `cn`, and the commands Lite's Paper has, under Lite's own names. At step 11c: New, Export PDF, Close; Cite comes with step 11b, and Lite's Insert has Citation meanwhile |
+| | Paper | New `pp`, Cite `cn`, and the commands Lite's Paper has, under Lite's own names. At step 11c: New, Export PDF, Close; Cite came with step 25, and writes the works a fit rests on into the script; Lite's Insert has Citation, which puts one into the paper |
 | | Equations | The gallery of sixteen ready-made equations (step 11b) |
 
 ### Share, View and Help

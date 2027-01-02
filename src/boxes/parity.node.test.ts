@@ -6,7 +6,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { engineOver, OnDisk } from "../../tests/bridge";
 import { WindowEngines } from "../engine/engines";
+import type { AnyBox } from "./boxes.svelte";
 import { callOf, readCalls, type Call } from "./calls";
+import { functionUnder } from "./function.svelte";
 import { graphOn, graphShown, graphUnder, type GraphBox } from "./graph.svelte";
 import { methodOf } from "./methods";
 import { asksOf, openedOn, openedUnder, type Asks, type OpenBox } from "./open.svelte";
@@ -15,6 +17,7 @@ import { CASES } from "./parity.cases";
 import { candidates } from "./which";
 import {
   choose,
+  define,
   differing,
   draw,
   NotChosen,
@@ -56,8 +59,14 @@ const hashed = async (text: string): Promise<Hashed> =>
 const scriptOf = (one: ParityCase): string => `${one.above.join("\n")}\n`;
 
 /** A case's box, opened as a window opens it and with its choices made. */
-async function boxOf(one: ParityCase): Promise<OpenBox | GraphBox> {
+async function boxOf(one: ParityCase): Promise<AnyBox> {
   const method = methodOf(one.code);
+  if (method?.special === "fn") {
+    const open = await functionUnder(asks, scriptOf(one));
+    for (const choice of one.choices) await define(open, choice);
+    await expect.poll(() => open.waiting, { timeout: 20_000 }).toBe(false);
+    return open;
+  }
   if (method?.special === "dag") {
     const open = await graphUnder(asks, scriptOf(one));
     for (const choice of one.choices) await draw(open, choice);
@@ -72,6 +81,15 @@ async function boxOf(one: ParityCase): Promise<OpenBox | GraphBox> {
   return open;
 }
 
+/** The functions that give nothing: what one does is seen in what the run says. */
+const GIVES_NOTHING = /^(assert|note|warn|seed)\(/;
+const givesNothing = (one: ParityCase): boolean => GIVES_NOTHING.test(one.typed[0] ?? "");
+/** A draw under the box's lines, which a seed decides. */
+const DRAWN = "draw(dist.normal(), n: 3)\n";
+/** A run without the time `timer` measured, which no two runs share. */
+const untimed = (run: Hashed): Hashed =>
+  JSON.parse(JSON.stringify(run).replace(/elapsed time [\d.]+ m?s/g, "elapsed time")) as Hashed;
+
 describe("parity: a box's statement and the same line typed by hand", () => {
   for (const one of CASES) {
     it(
@@ -85,12 +103,18 @@ describe("parity: a box's statement and the same line typed by hand", () => {
         // The typed line stands where the box's lines stand.
         const typed = placedUnder(scriptOf(one), one.typed.join("\n"));
         expect(typed.line).toBe(open.line);
-        const [box, hand] = [await hashed(open.text), await hashed(typed.text)];
+        // Under a seed a draw stands, which it decides; under what else gives nothing, a figure,
+        // so that a result is compared.
+        const more = !givesNothing(one) ? "" : one.typed[0]?.startsWith("seed") ? DRAWN : "1 + 1\n";
+        const box = untimed(await hashed(open.text + more));
+        const hand = untimed(await hashed(typed.text + more));
         expect(differing(box, hand, open.line), open.statement).toBeNull();
         // Something was compared: the box's statement has a hash, and printed a result.
         const own = box.statements.filter((each) => each.line >= open.line);
         // or, of a statement that writes a file, the file.
-        if (box.files.length === 0) expect(own[0]?.hash).toMatch(/^[0-9a-f]{64}$/);
+        if (box.files.length === 0 && !givesNothing(one)) {
+          expect(own[0]?.hash).toMatch(/^[0-9a-f]{64}$/);
+        }
         const seen = own.map((each) => each.stdout + each.stderr).join("");
         expect(seen !== "" || box.files.length > 0 || own[0]?.hash != null).toBe(true);
         expect(box.files.length, one.what).toBe(["sv", "ex"].includes(one.code) ? 1 : 0);
@@ -150,7 +174,8 @@ describe("parity: a box opened by Change and inserted unchanged", () => {
     return open;
   }
 
-  for (const one of CASES) {
+  // The box of a function makes a new one; one the script has is changed in Code.
+  for (const one of CASES.filter((each) => methodOf(each.code)?.special !== "fn")) {
     it(
       `${one.code}, ${one.what}: leaves the script as it was`,
       async () => {
@@ -172,9 +197,9 @@ describe("parity: a box opened by Change and inserted unchanged", () => {
           const after = script.slice(0, put.from) + put.lines + put.ends + script.slice(put.to);
           expect(after).toBe(script);
           // And its run gives the same results, from the first line, by the engine's hash.
-          const [was, now] = [await hashed(script), await hashed(after)];
+          const [was, now] = [untimed(await hashed(script)), untimed(await hashed(after))];
           expect(differing(was, now, 1), open.statement).toBeNull();
-          if (now.files.length === 0) {
+          if (now.files.length === 0 && !givesNothing(one)) {
             const made = now.statements.find((each) => each.line === line);
             expect(made?.hash).toMatch(/^[0-9a-f]{64}$/);
           }

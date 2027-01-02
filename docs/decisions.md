@@ -4136,3 +4136,33 @@ Each choice below is the engineer's and can be overruled.
   high effort, the two the plan marks medium (27b and 11b) among them. So no stop is made before 27b.
   The recommendations stay in the plan as they were written. What each step must show before it is
   ticked is unchanged.
+
+## 2 January 2027: step 25, the boxes of Report and Script
+
+- **The fits of a regression table are buttons,** written in the order they are pressed, since the order is
+  the order of the columns. A new box begins with the last fit above it; where the script has none, with
+  the design's two, whose lines are then written first. What is no fit by a name (`m1.margins()` in the
+  list) is kept as it is written and shown as text.
+- **Cite is made on a fit,** the last of the script unless another is pressed. The function also cites Zeff
+  itself, a function or a dataset; those are typed in Code, and **Change** reads them.
+- **A function has a form,** with the parts a definition has. Eight types stand as buttons and any other is
+  typed. A new argument takes the type of the one before it. What would end the function before its time
+  (a brace too many in its body) is not taken. The box makes a new function and does not open one the
+  script has: it is changed in Code. *The owner may overrule.*
+- **Messages has `assert`, `note`, `warn` and `print`, and leaves `error` out:** a line of `error` ends the
+  script wherever it stands, and has its use only inside a function or a condition.
+- **The condition of `assert` is typed and is no tick,** though its type is a truth: a value that must be
+  given and has no default is an expression.
+- **A second `seed` is held back.** A run refuses it and the check before a run passes it, so the table has
+  an entry for it (`once`), and the box says that the script has one already. A seed written under a draw
+  is left to the run's own words.
+- **Lists has eight small functions** (`sorted`, `reversed`, `unique`, `append`, `first`, `last`, `len`,
+  `seq`); **Repeat** has `map`, `filter` and `reduce`. `iterate` takes records and is typed.
+- **New paper keeps no box:** Paper already asks for its name. `?pp` in Code takes its two letters out and
+  asks there.
+- **Parity of what gives nothing** (`assert`, `note`, `warn`, `seed`) is held by what the run says and
+  prints, with a figure or a draw under it that has a hash. The time `timer` prints is left out of the
+  comparison, as no two runs share it.
+- **Known and left:** a value typed in one tab is carried to the next by its name, so a message typed under
+  `assert` stands as `note(message: "…")`. It is the same call.
+- **No dependency added.**

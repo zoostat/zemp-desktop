@@ -47,6 +47,11 @@ export interface Method {
    * same test). A box has no control for one, unless the line it opens on writes it.
    */
   not_yet?: string[];
+  /**
+   * A script may hold one call of the method's function: a run refuses a second, and the
+   * check before a run does not say so (`seed`; held by `script.node.test.ts`).
+   */
+  once?: boolean;
   /** For a method that fits a model, the kind of fit it gives. */
   makes?: FitKind;
   /**

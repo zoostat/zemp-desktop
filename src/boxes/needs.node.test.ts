@@ -226,6 +226,7 @@ describe("a box opened from a menu", () => {
       show: () => Promise.resolve(null),
       run: () => Promise.resolve(),
       help: () => undefined,
+      newPaper: () => undefined,
       note: (sentence) => void said.push(sentence),
     };
     return new Boxes(around);

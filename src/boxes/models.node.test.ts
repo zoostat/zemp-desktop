@@ -286,6 +286,7 @@ describe("an option a run needs", () => {
       ["ig", ["exposure", "outcome"]],
       ["cg", ["exposure"]],
       ["ci", ["instrument"]],
+      ["ot", ["title", "columns"]],
     ]);
   });
 

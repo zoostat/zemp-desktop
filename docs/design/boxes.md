@@ -283,11 +283,13 @@ One entry for each code, by family, in the order of steps 17 to 25 of the releas
 | `named` | The argument a new box names its result after |
 | `lines` | The lines the box opens with in the first example project, "Taking up training" |
 | `also` | Companion statements of the same method, offered in a new box as ticks, each with its line; a ticked one is written under the box's own line, on the fit the box is made on |
+| `once` | A script may hold one call of the function, as of `seed`: the box says so where there is one, and holds **Insert** and **Run** |
 | `special` | One of the three boxes that are not one function's call |
 
-`required`, `not_yet`, `only_for`, `goes_with`, `of_model`, `measured` and `layers` each say what a run refuses
+`required`, `not_yet`, `only_for`, `goes_with`, `of_model`, `measured`, `once` and `layers` each say what a run refuses
 and the engine's check before a run passes. Each entry is held true by a test that runs such a line
-on the carried engine (`models.node.test.ts`, `fits.node.test.ts`, `plots.node.test.ts`, `graphs.node.test.ts`); on the day a later Zeff's check says it,
+on the carried engine (`models.node.test.ts`, `fits.node.test.ts`, `plots.node.test.ts`, `graphs.node.test.ts`,
+`script.node.test.ts`); on the day a later Zeff's check says it,
 the test fails and the entry is taken out.
 
 A box for after a fit (step 23) is made on a fit of the script: a name a statement above the box's
@@ -315,8 +317,20 @@ it (`[age, region] -> training`). The line that draws it, `g.plot()`, is a compa
 the start. No arrow is ever proposed from the data. **Change** beside a graph shown by its name opens
 the block that wrote it, and a line that is not touched, a comment too, is written back as it was.
 
-Three boxes are not one function's call and are made for their task: a causal graph (`dag { }`, code
-`da`), a function of the user's own (`fn`), and a new paper (`pp`).
+A function of the reader's own (step 25; code `fn`) has a form too, `FunctionDialog.svelte`: what it is for
+(the line `///` its help shows), its arguments, each with a name, a type and a value where a call gives
+none, the type of what it gives, its body, and a call that tries it. A button of a type sets the type of
+the argument last touched, or of what the function gives. The box makes a new function; one the script
+has is changed in Code.
+
+The fits of a regression table (step 25; code `rt`) are buttons, one to each fit of the script, and are
+written in the order they are pressed.
+
+A new paper (`pp`) has no box. Its item of the menu, and `?pp` in Code, bring Paper to the front, which
+asks for the name.
+
+Three methods are so not one function's call and are made for their task: a causal graph (`dag { }`, code
+`da`), a function of the reader's own (`fn`), and a new paper (`pp`).
 
 The table is held to the engine the app carries (step 13b; `src/boxes/codes.ts`): for each code the
 engine is asked for its page and must give one function's page under that very name; or, where it has

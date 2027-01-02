@@ -53,9 +53,11 @@
   } from "../core/core";
   import BoxDialog from "../boxes/BoxDialog.svelte";
   import { GraphBox } from "../boxes/graph.svelte";
+  import { FunctionBox } from "../boxes/function.svelte";
+  import FunctionDialog from "../boxes/FunctionDialog.svelte";
   import GraphDialog from "../boxes/GraphDialog.svelte";
   import { CodeAsks } from "../boxes/asking";
-  import { Boxes, BUILT } from "../boxes/boxes.svelte";
+  import { ASKED, Boxes } from "../boxes/boxes.svelte";
   import { asksOf } from "../boxes/open.svelte";
   import DataPlace from "../data/DataPlace.svelte";
   import {
@@ -299,6 +301,7 @@
     },
     run: (script, text) => runScript(script, text, null, true),
     help: (name) => void help.showHelp(name),
+    newPaper: () => paper.askNewPaper(),
     note,
   });
   /**
@@ -312,7 +315,7 @@
     mark: (at) => {
       if (chosen !== null) void boxes.askMark(chosen, at);
     },
-    built: () => BUILT,
+    built: () => ASKED,
   });
   // The list of an open box is of the frame its call is made on.
   $effect(() => {
@@ -1940,6 +1943,15 @@
         <GraphDialog
           open={boxes.shown.open}
           variables={boxes.variables}
+          unableToRun={engineBusy}
+          onhelp={() => boxes.help()}
+          oncancel={() => boxes.cancel()}
+          oninsert={() => void boxes.insert()}
+          onrun={() => void boxes.insert(true)}
+        />
+      {:else if boxes.shown.open instanceof FunctionBox}
+        <FunctionDialog
+          open={boxes.shown.open}
           unableToRun={engineBusy}
           onhelp={() => boxes.help()}
           oncancel={() => boxes.cancel()}

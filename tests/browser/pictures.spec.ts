@@ -880,6 +880,54 @@ const OVER_DATA: Record<string, { title: string; done: Done[]; line: string; scr
     done: [{ click: "training" }, { click: "productivity" }, { word: ["direction", "right"] }],
     line: "g.plot(exposure: training, outcome: productivity, direction: right)",
   },
+  // Report and Script (step 25).
+  rt: {
+    title: "Regression table",
+    script: FITS,
+    done: [
+      ...["m3", "m1", "m2"].map((fit): { word: [string, string] } => ({ word: ["fits", fit] })),
+      { type: ["title", "Two models"] },
+      { type: ["digits", "2"] },
+    ],
+    line: 'report([m1, m2], digits: 2, title: "Two models")',
+  },
+  ot: {
+    title: "Own table",
+    done: [
+      { type: ["title", "Three employees"] },
+      { type: ["columns", "{employee: [1, 2, 3], site: [4, 9, 12]}"] },
+    ],
+    line: 'table(title: "Three employees", columns: {employee: [1, 2, 3], site: [4, 9, 12]})',
+  },
+  cn: {
+    title: "Citation",
+    script: FITS,
+    done: [{ on: "m2" }, { word: ["format", "bibtex"] }],
+    line: "m2.cite(format: bibtex)",
+  },
+  ck: {
+    title: "Checks and messages",
+    done: [
+      { type: ["condition", "staff.n_rows() == 2400"] },
+      { type: ["message", "the staff data should have 2,400 rows"] },
+    ],
+    line: 'assert(staff.n_rows() == 2400, "the staff data should have 2,400 rows")',
+  },
+  rp: {
+    title: "Repeat over a list",
+    done: [{ type: ["list", "1, 2, 3, 4"] }, { type: ["f", "fn(i) i * 2"] }],
+    line: "map([1, 2, 3, 4], fn(i) i * 2)",
+  },
+  sd: {
+    title: "Seed, timer, attempt",
+    done: [{ type: ["n", "2026"] }],
+    line: "seed(2026)",
+  },
+  ls: {
+    title: "Lists",
+    done: [{ type: ["list", "3, 1, 2"] }, { tick: "desc" }],
+    line: "sorted([3, 1, 2], desc: true)",
+  },
   // Describe (step 20), and Table 1.
   fr: {
     title: "Frequency table",
@@ -983,6 +1031,25 @@ SCENES["project-box-da"] = async (page, project) => {
   );
 };
 
+// A function of the reader's own (step 25): two arguments, its body, and a call that tries it.
+SCENES["project-box-fn"] = async (page, project) => {
+  await dataShown(page, await project({ [SCRIPT]: FRAMES }));
+  const box = await asked(page, "fn", "Make a function");
+  await typed(box, "says", "The share of the values above a cutoff.");
+  await typed(box, "new argument", "x");
+  await box.getByRole("button", { name: "List<Float>", exact: true }).click();
+  await typed(box, "new argument", "cutoff");
+  await box.getByRole("button", { name: "Float", exact: true }).click();
+  await typed(box, "body", "len(filter(x, fn(v) v > cutoff)) / len(x)");
+  await typed(box, "try", "f([1.0, 5.0, 9.0], 4.0)");
+  await typed(box, "Keep as", "top_share");
+  return ready(
+    page,
+    box,
+    "fn top_share(x: List<Float>, cutoff: Float) -> Float { len(filter(x, fn(v) v > cutoff)) / len(x) }",
+  );
+};
+
 /** The box of a code, asked for as the Mac's own File menu asks. */
 async function asked(page: Page, code: string, title: string): Promise<Locator> {
   await page.evaluate(
@@ -1005,9 +1072,11 @@ async function typed(box: Locator, field: string, value: string): Promise<void> 
 async function ready(page: Page, box: Locator, line: string): Promise<[]> {
   await expect(box.locator(".writes")).toHaveText(line);
   await expect(box.getByRole("button", { name: "Insert", exact: true })).toBeEnabled();
-  // A click on a name near the list's foot may have scrolled it by some dots.
+  // A click on a name near the list's foot may have scrolled it by some dots, and a field
+  // near the foot of a long form, the form.
   await box.evaluate((dialog) => {
-    for (const part of dialog.querySelectorAll(".variables, .variables *")) part.scrollTop = 0;
+    for (const part of dialog.querySelectorAll(".variables, .variables *, .fields"))
+      part.scrollTop = 0;
   });
   await page.mouse.move(0, 0);
   return [];
