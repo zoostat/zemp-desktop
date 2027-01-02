@@ -68,6 +68,26 @@ describe("what is typed into a field, as Zeff writes it", () => {
     expect(typedAs(mapping, null, "pairs")).toBe("pairs");
   });
 
+  it("is a list where the field takes only one, with its brackets and the marks of its texts", () => {
+    const breaks = of("List<Float>");
+    expect(typedAs(breaks, null, "20, 30, 40")).toBe("[20, 30, 40]");
+    expect(typedAs(breaks, null, "-Inf, 0, Inf")).toBe("[-Inf, 0, Inf]");
+    expect(typedAs(breaks, null, "0.5")).toBe("[0.5]");
+    expect(typedAs(breaks, "[20, 30]", "20, 40")).toBe("[20, 40]");
+    expect(typedAs(breaks, null, "[20, 30]")).toBe("[20, 30]");
+    // A name of the script, and a call, are what they are.
+    expect(typedAs(breaks, null, "decades")).toBe("decades");
+    expect(typedAs(breaks, null, "range(20, 60)")).toBe("range(20, 60)");
+    const labels = of("List<Str>");
+    expect(typedAs(labels, null, "low, in the middle, high")).toBe(
+      '["low", "in the middle", "high"]',
+    );
+    expect(typedAs(labels, null, '"a, b", "c"')).toBe('["a, b", "c"]');
+    // A list of anything says not what it holds: only its brackets are put.
+    expect(typedAs(of("List"), null, '"West", "South"')).toBe('["West", "South"]');
+    expect(typedAs(of("List"), null, "1, 2")).toBe("[1, 2]");
+  });
+
   it("is left alone in every field that takes something else", () => {
     for (const type of ["Int", "List", "Var", "Vars | Str", "keep | snake | List<Str>", "Expr"]) {
       expect(typedAs(of(type), null, "a b"), type).toBe("a b");

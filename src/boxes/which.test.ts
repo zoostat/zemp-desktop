@@ -5,17 +5,22 @@ import { METHODS, pagesOf } from "./methods";
 import { candidates, lineAndCharacter, writtenOf } from "./which";
 
 /** A reading of one call, with what it is made on where it is made on something. */
-function one(on: string | null, name: string): { reading: Reading; call: Call } {
+function one(
+  on: string | null,
+  name: string,
+  options: string[] = [],
+): { reading: Reading; call: Call } {
   const text = on === null ? `${name}()` : `${on}.${name}()`;
   const call = {
     name,
+    args: options.map((each) => ({ kind: "option", name: each })),
     receiver: on === null ? null : { from: 0, to: on.length, shape: { kind: "name", name: on } },
   } as Call;
   return { reading: { text, statements: [], calls: [call], faults: 0 }, call };
 }
 
-const codes = (on: string | null, name: string): string[] => {
-  const { reading, call } = one(on, name);
+const codes = (on: string | null, name: string, options: string[] = []): string[] => {
+  const { reading, call } = one(on, name, options);
   return candidates(reading, call).map(({ method }) => method.code);
 };
 
@@ -35,8 +40,11 @@ describe("the name a page's function is written by", () => {
 describe("the methods a call may be of", () => {
   it("are those whose function has its name, in the table's order", () => {
     expect(codes("staff", "summary")).toEqual(["su", "ta", "ft"]);
+    expect(codes("staff", "summary", ["by"])).toEqual(["su", "ta", "ft"]);
     expect(codes("m1", "summary")).toEqual(["su", "ta", "ft"]);
-    expect(codes("staff", "add")).toEqual(["nv", "wg", "ld", "dt"]);
+    expect(codes("staff", "add")).toEqual(["nv", "wg"]);
+    // Of two that share a function, the one the table says is told by an option it writes.
+    expect(codes("staff", "add", ["by"])).toEqual(["wg", "nv"]);
     expect(codes("staff", "kruskal_test")).toEqual(["kw"]);
     // A function that is another task of a method's box opens that box.
     expect(codes("staff", "head")).toEqual(["hd"]);

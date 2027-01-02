@@ -210,7 +210,8 @@ export function matched(call: Call, read: FunctionRead, family = false): Matched
  * a delimiter) is typed without quotation marks, and they are put round it; a sheet of a
  * workbook, a text or a whole number, is a number where a number is typed. What is typed
  * with its marks is taken as it is. Pairs (`1 => "low", 2 => "high"`), where a field takes
- * them, have their brackets put round them. In a field that holds more than a text now
+ * them, have their brackets put round them, and so has a list (`20, 30, 40`), whose texts
+ * have their quotation marks too (`low, high`) where it holds only texts. In a field that holds more than a text now
  * (`held`), such as a name of the script, everything is taken as it is. A `\` is Zeff's own
  * (`\t` is a tab).
  */
@@ -225,6 +226,10 @@ export function typedAs(argument: Argument, held: string | null, typed: string):
     if (text.startsWith("[")) return text;
     if (text.includes("=>")) return /^r?"[^"]*"$/.test(text) ? text : `[${text}]`;
   }
+  const [list] = others;
+  if (others.length === 1 && list?.kind === "type" && list.name === "List") {
+    return listed(list.of, text) ?? typed;
+  }
   const texts = others.every(
     (one) => one.kind === "type" && ["Str", "Int", "Mapping"].includes(one.name),
   );
@@ -232,6 +237,21 @@ export function typedAs(argument: Argument, held: string | null, typed: string):
   if (/^r?"/.test(text) || (named("Int") && /^-?\d+$/.test(text))) return text;
   const words = argument.type.alternatives.some((one) => one.kind === "word" && one.word === text);
   return words ? text : `"${text.replace(/\\.|"/g, (one) => (one === '"' ? '\\"' : one))}"`;
+}
+
+/** A list typed without its brackets, as Zeff writes it; `null` where that is not what was typed. */
+function listed(of: Alternative[][], text: string): string | null {
+  // One with a bracket of any kind is written out already, or is a call.
+  if (/[[\]()]/.test(text)) return null;
+  const [holds] = of;
+  const only = holds?.length === 1 && holds[0]?.kind === "type" ? holds[0].name : null;
+  const number = /^-?(\d+(\.\d*)?|\.\d+|Inf)$/;
+  if (!text.includes(",")) return only === "Float" && number.test(text) ? `[${text}]` : null;
+  if (only !== "Str" || text.includes('"')) return `[${text}]`;
+  return `[${text
+    .split(",")
+    .map((one) => `"${one.trim()}"`)
+    .join(", ")}]`;
 }
 
 /** A term as a control shows it: its text, and whether a `-` stands before it. */

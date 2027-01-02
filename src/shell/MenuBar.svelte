@@ -8,7 +8,7 @@
   // an item that opens a box shows its two-letter code at its right. An item that is a
   // choice bears a tick at its left when it is the one chosen, or is on.
   import { tick } from "svelte";
-  import type { ShownItem, ShownMenu } from "./menus";
+  import { inColumns, type ShownItem, type ShownMenu } from "./menus";
 
   let { own, common }: { own: ShownMenu[]; common: ShownMenu[] } = $props();
 
@@ -139,37 +139,41 @@
       >
       {#if open === menu.name}
         <div class="list" class:ticks={ticks(menu)} role="menu" aria-label={menu.name}>
-          {#each menu.groups as group, at (group.name)}
-            <div
-              class="group"
-              class:after={at > 0}
-              role="group"
-              aria-label={group.name}
-              data-group={group.name}
-            >
-              {#if menu.groups.length > 1}
-                <p class="heading" aria-hidden="true">{group.name}</p>
-              {/if}
-              {#each group.items as item (item.id)}
-                <button
-                  type="button"
-                  role={roleOf(item)}
-                  data-kind="item"
-                  data-item={item.id}
-                  aria-checked={item.deed.ticked}
-                  aria-disabled={item.deed.unable != null}
-                  title={saysOf(item)}
-                  onclick={() => press(item)}
-                  onkeydown={(event) => onItemKey(event, menu.name)}
+          {#each inColumns(menu.groups) as column, place (place)}
+            <div class="column" role="presentation">
+              {#each column as group, at (group.name)}
+                <div
+                  class="group"
+                  class:after={at > 0}
+                  role="group"
+                  aria-label={group.name}
+                  data-group={group.name}
                 >
-                  {#if ticks(menu)}
-                    <span class="tick" aria-hidden="true"
-                      >{item.deed.ticked === true ? "✓" : ""}</span
-                    >
+                  {#if menu.groups.length > 1}
+                    <p class="heading" aria-hidden="true">{group.name}</p>
                   {/if}
-                  <span class="name">{item.name}</span>
-                  {#if item.code !== undefined}<span class="code mono">{item.code}</span>{/if}
-                </button>
+                  {#each group.items as item (item.id)}
+                    <button
+                      type="button"
+                      role={roleOf(item)}
+                      data-kind="item"
+                      data-item={item.id}
+                      aria-checked={item.deed.ticked}
+                      aria-disabled={item.deed.unable != null}
+                      title={saysOf(item)}
+                      onclick={() => press(item)}
+                      onkeydown={(event) => onItemKey(event, menu.name)}
+                    >
+                      {#if ticks(menu)}
+                        <span class="tick" aria-hidden="true"
+                          >{item.deed.ticked === true ? "✓" : ""}</span
+                        >
+                      {/if}
+                      <span class="name">{item.name}</span>
+                      {#if item.code !== undefined}<span class="code mono">{item.code}</span>{/if}
+                    </button>
+                  {/each}
+                </div>
               {/each}
             </div>
           {/each}
@@ -212,11 +216,21 @@
     border-radius: var(--corner);
     box-shadow: var(--menu-shadow);
     left: 0;
-    min-width: 13rem;
+    display: flex;
+    /* Never past the window's foot: a window too low for it scrolls the menu. */
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
     padding: 4px 0;
     position: absolute;
     top: calc(100% + 2px);
     z-index: 20;
+  }
+  .column {
+    flex: none;
+    min-width: 13rem;
+  }
+  .column + .column {
+    border-left: 1px solid var(--line);
   }
   .group.after {
     border-top: 1px solid var(--line);

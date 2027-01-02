@@ -32,6 +32,7 @@ export const NO_WORDS: string[] = [
   "Record",
   "Mapping",
   "Dag",
+  "Date | DateTime",
   "Distribution",
   "Formula",
   "Terms",

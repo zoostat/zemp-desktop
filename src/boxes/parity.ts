@@ -120,6 +120,8 @@ export type Choice =
   | { further: string }
   /** A definition is typed: a new one with `null`, or the one at a place. */
   | { define: [at: number | null, name: string, value: string] }
+  /** The name of the variable the box's call makes is typed. */
+  | { made: string }
   /** The name the result is kept under is typed. */
   | { keepAs: string };
 
@@ -194,6 +196,9 @@ export async function choose(open: OpenBox, choice: Choice): Promise<void> {
     if (on === null && open.madeOn === null) no("the box's call is made on nothing");
     if (on === null || on.control.kind === "frame") await open.makeOn(choice.on);
     else await open.set(on.name, choice.on);
+  } else if ("made" in choice) {
+    if (open.layout.defined === null) no("the box's call makes no variable");
+    await open.nameMade(choice.made);
   } else if ("task" in choice) {
     if (!open.tasks.includes(choice.task)) no(`the box has the tasks ${open.tasks.join(", ")}`);
     await open.turnTo(choice.task);

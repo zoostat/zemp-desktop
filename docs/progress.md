@@ -186,14 +186,13 @@ codes share opens the first of them (`add` opens New variable); the box opens at
 Esc takes `?su` out again; every result has Change, with or without a box; the needed lines are the example project's,
 in every project; Data gives one chosen variable (more is asked of Lite, point 43).
 
-**17, the boxes of Files** (fe12462; GitHub's checks of 16a to 16d green). In the Mac's File menu: open a data file,
-open a shipped dataset (from their list), type in a small table, save a frame; in Output, Results: export. **A path is
-typed without quotation marks**, and the frame is named after the file. *To overrule if he wishes:* which seven
-settings of a data file are in sight and which twelve under More options. **18, the boxes of Rows and Variables** (2
-January). In Data, a menu **Transform** with eleven items, from Keep rows to Levels. **First or last rows, Duplicates,
-Keep or drop variables, and Levels have two tabs, one for each task.** A condition is begun by a click and typed on; a
-result is named after its frame (`pay_sorted`), and a name the script has is never taken again. *For the owner to
-decide:* whether old and new values (Recode, value labels) should be a small table to fill rather than one typed line.
+**17, the boxes of Files** (fe12462). In the Mac's File menu: open a data file, open a shipped dataset, type in a
+small table, save a frame; in Output, Results: export. A path is typed without quotation marks. GitHub's check failed
+in one picture of the Intel Mac, whose macOS draws tick boxes its own way; the app draws them itself since step 19.
+**18, Rows and Variables** (f8ab5be), and **19, Compute, and Combine and reshape** (2 January). In Data, a menu
+**Transform** with 24 items in two columns. A box of several tasks has a tab for each; a result is named after its
+frame (`pay_sorted`) and a new variable after the one it is made of (`lag_hours`), until he types a name; conditions,
+expressions, lists and pairs are typed plainly. *For the owner to decide:* which seven settings of a data file are in
+sight; whether old and new values (Recode, value labels) should be a small table to fill rather than one typed line.
 
-**Next.** Step 19, the boxes of Compute and Reshape (nv, cv, ct, wg, ld, sc, dt; mg, ap, lo, wi, ag, pn),
-`[function]`, model 2 at high effort.
+**Next.** Step 20, the boxes of Describe (su, fr, co, st, de, rl, ta), `[function]`, model 2 at high effort.

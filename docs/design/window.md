@@ -218,6 +218,9 @@ The search sits at the left of the menu bar (see "The search" below).
 Each item is given with its code. The names in full, the engine's page behind each box and the lines a
 box opens with are in `methods.json`.
 
+A menu of more than fourteen items stands in two columns, whole groups in each (step 19): **Transform**
+has 24. No menu runs past the window's foot; in a window too low for it, it scrolls.
+
 ### Data
 
 | Menu | Group | Items |

@@ -9,8 +9,7 @@
 //   is open: what was written at its opening is what counts, so that nothing jumps.
 // - **What an argument is drawn as** is its control (step 14b), with one change: a field
 //   that takes a variable or something written (`Var | Expr`, `Column<Float>`) is a slot for
-//   a variable while it holds a plain name or nothing, and a text field once it holds an
-//   expression.
+//   a variable that may be typed into: an expression stands in it as it is written.
 // - **The slots**, which the list of variables fills. A click on a variable puts it into a
 //   slot of one, and puts it into or takes it out of a slot of several; a formula has two
 //   slots, one on each side of its sign. Every click is a change of the line (`statement.ts`).
@@ -18,7 +17,7 @@ import type { Alternative, Argument } from "./arguments";
 import { writtenAt } from "./calls";
 import { shownOf, writtenOf, type Control, type Shown, type Signed } from "./controls";
 import type { Method } from "./methods";
-import { argumentSet, furtherOf, type Box, type Change } from "./statement";
+import { argumentSet, definedName, furtherOf, type Box, type Change } from "./statement";
 
 /** An argument of the box's function, as the box shows it. */
 export interface Field {
@@ -28,6 +27,8 @@ export interface Field {
   control: Control;
   /** What the line writes for it, read into that control; `null` where it writes nothing. */
   shown: Shown | null;
+  /** A slot of one variable that takes an expression too, typed into it. */
+  typed: boolean;
   /** It is what the call is made on. */
   on: boolean;
 }
@@ -50,6 +51,11 @@ export interface Layout {
    * none, and `null` where the function takes none.
    */
   further: string | null;
+  /**
+   * The name of the variable the box's call makes, where the call is the value of a
+   * definition (`region = base(region, "South")`); else `null`.
+   */
+  defined: string | null;
   /** The definitions the line writes, where the function takes them; else `null`. */
   definitions: { name: string; value: string }[] | null;
   /** What the line writes that the box has no control for, as written: named at its foot. */
@@ -63,7 +69,7 @@ const SLOTTED = new Set(["variable", "variables", "terms", "formula", "instrumen
 const plain = (one: Alternative): string | null =>
   one.kind === "type" && one.of.length === 0 ? one.name : null;
 
-/** What may stand beside `Var` in a type whose field is a slot while it holds a plain name. */
+/** What may stand beside `Var` in a type whose field is a slot that may be typed into. */
 const BESIDE_VAR = new Set(["Expr", "Formula", "Str", "Float"]);
 
 /**
@@ -100,7 +106,7 @@ export const writtenIn = (box: Box): Set<string> =>
 export function layoutOf(
   box: Box,
   first: ReadonlySet<string>,
-  method: Pick<Method, "first" | "list"> = {},
+  method: Pick<Method, "first" | "list" | "defines"> = {},
 ): Layout {
   const { reading, match, read } = box;
   const defines = read.arguments.some((one) => one.further && one.type.definition);
@@ -115,6 +121,7 @@ export function layoutOf(
     variables: false,
     datasets: method.list === "datasets",
     further: takesMore ? (furtherOf(box) ?? "") : null,
+    defined: definedName(box),
     definitions: defines
       ? match.definitions.map((one) => ({
           name: one.name ?? "",
@@ -126,12 +133,15 @@ export function layoutOf(
   for (const given of match.given) {
     const { argument, value } = given;
     let { control } = given;
+    let typed = false;
     if (
       control.kind === "text" &&
-      variableOrWritten(argument) &&
-      (value === null || value.shape.kind === "name")
+      // The argument a new variable is named after is a variable, whatever its type says:
+      // inside a verb `year(d)` is given a column of dates.
+      (variableOrWritten(argument) || method.defines === argument.name)
     ) {
       control = { kind: "variable" };
+      typed = true;
     }
     // With no list there is nothing to fill a slot from: the names are typed.
     if (method.list === "none" && SLOTTED.has(control.kind)) {
@@ -142,6 +152,7 @@ export function layoutOf(
       argument,
       control,
       shown: value === null ? null : shownOf(control, reading, value),
+      typed,
       on: given.on,
     };
     if (given.on) layout.on = field;
@@ -176,6 +187,8 @@ export interface Slot {
   many: boolean;
   /** What it holds, in order. */
   holds: Signed[];
+  /** The expression written in the place of a variable, which holds nothing of the list. */
+  written: string | null;
 }
 
 const only = (text: string): Signed[] => [{ text, minus: false }];
@@ -187,9 +200,11 @@ const only = (text: string): Signed[] => [{ text, minus: false }];
  */
 export function slotsOf(field: Field): Slot[] {
   const { control, shown, name } = field;
-  if (!SLOTTED.has(control.kind) || shown?.kind === "written") return [];
+  // One that may be typed into is a slot whatever it holds.
+  const written = field.typed && shown?.kind === "written" ? shown.text : null;
+  if (!SLOTTED.has(control.kind) || (shown?.kind === "written" && written === null)) return [];
   const one = (many: boolean, holds: Signed[]): Slot[] => [
-    { id: name, field: name, side: "only", label: null, many, holds },
+    { id: name, field: name, side: "only", label: null, many, holds, written },
   ];
   const two = (
     labels: [string, string],
@@ -197,8 +212,16 @@ export function slotsOf(field: Field): Slot[] {
     left: Signed[],
     right: Signed[],
   ): Slot[] => [
-    { id: `${name}.left`, field: name, side: "left", label: labels[0], many, holds: left },
-    { id: `${name}.right`, field: name, side: "right", label: labels[1], many: true, holds: right },
+    { id: `${name}.left`, field: name, side: "left", label: labels[0], many, holds: left, written },
+    {
+      id: `${name}.right`,
+      field: name,
+      side: "right",
+      label: labels[1],
+      many: true,
+      holds: right,
+      written,
+    },
   ];
   switch (control.kind) {
     case "variable":
@@ -296,7 +319,8 @@ export function taken(box: Box, field: Field, slot: Slot, at: number): Change {
  * holds the constant alone, which the first term put in stands instead of.
  */
 export const toFill = (slot: Slot): boolean =>
-  slot.holds.length === 0 || (slot.side === "right" && isConstant(slot.holds));
+  (slot.holds.length === 0 && slot.written === null) ||
+  (slot.side === "right" && isConstant(slot.holds));
 
 /**
  * The slot a click on a variable goes to where none is chosen: the first that is still to

@@ -465,3 +465,23 @@ export function stateSaid(engine: string | null, engineSaid: string | null): str
   if (engineSaid !== null) return "No engine";
   return engine === null ? "Starting" : "Ready";
 }
+
+/** The items a menu has in one column; one of more stands in two. */
+const ONE_COLUMN = 14;
+
+/**
+ * The groups of a menu in the columns they stand in: one, or, where the menu is long, two,
+ * each of whole groups, and divided where the longer of the two is shortest.
+ */
+export function inColumns<G extends { items: readonly unknown[] }>(groups: readonly G[]): G[][] {
+  // A group takes the height of its items and of its heading.
+  const height = (some: readonly G[]): number =>
+    some.reduce((sum, one) => sum + one.items.length + 1, 0);
+  const items = groups.reduce((sum, one) => sum + one.items.length, 0);
+  if (items <= ONE_COLUMN || groups.length < 2) return [[...groups]];
+  const taller = (at: number): number =>
+    Math.max(height(groups.slice(0, at)), height(groups.slice(at)));
+  let best = 1;
+  for (let at = 2; at < groups.length; at += 1) if (taller(at) < taller(best)) best = at;
+  return [groups.slice(0, best), groups.slice(best)];
+}

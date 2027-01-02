@@ -303,9 +303,11 @@ function statementOf(box: Box): [Statement, number] {
  * kept of `staff_1` are `staff_2`.
  */
 export function onFrame(name: string, design: string | null, on: string | null): string {
-  if (design === null || on === null || !name.startsWith(`${design}_`)) return name;
+  // A design made on some rows of a frame (`staff.where(…)`) is named after the frame.
+  const own = /^[A-Za-z_]\w*/.exec(design ?? "")?.[0];
+  if (own === undefined || on === null || !name.startsWith(`${own}_`)) return name;
   if (!/^[A-Za-z_]\w*$/.test(on)) return name;
-  const rest = name.slice(design.length);
+  const rest = name.slice(own.length);
   return `${/^_\d+$/.test(rest) ? on.replace(/_\d+$/, "") : on}${rest}`;
 }
 
@@ -335,14 +337,25 @@ export function aroundOn(box: Box, frame: string): Change {
   return cut(box, [{ from, to, put: frame }]);
 }
 
+/** The definition whose value is a call, in the call around it; `null` where there is none. */
+function definitionOf(reading: Reading, call: Call): Written | null {
+  return (
+    around(reading, call)?.args.find(
+      (each) =>
+        each.kind === "definition" && each.value.from === call.from && each.value.to === call.to,
+    ) ?? null
+  );
+}
+
+/** The name of the variable a box's call makes; `null` where it is the value of no definition. */
+export const definedName = (box: Box): string | null =>
+  definitionOf(box.reading, box.call)?.name ?? null;
+
 /** The text with the definition whose value is the box's call given another name; as it is where there is none. */
 export function definedAs(box: Box, name: string): Change {
   const { reading, call } = box;
-  const one = around(reading, call)?.args.find(
-    (each) =>
-      each.kind === "definition" && each.value.from === call.from && each.value.to === call.to,
-  );
-  if (one === undefined) return inside(box, reading.text);
+  const one = definitionOf(reading, call);
+  if (one === null) return inside(box, reading.text);
   const written = /^[^=]*[^=\s]/.exec(reading.text.slice(one.from, one.value.from))?.[0] ?? "";
   return cut(box, [{ from: one.from, to: one.from + written.length, put: name }]);
 }

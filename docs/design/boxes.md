@@ -95,7 +95,7 @@ named after the function and holds the arguments given by their place, the funct
 every argument a variable is put into, and the options the line wrote when the box was opened. More
 options holds the options the function shares with others that the line did not write; one set
 there stays there while the box is open. A field that takes a variable or an expression is a slot
-while it holds a plain name or nothing. A click on a variable puts it into a slot of one, and into
+that may be typed into (step 19): `log(wage)` stands in it as written, and the list stays. A click on a variable puts it into a slot of one, and into
 or out of a slot of several. A formula with no terms yet reads `pay ~ 1`, and with no outcome
 `~ tenure + age`. One variable is written bare and several between brackets. Only what stands on the
 other side of a formula is greyed in the list: the engine does not say which types an argument
@@ -129,6 +129,16 @@ rows kept of `staff_1` are `staff_2`.
 A call inside another (step 18): a level is set by `staff.add(region = base(region, "South"))`. The
 head gives the frame of the outer call, and the variable made anew has the name of the one clicked.
 **Change** on such a line opens the box of `add`; `?` inside `base( )` opens this one.
+
+The variable such a call makes has a field of its own, **New variable** (step 19), on the first tab of
+Levels, Bins, Lags, Score and Dates. It follows the variable clicked as the table's line has it
+(`lag_hours` of `hours`, `age_group` of `age`) until the reader types a name.
+
+Where new names are defined (New variable, Change where, By group, Aggregate) they stand first, and a
+click in the list goes into the new row. It goes into the groups, `by`, once that slot is pressed.
+
+A list is typed without its brackets too (step 19): `20, 30, 40` for breaks, and `low, high` for
+labels, whose quotation marks are put.
 
 Where a method differs from these rules the table says so (step 17). `first` names the options of
 the first tab, where a function has more of its own than a tab should hold: Open a data file shows
@@ -237,6 +247,7 @@ One entry for each code, by family, in the order of steps 17 to 25 of the releas
 | `need` | Lines run first, and written to Code only if the script lacks them |
 | `tasks` | The method's other functions, each a tab of its box: the page and the lines of each |
 | `defines` | For a call that is the value of a definition, the argument the definition is named after |
+| `told_by` | Of two methods that share a function, the option a call of this one writes: By group, `by:` |
 | `first` | The arguments of the first tab, where the function has more of its own than a tab should hold |
 | `list` | What the box lists, where that is not the variables of a frame: `datasets`, or `none` |
 | `named` | The argument a new box names its result after |

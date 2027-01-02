@@ -158,7 +158,10 @@ describe("the dialog of a box, drawn", () => {
           const shown = open.fields.filter((one) => one.control.kind !== "definitions");
           const extra =
             tab === "first"
-              ? Number(layout.definitions !== null) + Number(layout.further !== null)
+              ? Number(layout.definitions !== null) +
+                Number(layout.further !== null) +
+                // The name of the variable the call makes, where it makes one.
+                Number(layout.defined !== null)
               : 0;
           // Every argument of the tab has its name and its control; every slot is drawn, and
           // holds what the line writes.
@@ -183,17 +186,17 @@ describe("the dialog of a box, drawn", () => {
           if (tab === "first") sizes.push(`${method.code}: ${shown.length + extra}`);
         }
       }
-      // 256 arguments on first tabs and 39 under More options, 8 tables of definitions and
-      // one field of further values; the 124 slots of step 14e less the columns of a file to
-      // be read, which are typed (step 17), holding 123 things.
+      // 257 arguments on first tabs and 39 under More options, 6 tables of definitions, one
+      // field of further values, and 5 names of a variable the call makes; the 124 slots of step 14e less the columns of a file to
+      // be read, which are typed (step 17), holding 125 things.
       expect(tally).toEqual({
         boxes: 83,
-        labels: 304,
+        labels: 308,
         slots: 123,
-        held: 123,
+        held: 125,
         ticks: 26,
-        fields: 258,
-        pressed: 163,
+        fields: 254,
+        pressed: 156,
         withList: 58,
       });
       // The boxes with the most to set on their first tab, which the size must hold.
@@ -202,7 +205,7 @@ describe("the dialog of a box, drawn", () => {
         .sort((a, b) => Number(b[1]) - Number(a[1]))
         .slice(0, 6)
         .map((one) => one.join(": "));
-      expect(most).toEqual(["tt: 8", "wx: 8", "ly: 8", "op: 7", "iv: 7", "df: 7"]);
+      expect(most).toEqual(["tt: 8", "wx: 8", "ly: 8", "op: 7", "ct: 7", "iv: 7"]);
     },
     LONG,
   );

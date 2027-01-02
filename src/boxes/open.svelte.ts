@@ -38,6 +38,7 @@ import {
   placedAt,
   placedUnder,
   writtenName,
+  type Begun,
   type Placed,
 } from "./opening";
 import { candidates, lineAndCharacter } from "./which";
@@ -47,6 +48,7 @@ import {
   aroundOn,
   boxOn,
   definedAs,
+  definedName,
   definitionPut,
   definitionSet,
   definitionTaken,
@@ -138,8 +140,12 @@ export type Tab = "first" | "more";
 
 /** The field a box's name to keep the result under is typed into, in what is said of it. */
 export const KEEP_AS = "Keep as";
+/** The field the variable a box's call makes is named in, in what is said of it. */
+export const NEW_VARIABLE = "New variable";
 /** The field of the values after a function's own. */
 export const FURTHER_FIELD = "...";
+
+const NO_NAME = "A name is needed here.";
 
 const error = (one: Said): boolean => one.kind === "error";
 
@@ -178,6 +184,22 @@ interface Given {
 interface Named {
   name: string | null;
   on: string | null;
+  /** What it calls the variable its call makes, and after which: `lag_hours`, of `hours`. */
+  makes?: { name: string; of: string } | null;
+}
+
+/** What a design's lines call what they make, and what they make it of. */
+function namedBy(design: Reading, read: FunctionRead, method: Method, start: Begun): Named {
+  const call = callIn(design, read);
+  const name = design.statements[start.own.before]?.binds?.name ?? null;
+  const { on } = start;
+  if (call === null || method.defines === undefined) return { name, on };
+  const box = boxOn(design, call.written.from, read, writtenName(read).family !== null);
+  const made = definedName(box);
+  const of = read.arguments.some((one) => one.name === method.defines)
+    ? saidOf(box, method.defines)
+    : null;
+  return { name, on, makes: made === null || of === null ? null : { name: made, of } };
 }
 
 export class OpenBox {
@@ -201,6 +223,8 @@ export class OpenBox {
   readonly #need: Reading | null;
   /** The reader has typed a name to keep the result under: it follows nothing more. */
   #named = false;
+  /** And a name for the variable the box's call makes. */
+  #madeNamed = false;
   #design: Named;
 
   /** The box on the script with its own lines, without the lines it needs above them. */
@@ -305,10 +329,10 @@ export class OpenBox {
   }
 
   get layout(): Layout {
-    const { first, list } = this.method;
+    const { first, list, defines } = this.method;
     // The table's word on the first tab is of the method's own function.
     const own = this.read.asked === this.method.page;
-    return layoutOf(this.box, this.first, { ...(own && { first }), list });
+    return layoutOf(this.box, this.first, { ...(own && { first }), list, defines });
   }
 
   /** The pages of the box's functions, a tab each: the method's own, and its other tasks'. */
@@ -339,9 +363,9 @@ export class OpenBox {
   /** The slot a click on a variable goes to: the one chosen, or else the first to fill. */
   get active(): string | null {
     const slots = this.slots;
-    return this.chosen !== null && slots.some((one) => one.id === this.chosen)
-      ? this.chosen
-      : firstSlot(slots);
+    if (this.chosen !== null && slots.some((one) => one.id === this.chosen)) return this.chosen;
+    // Where new names are defined (`add`), they come before the groups they are made within.
+    return this.tab === "first" && this.layout.definitions !== null ? null : firstSlot(slots);
   }
 
   /** The name the result is kept under; `null` where the statement keeps it under none. */
@@ -364,7 +388,7 @@ export class OpenBox {
   click(variable: string): Promise<void> {
     return this.#then(async () => {
       const slots = this.slots;
-      if (slots.length === 0) {
+      if (this.active === null) {
         // No slot: the first field that takes names and holds nothing yet.
         const free = this.fields.find(
           (one) => one.control.kind === "text" && one.control.names && one.shown === null,
@@ -407,12 +431,7 @@ export class OpenBox {
    * read), the name follows that argument until the reader types one.
    */
   async #follow(name: string): Promise<void> {
-    if (this.#fresh && this.method.defines === name) {
-      const held = this.layout.front.find((one) => one.name === name)?.shown;
-      if (held?.kind !== "variable") return;
-      await this.#change(() => definedAs(this.box, held.name), name, held.name);
-      return;
-    }
+    if (this.method.defines === name) return this.#defined();
     if (!this.#fresh || this.#named || this.method.named !== name) return;
     const written = saidOf(this.box, name);
     if (written === null) return;
@@ -421,6 +440,35 @@ export class OpenBox {
     if (after !== null && !(await this.#change(() => nameSet(this.box, after), KEEP_AS, after))) {
       this.mistyped = null;
     }
+  }
+
+  /**
+   * The variable a new box makes is named after the one it is made of, as the design's line
+   * has it (`lag_hours` of `hours`), until the reader types a name.
+   */
+  async #defined(): Promise<void> {
+    const { makes } = this.#design;
+    const { front, defined } = this.layout;
+    const held = front.find((one) => one.name === this.method.defines)?.shown;
+    if (!this.#fresh || this.#madeNamed || defined === null || !makes) return;
+    // An expression in its place gives no name.
+    if (held?.kind === "written") return;
+    const of = held?.kind === "variable" ? held.name : makes.of;
+    const name = makes.name.replace(makes.of, () => of);
+    if (name !== defined) await this.#change(() => definedAs(this.box, name), NEW_VARIABLE, name);
+  }
+
+  /** The variable the box's call makes is given a name. */
+  nameMade(name: string): Promise<void> {
+    return this.#then(async () => {
+      if (name.trim() === "") {
+        this.mistyped = { field: NEW_VARIABLE, typed: name, errors: [], why: NO_NAME };
+        return;
+      }
+      if (await this.#change(() => definedAs(this.box, name.trim()), NEW_VARIABLE, name)) {
+        this.#madeNamed = true;
+      }
+    });
   }
 
   /** The names the script's other lines make. */
@@ -479,11 +527,8 @@ export class OpenBox {
         read,
       );
       if (!turned || !this.#fresh) return;
-      const start = begun(design, read, null);
-      this.#design = {
-        name: design.statements[start.own.before]?.binds?.name ?? null,
-        on: start.on,
-      };
+      this.#design = namedBy(design, read, this.method, begun(design, read, null));
+      await this.#defined();
       const name = this.#called();
       if (name !== null && this.#named && this.kept !== null) return;
       if (name !== this.kept) {
@@ -554,7 +599,7 @@ export class OpenBox {
   keepAs(name: string): Promise<void> {
     return this.#then(async () => {
       if (name.trim() === "") {
-        this.mistyped = { field: KEEP_AS, typed: name, errors: [], why: "A name is needed here." };
+        this.mistyped = { field: KEEP_AS, typed: name, errors: [], why: NO_NAME };
         return;
       }
       if (await this.#change(() => nameSet(this.box, name.trim()), KEEP_AS, name)) {
@@ -751,7 +796,7 @@ async function openedNew(
     replaces,
     fresh,
     need,
-    named: { name: design.statements[start.own.before]?.binds?.name ?? null, on: start.on },
+    named: namedBy(design, read, method, start),
   });
 }
 
@@ -759,7 +804,7 @@ async function openedNew(
  * The method a call is of, with its function's page (step 16a; `which.ts`): among the
  * methods whose function has the call's name, the first whose function is the one the
  * engine's language server finds the call to be of, by its usage. A function two methods
- * share goes to the first in the table's order.
+ * share goes to the first of `candidates`.
  */
 export async function methodOfCall(
   asks: Asks,

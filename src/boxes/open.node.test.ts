@@ -124,7 +124,7 @@ describe("a new box under a script", () => {
         "op: let staff_csv = import()",
         "hd: staff.head()",
         "ca: let staff_levels = staff.add(region = base())",
-        "nv: let staff_log = staff.add()",
+        "nv: let staff_new = staff.add()",
         "su: staff.summary()",
         "tt: staff.t_test()",
         "pa: p_adjust()",
@@ -234,13 +234,13 @@ describe("what a click does to the line of an open box", () => {
     await box.define(null, "log_distance", "log(distance)");
     await box.define(null, "older", "age > 40");
     expect(box.statement).toBe(
-      "let staff_log = staff.add(log_distance = log(distance), older = age > 40)",
+      "let staff_new = staff.add(log_distance = log(distance), older = age > 40)",
     );
     await box.define(0, "ld", "log(distance + 1)");
     await box.define(1, "", "");
-    expect(box.statement).toBe("let staff_log = staff.add(ld = log(distance + 1))");
+    expect(box.statement).toBe("let staff_new = staff.add(ld = log(distance + 1))");
     await box.define(null, " ", "");
-    expect(box.statement).toBe("let staff_log = staff.add(ld = log(distance + 1))");
+    expect(box.statement).toBe("let staff_new = staff.add(ld = log(distance + 1))");
     const test = await opened("te", TRAINING, "m1");
     await test.setFurther("age == 0, offer == 0");
     expect(test.statement).toBe("m1.test(age == 0, offer == 0)");

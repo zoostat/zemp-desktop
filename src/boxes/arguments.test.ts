@@ -38,7 +38,7 @@ const read = (type: string) => readArgument(argument(type), "f");
 describe("the words an argument allows are told from the names of types", () => {
   it("as the list read by eye has each type of the 86 methods' functions", () => {
     expect(new Set(READ_BY_EYE).size).toBe(READ_BY_EYE.length);
-    expect(READ_BY_EYE).toHaveLength(83);
+    expect(READ_BY_EYE).toHaveLength(84);
     for (const type of NO_WORDS) {
       const one = read(type);
       expect([type, one.words, one.wordsOnly, one.listWords, one.type.definition]).toEqual([

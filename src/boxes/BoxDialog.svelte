@@ -19,7 +19,7 @@
   import { writtenOf } from "./controls";
   import { functionOf } from "./codes";
   import { inUse, refusedBy, slotsAmong, slotsOf, type Field, type Slot } from "./layout";
-  import { FURTHER_FIELD, KEEP_AS, type OpenBox } from "./open.svelte";
+  import { FURTHER_FIELD, KEEP_AS, NEW_VARIABLE, type OpenBox } from "./open.svelte";
   import { foundBy, saidOf, typeWord, type Listed } from "./variables";
 
   let {
@@ -84,10 +84,11 @@
   });
   /** With no slot to fill, a name clicked goes into the first field that takes names: it is outlined. */
   const taker = $derived(
-    into !== null || slots.length > 0
+    into !== null || open.active !== null
       ? null
-      : (fields.find((one) => one.control.kind === "text" && one.control.names)?.name ??
-          (open.tab === "first" && layout.definitions !== null ? "definitions" : null)),
+      : open.tab === "first" && layout.definitions !== null
+        ? "definitions"
+        : (fields.find((one) => one.control.kind === "text" && one.control.names)?.name ?? null),
   );
   const definitions = $derived(open.tab === "first" ? layout.definitions : null);
   const further = $derived(open.tab === "first" ? layout.further : null);
@@ -126,7 +127,7 @@
     const field =
       into?.isConnected === true
         ? into
-        : slots.length === 0
+        : open.active === null
           ? ([...(dialog?.querySelectorAll<HTMLInputElement>("input[data-taker]") ?? [])].at(-1) ??
             null)
           : null;
@@ -154,6 +155,13 @@
   function focused(event: FocusEvent): void {
     const target = event.target;
     if (target instanceof HTMLInputElement) {
+      // A slot that may be typed into is the one a click fills, until something is typed.
+      const { fills } = target.dataset;
+      if (fills !== undefined) {
+        choose(fills);
+        if (target === pressed && target.value !== "") into = target;
+        return;
+      }
       const takes = target.dataset.names !== undefined;
       into = takes && (target === pressed || target.value === "") ? target : null;
     }
@@ -174,6 +182,9 @@
     (field) => {
       if (!typing.has(field)) field.value = text;
     };
+  /** The expression a slot holds in the line as it is now; asked anew at each change of the line. */
+  const writtenNow = (slot: Slot, line: string): string =>
+    line === "" ? "" : (slot.written ?? "");
   /** The fields typed in since they were last given to the box. */
   const typing = new WeakSet<HTMLInputElement>();
   function begins(event: Event): void {
@@ -206,10 +217,10 @@
   const firstLine = (one: Said): string => one.raw.split("\n")[0] ?? "";
 </script>
 
-{#snippet slotOf(slot: Slot)}
+{#snippet slotOf(slot: Slot, typed: boolean)}
   <div
     class="slot"
-    class:active={active === slot.id}
+    class:active={active === slot.id || into?.dataset.fills === slot.id}
     data-slot={slot.id}
     role="group"
     aria-label={nameOfSlot(slot)}
@@ -222,15 +233,39 @@
         onclick={() => void open.takeOut(slot.id, at)}>{held.minus ? "- " : ""}{held.text}</button
       >
     {/each}
-    <button
-      type="button"
-      class="choose"
-      aria-pressed={active === slot.id}
-      aria-label={`Fill ${nameOfSlot(slot)}`}
-      onclick={() => choose(slot.id)}
-    >
-      {#if slot.holds.length === 0}<span class="none">none</span>{/if}
-    </button>
+    {#if typed}
+      <!-- A variable from the list, or an expression typed here (`log(wage)`). -->
+      <input
+        class="mono choose"
+        aria-label={`Fill ${nameOfSlot(slot)}`}
+        aria-invalid={open.mistyped?.field === slot.field ? "true" : undefined}
+        data-names=""
+        data-fills={slot.id}
+        placeholder={slot.holds.length === 0 ? "none" : ""}
+        spellcheck="false"
+        autocomplete="off"
+        {@attach showing(
+          open.mistyped?.field === slot.field
+            ? open.mistyped.typed
+            : writtenNow(slot, open.statement),
+        )}
+        onchange={(event) => {
+          const { value } = event.currentTarget;
+          if (value.trim() !== "") void open.type(slot.field, value);
+          else if (slot.written !== null) void open.set(slot.field, null);
+        }}
+      />
+    {:else}
+      <button
+        type="button"
+        class="choose"
+        aria-pressed={active === slot.id}
+        aria-label={`Fill ${nameOfSlot(slot)}`}
+        onclick={() => choose(slot.id)}
+      >
+        {#if slot.holds.length === 0}<span class="none">none</span>{/if}
+      </button>
+    {/if}
   </div>
 {/snippet}
 
@@ -254,7 +289,7 @@
 
 {#snippet controlOf(field: Field)}
   {@const control = field.control}
-  {#if field.shown?.kind === "written"}
+  {#if field.shown?.kind === "written" && !field.typed}
     {@render typedField(field, true, false)}
   {:else if control.kind === "tick"}
     <input
@@ -326,13 +361,13 @@
   {:else}
     {@const own = slotsOf(field)}
     {#if own.length === 1 && own[0] !== undefined}
-      {@render slotOf(own[0])}
+      {@render slotOf(own[0], field.typed)}
     {:else}
       <div class="sides">
         {#each own as slot (slot.id)}
           <div class="side" class:wide={slot.side === "right"}>
             <span class="sub">{slot.label}</span>
-            {@render slotOf(slot)}
+            {@render slotOf(slot, false)}
           </div>
         {/each}
       </div>
@@ -479,14 +514,23 @@
       }}
       onchangecapture={given}
     >
-      {#each fields as field (field.name)}
-        {#if field.control.kind !== "definitions"}
-          <span class="label"
-            ><code class="mono" title={field.argument.text}>{field.name}</code></span
-          >
-          <div class="control">{@render controlOf(field)}</div>
-        {/if}
-      {/each}
+      {#if open.tab === "first" && layout.defined !== null}
+        <span class="label">{NEW_VARIABLE}</span>
+        <div class="control">
+          <input
+            class="mono"
+            data-kind="field"
+            aria-label={NEW_VARIABLE}
+            aria-invalid={open.mistyped?.field === NEW_VARIABLE ? "true" : undefined}
+            spellcheck="false"
+            autocomplete="off"
+            {@attach showing(
+              open.mistyped?.field === NEW_VARIABLE ? open.mistyped.typed : layout.defined,
+            )}
+            onchange={(event) => void open.nameMade(event.currentTarget.value)}
+          />
+        </div>
+      {/if}
       {#if definitions !== null}
         <span class="label"><code class="mono">name = expr</code></span>
         <div class="definitions">
@@ -520,6 +564,14 @@
           {/each}
         </div>
       {/if}
+      {#each fields as field (field.name)}
+        {#if field.control.kind !== "definitions"}
+          <span class="label"
+            ><code class="mono" title={field.argument.text}>{field.name}</code></span
+          >
+          <div class="control">{@render controlOf(field)}</div>
+        {/if}
+      {/each}
       {#if further !== null}
         <span class="label"><code class="mono">{FURTHER_FIELD}</code></span>
         <div class="control">
@@ -757,6 +809,30 @@
   .control > input:not([type="checkbox"]),
   .definitions input {
     width: 100%;
+  }
+  /* A tick box is drawn here and not by macOS, whose own drawing is another from one of its
+     versions to the next. */
+  input[type="checkbox"] {
+    appearance: none;
+    background: var(--window);
+    border: 1px solid var(--ink-3);
+    border-radius: 2px;
+    height: 13px;
+    margin: 0 2px;
+    position: relative;
+    top: 2px;
+    width: 13px;
+  }
+  input[type="checkbox"]:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  input[type="checkbox"]:checked::after {
+    background: var(--window);
+    clip-path: polygon(0 52%, 14% 38%, 38% 62%, 86% 12%, 100% 26%, 38% 90%);
+    content: "";
+    inset: 1px;
+    position: absolute;
   }
   input.small {
     width: 110px;

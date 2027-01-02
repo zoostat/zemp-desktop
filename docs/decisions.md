@@ -3923,3 +3923,31 @@ Each choice below is the engineer's and can be overruled.
   and fails at the run. The box says what the engine says.
 - **The eleven lines of the table, and the four of the other tasks**, run on Zeff 0.11.0.
 - **No dependency added.**
+
+## 2 January 2027: step 19, the boxes of Compute, and of Combine and reshape
+
+- **Lags and Dates have a tab for each of their functions**, and no list of definitions: `lag`,
+  `lead`, `diff`; `year`, `quarter`, `month`, `week`, `day`, `weekday`. The table had given both the
+  page of `add`, in whose box the reader would have had to know the function and type its call.
+  *Left to typing:* `start_of`, `add_time` and `time_between`, which New variable takes.
+- **The name of the variable a call makes can be typed**, in the field New variable. *Reason:* until
+  now it could only follow the variable clicked, which suits a level and not a score.
+- **A slot for a variable or an expression may be typed into, and stays a slot.** Once it held an
+  expression it had become a text field; with no slot left the list went and the box shrank under
+  the reader's hand (seen in a picture of Lags).
+- **New names stand before the groups, and take the first click.** *Reason:* a click on a variable
+  went into `by`, which is the last thing a reader sets.
+- **A line of `add` with `by:` opens By group**, and the table says so (`told_by`). Summary and
+  Table 1 share a function too, and there a line with `by:` stays with Summary, the first.
+- **A list is typed without brackets**, and the quotation marks of its texts are put where the field
+  takes a list of texts and nothing else. What holds a bracket of any kind is taken as it is.
+- **A long menu stands in two columns.** With 24 items, Transform ran past the window's foot and the
+  six of Reshape could not be seen.
+- **Nine names of the table are neutral now** (`staff_new`, `staff_changed`, `staff_within`,
+  `wages_merged`, `staff_appended`, `staff_by_group`, `firms_dates`, `score`, and `lag_hours` alone),
+  as at step 18.
+- **The app draws its tick boxes itself.** GitHub's check of step 17 (fe12462) failed on the Intel Mac
+  in one picture, the box of Save in dark, by 232 dots where 150 are allowed: all of them in its two
+  tick boxes, which macOS drew, and otherwise there than here. *Not chosen:* a wider allowance, since
+  the least true change met is 212.
+- **No dependency added.**

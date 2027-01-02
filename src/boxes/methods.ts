@@ -38,6 +38,8 @@ export interface Method {
    * named after: `region = base(region, "South")`.
    */
   defines?: string;
+  /** Of two methods that share a function, the option a call of this one writes. */
+  told_by?: string;
   /** What the box lists, where that is not the variables of a frame: the shipped datasets, or nothing. */
   list?: "datasets" | "none";
   /** The argument a new box names its result after, until the reader types a name. */

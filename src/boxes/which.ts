@@ -7,8 +7,9 @@
 // frame` where two functions share a name. The name a call writes is the page's first word.
 // Which of two functions of one name a call is of is the engine's to say, by what the call
 // is made on (`methodOfCall` of `open.svelte.ts`, which asks its language server); where
-// several methods share one function (`add` has four codes), the first in the table's order
-// is taken.
+// several methods share one function (`add` is New variable and By group), the first in the
+// table's order is taken, but for one the table says is told by an option the call writes
+// (`told_by`: By group, by its `by:`).
 import type { Call, Reading } from "./calls";
 import { METHODS, pagesOf, type Method } from "./methods";
 import { FAMILIES } from "./opening";
@@ -24,8 +25,8 @@ export function writtenOf(page: string): { name: string; family: string | null }
 }
 
 /**
- * The methods that have a function of the name a call writes, each with that function's page,
- * in the table's order.
+ * The methods that have a function of the name a call writes, each with that function's page:
+ * those told by an option the call writes first, and else in the table's order.
  */
 export function candidates(reading: Reading, call: Call): { method: Method; page: string }[] {
   const before =
@@ -35,13 +36,16 @@ export function candidates(reading: Reading, call: Call): { method: Method; page
     if (written.name !== call.name) return false;
     return written.family === null ? !FAMILIES.includes(before ?? "") : before === written.family;
   };
-  return METHODS.flatMap((method) =>
+  const told = (method: Method): number =>
+    Number(call.args.some((one) => one.kind === "option" && one.name === method.told_by));
+  const among = METHODS.flatMap((method) =>
     method.special !== undefined
       ? []
       : pagesOf(method)
           .filter(isOf)
           .map((page) => ({ method, page })),
   );
+  return among.sort((a, b) => told(b.method) - told(a.method));
 }
 
 /** A place of a text as the language server counts it: its line and its place in the line, from 0. */

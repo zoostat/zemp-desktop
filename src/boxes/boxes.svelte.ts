@@ -30,6 +30,9 @@ export const BUILT: readonly string[] = [
   ...["op", "ds", "ty", "sv", "ex"],
   // Rows and Variables (step 18).
   ...["wh", "na", "du", "so", "sa", "hd", "kv", "rn", "rc", "lb", "ca"],
+  // Compute, and Combine and reshape (step 19).
+  ...["nv", "cv", "ct", "wg", "ld", "sc", "dt"],
+  ...["mg", "ap", "lo", "wi", "ag", "pn"],
 ];
 
 /** Why a box cannot be opened where no script is shown. */

@@ -55,6 +55,7 @@ describe("the name a result has on the frame it is made of", () => {
     expect(onFrame("m2", "staff", "pay")).toBe("m2");
     expect(onFrame("by_site", "staff", "pay")).toBe("by_site");
     expect(onFrame("staff_sorted", "staff", "staff.head()")).toBe("staff_sorted");
+    expect(onFrame("staff_appended", 'staff.where(region == "North")', "pay")).toBe("pay_appended");
     expect(onFrame("staff_sorted", null, "pay")).toBe("staff_sorted");
   });
 

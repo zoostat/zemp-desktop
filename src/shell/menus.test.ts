@@ -7,6 +7,7 @@ import {
   counted,
   DATA_FILES,
   idOf,
+  inColumns,
   placeOf,
   placeOfKey,
   PLACES,
@@ -148,5 +149,28 @@ describe("the words of the top and of the status bar", () => {
     expect(stateSaid(null, "The engine program did not start.")).toBe("No engine");
     // An engine that has ended is said so, whatever version it had named.
     expect(stateSaid("0.11.0", "The engine program ended.")).toBe("No engine");
+  });
+});
+
+describe("the columns of a menu", () => {
+  const of = (...items: number[]) => items.map((count) => ({ items: Array(count).fill(0) }));
+  const columns = (...items: number[]): number[][] =>
+    inColumns(of(...items)).map((column) => column.map((group) => group.items.length));
+
+  it("is one while its items are few", () => {
+    expect(columns(3, 3)).toEqual([[3, 3]]);
+    expect(columns(8, 6)).toEqual([[8, 6]]);
+    expect(columns()).toEqual([[]]);
+    // One group is not divided.
+    expect(columns(20)).toEqual([[20]]);
+  });
+
+  it("are two of whole groups, divided where the longer is shortest", () => {
+    expect(columns(6, 5, 7, 6)).toEqual([
+      [6, 5],
+      [7, 6],
+    ]);
+    expect(columns(12, 2, 2)).toEqual([[12], [2, 2]]);
+    expect(columns(2, 2, 12)).toEqual([[2, 2], [12]]);
   });
 });

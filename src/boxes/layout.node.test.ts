@@ -110,7 +110,7 @@ describe("a box laid out on a line written by eye", () => {
     expect(layoutOf(set, writtenIn(set)).more.map((one) => one.name)).toEqual(["weight_type"]);
   });
 
-  it("draws a field that takes a variable or an expression as a slot while it holds a plain name", async () => {
+  it("draws a field that takes a variable or an expression as a slot, whatever it holds", async () => {
     const drawn = async (line: string): Promise<[string, string, string[]][]> => {
       const box = await open(line, "scatter");
       const layout = layoutOf(box, writtenIn(box));
@@ -126,9 +126,14 @@ describe("a box laid out on a line written by eye", () => {
       ["y", "variable", ["pay"]],
     ]);
     expect((await drawn("staff.scatter(log(age), pay)\n")).slice(0, 2)).toEqual([
-      ["x", "text with names", []],
+      ["x", "variable", []],
       ["y", "variable", ["pay"]],
     ]);
+    // The expression stands in the slot as written, which is no longer one still to fill.
+    const box = await open("staff.scatter(log(age))\n", "scatter");
+    const slots = all(layoutOf(box, writtenIn(box)));
+    expect(slots.find((slot) => slot.field === "x")?.written).toBe("log(age)");
+    expect(firstSlot(slots)).toBe("y");
     expect((await drawn("staff.scatter()\n")).slice(0, 2)).toEqual([
       ["x", "variable", []],
       ["y", "variable", []],
@@ -500,13 +505,13 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
         boxes: 83,
         withList: 58,
         withMore: 17,
-        withDefinitions: 8,
-        front: 256,
+        withDefinitions: 6,
+        front: 257,
         more: 39,
         slots: 123,
         put: 123,
         same: 121,
-        taken: 123,
+        taken: 125,
         asWritten: 3,
       });
       const tally: Record<string, number> = {};
@@ -526,9 +531,9 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
         "text with names": 5,
         tick: 27,
         ticks: 3,
-        variable: 79,
-        variables: 33,
-        "whole number": 13,
+        variable: 81,
+        variables: 31,
+        "whole number": 14,
       });
       // What stands under More options, read by eye: the options a method shares with others
       // and its lines do not write.

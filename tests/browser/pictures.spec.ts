@@ -78,6 +78,7 @@ The sample is the wages of 2019.
 const PLOTTED =
   'let pay = import("data/pay.csv")\npay.summary([wage])\npay.plot(x: id, y: wage).points()\n';
 
+const WAGES = "let wages = dataset(wages)\n";
 const FRAMES = 'let staff = dataset(staff)\nlet pay = import("data/pay.csv")\n';
 
 const foot = (page: Page) => page.getByRole("contentinfo", { name: "Status" });
@@ -426,13 +427,15 @@ type Done =
   | { type: [field: string, value: string] }
   | { word: [field: string, word: string] }
   | { tick: string }
-  | { task: string };
+  | { task: string }
+  | { slot: string }
+  | { on: string };
 
 /**
  * The pictures of boxes opened over Data, by their codes: the head of each, what is done in
  * it, and the line it then writes.
  */
-const OVER_DATA: Record<string, { title: string; done: Done[]; line: string }> = {
+const OVER_DATA: Record<string, { title: string; done: Done[]; line: string; script?: string }> = {
   // Rows and Variables (step 18).
   wh: {
     title: "Keep rows where",
@@ -492,10 +495,124 @@ const OVER_DATA: Record<string, { title: string; done: Done[]; line: string }> =
     done: [{ click: "region" }, { type: ["level", "South"] }],
     line: 'let staff_levels = staff.add(region = base(region, "South"))',
   },
+  // Compute (step 19).
+  nv: {
+    title: "A new variable",
+    done: [{ type: ["name 1", "log_distance"] }, { type: ["expression 1", "log(distance)"] }],
+    line: "let staff_new = staff.add(log_distance = log(distance))",
+  },
+  cv: {
+    title: "Change values where",
+    done: [
+      { type: ["name 1", "productivity"] },
+      { type: ["expression 1", "NA"] },
+      { type: ["where", "productivity > 75"] },
+    ],
+    line: "let staff_changed = staff.update(productivity = NA, where: productivity > 75)",
+  },
+  ct: {
+    title: "Cut into groups",
+    done: [{ click: "age" }, { type: ["breaks", "20, 30, 40, 50, 60"] }],
+    line: "let staff_groups = staff.add(age_group = bin(age, breaks: [20, 30, 40, 50, 60]))",
+  },
+  wg: {
+    title: "Within groups",
+    done: [
+      { type: ["name 1", "dev_site"] },
+      { type: ["expression 1", "productivity - mean(productivity)"] },
+      { slot: "by" },
+      { click: "site" },
+    ],
+    line: "let staff_within = staff.add(dev_site = productivity - mean(productivity), by: site)",
+  },
+  ld: {
+    title: "Lags and differences",
+    script: WAGES,
+    done: [{ task: "diff" }, { type: ["Fill x", "log(wage)"] }],
+    line: "let wages_diff = wages.add(diff_wage = diff(log(wage)))",
+  },
+  sc: {
+    title: "Across variables: a scale score",
+    script: "let engagement = dataset(engagement)\n",
+    done: [
+      ...["eng1", "eng2", "eng3", "eng4", "eng5", "eng6"].map((click) => ({ click })),
+      { word: ["stat", "mean"] },
+      { type: ["min_valid", "4"] },
+    ],
+    line: "let engagement_score = engagement.add(score = row([eng1, eng2, eng3, eng4, eng5, eng6], stat: mean, min_valid: 4))",
+  },
+  dt: {
+    title: "Dates",
+    script: "let firms = dataset(firms)\n",
+    done: [{ task: "quarter" }, { click: "founded" }],
+    line: "let firms_dates = firms.add(quarter_founded = quarter(founded))",
+  },
+  // Combine and reshape (step 19).
+  mg: {
+    title: "Merge two frames",
+    script: `${WAGES}let firms = dataset(firms)\n`,
+    done: [
+      { word: ["frame", "firms"] },
+      { click: "industry" },
+      { click: "firm" },
+      { word: ["relation", "many_to_one"] },
+    ],
+    line: "let wages_merged = wages.merge(firms, on: [industry, firm], relation: many_to_one)",
+  },
+  ap: {
+    title: "Append rows",
+    script:
+      'let staff = dataset(staff)\nlet north = staff.where(region == "North")\nlet south = staff.where(region == "South")\n',
+    done: [{ on: "north" }, { word: ["frame", "south"] }],
+    line: "let north_appended = north.append(south)",
+  },
+  lo: {
+    title: "Longer: columns into rows",
+    script: "let engagement = dataset(engagement)\n",
+    done: [
+      { type: ["stub", "eng"] },
+      { click: "employee" },
+      { type: ["names_to", "item"] },
+      { type: ["values_to", "score"] },
+      { type: ["names_type", "Int"] },
+    ],
+    line: 'let engagement_long = engagement.to_long("eng", id: employee, names_to: "item", values_to: "score", names_type: Int)',
+  },
+  wi: {
+    title: "Wider: rows into columns",
+    script: WAGES,
+    done: [
+      { click: "wage" },
+      { slot: "id" },
+      { click: "worker" },
+      { slot: "names_from" },
+      { click: "year" },
+    ],
+    line: "let wages_wide = wages.to_wide(values_from: wage, id: worker, names_from: year)",
+  },
+  ag: {
+    title: "Aggregate by groups",
+    done: [
+      { type: ["name 1", "productivity"] },
+      { type: ["expression 1", "mean(productivity)"] },
+      { type: ["name 2", "employees"] },
+      { type: ["expression 2", "n()"] },
+      { slot: "by" },
+      { click: "site" },
+      { click: "region" },
+    ],
+    line: "let staff_by_group = staff.aggregate(productivity = mean(productivity), employees = n(), by: [site, region])",
+  },
+  pn: {
+    title: "Declare a panel",
+    script: WAGES,
+    done: [{ click: "worker" }, { slot: "time" }, { click: "year" }],
+    line: "let wages_panel = wages.panel(unit: worker, time: year)",
+  },
 };
-for (const [code, { title, done, line }] of Object.entries(OVER_DATA)) {
+for (const [code, { title, done, line, script }] of Object.entries(OVER_DATA)) {
   SCENES[`project-box-${code}`] = async (page, project) => {
-    await dataShown(page, await project({ [SCRIPT]: FRAMES, "data/pay.csv": PAY }));
+    await dataShown(page, await project({ [SCRIPT]: script ?? FRAMES, "data/pay.csv": PAY }));
     const box = await asked(page, code, title);
     for (const one of done) {
       if ("click" in one) {
@@ -511,7 +628,14 @@ for (const [code, { title, done, line }] of Object.entries(OVER_DATA)) {
           .getByRole("button", { name: word, exact: true })
           .click();
       } else if ("tick" in one) await box.getByRole("checkbox", { name: one.tick }).check();
-      else await box.getByRole("tab", { name: one.task, exact: true }).click();
+      else if ("slot" in one) {
+        await box.getByRole("button", { name: `Fill ${one.slot}`, exact: true }).click();
+      } else if ("on" in one) {
+        await box
+          .getByRole("group", { name: "Made on" })
+          .getByRole("button", { name: one.on, exact: true })
+          .click();
+      } else await box.getByRole("tab", { name: one.task, exact: true }).click();
     }
     return ready(page, box, line);
   };
