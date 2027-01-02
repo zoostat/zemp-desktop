@@ -3893,3 +3893,33 @@ Each choice below is the engineer's and can be overruled.
 - **The five lines of the table for these methods** were run on the released Zeff 0.11.0 as they
   stand, and none needed correcting.
 - **No dependency added.**
+
+## 2 January 2027: step 18, the boxes of Rows and Variables
+
+- **A method whose name promises two tasks has a tab for each.** The table gave one function to First
+  or last rows, Duplicates: remove or list, Keep, drop or order, and Category: levels, order, base.
+  Each now has its second (`tail`, `distinct`, `drop`, `category`) as another tab. *Reason:* the
+  owner's rule 2, "Tabs split a box into its tasks", and rule 8, the design is chosen inside the box.
+- **Turning to another task rewrites the function's name and no more**, but for the arguments the
+  other has not. A new box keeps its result under a name or under none as that task's line in the
+  table does (`staff.duplicates(…)` prints; `let staff_distinct = staff.distinct(…)` keeps).
+- **A condition is a typed field and no slot**, for every argument of type `Column<Bool>`. *Reason:*
+  a slot holds a name, and a condition is hardly ever one.
+- **A click with no slot to fill** goes into the field last pressed on or typed in, and else into the
+  first that takes names, after what it holds. A field only passed through with Tab is not it: a name
+  clicked next would have been written over what the field holds (found by a browser test).
+- **A field is not redrawn while it is typed in.** The engine's answer to one change could come while
+  the reader typed on, and a character was lost (found by a browser test).
+- **Results are named after the frame they are made on**, and a name the script has is numbered from
+  2. Until now a name with no number was kept, taken or not. *Reason:* Zeff puts the new result in
+  the old one's place without a word, and `staff_full` made of `pay` would mislead.
+- **Four names of the table changed:** `staff_renamed`, `staff_recoded`, `staff_labelled` and
+  `staff_levels`, for `staff_km`, `staff_rc`, `staff_lb` and `staff_base`. *Reason:* the box offers
+  the name before the reader has said what is renamed or recoded.
+- **The seed of Sample stands on the first tab.** *Reason:* a sample is to be drawn again.
+- **Pairs are typed as text**, as the table of controls has it ("anything else"). A table of old and
+  new values, filled from the variable's levels, would be easier, and is left for the owner.
+- **What the engine's check cannot say:** it knows no types before a run, so `where(age)` is taken
+  and fails at the run. The box says what the engine says.
+- **The eleven lines of the table, and the four of the other tasks**, run on Zeff 0.11.0.
+- **No dependency added.**

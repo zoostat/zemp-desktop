@@ -123,7 +123,7 @@ describe("a new box under a script", () => {
       ).toEqual([
         "op: let staff_csv = import()",
         "hd: staff.head()",
-        "ca: let staff_base = staff.add(region = base())",
+        "ca: let staff_levels = staff.add(region = base())",
         "nv: let staff_log = staff.add()",
         "su: staff.summary()",
         "tt: staff.t_test()",

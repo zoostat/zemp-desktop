@@ -94,6 +94,7 @@
           "short": "Duplicates",
           "page": "duplicates",
           "on": "frame",
+          "tasks": [{ "page": "distinct", "lines": ["let staff_distinct = staff.distinct([employee])"] }],
           "lines": [
             "staff.duplicates([employee])"
           ]
@@ -114,6 +115,7 @@
           "short": "Sample",
           "page": "sample",
           "on": "frame",
+          "first": ["n", "frac", "with_replacement", "seed"],
           "lines": [
             "let staff_sample = staff.sample(n: 500, seed: 2026)"
           ]
@@ -124,6 +126,7 @@
           "short": "First, last",
           "page": "head",
           "on": "frame",
+          "tasks": [{ "page": "tail", "lines": ["staff.tail()"] }],
           "lines": [
             "staff.head()"
           ]
@@ -139,6 +142,7 @@
           "short": "Keep, drop",
           "page": "select",
           "on": "frame",
+          "tasks": [{ "page": "drop", "lines": ["let staff_few = staff.drop([site, distance])"] }],
           "lines": [
             "let staff_few = staff.select([employee, region, offer, training, productivity])"
           ]
@@ -150,7 +154,7 @@
           "page": "rename",
           "on": "frame",
           "lines": [
-            "let staff_km = staff.rename(km = distance)"
+            "let staff_renamed = staff.rename(km = distance)"
           ]
         },
         {
@@ -160,7 +164,7 @@
           "page": "recode",
           "on": "frame",
           "lines": [
-            "let staff_rc = staff.recode(region, [\"North\" => \"North and East\", \"East\" => \"North and East\"])"
+            "let staff_recoded = staff.recode(region, [\"North\" => \"North and East\", \"East\" => \"North and East\"])"
           ]
         },
         {
@@ -170,7 +174,7 @@
           "page": "label",
           "on": "frame",
           "lines": [
-            "let staff_lb = staff.label(distance, \"Distance to the training centre, km\")"
+            "let staff_labelled = staff.label(distance, \"Distance to the training centre, km\")"
           ]
         },
         {
@@ -179,8 +183,10 @@
           "short": "Levels",
           "page": "base",
           "on": "frame",
+          "tasks": [{ "page": "category", "lines": ["let staff_levels = staff.add(region = category(region))"] }],
+          "defines": "var",
           "lines": [
-            "let staff_base = staff.add(region = base(region, \"South\"))"
+            "let staff_levels = staff.add(region = base(region, \"South\"))"
           ]
         }
       ]

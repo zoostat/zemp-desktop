@@ -107,6 +107,29 @@ what is typed with its marks is taken as it is. Where the field takes a text or 
 sheet of a workbook), a whole number stays a number. A field that holds more than a text, such as a
 name of the script, is taken as it is typed.
 
+Pairs (step 18), which Recode and Labels take, are typed `1 => "low", 2 => "high"`, and the brackets
+are put round them.
+
+A condition is typed (step 18): Keep rows where has no slot, and a click in the list begins the
+condition or goes in at its cursor. So it is with new names (Rename): a click gives the variable of a
+new row. A box made on a frame has the list wherever a field takes names, and where it has no slot
+the field a click goes into is outlined.
+
+A box of two tasks has a tab for each, named after its function (step 18; rule 2): First or last rows
+is `head` and `tail`; Duplicates `duplicates` and `distinct`; Keep, drop `select` and `drop`; Levels
+`base` and `category`. Turning to the other writes its function in place of the first. What the two
+have in common stays, and what the other has no argument for is taken out. Each task has its parity
+case, and a call of either function opens the box.
+
+A result made on a frame is named after it (step 18). The table's names are of its example frame:
+`staff_sorted`, of `staff`, is `pay_sorted` on `pay`, and follows the frame chosen in the head until
+the reader types a name. A name the script has already is numbered from 2 (`staff_sorted_2`), and the
+rows kept of `staff_1` are `staff_2`.
+
+A call inside another (step 18): a level is set by `staff.add(region = base(region, "South"))`. The
+head gives the frame of the outer call, and the variable made anew has the name of the one clicked.
+**Change** on such a line opens the box of `add`; `?` inside `base( )` opens this one.
+
 Where a method differs from these rules the table says so (step 17). `first` names the options of
 the first tab, where a function has more of its own than a tab should hold: Open a data file shows
 seven of its nineteen arguments, and the other twelve stand under More options. `list` is for a box
@@ -212,6 +235,8 @@ One entry for each code, by family, in the order of steps 17 to 25 of the releas
 | `fit` | For a method after a fit, the kind of fit it needs: `any`, `linear`, `binary`, `iv` |
 | `plot` | The statement draws a plot |
 | `need` | Lines run first, and written to Code only if the script lacks them |
+| `tasks` | The method's other functions, each a tab of its box: the page and the lines of each |
+| `defines` | For a call that is the value of a definition, the argument the definition is named after |
 | `first` | The arguments of the first tab, where the function has more of its own than a tab should hold |
 | `list` | What the box lists, where that is not the variables of a frame: `datasets`, or `none` |
 | `named` | The argument a new box names its result after |

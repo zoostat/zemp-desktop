@@ -10,7 +10,7 @@
 //   the box is open on is, to the letter, the text the script holds once they are written.
 import type { FunctionRead } from "./arguments";
 import { changed, Misread, type Call, type Cut, type Reading, type Span } from "./calls";
-import type { Own } from "./statement";
+import { around, type Own } from "./statement";
 
 /** The words before a dot that name a family of functions and no value (Language Reference, 3.1). */
 export const FAMILIES: readonly string[] = ["dist", "power", "spec"];
@@ -53,11 +53,14 @@ export function callIn(reading: Reading, read: FunctionRead, from = 0, to = Infi
 export interface Begun {
   text: string;
   own: Own;
+  /** What the design's own call is made on, by its name; `null` where it is on nothing. */
+  on: string | null;
 }
 
 /**
  * The lines a new box begins with, from the design's lines of its method as the engine read
- * them: the call with nothing between its brackets, made on `on` where one is given.
+ * them: the call with nothing between its brackets, made on `on` where one is given; or,
+ * where it is made on nothing and stands in a call that is made on a value, that one.
  */
 export function begun(design: Reading, read: FunctionRead, on: string | null): Begun {
   const call = callIn(design, read);
@@ -66,12 +69,15 @@ export function begun(design: Reading, read: FunctionRead, on: string | null): B
   }
   const cuts: Cut[] = [{ from: call.open + 1, to: call.close, put: "" }];
   const { family } = writtenName(read);
-  if (on !== null && family === null && call.receiver !== null) {
-    cuts.push({ from: call.receiver.from, to: call.receiver.to, put: on });
+  const receiver =
+    family === null ? (call.receiver ?? around(design, call)?.receiver ?? null) : null;
+  if (on !== null && receiver !== null) {
+    cuts.push({ from: receiver.from, to: receiver.to, put: on });
   }
   return {
     text: changed(design.text, cuts).trimEnd(),
     own: { before: call.statement, after: design.statements.length - 1 - call.statement },
+    on: receiver === null ? null : design.text.slice(receiver.from, receiver.to),
   };
 }
 

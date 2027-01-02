@@ -5,7 +5,7 @@
   // it; it keeps nothing of the statement itself.
   //
   // - Never larger than 720 by 440, and 440 tall where it has a list of variables (rule 1).
-  // - One tab named after the function, and More options (rule 2).
+  // - One tab for each task, named after its function, and More options (rule 2).
   // - The variables are a list, with a search; a click puts the name into the slot that is
   //   outlined, or at the cursor of a field that takes names (rule 3).
   // - The statement stands at the foot as it is built, with what the engine says of it in the
@@ -13,9 +13,11 @@
   // - Insert, Run, and Esc, which writes nothing (rule 5); the name the result is kept under
   //   (rule 6).
   import { tick } from "svelte";
+  import type { Attachment } from "svelte/attachments";
   import Code from "$lite/editor/Code.svelte";
   import type { Said } from "$lite/output/run";
   import { writtenOf } from "./controls";
+  import { functionOf } from "./codes";
   import { inUse, refusedBy, slotsAmong, slotsOf, type Field, type Slot } from "./layout";
   import { FURTHER_FIELD, KEEP_AS, type OpenBox } from "./open.svelte";
   import { foundBy, saidOf, typeWord, type Listed } from "./variables";
@@ -50,6 +52,8 @@
   let search = $state("");
   /** The field that takes names at its cursor and was last typed in, while no slot was chosen since. */
   let into = $state<HTMLInputElement | null>(null);
+  /** What the pointer was last pressed on among the fields. */
+  let pressed: EventTarget | null = null;
   /** What is typed into the row of a new definition, until both its parts are there. */
   let draft = $state({ name: "", value: "" });
 
@@ -73,12 +77,18 @@
   const refused = $derived(active === null ? new Set<string>() : refusedBy(slots, active));
   const listed = $derived(foundBy(variables, search));
   const unable = $derived(open.unable);
-  const made = $derived(layout.on?.shown ?? null);
+  const made = $derived(open.madeOn);
   /** What the call may be made on: the frames, and what it is made on now, where that is none of them. */
   const among = $derived.by((): string[] => {
-    const now = made?.kind === "frame" ? made.name : null;
-    return now === null || frames.includes(now) ? [...frames] : [now, ...frames];
+    return made === null || frames.includes(made) ? [...frames] : [made, ...frames];
   });
+  /** With no slot to fill, a name clicked goes into the first field that takes names: it is outlined. */
+  const taker = $derived(
+    into !== null || slots.length > 0
+      ? null
+      : (fields.find((one) => one.control.kind === "text" && one.control.names)?.name ??
+          (open.tab === "first" && layout.definitions !== null ? "definitions" : null)),
+  );
   const definitions = $derived(open.tab === "first" ? layout.definitions : null);
   const further = $derived(open.tab === "first" ? layout.further : null);
 
@@ -113,25 +123,64 @@
 
   /** A variable of the list is clicked: into the field that takes names, or into the active slot. */
   function clicked(name: string): void {
-    const field = into;
-    if (field === null || !field.isConnected) {
+    const field =
+      into?.isConnected === true
+        ? into
+        : slots.length === 0
+          ? ([...(dialog?.querySelectorAll<HTMLInputElement>("input[data-taker]") ?? [])].at(-1) ??
+            null)
+          : null;
+    if (field === null) {
       into = null;
       void open.click(name);
       return;
     }
-    const from = field.selectionStart ?? field.value.length;
-    const to = field.selectionEnd ?? from;
+    // At the cursor of a field the reader is in, and else after what the field holds.
+    const end = field.value.length;
+    const from = field === into ? (field.selectionStart ?? end) : end;
+    const to = field === into ? (field.selectionEnd ?? from) : end;
     field.value = field.value.slice(0, from) + name + field.value.slice(to);
     field.focus();
+    into = field;
     field.setSelectionRange(from + name.length, from + name.length);
     field.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
-  /** The focus came to something among the fields: a field that takes names is remembered. */
+  /**
+   * The focus came to something among the fields: a field that takes names is remembered,
+   * where the reader pressed on it or it holds nothing. One the Tab key only passes through
+   * is not: the next name clicked would be written over what it holds.
+   */
   function focused(event: FocusEvent): void {
     const target = event.target;
-    if (target instanceof HTMLInputElement)
-      into = target.dataset.names === undefined ? null : target;
+    if (target instanceof HTMLInputElement) {
+      const takes = target.dataset.names !== undefined;
+      into = takes && (target === pressed || target.value === "") ? target : null;
+    }
+  }
+
+  /** Something is typed into a field that takes names: the reader is in it. */
+  function typedIn(event: Event): void {
+    const target = event.target;
+    if (target instanceof HTMLInputElement && target.dataset.names !== undefined) into = target;
+  }
+
+  /**
+   * A field shows what the line holds, each time that changes; but not over what is being
+   * typed: the engine's answer to the last change may come while the reader types on.
+   */
+  const showing =
+    (text: string): Attachment<HTMLInputElement> =>
+    (field) => {
+      if (!typing.has(field)) field.value = text;
+    };
+  /** The fields typed in since they were last given to the box. */
+  const typing = new WeakSet<HTMLInputElement>();
+  function begins(event: Event): void {
+    if (event.target instanceof HTMLInputElement) typing.add(event.target);
+  }
+  function given(event: Event): void {
+    if (event.target instanceof HTMLInputElement) typing.delete(event.target);
   }
 
   /** A part of a definition is typed: the one at a place, or the new one once it has both parts. */
@@ -148,8 +197,10 @@
     draft = { ...draft, [part]: typed };
     if (draft.name.trim() === "" || draft.value.trim() === "") return;
     const { name, value } = draft;
-    draft = { name: "", value: "" };
-    void open.define(null, name, value);
+    // The row is emptied once the line holds the definition; one not taken stays as typed.
+    void open.define(null, name, value).then(() => {
+      if (open.mistyped === null) draft = { name: "", value: "" };
+    });
   }
 
   const firstLine = (one: Said): string => one.raw.split("\n")[0] ?? "";
@@ -187,14 +238,16 @@
   <input
     class="mono"
     class:small
+    class:active={names && taker === field.name}
     data-kind="field"
     data-names={names ? "" : undefined}
+    data-taker={names && taker === field.name ? "" : undefined}
     aria-label={field.name}
     aria-invalid={open.mistyped?.field === field.name ? "true" : undefined}
     spellcheck="false"
     autocomplete="off"
     placeholder={field.argument.default ?? ""}
-    value={textOf(field)}
+    {@attach showing(textOf(field))}
     onchange={(event) => void open.type(field.name, event.currentTarget.value)}
   />
 {/snippet}
@@ -310,18 +363,18 @@
   <header>
     <h2>{open.method.title}</h2>
     <code class="mono code">?{open.method.code}</code>
-    {#if layout.on !== null}
+    {#if layout.on !== null || made !== null}
       {@const on = layout.on}
       <span class="on">on</span>
-      {#if on.control.kind === "frame"}
+      {#if on === null || on.control.kind === "frame"}
         <div class="words" role="group" aria-label="Made on">
           {#each among as frame (frame)}
             <button
               type="button"
               data-kind="form"
               class="mono"
-              aria-pressed={made?.kind === "frame" && made.name === frame}
-              onclick={() => void open.set(on.name, frame)}>{frame}</button
+              aria-pressed={made === frame}
+              onclick={() => void open.makeOn(frame)}>{frame}</button
             >
           {/each}
         </div>
@@ -355,17 +408,20 @@
     >
   </header>
   <div class="tabs" role="tablist">
-    <button
-      type="button"
-      role="tab"
-      data-kind="view"
-      class="mono"
-      aria-selected={open.tab === "first"}
-      onclick={() => {
-        into = null;
-        open.tab = "first";
-      }}>{open.read.name}</button
-    >
+    {#each open.tasks as page (page)}
+      <button
+        type="button"
+        role="tab"
+        data-kind="view"
+        class="mono"
+        aria-selected={open.tab === "first" && open.read.asked === page}
+        onclick={() => {
+          into = null;
+          draft = { name: "", value: "" };
+          void open.turnTo(page);
+        }}>{functionOf(page)}</button
+      >
+    {/each}
     {#if layout.more.length > 0}
       <button
         type="button"
@@ -410,7 +466,19 @@
         </ul>
       </div>
     {/if}
-    <div class="fields" role="tabpanel" aria-label="Arguments" onfocusin={focused}>
+    <div
+      class="fields"
+      role="tabpanel"
+      tabindex="-1"
+      aria-label="Arguments"
+      onfocusin={focused}
+      onpointerdown={(event) => (pressed = event.target)}
+      oninputcapture={(event) => {
+        begins(event);
+        typedIn(event);
+      }}
+      onchangecapture={given}
+    >
       {#each fields as field (field.name)}
         {#if field.control.kind !== "definitions"}
           <span class="label"
@@ -431,20 +499,22 @@
               spellcheck="false"
               autocomplete="off"
               placeholder="name"
-              value={one.name}
+              {@attach showing(one.name)}
               onchange={(event) => defined(at, "name", event.currentTarget.value)}
             />
             <span class="mono equals">=</span>
             <input
               class="mono"
+              class:active={taker === "definitions" && at === definitions.length}
               data-kind="field"
               data-names=""
+              data-taker={taker === "definitions" && at === definitions.length ? "" : undefined}
               aria-label={`expression ${at + 1}`}
               aria-invalid={open.mistyped?.field === `definitions.${at}` ? "true" : undefined}
               spellcheck="false"
               autocomplete="off"
               placeholder="expression"
-              value={one.value}
+              {@attach showing(one.value)}
               onchange={(event) => defined(at, "value", event.currentTarget.value)}
             />
           {/each}
@@ -461,7 +531,9 @@
             aria-invalid={open.mistyped?.field === FURTHER_FIELD ? "true" : undefined}
             spellcheck="false"
             autocomplete="off"
-            value={open.mistyped?.field === FURTHER_FIELD ? open.mistyped.typed : further}
+            {@attach showing(
+              open.mistyped?.field === FURTHER_FIELD ? open.mistyped.typed : further,
+            )}
             onchange={(event) => void open.setFurther(event.currentTarget.value)}
           />
         </div>
@@ -692,6 +764,11 @@
   .control > input.small {
     width: 110px;
   }
+  /* The field a name clicked in the list goes into, where the box has no slot. */
+  input.active:not(:focus) {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
   input[aria-invalid="true"] {
     border-color: var(--error);
   }
@@ -836,7 +913,7 @@
     gap: 6px;
   }
   .keep input {
-    width: 120px;
+    width: 190px;
   }
   p.none {
     grid-column: 1 / -1;

@@ -24,7 +24,13 @@ import {
 import type { Listed } from "./variables";
 
 /** The codes whose boxes are built, and so stand in their menus. */
-export const BUILT: readonly string[] = ["su", "op", "ds", "ty", "sv", "ex"];
+export const BUILT: readonly string[] = [
+  "su",
+  // Files (step 17).
+  ...["op", "ds", "ty", "sv", "ex"],
+  // Rows and Variables (step 18).
+  ...["wh", "na", "du", "so", "sa", "hd", "kv", "rn", "rc", "lb", "ca"],
+];
 
 /** Why a box cannot be opened where no script is shown. */
 export const NO_SCRIPT = "Open a script in Code first. A box writes its line there.";
@@ -162,8 +168,7 @@ export class Boxes {
   get listed(): string | null {
     if (this.shown === null) return null;
     const { names, front } = this.#around.frames(this.shown.script);
-    const on = this.shown.open.layout.on?.shown;
-    const made = on?.kind === "frame" ? on.name : null;
+    const made = this.shown.open.madeOn;
     return made !== null && names.includes(made) ? made : front;
   }
 
@@ -359,7 +364,7 @@ export class Boxes {
   /** Help: the box is closed, and the page of its function is shown. */
   help(): void {
     const shown = this.shown;
-    const name = shown?.open.method.page ?? null;
+    const name = shown?.open.read.asked ?? null;
     this.shown = null;
     if (shown !== null) this.#untyped(shown);
     if (name !== null) this.#around.help(name);

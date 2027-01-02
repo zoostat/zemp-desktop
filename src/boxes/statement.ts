@@ -297,6 +297,62 @@ function statementOf(box: Box): [Statement, number] {
   return [statement, at];
 }
 
+/**
+ * What the design's name for a result is on another frame: `staff_sorted`, made on `staff`,
+ * is `pay_sorted` on `pay`. A numbered one counts on from the frame's own number: the rows
+ * kept of `staff_1` are `staff_2`.
+ */
+export function onFrame(name: string, design: string | null, on: string | null): string {
+  if (design === null || on === null || !name.startsWith(`${design}_`)) return name;
+  if (!/^[A-Za-z_]\w*$/.test(on)) return name;
+  const rest = name.slice(design.length);
+  return `${/^_\d+$/.test(rest) ? on.replace(/_\d+$/, "") : on}${rest}`;
+}
+
+/**
+ * The call a box's call stands in, where its own is made on nothing and that one on a value:
+ * `staff.add(region = base(region, "South"))`, for a box of `base`. `null` where there is none.
+ */
+export function around(reading: Reading, call: Call): Call | null {
+  if (call.receiver !== null || call.statement === null) return null;
+  return (
+    reading.calls.find(
+      (one) =>
+        one !== call &&
+        one.statement === call.statement &&
+        one.receiver !== null &&
+        one.open < call.from &&
+        one.close >= call.to,
+    ) ?? null
+  );
+}
+
+/** The text with the call around a box's call made on another frame. */
+export function aroundOn(box: Box, frame: string): Change {
+  const outer = around(box.reading, box.call);
+  if (outer?.receiver == null) throw new Misread("the call is made on nothing");
+  const { from, to } = outer.receiver;
+  return cut(box, [{ from, to, put: frame }]);
+}
+
+/** The text with the definition whose value is the box's call given another name; as it is where there is none. */
+export function definedAs(box: Box, name: string): Change {
+  const { reading, call } = box;
+  const one = around(reading, call)?.args.find(
+    (each) =>
+      each.kind === "definition" && each.value.from === call.from && each.value.to === call.to,
+  );
+  if (one === undefined) return inside(box, reading.text);
+  const written = /^[^=]*[^=\s]/.exec(reading.text.slice(one.from, one.value.from))?.[0] ?? "";
+  return cut(box, [{ from: one.from, to: one.from + written.length, put: name }]);
+}
+
+/** The text with the box's function changed for another that takes what the call writes. */
+export function functionSet(box: Box, name: string): Change {
+  const { from, to } = box.call.written;
+  return { text: changed(box.reading.text, [{ from, to, put: name }]), at: from };
+}
+
 /** The name the statement of a box keeps its result under; `null` where it keeps it under none. */
 export function nameOf(box: Box): string | null {
   const [statement] = statementOf(box);
@@ -372,12 +428,18 @@ export const namesOf = (reading: Reading, before = Infinity): string[] =>
 /**
  * A numbered name moved on (rule 6): `m2` is `m3` where the script already has `m1` and
  * `m2`, and `m1` where it has neither. The number is one more than the highest the script
- * has of that name. A name that ends in no number is kept as it is.
+ * has of that name. A name that ends in no number is kept, or is numbered from 2 where the
+ * script has it already: Zeff would put the new result in the old one's place without a word.
  */
 export function nextName(name: string, taken: readonly string[]): string {
   const numbered = /^(.*\D)\d+$/.exec(name);
   const stem = numbered?.[1];
-  if (stem === undefined) return name;
+  if (stem === undefined) {
+    if (!taken.includes(name)) return name;
+    let count = 2;
+    while (taken.includes(`${name}_${count}`)) count += 1;
+    return `${name}_${count}`;
+  }
   let highest = 0;
   for (const one of taken) {
     const number = one.startsWith(stem) ? one.slice(stem.length) : "";
@@ -388,14 +450,19 @@ export function nextName(name: string, taken: readonly string[]): string {
 
 /**
  * A box's own lines with each numbered name they make moved on past the names a script has,
- * and the uses of it in the lines after.
+ * and the uses of it in the lines after. `named` says what the script would call a name of
+ * the design's (`onFrame`).
  */
-export function movedOn(own: Reading, taken: readonly string[]): string {
+export function movedOn(
+  own: Reading,
+  taken: readonly string[],
+  named: (name: string) => string = (name) => name,
+): string {
   const names = [...taken];
   const cuts: Cut[] = [];
   own.statements.forEach((statement, at) => {
     if (statement.binds === null) return;
-    const name = nextName(statement.binds.name, names);
+    const name = nextName(named(statement.binds.name), names);
     names.push(name);
     if (name !== statement.binds.name)
       cuts.push(...renamed(own, at, name, own.statements.length - 1));

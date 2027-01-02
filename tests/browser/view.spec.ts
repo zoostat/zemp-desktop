@@ -7,7 +7,7 @@
 import type { Page } from "@playwright/test";
 import type { View } from "../../src/core/core";
 import { asked, colour, commands, rescript, standIn, START, ZEFF } from "./core";
-import { expect, open, test, TRAINING, windowOf } from "./project";
+import { OWN_MENUS, expect, open, test, TRAINING, windowOf } from "./project";
 
 const SCRIPT = "scripts/main.zeff";
 const html = (page: Page) => page.locator("html");
@@ -73,15 +73,10 @@ for (const theme of ["light", "dark"] as const) {
         "View",
         "Help",
       ]);
-      const OWN: Record<string, string[]> = {
-        data: ["Describe"],
-        output: ["Results"],
-        paper: ["Paper"],
-      };
-      for (const name of ["data", "output", "paper"]) {
+      for (const name of ["data", "output", "paper"] as const) {
         await places(page).locator(`[data-place="${name}"]`).click();
         await expect(bar(page).locator("[data-menu]")).toHaveText([
-          ...(OWN[name] ?? []),
+          ...OWN_MENUS[name],
           "Share",
           "View",
           "Help",

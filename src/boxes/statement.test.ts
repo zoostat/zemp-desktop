@@ -23,10 +23,11 @@ describe("a numbered name", () => {
       ["staff_2", ["staff_2", "staff_10"], "staff_11"],
       // The figures are a number, whatever noughts stand before it.
       ["m01", ["m007"], "m8"],
-      // A name that ends in no number is kept as it is, taken or not.
-      ["fit", ["fit"], "fit"],
-      ["by_site", ["by_site", "by_site2"], "by_site"],
-      ["x2y", ["x2y"], "x2y"],
+      // A name that ends in no number is kept, and is numbered from 2 where it is taken.
+      ["fit", ["fits", "m1"], "fit"],
+      ["fit", ["fit"], "fit_2"],
+      ["by_site", ["by_site", "by_site2", "by_site_2"], "by_site_3"],
+      ["x2y", ["x2y"], "x2y_2"],
     ];
     for (const [name, taken, gives] of cases) {
       expect([name, taken, nextName(name, taken)]).toEqual([name, taken, gives]);

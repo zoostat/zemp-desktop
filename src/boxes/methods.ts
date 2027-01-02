@@ -6,6 +6,13 @@ import design from "../../docs/design/methods.json" with { type: "json" };
 /** What a method's call is made on. */
 export type MadeOn = "frame" | "fit" | "graph" | "plot" | "dist" | "none";
 
+/** Another function of a method: a task of its box, with a tab of its own (the owner's rule 2). */
+export interface Task {
+  page: string;
+  /** The line it writes in the first example project. */
+  lines: string[];
+}
+
 export interface Method {
   /** The two-letter code. */
   code: string;
@@ -24,6 +31,13 @@ export interface Method {
    * should hold; the others stand under More options.
    */
   first?: string[];
+  /** The other functions of the method, each a tab beside the first: `tail` beside `head`. */
+  tasks?: Task[];
+  /**
+   * For a function whose call is the value of a definition, the argument the definition is
+   * named after: `region = base(region, "South")`.
+   */
+  defines?: string;
   /** What the box lists, where that is not the variables of a frame: the shipped datasets, or nothing. */
   list?: "datasets" | "none";
   /** The argument a new box names its result after, until the reader types a name. */
@@ -55,3 +69,11 @@ export const METHODS: readonly Method[] = (
 /** The method of a code; `null` where no method has it. */
 export const methodOf = (code: string): Method | null =>
   METHODS.find((one) => one.code === code) ?? null;
+
+/** The pages of the functions of a method, its own first: a tab each. */
+export const pagesOf = (method: Method): string[] =>
+  method.page === null ? [] : [method.page, ...(method.tasks ?? []).map((one) => one.page)];
+
+/** The lines a function of a method writes, by its page. */
+export const linesOf = (method: Method, page: string): string[] =>
+  method.tasks?.find((one) => one.page === page)?.lines ?? method.lines;

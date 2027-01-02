@@ -7,7 +7,7 @@
 import type { Page } from "@playwright/test";
 import { readZip } from "../../lite/src/project/zip";
 import { asked, colour, commands, exported, rescript, ZEFF } from "./core";
-import { expect, open, test, TRAINING } from "./project";
+import { OWN_MENUS, expect, open, test, TRAINING } from "./project";
 
 const SCRIPT = "scripts/main.zeff";
 const PLACE = "~/Downloads/Wages panel.zip";
@@ -72,16 +72,15 @@ for (const theme of ["light", "dark"] as const) {
         "border-left-color",
         colour("line", theme),
       );
-      for (const name of ["data", "output", "paper"]) {
+      for (const name of ["data", "output", "paper"] as const) {
         await places(page).locator(`[data-place="${name}"]`).click();
-        const own = { data: ["Describe"], output: ["Results"], paper: ["Paper"] }[name] ?? [];
         await expect(bar(page).locator("[data-menu]")).toHaveText([
-          ...own,
+          ...OWN_MENUS[name],
           "Share",
           "View",
           "Help",
         ]);
-        await expect(bar(page).locator(".line")).toHaveCount(own.length);
+        await expect(bar(page).locator(".line")).toHaveCount(1);
       }
       await word(page, "Share").click();
       const menu = bar(page).getByRole("menu", { name: "Share" });

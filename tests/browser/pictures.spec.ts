@@ -420,6 +420,103 @@ const SCENES: Record<
   },
 };
 
+/** What is done in a box for its picture: names clicked in its list, or its fields filled. */
+type Done =
+  | { click: string }
+  | { type: [field: string, value: string] }
+  | { word: [field: string, word: string] }
+  | { tick: string }
+  | { task: string };
+
+/**
+ * The pictures of boxes opened over Data, by their codes: the head of each, what is done in
+ * it, and the line it then writes.
+ */
+const OVER_DATA: Record<string, { title: string; done: Done[]; line: string }> = {
+  // Rows and Variables (step 18).
+  wh: {
+    title: "Keep rows where",
+    done: [{ type: ["condition", 'age >= 30 && region == "North"'] }],
+    line: 'let staff_1 = staff.where(age >= 30 && region == "North")',
+  },
+  na: {
+    title: "Drop rows with missing values",
+    done: [{ click: "productivity" }, { click: "tenure" }],
+    line: "let staff_full = staff.drop_missing([productivity, tenure])",
+  },
+  du: {
+    title: "Duplicate rows: remove or list",
+    done: [{ task: "distinct" }, { click: "site" }, { click: "region" }],
+    line: "let staff_distinct = staff.distinct([site, region])",
+  },
+  so: {
+    title: "Sort",
+    done: [{ click: "region" }, { click: "age" }, { tick: "desc" }],
+    line: "let staff_sorted = staff.sort([region, age], desc: true)",
+  },
+  sa: {
+    title: "Draw a random sample",
+    done: [{ type: ["n", "500"] }, { type: ["seed", "2026"] }],
+    line: "let staff_sample = staff.sample(n: 500, seed: 2026)",
+  },
+  hd: {
+    title: "First or last rows",
+    done: [{ task: "tail" }, { type: ["n", "5"] }],
+    line: "staff.tail(n: 5)",
+  },
+  kv: {
+    title: "Keep, drop or order variables",
+    done: [{ click: "employee" }, { click: "age" }, { click: "productivity" }],
+    line: "let staff_few = staff.select([employee, age, productivity])",
+  },
+  rn: {
+    title: "Rename",
+    done: [{ click: "distance" }, { type: ["name 1", "km"] }],
+    line: "let staff_renamed = staff.rename(km = distance)",
+  },
+  rc: {
+    title: "Recode values",
+    done: [
+      { click: "region" },
+      { type: ["mapping", '"North" => "North and East", "East" => "North and East"'] },
+    ],
+    line: 'let staff_recoded = staff.recode(region, ["North" => "North and East", "East" => "North and East"])',
+  },
+  lb: {
+    title: "Labels and value labels",
+    done: [{ click: "distance" }, { type: ["labels", "Distance to the training centre, km"] }],
+    line: 'let staff_labelled = staff.label(distance, "Distance to the training centre, km")',
+  },
+  ca: {
+    title: "Category: levels, order, base",
+    done: [{ click: "region" }, { type: ["level", "South"] }],
+    line: 'let staff_levels = staff.add(region = base(region, "South"))',
+  },
+};
+for (const [code, { title, done, line }] of Object.entries(OVER_DATA)) {
+  SCENES[`project-box-${code}`] = async (page, project) => {
+    await dataShown(page, await project({ [SCRIPT]: FRAMES, "data/pay.csv": PAY }));
+    const box = await asked(page, code, title);
+    for (const one of done) {
+      if ("click" in one) {
+        await box
+          .getByRole("list", { name: "Variables" })
+          .getByRole("button", { name: new RegExp(`^${one.click} `) })
+          .click();
+      } else if ("type" in one) await typed(box, ...one.type);
+      else if ("word" in one) {
+        const [field, word] = one.word;
+        await box
+          .getByRole("group", { name: field, exact: true })
+          .getByRole("button", { name: word, exact: true })
+          .click();
+      } else if ("tick" in one) await box.getByRole("checkbox", { name: one.tick }).check();
+      else await box.getByRole("tab", { name: one.task, exact: true }).click();
+    }
+    return ready(page, box, line);
+  };
+}
+
 /** The box of a code, asked for as the Mac's own File menu asks. */
 async function asked(page: Page, code: string, title: string): Promise<Locator> {
   await page.evaluate(
@@ -442,6 +539,10 @@ async function typed(box: Locator, field: string, value: string): Promise<void> 
 async function ready(page: Page, box: Locator, line: string): Promise<[]> {
   await expect(box.locator(".writes")).toHaveText(line);
   await expect(box.getByRole("button", { name: "Insert", exact: true })).toBeEnabled();
+  // A click on a name near the list's foot may have scrolled it by some dots.
+  await box.evaluate((dialog) => {
+    for (const part of dialog.querySelectorAll(".variables, .variables *")) part.scrollTop = 0;
+  });
   await page.mouse.move(0, 0);
   return [];
 }

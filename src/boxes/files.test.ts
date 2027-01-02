@@ -56,6 +56,18 @@ describe("what is typed into a field, as Zeff writes it", () => {
     expect(typedAs(sheet, "2", "Wave 2")).toBe('"Wave 2"');
   });
 
+  it("is pairs where the field takes them, with their brackets put round them", () => {
+    const labels = of("Str | Mapping<Int, Str>");
+    expect(typedAs(labels, null, "Distance, km")).toBe('"Distance, km"');
+    expect(typedAs(labels, null, '0 => "no", 1 => "yes"')).toBe('[0 => "no", 1 => "yes"]');
+    expect(typedAs(labels, null, '[0 => "no"]')).toBe('[0 => "no"]');
+    expect(typedAs(labels, null, '"a => b"')).toBe('"a => b"');
+    expect(typedAs(labels, '[0 => "no"]', "Took part")).toBe('"Took part"');
+    const mapping = of("Mapping");
+    expect(typedAs(mapping, null, "1 => 2, 3 => 4")).toBe("[1 => 2, 3 => 4]");
+    expect(typedAs(mapping, null, "pairs")).toBe("pairs");
+  });
+
   it("is left alone in every field that takes something else", () => {
     for (const type of ["Int", "List", "Var", "Vars | Str", "keep | snake | List<Str>", "Expr"]) {
       expect(typedAs(of(type), null, "a b"), type).toBe("a b");

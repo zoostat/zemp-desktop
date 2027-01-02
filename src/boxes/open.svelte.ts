@@ -30,7 +30,7 @@ import {
   type Layout,
   type Slot,
 } from "./layout";
-import { needOf, type Method } from "./methods";
+import { linesOf, needOf, pagesOf, type Method } from "./methods";
 import {
   begun,
   callIn,
@@ -43,16 +43,22 @@ import {
 import { candidates, lineAndCharacter } from "./which";
 import {
   argumentSet,
+  around,
+  aroundOn,
   boxOn,
+  definedAs,
   definitionPut,
   definitionSet,
   definitionTaken,
+  functionSet,
   furtherSet,
   movedOn,
   nameOf,
   nameSet,
   namesOf,
   neededBy,
+  nextName,
+  onFrame,
   ownOf,
   saidOf,
   type Box,
@@ -164,11 +170,20 @@ interface Given {
    * 7): those it needs and the script lacks are written with its own.
    */
   need?: Reading;
+  /** The names the design gives the box's own results, and what its call is made on there. */
+  named?: Named;
+}
+
+/** What the design calls the result of a method, and what it makes it of: `staff_sorted`, of `staff`. */
+interface Named {
+  name: string | null;
+  on: string | null;
 }
 
 export class OpenBox {
   readonly method: Method;
-  readonly read: FunctionRead;
+  /** The function the box's call is of: its method's own, or that of another of its tasks. */
+  read: FunctionRead;
   /** The script as it was when the box was opened. */
   readonly script: string;
   /** Where the box's lines begin in the text it is open on, and the line they begin on, from 1. */
@@ -186,6 +201,7 @@ export class OpenBox {
   readonly #need: Reading | null;
   /** The reader has typed a name to keep the result under: it follows nothing more. */
   #named = false;
+  #design: Named;
 
   /** The box on the script with its own lines, without the lines it needs above them. */
   box: Box;
@@ -203,7 +219,8 @@ export class OpenBox {
   constructor(given: Given) {
     this.#asks = given.asks;
     this.method = given.method;
-    this.read = given.read;
+    this.read = $state.raw(given.read);
+    this.#design = given.named ?? { name: null, on: null };
     this.script = given.script;
     this.from = given.from;
     this.line = given.line;
@@ -288,7 +305,26 @@ export class OpenBox {
   }
 
   get layout(): Layout {
-    return layoutOf(this.box, this.first, this.method);
+    const { first, list } = this.method;
+    // The table's word on the first tab is of the method's own function.
+    const own = this.read.asked === this.method.page;
+    return layoutOf(this.box, this.first, { ...(own && { first }), list });
+  }
+
+  /** The pages of the box's functions, a tab each: the method's own, and its other tasks'. */
+  get tasks(): string[] {
+    return pagesOf(this.method);
+  }
+
+  /**
+   * What stands in the head of the box as what it is made on: the frame its call is made
+   * on, or the one the call around it is (`staff.add(region = base(region, "South"))`).
+   */
+  get madeOn(): string | null {
+    const { on } = this.layout;
+    if (on !== null) return on.shown?.kind === "frame" ? on.shown.name : null;
+    const receiver = around(this.box.reading, this.box.call)?.receiver;
+    return receiver?.shape.kind === "name" ? receiver.shape.name : null;
   }
 
   /** The fields of the tab in front. */
@@ -328,6 +364,15 @@ export class OpenBox {
   click(variable: string): Promise<void> {
     return this.#then(async () => {
       const slots = this.slots;
+      if (slots.length === 0) {
+        // No slot: the first field that takes names and holds nothing yet.
+        const free = this.fields.find(
+          (one) => one.control.kind === "text" && one.control.names && one.shown === null,
+        );
+        if (free === undefined) return;
+        await this.#change(() => argumentSet(this.box, free.name, variable), free.name, variable);
+        return;
+      }
       const id = this.active;
       const slot = slots.find((one) => one.id === id);
       const field = this.fields.find((one) => one.name === slot?.field);
@@ -362,18 +407,90 @@ export class OpenBox {
    * read), the name follows that argument until the reader types one.
    */
   async #follow(name: string): Promise<void> {
+    if (this.#fresh && this.method.defines === name) {
+      const held = this.layout.front.find((one) => one.name === name)?.shown;
+      if (held?.kind !== "variable") return;
+      await this.#change(() => definedAs(this.box, held.name), name, held.name);
+      return;
+    }
     if (!this.#fresh || this.#named || this.method.named !== name) return;
     const written = saidOf(this.box, name);
     if (written === null) return;
-    const own = ownOf(this.box);
-    const taken = this.box.reading.statements.flatMap((one) =>
-      one.binds === null || own.includes(one) ? [] : [one.binds.name],
-    );
-    const after = nameAfter(written, taken);
+    const after = nameAfter(written, this.#taken());
     // A name Zeff does not take (a word of the language) is left, and nothing is said of it.
     if (after !== null && !(await this.#change(() => nameSet(this.box, after), KEEP_AS, after))) {
       this.mistyped = null;
     }
+  }
+
+  /** The names the script's other lines make. */
+  #taken(): string[] {
+    const own = ownOf(this.box);
+    return this.box.reading.statements.flatMap((one) =>
+      one.binds === null || own.includes(one) ? [] : [one.binds.name],
+    );
+  }
+
+  /** What the result of a new box is called, by the design's name and the frame it is made on. */
+  #called(): string | null {
+    const { name, on } = this.#design;
+    return name === null ? null : nextName(onFrame(name, on, this.madeOn), this.#taken());
+  }
+
+  /** The box is made on another frame, and a name the reader has not typed follows it. */
+  makeOn(frame: string): Promise<void> {
+    return this.#then(async () => {
+      const { on } = this.layout;
+      const done = await this.#change(
+        () => (on === null ? aroundOn(this.box, frame) : argumentSet(this.box, on.name, frame)),
+        on?.name ?? "on",
+        frame,
+      );
+      if (!done || !this.#fresh || this.#named || this.kept === null) return;
+      const name = this.#called();
+      if (name !== null) await this.#change(() => nameSet(this.box, name), KEEP_AS, name);
+    });
+  }
+
+  /**
+   * Another task of the box is chosen (the owner's rule 2): its function is written in place
+   * of the one that stands there. What the two have in common stays, and what the other has
+   * no argument for is taken out. A new box keeps its result under a name, or under none,
+   * as the design's line of that task does; a line already written keeps what it has.
+   */
+  turnTo(page: string): Promise<void> {
+    return this.#then(async () => {
+      this.tab = "first";
+      this.chosen = null;
+      if (page === this.read.asked || !this.tasks.includes(page)) return;
+      const [read, design] = await Promise.all([
+        pageOf(this.#asks, this.method, page),
+        readBy(this.#asks, `${linesOf(this.method, page).join("\n")}\n`),
+      ]);
+      for (const given of this.box.match.given) {
+        const { name } = given.argument;
+        if (given.written === null || read.arguments.some((one) => one.name === name)) continue;
+        if (!(await this.#change(() => argumentSet(this.box, name, null), name, ""))) return;
+      }
+      const turned = await this.#change(
+        () => functionSet(this.box, writtenName(read).name),
+        "function",
+        read.name,
+        read,
+      );
+      if (!turned || !this.#fresh) return;
+      const start = begun(design, read, null);
+      this.#design = {
+        name: design.statements[start.own.before]?.binds?.name ?? null,
+        on: start.on,
+      };
+      const name = this.#called();
+      if (name !== null && this.#named && this.kept !== null) return;
+      if (name !== this.kept) {
+        await this.#change(() => nameSet(this.box, name), KEEP_AS, name ?? "");
+      }
+      if (name === null) this.#named = false;
+    });
   }
 
   /** What a slot holds at a place is clicked: it is taken out, and the slot is the active one. */
@@ -462,7 +579,12 @@ export class OpenBox {
    * Make a change of the line, where it leaves the line Zeff: whether it was made. What was
    * typed is kept as mistyped where it was not.
    */
-  async #change(make: () => Change, field: string, typed: string): Promise<boolean> {
+  async #change(
+    make: () => Change,
+    field: string,
+    typed: string,
+    read: FunctionRead = this.read,
+  ): Promise<boolean> {
     let change: Change;
     try {
       change = make();
@@ -479,7 +601,7 @@ export class OpenBox {
     try {
       const reading = readCalls(await this.#asks.calls(change.text), change.text);
       if (reading.faults === 0) {
-        box = boxOn(reading, change.at, this.read, this.box.family, this.box.own);
+        box = boxOn(reading, change.at, read, this.box.family, this.box.own);
       }
     } catch (why) {
       if (!(why instanceof Misread)) throw why;
@@ -495,6 +617,7 @@ export class OpenBox {
       this.mistyped = { field, typed, errors, why };
       return false;
     }
+    this.read = read;
     this.box = box;
     this.mistyped = null;
     void this.#check();
@@ -539,12 +662,16 @@ export class OpenBox {
 const readBy = async (asks: Asks, text: string): Promise<Reading> =>
   readCalls(await asks.calls(text), text);
 
-/** The page of a method's function, read as a box needs it. */
-export async function pageOf(asks: Asks, method: Method): Promise<FunctionRead> {
-  if (method.page === null || method.special !== undefined) {
+/** The page of a method's function, or of another of its tasks, read as a box needs it. */
+export async function pageOf(
+  asks: Asks,
+  method: Method,
+  page: string | null = method.page,
+): Promise<FunctionRead> {
+  if (page === null || method.special !== undefined) {
     throw new NotOpened(`${method.title} has no box yet.`);
   }
-  const found = await asks.helpData(method.page);
+  const found = await asks.helpData(page);
   if (found.message !== null) throw new NotOpened(found.message);
   return readFunction(found.record);
 }
@@ -595,7 +722,9 @@ async function openedNew(
   const start = begun(design, read, on);
   const [lines, others] = await Promise.all([readBy(asks, start.text), readBy(asks, above)]);
   if (others.faults > 0) throw new NotOpened(UNREAD);
-  const placed = place(movedOn(lines, namesOf(others)));
+  const placed = place(
+    movedOn(lines, namesOf(others), (name) => onFrame(name, start.on, on ?? start.on)),
+  );
   const reading = await readBy(asks, placed.text);
   const call = callIn(reading, read, placed.from, placed.to);
   if (reading.faults > 0 || call === null) {
@@ -622,6 +751,7 @@ async function openedNew(
     replaces,
     fresh,
     need,
+    named: { name: design.statements[start.own.before]?.binds?.name ?? null, on: start.on },
   });
 }
 
@@ -641,8 +771,8 @@ export async function methodOfCall(
   const { line, character } = lineAndCharacter(reading.text, call.open + 1);
   const usage = await asks.usage(reading.text, line, character).catch(() => null);
   const alone = among.every((one) => one.page === among[0]?.page);
-  for (const method of among) {
-    const read = await pageOf(asks, method);
+  for (const { method, page } of among) {
+    const read = await pageOf(asks, method, page);
     // Where the language server says nothing, a name only one function has is that function.
     if (usage === null ? alone : read.usage === usage) return { method, read };
   }

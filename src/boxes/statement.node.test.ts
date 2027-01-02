@@ -380,7 +380,7 @@ describe("a numbered name and the lines a box needs", () => {
       "let m2 = staff.reg(y ~ x)\nm2\nm2.vif()\nlet p1 = m2.residual_plot()\nlet fit = 1\n",
     );
     expect(movedOn(own, ["m1", "m2", "p1", "fit"])).toBe(
-      "let m3 = staff.reg(y ~ x)\nm3\nm3.vif()\nlet p2 = m3.residual_plot()\nlet fit = 1\n",
+      "let m3 = staff.reg(y ~ x)\nm3\nm3.vif()\nlet p2 = m3.residual_plot()\nlet fit_2 = 1\n",
     );
     expect(movedOn(own, [])).toBe(
       "let m1 = staff.reg(y ~ x)\nm1\nm1.vif()\nlet p1 = m1.residual_plot()\nlet fit = 1\n",
@@ -684,7 +684,7 @@ describe("each of the 86 methods' boxes, opened on its own lines", () => {
           if (/\d$/.test(was)) {
             counted.numbered += 1;
             expect(name, moved).toBe(was.replace(/\d+$/, (number) => String(Number(number) + 1)));
-          } else expect(name, moved).toBe(was);
+          } else expect(name, moved).toBe(`${was}_2`);
         }
       }
       // 28 methods need lines of their own besides the frame: 116 lines in all, 33 of them theirs.

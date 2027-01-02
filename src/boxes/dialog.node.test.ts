@@ -192,9 +192,9 @@ describe("the dialog of a box, drawn", () => {
         slots: 123,
         held: 123,
         ticks: 26,
-        fields: 256,
-        pressed: 160,
-        withList: 56,
+        fields: 258,
+        pressed: 163,
+        withList: 58,
       });
       // The boxes with the most to set on their first tab, which the size must hold.
       const most = sizes

@@ -8,7 +8,7 @@ import { engineOver, OnDisk } from "../../tests/bridge";
 import { WindowEngines } from "../engine/engines";
 import { callAround, givenPlace, readAsked, type Asked } from "./asked";
 import { callOf, readCalls, type Reading } from "./calls";
-import { METHODS, methodOf, type Method } from "./methods";
+import { METHODS, methodOf, pagesOf, type Method } from "./methods";
 import {
   asksOf,
   methodOfCall,
@@ -84,8 +84,11 @@ describe("the method of a call", () => {
     async () => {
       for (const one of METHODS) {
         if (one.page === null || one.special !== undefined) continue;
-        const read = await pageOf(asks, one);
-        expect(writtenOf(one), one.code).toEqual(writtenName(read));
+        for (const page of pagesOf(one)) {
+          const read = await pageOf(asks, one, page);
+          expect(writtenOf(page), one.code).toEqual(writtenName(read));
+          expect(read.asked, one.code).toBe(page);
+        }
       }
     },
     LONG,

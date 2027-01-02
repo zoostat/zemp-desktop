@@ -4,7 +4,7 @@
 // stand-in for the app's core, as in `project-window.spec.ts`.
 import type { Page } from "@playwright/test";
 import { BUDGET, colour, ZEFF } from "./core";
-import { expect, open, SHOWN, test, TRAINING } from "./project";
+import { OWN_MENUS, expect, open, SHOWN, test, TRAINING } from "./project";
 
 const SCRIPT = "scripts/main.zeff";
 const places = (page: Page) => page.getByRole("navigation", { name: "Places" });
@@ -146,15 +146,10 @@ test.describe("the menu bar of a project's window", () => {
     // menus of the boxes that are built: Describe, from step 14c, with the one item Summary.
     // The bar is as high in each place, so that nothing under it moves.
     const height = (await bar(page).boundingBox())?.height;
-    const OWN: Record<string, string[]> = {
-      data: ["Describe"],
-      output: ["Results"],
-      paper: ["Paper"],
-    };
-    for (const name of ["data", "output", "paper"]) {
+    for (const name of ["data", "output", "paper"] as const) {
       await place(page, name).click();
       await expect(bar(page).locator("[data-menu]")).toHaveText([
-        ...(OWN[name] ?? []),
+        ...OWN_MENUS[name],
         "Share",
         "View",
         "Help",

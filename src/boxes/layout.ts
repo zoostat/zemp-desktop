@@ -40,7 +40,7 @@ export interface Layout {
   front: Field[];
   /** Those under More options. */
   more: Field[];
-  /** The box has a slot, and so shows the list of variables. */
+  /** The box has a slot, or on a frame a field that takes names, and so shows the list of variables. */
   variables: boolean;
   /** What the list holds is the shipped datasets, and not the variables of a frame. */
   datasets: boolean;
@@ -68,7 +68,8 @@ const BESIDE_VAR = new Set(["Expr", "Formula", "Str", "Float"]);
 
 /**
  * A field that takes a variable or something written in its place: `Var | Expr`, and a
- * column of values, which inside a verb is a variable or an expression of them.
+ * column of values, which inside a verb is a variable or an expression of them. A condition
+ * (`Column<Bool>`) is an expression as good as always, and is typed.
  */
 function variableOrWritten(argument: Argument): boolean {
   const { alternatives } = argument.type;
@@ -78,7 +79,12 @@ function variableOrWritten(argument: Argument): boolean {
   }
   return (
     alternatives.length > 0 &&
-    alternatives.every((one) => one.kind === "type" && one.name === "Column")
+    alternatives.every(
+      (one) =>
+        one.kind === "type" &&
+        one.name === "Column" &&
+        !one.of.flat().some((of) => plain(of) === "Bool"),
+    )
   );
 }
 
@@ -147,7 +153,13 @@ export function layoutOf(
       layout.front.push(field);
     } else layout.more.push(field);
   }
-  layout.variables = [...layout.front, ...layout.more].some((one) => slotsOf(one).length > 0);
+  const fields = [...layout.front, ...layout.more];
+  // A call made on a frame has the list too where a field or a definition takes names.
+  const takesNames =
+    defines || fields.some((one) => one.control.kind === "text" && one.control.names);
+  layout.variables =
+    fields.some((one) => slotsOf(one).length > 0) ||
+    (method.list === undefined && layout.on?.control.kind === "frame" && takesNames);
   return layout;
 }
 

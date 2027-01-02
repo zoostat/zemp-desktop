@@ -174,25 +174,26 @@ written bare (`vars: age`); what a fit or a graph method is called on is a text 
 only the other side of a formula is greyed in the list. *For the Zeff session:* part 1.17. *For the Lite session:*
 points 40 and 41.
 
-**15, parity** (0952c44): the check behind every box. Its lines and the same line typed by hand are run by the real
-engine and compared, statement by statement, by the engine's hash of each result and by what each printed; a box with
-no case fails the routine. **For the owner to decide, in a Zeff session (part 1.18):** the hash holds a number and a
-regression beyond what they print, and a summary table only as it prints: for that box "the same result" is the same
-printed table. *For the Lite session:* point 42.
+**15, parity** (0952c44): the check behind every box: its lines and the same line typed by hand are run by the real
+engine and compared by the hash of each result and by what each printed. **For the owner to decide, in a Zeff session
+(part 1.18):** the hash holds a summary table only as it prints. *For the Lite session:* point 42.
 
 **16, opening a box**, in four parts (215f316 to 7c34ba7). A `?` typed inside a call in Code opens that call's box,
-filled from it, and only that call is rewritten; **`?su` on an empty line opens the box of Summary statistics**;
-**Change** beside a result in Output opens its box on the line that made it; a box from a menu holds the variable
-chosen in Data; **a line a method needs (a frame, a fit, a graph) is written first and said so in the box**. *To
-overrule if he wishes:* a function several codes share opens the first of them (`add` opens New variable); the box
-opens at the second letter, without Return; Esc takes `?su` out again; every result of a statement has Change, and one
-with no box says so at the click; the needed lines are the example project's, in every project; Data gives one chosen
-variable (more is asked of Lite, point 43).
+filled from it; **`?su` on an empty line opens the box of Summary statistics**; **Change** beside a result in Output
+opens its box on the line that made it; a box from a menu holds the variable chosen in Data; **a line a method needs
+(a frame, a fit, a graph) is written first and said so in the box**. *To overrule if he wishes:* a function several
+codes share opens the first of them (`add` opens New variable); the box opens at the second letter, without Return;
+Esc takes `?su` out again; every result has Change, with or without a box; the needed lines are the example project's,
+in every project; Data gives one chosen variable (more is asked of Lite, point 43).
 
-**17, the boxes of Files** (2 January 2027; GitHub's checks of 16a to 16d green). In the Mac's File menu: open a data
-file, open a shipped dataset (from their list), type in a small table, save a frame; in Output, Results: export. **A
-path is typed without quotation marks**, and the frame is named after the file. *To overrule if he wishes:* which
-seven settings of a data file are in sight and which twelve under More options.
+**17, the boxes of Files** (fe12462; GitHub's checks of 16a to 16d green). In the Mac's File menu: open a data file,
+open a shipped dataset (from their list), type in a small table, save a frame; in Output, Results: export. **A path is
+typed without quotation marks**, and the frame is named after the file. *To overrule if he wishes:* which seven
+settings of a data file are in sight and which twelve under More options. **18, the boxes of Rows and Variables** (2
+January). In Data, a menu **Transform** with eleven items, from Keep rows to Levels. **First or last rows, Duplicates,
+Keep or drop variables, and Levels have two tabs, one for each task.** A condition is begun by a click and typed on; a
+result is named after its frame (`pay_sorted`), and a name the script has is never taken again. *For the owner to
+decide:* whether old and new values (Recode, value labels) should be a small table to fill rather than one typed line.
 
-**Next.** Step 18, the boxes of Rows and Variables (wh, na, du, so, sa, hd; kv, rn, rc, lb, ca), `[function]`, model 2 at high
-effort.
+**Next.** Step 19, the boxes of Compute and Reshape (nv, cv, ct, wg, ld, sc, dt; mg, ap, lo, wi, ag, pn),
+`[function]`, model 2 at high effort.

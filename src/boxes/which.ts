@@ -10,13 +10,12 @@
 // several methods share one function (`add` has four codes), the first in the table's order
 // is taken.
 import type { Call, Reading } from "./calls";
-import { METHODS, type Method } from "./methods";
+import { METHODS, pagesOf, type Method } from "./methods";
 import { FAMILIES } from "./opening";
 
-/** The name a method's function is written by in a call, and the family before its dot. */
-export function writtenOf(method: Method): { name: string; family: string | null } | null {
-  if (method.page === null || method.special !== undefined) return null;
-  const name = method.page.split(" of ")[0] ?? method.page;
+/** The name a page's function is written by in a call, and the family before its dot. */
+export function writtenOf(page: string): { name: string; family: string | null } {
+  const name = page.split(" of ")[0] ?? page;
   const dot = name.indexOf(".");
   const before = dot < 0 ? "" : name.slice(0, dot);
   return FAMILIES.includes(before)
@@ -24,15 +23,25 @@ export function writtenOf(method: Method): { name: string; family: string | null
     : { name, family: null };
 }
 
-/** The methods whose function has the name a call writes, in the table's order. */
-export function candidates(reading: Reading, call: Call): Method[] {
+/**
+ * The methods that have a function of the name a call writes, each with that function's page,
+ * in the table's order.
+ */
+export function candidates(reading: Reading, call: Call): { method: Method; page: string }[] {
   const before =
     call.receiver === null ? null : reading.text.slice(call.receiver.from, call.receiver.to);
-  return METHODS.filter((method) => {
-    const written = writtenOf(method);
-    if (written === null || written.name !== call.name) return false;
+  const isOf = (page: string): boolean => {
+    const written = writtenOf(page);
+    if (written.name !== call.name) return false;
     return written.family === null ? !FAMILIES.includes(before ?? "") : before === written.family;
-  });
+  };
+  return METHODS.flatMap((method) =>
+    method.special !== undefined
+      ? []
+      : pagesOf(method)
+          .filter(isOf)
+          .map((page) => ({ method, page })),
+  );
 }
 
 /** A place of a text as the language server counts it: its line and its place in the line, from 0. */

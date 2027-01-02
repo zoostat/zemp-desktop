@@ -6,11 +6,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { engineOver, OnDisk } from "../../tests/bridge";
 import { WindowEngines } from "../engine/engines";
-import { callOf, readCalls } from "./calls";
+import { callOf, readCalls, type Call } from "./calls";
 import { methodOf } from "./methods";
 import { asksOf, openedOn, openedUnder, type Asks, type OpenBox } from "./open.svelte";
 import { placedUnder } from "./opening";
 import { CASES } from "./parity.cases";
+import { candidates } from "./which";
 import { choose, differing, NotChosen, readHashed, type Hashed, type ParityCase } from "./parity";
 
 const LONG = 240_000;
@@ -104,13 +105,23 @@ describe("parity: a box's statement and the same line typed by hand", () => {
 });
 
 describe("parity: a box opened by Change and inserted unchanged", () => {
-  /** The box of the statement that begins on a line of a script, as **Change** opens it. */
-  async function changing(script: string, line: number): Promise<OpenBox> {
+  /**
+   * The box of the statement that begins on a line of a script, as **Change** opens it; or,
+   * where the method's call stands inside that statement's (`add(region = base(…))`, whose
+   * own box is another), as `?` typed inside the call opens it.
+   */
+  async function changing(script: string, line: number, code: string): Promise<OpenBox> {
     const reading = readCalls(await asks.calls(script), script);
     const at = reading.statements.findIndex(
       (one) => script.slice(0, one.from).split("\n").length === line,
     );
-    const call = at < 0 ? null : callOf(reading, at);
+    const of = (one: Call): boolean =>
+      candidates(reading, one).some(({ method }) => method.code === code);
+    const outer = at < 0 ? null : callOf(reading, at);
+    const call =
+      outer === null || of(outer)
+        ? outer
+        : (reading.calls.find((one) => one.statement === at && of(one)) ?? null);
     if (call === null) throw new Error(`line ${line} is no call`);
     const open = await openedOn(asks, reading, call);
     await open.settled();
@@ -127,7 +138,7 @@ describe("parity: a box opened by Change and inserted unchanged", () => {
         const typed = placedUnder(scriptOf(one), one.typed.join("\n")).text;
         for (const script of [written, typed]) {
           const line = scriptOf(one).split("\n").length;
-          const open = await changing(script, line);
+          const open = await changing(script, line, one.code);
           expect(open.method.code).toBe(one.code);
           expect(open.line).toBe(line);
           expect(open.verdict, open.statement).toEqual({ kind: "read", errors: [], warnings: [] });

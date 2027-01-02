@@ -498,7 +498,7 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
       }
       expect(counted).toEqual({
         boxes: 83,
-        withList: 56,
+        withList: 58,
         withMore: 17,
         withDefinitions: 8,
         front: 256,

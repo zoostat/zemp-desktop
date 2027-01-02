@@ -114,13 +114,13 @@ describe("the lines a new box needs above its own", () => {
     async () => {
       // A box made on the frame in front needs no other frame; it names none.
       const merge = await under("mg", STAFF, "staff");
-      expect(merge.statement).toBe("let wages_firms = staff.merge()");
+      expect(merge.statement).toBe("let staff_firms = staff.merge()");
       expect(merge.needs).toEqual([]);
       // The frame it is given is needed once it is named.
       await merge.set("frame", "firms");
-      expect(merge.statement).toBe("let wages_firms = staff.merge(firms)");
+      expect(merge.statement).toBe("let staff_firms = staff.merge(firms)");
       expect(merge.needs).toEqual(["let firms = dataset(firms)"]);
-      expect(merge.lines).toBe("let firms = dataset(firms)\nlet wages_firms = staff.merge(firms)");
+      expect(merge.lines).toBe("let firms = dataset(firms)\nlet staff_firms = staff.merge(firms)");
       await merge.set("frame", null);
       expect(merge.needs).toEqual([]);
 

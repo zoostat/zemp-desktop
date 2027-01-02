@@ -106,6 +106,8 @@ export type Choice =
   | { takeOut: [slot: string, at: number] }
   /** A field is set to what Zeff writes for it; to nothing with `null`. */
   | { set: [field: string, written: string | null] }
+  /** Another task of the box is turned to, by the page of its function. */
+  | { task: string }
   /** Something is typed into a field, as a reader types it: a text without quotation marks. */
   | { type: [field: string, typed: string] }
   /** A word of a list of words is clicked: ticked, or its tick taken away. */
@@ -161,7 +163,7 @@ export async function choose(open: OpenBox, choice: Choice): Promise<void> {
   const before = open.text;
   let changes = true;
   if ("click" in choice) {
-    if (open.active === null) no("no slot is outlined");
+    if (open.slots.length > 0 && open.active === null) no("no slot is outlined");
     await open.click(choice.click);
   } else if ("slot" in choice) {
     open.chosen = slotOf(choice.slot).id;
@@ -188,8 +190,14 @@ export async function choose(open: OpenBox, choice: Choice): Promise<void> {
     open.tab = choice.tab;
     changes = false;
   } else if ("on" in choice) {
-    const on = open.layout.on ?? no("the box's call is made on nothing");
-    await open.set(on.name, choice.on);
+    const { on } = open.layout;
+    if (on === null && open.madeOn === null) no("the box's call is made on nothing");
+    if (on === null || on.control.kind === "frame") await open.makeOn(choice.on);
+    else await open.set(on.name, choice.on);
+  } else if ("task" in choice) {
+    if (!open.tasks.includes(choice.task)) no(`the box has the tasks ${open.tasks.join(", ")}`);
+    await open.turnTo(choice.task);
+    changes = false;
   } else if ("further" in choice) {
     if (open.layout.further === null) no("the box takes no further values");
     await open.setFurther(choice.further);
