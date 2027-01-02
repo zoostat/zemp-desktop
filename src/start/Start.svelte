@@ -16,8 +16,11 @@
   // what the zip is and where its folder will lie: in the same place as a new project,
   // unless the reader chooses another. **Open** has the core make the folder, whole, and
   // open it in a window of its own.
+  //
+  // **Example projects** (step 27) are the eight studies the app carries, under the projects.
+  // A press on one makes a new folder of it in the usual place and opens that (`./examples.ts`).
   import { onMount, tick } from "svelte";
-  import { CHECK_NAME, CHECK_NEW, CHECK_ZIP, typeIn } from "../app/check-making";
+  import { CHECK_EXAMPLE, CHECK_NAME, CHECK_NEW, CHECK_ZIP, typeIn } from "../app/check-making";
   import { drawn } from "../app/drawn";
   import StatusBar from "../app/StatusBar.svelte";
   import {
@@ -31,6 +34,7 @@
     type StartWindow,
   } from "../core/core";
   import { wear } from "../shell/view.svelte";
+  import { EXAMPLES, openExample, type Example } from "./examples";
   import { tidy } from "./naming";
   import { rowsOf } from "./rows";
   import { heldSaid, NotOpened, proved, unframed, unpack, type Proved } from "./zip";
@@ -42,6 +46,8 @@
   const NEW_DOES = "Makes a project: a new folder on this computer.";
   const FOLDER_DOES = "Opens a project: a folder on this computer.";
   const ZIP_DOES = "Unpacks a zip as a new folder on this computer, and opens it.";
+
+  const EXAMPLE_DOES = "Opens a copy of it: a new folder on this computer.";
 
   /** What the foot says of the projects open, as the core last said it. */
   // svelte-ignore state_referenced_locally
@@ -81,6 +87,11 @@
   let opener = $state<HTMLButtonElement | null>(null);
   /** The control that begins a zip, to which the caret goes back. */
   let zipper = $state<HTMLButtonElement | null>(null);
+
+  /** The example project that is being copied, by its name among them; `null` while none is. */
+  let copying = $state<string | null>(null);
+  /** Why an example project was not opened, in a sentence, and which. */
+  let unopened = $state<{ name: string; said: string } | null>(null);
 
   const place = $derived(chosen ?? usual);
   const rows = $derived(recents === null ? [] : rowsOf(recents, now));
@@ -267,6 +278,48 @@
   }
 
   /**
+   * Open an example project: a copy of it is made a new folder, in the usual place of new
+   * projects, and opened in a window of its own, and this window goes. Where the computer
+   * names no such place, the reader chooses one. Where the copy is not made, nothing of it
+   * is left, and the row says why.
+   */
+  async function example(one: Example): Promise<void> {
+    if (copying !== null || making || choosing || busy) return;
+    copying = one.name;
+    unopened = null;
+    try {
+      const to = usual ?? (await core.choosePlace());
+      if (to !== null) await openExample(core.zips, one, to.folder);
+    } catch (why) {
+      const said =
+        why instanceof NotOpened
+          ? why.message
+          : isRefusal(why)
+            ? why.said
+            : `The example project could not be opened: ${String(why)}`;
+      unopened = { name: one.name, said };
+    } finally {
+      copying = null;
+    }
+    await read();
+  }
+
+  /** A press on an example's row opens it, unless it was on the title, which opens it itself. */
+  function examplePressed(event: MouseEvent, one: Example): void {
+    const at = event.target as HTMLElement | null;
+    if (at?.closest("button, a, input") !== null) return;
+    void example(one);
+  }
+
+  /** In a check of the app by itself: the example project it names is opened. */
+  async function checkExample(event: Event): Promise<void> {
+    if (!first.checking || !(event instanceof CustomEvent)) return;
+    const one = EXAMPLES.find((known) => known.name === event.detail);
+    if (one !== undefined) await example(one);
+    await tell();
+  }
+
+  /**
    * In a check of the app by itself: the name is typed in the form and Create pressed, and
    * the app is told what the window then shows (`src/app/check-making.ts`).
    */
@@ -344,8 +397,10 @@
     window.addEventListener(TOLD, ask);
     const check = (): void => void checkNew();
     const checkOpen = (): void => void checkZip();
+    const checkCopy = (event: Event): void => void checkExample(event);
     window.addEventListener(CHECK_NEW, check);
     window.addEventListener(CHECK_ZIP, checkOpen);
+    window.addEventListener(CHECK_EXAMPLE, checkCopy);
     // The form was asked for as the window was made: the caret goes into the name.
     if (naming) void begin();
     // A zip was asked for as the window was made: the file is asked for at once.
@@ -356,6 +411,7 @@
       window.removeEventListener(TOLD, ask);
       window.removeEventListener(CHECK_NEW, check);
       window.removeEventListener(CHECK_ZIP, checkOpen);
+      window.removeEventListener(CHECK_EXAMPLE, checkCopy);
     };
   });
 </script>
@@ -500,6 +556,45 @@
           </tbody>
         </table>
       {/if}
+      <h2 id="examples">Example projects</h2>
+      <table data-examples aria-labelledby="examples">
+        <thead>
+          <tr>
+            <th scope="col">Project</th>
+            <th scope="col">Study</th>
+            <th scope="col">Data</th>
+            <th scope="col">Licence</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each EXAMPLES as one (one.name)}
+            <tr
+              class="project"
+              data-example={one.name}
+              title={EXAMPLE_DOES}
+              onclick={(event) => examplePressed(event, one)}
+            >
+              <th scope="row">
+                <button
+                  class="name"
+                  data-kind="row"
+                  disabled={copying !== null}
+                  onclick={() => void example(one)}
+                >
+                  <b>{one.title}</b>
+                  <small>{one.question}</small>
+                </button>
+                {#if unopened?.name === one.name}
+                  <p class="problem" role="alert">{unopened.said}</p>
+                {/if}
+              </th>
+              <td>{one.study}</td>
+              <td>{one.data}</td>
+              <td>{one.licence}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
     </main>
   </div>
   <StatusBar open={foot} />
@@ -601,6 +696,22 @@
     font-weight: 600;
     line-height: 1.2;
     margin: 0 0 14px;
+  }
+  h2 {
+    font-size: calc(16px * var(--ui-scale, 1));
+    font-weight: 600;
+    line-height: 1.2;
+    margin: 32px 0 8px;
+  }
+  /* A question and a study take a second line where the window is narrow; the data and its
+     licence stay on one. */
+  [data-examples] tbody th,
+  [data-examples] td:nth-of-type(1) {
+    white-space: normal;
+  }
+  [data-examples] .problem {
+    margin: 0 0 8px;
+    max-width: 30em;
   }
   .none,
   .failed {

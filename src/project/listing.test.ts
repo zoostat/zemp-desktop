@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Entry } from "$lite/project/folder";
 import {
   entryAt,
-  FIRST,
+  firstOf,
   foldersAbove,
   inside,
   liesIn,
@@ -167,6 +167,17 @@ describe("the list of a project's files", () => {
   });
 
   it("shows first the script a run starts from, and otherwise the project file", () => {
-    expect(FIRST).toEqual(["scripts/main.zeff", "zeff.toml"]);
+    const file = (name: string): Entry => ({ name, kind: "file", size: 1 });
+    const top: Entry[] = [{ name: "scripts", kind: "folder", size: 0 }, file("zeff.toml")];
+    const first = (...scripts: string[]): string | null =>
+      firstOf({ "": top, scripts: scripts.map(file) });
+    expect(first("1_first.zeff", "main.zeff")).toBe("scripts/main.zeff");
+    // With no such script, as in an example project: the first by name.
+    expect(first("2_then.zeff", "1_first.zeff", "0_notes.txt")).toBe("scripts/1_first.zeff");
+    // The Mac's companion of a script is no script.
+    expect(first("1_first.zeff", "._1_first.zeff")).toBe("scripts/1_first.zeff");
+    expect(first("notes.txt")).toBe("zeff.toml");
+    expect(firstOf({ "": top })).toBe("zeff.toml");
+    expect(firstOf({ "": [] })).toBeNull();
   });
 });

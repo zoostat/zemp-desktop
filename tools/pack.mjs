@@ -10,6 +10,8 @@
 //      looks for it;
 //   3. the app's notices laid in `Contents/Resources/notices`: every thing the app carries
 //      and the text of every licence, as `tools/notices.mjs` writes them;
+//      (the zips of the example projects, which the builder laid in
+//      `Contents/Resources/examples`, are taken over with the app's picture);
 //   4. the app sealed by the Mac's own tool (`codesign`), with no one's name on the seal.
 //      A Mac with Apple's processor starts no program without such a mark, and the seal
 //      lets the app be found whole, or changed, wherever it has been copied. It is not the
@@ -32,6 +34,8 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { studies } from "../lite/tools/studies-lib.mjs";
+import { zipName } from "./examples.mjs";
 import { builtFor } from "./identity.mjs";
 import { LIBRARYS, NOTICES } from "./notices.mjs";
 
@@ -46,6 +50,13 @@ export const SKELETON = "src-tauri/target/release/bundle/macos";
 /** Where the programs lie in the app, and where its notices lie. */
 export const PROGRAMS_IN = "Contents/MacOS";
 export const NOTICES_IN = "Contents/Resources/notices";
+/** What the app's builder lays among the app's own files: its picture and its example projects. */
+export const RESOURCES = [
+  "Contents/Resources/icon.icns",
+  ...studies(fileURLToPath(new URL("../lite", import.meta.url))).map(
+    (name) => `Contents/Resources/examples/${zipName(name)}`,
+  ),
+];
 /** The app's own description of itself. */
 export const INFO = "Contents/Info.plist";
 /** The name the engine program is sealed under. */
@@ -72,7 +83,7 @@ export const packedFiles = () =>
   [
     INFO,
     ...PROGRAMS.map((name) => `${PROGRAMS_IN}/${name}`),
-    "Contents/Resources/icon.icns",
+    ...RESOURCES,
     `${NOTICES_IN}/${NOTICES}`,
     `${NOTICES_IN}/${LIBRARYS}`,
     "Contents/_CodeSignature/CodeResources",
@@ -135,12 +146,13 @@ export function halvesOf(given) {
 
 /**
  * What is wrong with the app's folder as the builder wrote it: `files` are the files in it,
- * from the app's folder. It holds the app's description, its own program and its picture.
+ * from the app's folder. It holds the app's description, its own program, its picture and its
+ * example projects.
  * The engine program may lie in it already, as `npm run app` lays it there, and is laid
  * anew. Anything else is not known to this tool, and is not packed unseen.
  */
 export function skeletonFaults(files) {
-  const needed = [INFO, `${PROGRAMS_IN}/zemp-desktop`, "Contents/Resources/icon.icns"];
+  const needed = [INFO, `${PROGRAMS_IN}/zemp-desktop`, ...RESOURCES];
   const known = [...needed, `${PROGRAMS_IN}/zemp-engine`];
   return [
     ...needed
@@ -295,10 +307,10 @@ function main() {
   fs.mkdirSync(path.join(app, PROGRAMS_IN), { recursive: true });
   fs.mkdirSync(path.join(app, "Contents/Resources"), { recursive: true });
   fs.copyFileSync(path.join(skeleton, INFO), path.join(app, INFO));
-  fs.copyFileSync(
-    path.join(skeleton, "Contents/Resources/icon.icns"),
-    path.join(app, "Contents/Resources/icon.icns"),
-  );
+  for (const file of RESOURCES) {
+    fs.mkdirSync(path.dirname(path.join(app, file)), { recursive: true });
+    fs.copyFileSync(path.join(skeleton, file), path.join(app, file));
+  }
 
   // 1 and 2. Each program, one for both kinds of Mac.
   for (const name of PROGRAMS) {

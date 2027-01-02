@@ -32,6 +32,8 @@ export interface Drawn {
   buttons: string[];
   columns: string[];
   rows: string[][];
+  /** The example projects the start window lists, each by its name among them. */
+  examples: string[];
   /**
    * The files a project's window lists, each by its path, as far as its folders are open; the
    * folders that are open; and the file shown. `null` where the window lists none.
@@ -151,11 +153,13 @@ export async function drawn(): Promise<Drawn> {
     // The rows of a project's files are told apart, under `files`; the places and the menus
     // of a project's window under `place` and `menus`.
     // A place that is not in front keeps what it holds, and nothing of it can be pressed.
+    // The example projects are told apart, under `examples`.
     buttons: all("button:not([data-path]):not([data-place]):not([data-menu])")
-      .filter((one) => one.closest("[hidden]") === null)
+      .filter((one) => one.closest("[hidden], [data-examples]") === null)
       .map(words),
-    columns: all("thead th").map(words),
-    rows: all("tbody tr").map((row) => [...row.children].map(words)),
+    columns: all("table:not([data-examples]) thead th").map(words),
+    rows: all("table:not([data-examples]) tbody tr").map((row) => [...row.children].map(words)),
+    examples: all("[data-example]").map((row) => row.getAttribute("data-example") ?? ""),
     files:
       document.querySelector("nav[aria-label='Files']") === null
         ? null

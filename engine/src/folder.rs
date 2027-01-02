@@ -64,6 +64,9 @@ use crate::flush;
 
 /// The engine's own folder inside a project.
 const ENGINES_OWN: &str = ".zeff";
+/// The largest record of a run that is read for a verification, in bytes: many times what
+/// the engine writes of a run.
+const LARGEST_RECORD: u64 = 64_000_000;
 /// The app's own folder inside a project.
 const APPS_OWN: &str = ".zemp";
 /// A repository's own folder.
@@ -601,6 +604,39 @@ impl Folder {
         if self.ran.as_deref() != Some(path) {
             self.changed = true;
         }
+    }
+
+    /// Give the host the record a replication package was opened with, for the package to be
+    /// verified: of the engine's own folder, which no look at the project reads, the data
+    /// manifest and the record of each run of `runs`, the author's. The paths given are told,
+    /// for the host to forget them once it has answered: to a run of the reader's the folder
+    /// stays as unread as it was. (The files of a package's data roots are not given: no
+    /// window of release 0.1 asks for a package that has them to be verified.)
+    pub fn give_record(&self, host: &Host, runs: &[&str]) -> Vec<String> {
+        if !self.stands_where_opened() {
+            return Vec::new();
+        }
+        let plain = |run: &&&str| {
+            !run.is_empty()
+                && run
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+        };
+        let records = runs
+            .iter()
+            .filter(plain)
+            .map(|run| format!("{ENGINES_OWN}/runs/{run}/run.json"));
+        std::iter::once(format!("{ENGINES_OWN}/data.json"))
+            .chain(records)
+            .filter(|path| {
+                let real = self.root.join(path);
+                fs::symlink_metadata(&real)
+                    .ok()
+                    .filter(|about| about.is_file() && about.size() <= LARGEST_RECORD)
+                    .and_then(|about| read_whole(&real, &Stamp::of(&about)).ok())
+                    .is_some_and(|(bytes, _)| host.add_file(path, &bytes))
+            })
+            .collect()
     }
 
     /// Have the host forget one file. (Until Zeff 0.11.0 the host's store kept the bytes of

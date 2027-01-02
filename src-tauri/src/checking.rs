@@ -44,6 +44,11 @@
 //! quits as its menu quits it. A fault of the windows that one opening seldom meets is met
 //! in a hundred rounds, and whoever started the check counts how it ended.
 //!
+//! Started with `--check-examples`, it opens the example projects the app carries, one after
+//! another: it has the start window open each by its name, as a press on its row does, waits
+//! for the window of the copy that is made, has that window verify the project against the
+//! record of its author's runs, and closes it, and the start window comes back.
+//!
 //! Nothing here stands in for the app: the windows are the app's windows, the page is the
 //! app's page, the lock is the project's lock. The check only waits, reads and writes down.
 
@@ -63,6 +68,9 @@ use crate::state::Shared;
 
 /// How long a window is given to draw, and a project to close.
 const PATIENCE: Duration = Duration::from_secs(30);
+
+/// How long the engine is given to verify an example project: it runs every script of it.
+const VERIFYING: Duration = Duration::from_secs(300);
 
 /// The name of the event by which a project's window is asked, in a check, to type a line in
 /// the file it shows (`src/app/check-typing.ts`).
@@ -107,6 +115,14 @@ const CHECK_PAPER: &str = "zemp-desktop:check-paper";
 const CHECK_CANCEL: &str = "zemp-desktop:check-cancel";
 const CHECK_STOP: &str = "zemp-desktop:check-stop";
 
+/// The name of the event by which the start window is asked, in a check, to open the example
+/// project it is given the name of (`src/app/check-making.ts`).
+const CHECK_EXAMPLE: &str = "zemp-desktop:check-example";
+
+/// The name of the event by which a project's window is asked, in a check, to verify the
+/// package its project came as (`src/app/check-verifying.ts`).
+const CHECK_VERIFY: &str = "zemp-desktop:check-verify";
+
 /// The line the check writes in the script the window shows, on the disk itself, as another
 /// program would (`tools/check-app.mjs` holds the script to it).
 const OUTSIDE: &str = "// written by another program";
@@ -130,6 +146,7 @@ pub fn begin(app: AppHandle, check: Check) {
             What::Run => run_script(&app, &check, &mut report),
             What::Going => run_going(&app, &check, &mut report),
             What::Windows => run_windows(&app, &check, &mut report),
+            What::Examples => run_examples(&app, &mut report),
         }
         .err();
         report["failed"] = json!(failed);
@@ -160,8 +177,8 @@ pub fn begin(app: AppHandle, check: Check) {
             app.exit(1);
             return;
         }
-        // The check went well. A project is open again, and a line is typed in it as the app
-        // is quit, the way its menu quits it (Zemp Desktop, Quit): the app ends itself once
+        // The check went well. A project is open again (but for the check of the example
+        // projects), and a line is typed in it as the app is quit, the way its menu quits it (Zemp Desktop, Quit): the app ends itself once
         // the line is written and the lock given up. Nothing is left to write that down, so
         // whoever started the check reads the disk afterwards. An app that does not go is
         // ended, and said to have failed.
@@ -736,6 +753,84 @@ fn run_windows(app: &AppHandle, check: &Check, report: &mut Value) -> Result<(),
     Ok(())
 }
 
+/// The check of the example projects: each opened as a copy through the start window's own
+/// list, one after another, and verified by the engine of the window it opens in.
+fn run_examples(app: &AppHandle, report: &mut Value) -> Result<(), String> {
+    let shared = app.state::<Shared>();
+    report["start"] = drawn(app, START)?;
+    let names: Vec<String> = report["start"]["examples"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|name| name.as_str().map(str::to_string))
+        // The name goes into a script of the page's: a name that is not plain is none.
+        .filter(|name| zemp_desktop_core::zipped::example_file(name).is_some())
+        .collect();
+    if names.is_empty() {
+        return Err("the start window lists no example project".to_string());
+    }
+    report["opened"] = json!([]);
+    for name in &names {
+        let said = |what: String| format!("{name}: {what}");
+        app.get_webview_window(START)
+            .ok_or_else(|| said("the start window has gone".to_string()))?
+            .eval(format!(
+                "window.dispatchEvent(new CustomEvent('{CHECK_EXAMPLE}', {{ detail: '{name}' }}))"
+            ))
+            .map_err(|why| said(why.to_string()))?;
+        if !until(|| !shared.with(|held| held.desk.is_empty())) {
+            return Err(said(format!(
+                "it was not opened: the start window shows {}",
+                look(app, START)
+            )));
+        }
+        let label = shared
+            .with(|held| held.desk.labels().into_iter().next())
+            .ok_or_else(|| said("its project is no longer open".to_string()))?;
+        let window = drawn_where(app, &label, "named the engine at its foot", |seen| {
+            seen["files"]["chosen"].is_string() && seen["engine"]["version"].is_string()
+        })
+        .map_err(said)?;
+        let folder = shared.with(|held| {
+            held.desk
+                .root_of(&label)
+                .map(|root| root.display().to_string())
+        });
+        if !until(|| app.get_webview_window(START).is_none()) {
+            return Err(said("the start window did not go".to_string()));
+        }
+        ask(app, &label, CHECK_VERIFY).map_err(said)?;
+        let done = "said how its package was verified";
+        let verified = drawn_within(app, &label, done, VERIFYING, |seen| {
+            seen["verified"].is_object()
+        })
+        .map_err(said)?["verified"]
+            .clone();
+        if let Some(opened) = report["opened"].as_array_mut() {
+            opened.push(json!({
+                "name": name,
+                "folder": folder,
+                "title": title_of(app, &label),
+                "shown": window["files"]["chosen"],
+                "verified": verified,
+            }));
+        }
+        shared.with(|held| held.drawn.remove(START));
+        app.get_webview_window(&label)
+            .ok_or_else(|| said("its window has gone".to_string()))?
+            .close()
+            .map_err(|why| said(why.to_string()))?;
+        if !until(|| shared.with(|held| held.desk.is_empty())) {
+            return Err(said(
+                "its project was not closed with its window".to_string(),
+            ));
+        }
+        drawn(app, START).map_err(said)?;
+    }
+    report["windows_at_the_end"] = json!(labels(app));
+    Ok(())
+}
+
 /// The first project the app made in a check, of a new project or of a zip: waited for, and
 /// written down as its window shows it, with its folder, its lock and the list of projects
 /// opened last. Its window's label.
@@ -863,9 +958,20 @@ fn drawn_where(
     done: &str,
     holds: impl Fn(&Value) -> bool,
 ) -> Result<Value, String> {
+    drawn_within(app, label, done, PATIENCE, holds)
+}
+
+/// The same, waited for as long as `patience` says.
+fn drawn_within(
+    app: &AppHandle,
+    label: &str,
+    done: &str,
+    patience: Duration,
+    holds: impl Fn(&Value) -> bool,
+) -> Result<Value, String> {
     let shared = app.state::<Shared>();
     let mut found = None;
-    until(|| {
+    until_within(patience, || {
         found = shared
             .with(|held| held.drawn.get(label).cloned())
             .filter(&holds);
@@ -874,7 +980,7 @@ fn drawn_where(
     found.ok_or_else(|| {
         format!(
             "the window {label} had not {done} within {} seconds",
-            PATIENCE.as_secs()
+            patience.as_secs()
         )
     })
 }
@@ -942,13 +1048,18 @@ fn there(programs: &[u32]) -> Vec<u32> {
 }
 
 /// Wait until something holds, or patience runs out. Whether it came to hold.
-fn until(mut holds: impl FnMut() -> bool) -> bool {
+fn until(holds: impl FnMut() -> bool) -> bool {
+    until_within(PATIENCE, holds)
+}
+
+/// The same, for as long as `patience` says.
+fn until_within(patience: Duration, mut holds: impl FnMut() -> bool) -> bool {
     let began = Instant::now();
     loop {
         if holds() {
             return true;
         }
-        if began.elapsed() > PATIENCE {
+        if began.elapsed() > patience {
             return false;
         }
         std::thread::sleep(Duration::from_millis(40));

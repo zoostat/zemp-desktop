@@ -363,7 +363,7 @@ jobs:
   # The image tried as a reader would use it, on each kind of Mac (testing handbook,
   # installation; `tools/try-image.mjs`): the app copied out of the image, read with nothing
   # started, its engine program asked to prove itself and started as the system starts an app,
-  # and the app's own check of itself run on it, all eight starts. The Mac with Apple's chip
+  # and the app's own check of itself run on it, all nine starts. The Mac with Apple's chip
   # tries its own half and, where it has the system's translator, the half for Intel's; the Mac
   # with Intel's tries that half on a real processor of the kind.
   trial:

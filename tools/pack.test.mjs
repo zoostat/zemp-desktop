@@ -19,6 +19,7 @@ import {
   infoFaults,
   NOTICES_IN,
   packedFiles,
+  RESOURCES,
   skeletonFaults,
 } from "./pack.mjs";
 import {
@@ -96,6 +97,14 @@ test("the app and its image are named from what the repository says the app is",
     "Contents/Info.plist",
     "Contents/MacOS/zemp-desktop",
     "Contents/MacOS/zemp-engine",
+    "Contents/Resources/examples/study-cholera.zip",
+    "Contents/Resources/examples/study-engagement.zip",
+    "Contents/Resources/examples/study-orings.zip",
+    "Contents/Resources/examples/study-return-to-schooling.zip",
+    "Contents/Resources/examples/study-star.zip",
+    "Contents/Resources/examples/study-training.zip",
+    "Contents/Resources/examples/study-two-drugs-for-sleep.zip",
+    "Contents/Resources/examples/study-working-from-home.zip",
     "Contents/Resources/icon.icns",
     "Contents/Resources/notices/NOTICES.txt",
     "Contents/Resources/notices/rust-standard-library.html",
@@ -179,12 +188,16 @@ test("the programs given are sorted into the halves of the app", () => {
 });
 
 test("the app's folder as the builder wrote it is packed only if every file in it is known", () => {
-  const written = [INFO, "Contents/MacOS/zemp-desktop", "Contents/Resources/icon.icns"];
+  const written = [INFO, "Contents/MacOS/zemp-desktop", ...RESOURCES];
   assert.deepEqual(skeletonFaults(written), []);
   // The engine program laid there by `npm run app` is laid anew.
   assert.deepEqual(skeletonFaults([...written, "Contents/MacOS/zemp-engine"]), []);
   assert.deepEqual(skeletonFaults(written.slice(1)), [
     "the app's folder as the builder wrote it has no Contents/Info.plist",
+  ]);
+  // An example project that is missing is told, as anything missing is.
+  assert.deepEqual(skeletonFaults(written.filter((file) => !file.endsWith("cholera.zip"))), [
+    "the app's folder as the builder wrote it has no Contents/Resources/examples/study-cholera.zip",
   ]);
   assert.deepEqual(skeletonFaults([...written, "Contents/Resources/other.dat"]), [
     "the app's folder as the builder wrote it holds Contents/Resources/other.dat, which the pack tool does not know: it packs nothing unseen",

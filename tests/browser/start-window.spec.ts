@@ -7,6 +7,7 @@ import {
   asked,
   colour,
   commands,
+  projects,
   rescript,
   RUNNING,
   standIn,
@@ -81,7 +82,7 @@ for (const theme of ["light", "dark"] as const) {
       ]);
 
       // The projects opened last, the latest first, each as its own `zeff.toml` names it.
-      const table = page.getByRole("table");
+      const table = projects(page);
       await expect(table.getByRole("columnheader")).toHaveText([
         "Project",
         "Folder",
@@ -129,7 +130,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(body).toHaveCSS("background-color", colour("window", theme));
       await expect(body).toHaveCSS("color", colour("ink", theme));
       await expect(body).toHaveCSS("font-family", /^"?Atkinson Hyperlegible Next/);
-      const rows = page.locator("tbody tr");
+      const rows = projects(page).locator("tbody tr");
       await expect(rows.nth(0).locator("td").first()).toHaveCSS("font-family", /JetBrains Mono/);
       await expect(rows.nth(0).locator("b")).toHaveCSS("color", colour("ink", theme));
       // What does not open is in the grey of what cannot be used.
@@ -154,7 +155,7 @@ test.describe("the start window", () => {
     await expect(page.getByRole("main")).toContainText(
       "No project has been opened yet. New project makes one, and Open folder opens one: a folder with a zeff.toml in it.",
     );
-    await expect(page.getByRole("table")).toHaveCount(0);
+    await expect(projects(page)).toHaveCount(0);
   });
 
   test("Open folder asks the core for the choice of a folder, and the list is read again", async ({
@@ -170,10 +171,10 @@ test.describe("the start window", () => {
       },
     });
     await page.goto("/");
-    await expect(page.locator("tbody tr")).toHaveCount(1);
+    await expect(projects(page).locator("tbody tr")).toHaveCount(1);
     await rescript(page, { recents: [PRICES, WAGES] });
     await page.getByRole("button", { name: "Open folder" }).click();
-    await expect(page.locator("tbody tr")).toHaveCount(2);
+    await expect(projects(page).locator("tbody tr")).toHaveCount(2);
     // The page asks what its window is; the start window, once it listens for news, asks
     // again, and reads the list.
     expect(await asked(page)).toEqual([
@@ -205,7 +206,7 @@ test.describe("the start window", () => {
     await page.keyboard.press("Enter");
     await expect.poll(() => commands(page)).toContain("open_project");
 
-    await page.locator("tbody tr").nth(1).locator("td").nth(2).click();
+    await projects(page).locator("tbody tr").nth(1).locator("td").nth(2).click();
     await expect
       .poll(async () => (await asked(page)).filter((one) => one.command === "open_project"))
       .toEqual([
@@ -224,12 +225,12 @@ test.describe("the start window", () => {
   test("reads the list again when the window is come back to", async ({ page }) => {
     await standIn(page, { window: START, recents: [WAGES] });
     await page.goto("/");
-    await expect(page.locator("tbody tr")).toHaveCount(1);
+    await expect(projects(page).locator("tbody tr")).toHaveCount(1);
     await rescript(page, {
       recents: [{ ...WAGES, manifest: null, missing: "No longer a folder" }],
     });
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect(page.locator("tbody tr").first()).toContainText("No longer a folder");
+    await expect(projects(page).locator("tbody tr").first()).toContainText("No longer a folder");
   });
 
   test("counts at its foot the projects open, and again when the app says a window has closed", async ({

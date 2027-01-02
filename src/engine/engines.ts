@@ -54,6 +54,7 @@ import type {
   Rows,
   RunEvent,
   ScreenForm,
+  Verified,
   View,
 } from "$lite/engine/messages";
 import type { CompletionItem } from "$lite/app/workspace-state.svelte";
@@ -420,6 +421,29 @@ export class WindowEngines {
           await one.ready(this.#name);
         } while (this.#reader !== null);
         return await one.engine.report(script, text);
+      } catch (why) {
+        throw new Error(one.said(why), { cause: why });
+      }
+    });
+    this.#asides = work.catch(() => undefined);
+    return work;
+  }
+
+  /**
+   * Verify the replication package the project came as, as `zeff verify` verifies one:
+   * `shown` is what the package is called and `runs` its author's runs. It is done by the
+   * program for runs, after whatever that is at; nothing of the project is written, and the
+   * last run's results stand.
+   */
+  verify(shown: string, runs: string[]): Promise<Verified> {
+    const one = this.#runs;
+    const work = this.#asides.then(async () => {
+      try {
+        do {
+          while (this.#reader !== null) await this.#reader;
+          await one.ready(this.#name);
+        } while (this.#reader !== null);
+        return await one.engine.verify(shown, runs);
       } catch (why) {
         throw new Error(one.said(why), { cause: why });
       }

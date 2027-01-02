@@ -824,7 +824,17 @@ impl<'a> Served<'a> {
             "verify" => {
                 let authors = texts(said.get("runs"));
                 let authors: Vec<&str> = authors.iter().map(String::as_str).collect();
+                // The author's record lies in the engine's own folder, which is read for
+                // this alone, and forgotten again.
+                let record = self
+                    .folder
+                    .as_ref()
+                    .map(|folder| folder.give_record(project, &authors))
+                    .unwrap_or_default();
                 answer(&project.verify(&text(said.get("shown")), &authors), &[]);
+                for path in &record {
+                    project.remove(path);
+                }
             }
             "lastOutput" => answer(
                 &project.last_output(&script, said.get("kept").and_then(Value::as_str)),

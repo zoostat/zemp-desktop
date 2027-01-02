@@ -4213,3 +4213,25 @@ Each choice below is the engineer's and can be overruled.
   inside, one of how a browser's engine ends at a damaged Arrow file. The program refuses that file and goes
   on, which a test of its own holds.
 - **No dependency added.**
+
+## 2 January 2027: step 27, the example projects
+
+- **The examples are zips inside the app, made by Lite's own tool at every build,** and not folders. Each is
+  the study with the record of its author's runs, so it is a replication package already; Lite's tool makes
+  none of a study that the released `zeff verify` did not answer *identical* of. They are not in this
+  repository, since the submodule has the studies.
+- **An example is opened by the road of any zip:** proved by Lite's reader in the page, made a folder by the
+  core, whole or not at all. So no second way of writing a project was needed.
+- **One press opens the copy, with nothing asked.** A new folder in Documents/Zeff harms nothing, and its
+  name takes a number where one is there. *The owner may overrule.*
+- **The record a package brings is now written into the folder** (`.zeff/data.json`,
+  `.zeff/runs/<run>/run.json` and `.zeff/roots/`, and nothing else of `.zeff`), as Lite keeps it. Before, a
+  zip's `.zeff` was left out whole, and a package could not be verified once opened.
+- **No command of the window verifies at 0.1,** as #443 names none. The app's check of itself has each
+  example verified by the engine of the window it opens in.
+- **The files of a package's data roots are not given to a verification at 0.1.** None of the eight has one.
+- **A project with no `scripts/main.zeff` opens on the first of its scripts by name,** as Zemp Lite opens it.
+  It opened on `zeff.toml` until now; the studies number their scripts and call none `main`.
+- **The page names an example by a plain name,** of small letters, digits and hyphens, and the core finds the
+  file. It can thus ask for no other file of the app's.
+- **No dependency added.**

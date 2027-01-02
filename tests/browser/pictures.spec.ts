@@ -15,7 +15,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "@playwright/test";
 import type { Recent } from "../../src/core/core";
-import { standIn, START, ZEFF, zeffToml } from "./core";
+import { projects, standIn, START, ZEFF, zeffToml } from "./core";
 import { expect, open, test, TRAINING } from "./project";
 
 /** The size every picture is taken at: the narrowest window the app is laid out for. */
@@ -189,7 +189,15 @@ const SCENES: Record<
     await standIn(page, { window: START, recents: RECENTS });
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your projects");
-    await expect(page.locator("tbody tr")).toHaveCount(3);
+    await expect(projects(page).locator("tbody tr")).toHaveCount(3);
+    return [page.locator("footer span").filter({ hasText: /^Zemp (Desktop|Lite) / })];
+  },
+  // The start window of a reader who has opened no project: the example projects in full.
+  "start-examples": async (page) => {
+    await standIn(page, { window: START, recents: [] });
+    await page.goto("/");
+    await expect(page.locator("[data-example]")).toHaveCount(8);
+    await page.locator("[data-example]").last().scrollIntoViewIfNeeded();
     return [page.locator("footer span").filter({ hasText: /^Zemp (Desktop|Lite) / })];
   },
   // A project's window as it opens: Code in front, the files beside the script.
@@ -995,6 +1003,12 @@ for (const [code, { title, done, line, script }] of Object.entries(OVER_DATA)) {
           .getByRole("group", { name: field, exact: true })
           .getByRole("button", { name: word, exact: true })
           .click();
+        // A family puts the cursor between the brackets it writes, once it has written them:
+        // what is filled in before that would be split by it.
+        const [of, its] = field.split(", its ");
+        if (of !== undefined && its === "family") {
+          await expect(box.getByRole("textbox", { name: of, exact: true })).toBeFocused();
+        }
       } else if ("tick" in one) await box.getByRole("checkbox", { name: one.tick }).check();
       else if ("slot" in one) {
         // A slot is a button, or a field where a term may be typed into it.

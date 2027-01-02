@@ -119,10 +119,11 @@ const COMMANDS: [&str; 9] = [
 
 /// The commands of the start window by which a project is made, or a zip opened as one, as
 /// `src-tauri/commands.in` lists them.
-const STARTING: [&str; 7] = [
+const STARTING: [&str; 8] = [
     "choose_place",
     "new_project",
     "choose_zip",
+    "example_zip",
     "zip_begin",
     "zip_file",
     "zip_folder",
@@ -186,6 +187,17 @@ impl Starting {
     fn zip(&self, asked: &Asked) -> Answer {
         let home = self.home.as_deref();
         match asked.command.as_str() {
+            // An example project is one of the app's own files: here the test says where the
+            // build wrote them.
+            "example_zip" => {
+                let name = asked.name.as_deref().unwrap_or_default();
+                let chosen = zipped::example_file(name)
+                    .and_then(|file| zipped::read(&Path::new(&asked.path).join(file)).ok());
+                match chosen {
+                    Some(chosen) => Answer::Ok(json!(files::hex_of(&zipped::framed(&chosen)))),
+                    None => Answer::Refused(words::example_not_there(name)),
+                }
+            }
             "choose_zip" => match zipped::read(Path::new(&asked.path)) {
                 Ok(chosen) => Answer::Ok(json!(files::hex_of(&zipped::framed(&chosen)))),
                 Err(why) => Answer::Refused(words::zip_not_read(&why, home)),

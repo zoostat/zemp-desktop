@@ -187,13 +187,28 @@ test.describe("the window of a project", () => {
     expect(await ofFiles(page)).toEqual(["files_list", "files_list", "files_read", "files_read"]);
   });
 
-  test("shows the project file where the project has no script to start from", async ({
+  test("shows the first script by name where none is called main, as in an example project", async ({
     page,
     project,
   }) => {
-    const disk = await project({ "scripts/other.zeff": "let a = 1\n" });
+    const disk = await project({
+      "scripts/2_then.zeff": "let b = 2\n",
+      "scripts/1_first.zeff": "let a = 1\n",
+    });
     await open(page, disk);
-    // The folder of scripts is listed to look for the script, and is left closed.
+    await expect(page.locator(".cm-line")).toHaveText(["let a = 1", ""]);
+    await expect
+      .poll(() => listed(page))
+      .toEqual(["scripts", "scripts/1_first.zeff", "scripts/2_then.zeff", "zeff.toml"]);
+    await expect(
+      page.getByRole("navigation", { name: "Files" }).getByRole("button", { name: "1_first.zeff" }),
+    ).toHaveAttribute("aria-current", "true");
+  });
+
+  test("shows the project file where the project has no script", async ({ page, project }) => {
+    const disk = await project({ "scripts/notes.txt": "to do\n" });
+    await open(page, disk);
+    // The folder of scripts is listed to look for a script, and is left closed.
     await expect.poll(() => listed(page)).toEqual(["scripts", "zeff.toml"]);
     const files = page.getByRole("navigation", { name: "Files" });
     await expect(files.getByRole("button", { name: "zeff.toml" })).toHaveAttribute(

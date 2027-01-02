@@ -5,6 +5,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import { dictionaryAliases } from "./lite/tools/dictionaries.mjs";
+import { listOf } from "./lite/tools/studies-lib.mjs";
 
 // One code, two builds (open decision #443, rules 2 and 3). Zemp Lite's build is made in Lite's
 // own repository. This is Desktop's: it takes Lite's code as it stands in `lite/`, at the commit
@@ -31,6 +32,20 @@ const comingPage: Plugin = {
   resolveId: (asked) =>
     asked === "virtual:zemp-coming-from" ? "\0virtual:zemp-coming-from" : null,
   load: (asked) => (asked === "\0virtual:zemp-coming-from" ? "export default null;" : null),
+};
+
+/**
+ * The list of the example projects (release 0.1, step 27), which Lite's `studies/list.ts` asks
+ * its build for: made by Lite's own tool from the studies Lite keeps. Their zips are the
+ * app's own files and not the page's (`tools/examples.mjs`).
+ */
+const exampleProjects: Plugin = {
+  name: "zemp-studies",
+  resolveId: (asked) => (asked === "virtual:zemp-studies" ? "\0virtual:zemp-studies" : null),
+  load: async (asked) => {
+    if (asked !== "\0virtual:zemp-studies") return null;
+    return `export default ${JSON.stringify((await listOf(here("./lite"))).list)};`;
+  },
 };
 
 /**
@@ -110,7 +125,7 @@ function modulesOfTheBuild(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [svelte(), comingPage, paperModule(), modulesOfTheBuild()],
+  plugins: [svelte(), comingPage, exampleProjects, paperModule(), modulesOfTheBuild()],
   // Typst runs in a module worker of its own, as in Lite: it waits for its WebAssembly before
   // it listens.
   worker: {

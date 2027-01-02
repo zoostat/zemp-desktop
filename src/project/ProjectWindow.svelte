@@ -39,6 +39,7 @@
   } from "../app/check-running";
   import { CHECK_PAPER, CHECKED_PAPER, paperSet, type PaperSet } from "../app/check-paper";
   import { CHECK_TYPE, typeAtEnd } from "../app/check-typing";
+  import { CHECK_VERIFY, verifyPackage, type Verified } from "../app/check-verifying";
   import { CHECK_VIEW, CHECK_VIEWS } from "../app/check-view";
   import { drawn } from "../app/drawn";
   import {
@@ -161,7 +162,7 @@
   import { showAnew } from "./anew";
   import { DiskFolder } from "./disk";
   import { exportedSaid, zipOf } from "./sharing";
-  import { entryAt, FIRST, foldersAbove, liesIn, rowsOf, without } from "./listing";
+  import { entryAt, firstOf, foldersAbove, liesIn, rowsOf, SCRIPTS, without } from "./listing";
   import {
     failedLine,
     GIVEN_UP,
@@ -431,6 +432,8 @@
   let unchecked = $state<{ path: string; said: string } | null>(null);
   /** In a check of the app by itself: what the window showed of the paper it was asked to make. */
   let checkedPaper: PaperSet | null = null;
+  /** What the engine answered of the project's package, in a check that asked for it. */
+  let verified: Verified | null = null;
   /** In a check of the app by itself: what the last run aside came to. */
   let aside: Aside | null = null;
   /**
@@ -1431,19 +1434,11 @@
   /** The window as it opens: the project's own folder, and the file it shows first. */
   async function begin(): Promise<void> {
     if (!(await list(""))) return;
-    for (const path of FIRST) {
-      const above = foldersAbove(path);
-      let there = true;
-      for (const one of above) {
-        there = entryAt(held, one)?.kind === "folder" && (await list(one));
-        if (!there) break;
-      }
-      if (there && entryAt(held, path)?.kind === "file") {
-        open = [...new Set([...open, ...above])];
-        await show(path);
-        return;
-      }
-    }
+    if (entryAt(held, SCRIPTS)?.kind === "folder") await list(SCRIPTS);
+    const path = firstOf(held);
+    if (path === null) return;
+    open = [...new Set([...open, ...foldersAbove(path)])];
+    await show(path);
   }
 
   /** Read again what the window shows: the folders that are open, and the file. */
@@ -1560,7 +1555,14 @@
 
   /** In a check of the app by itself: tell the app what this window shows. */
   async function report(): Promise<void> {
-    await core.checkDrawn({ ...(await drawn()), actions, aside, exported, paper: checkedPaper });
+    await core.checkDrawn({
+      ...(await drawn()),
+      actions,
+      aside,
+      exported,
+      paper: checkedPaper,
+      verified,
+    });
   }
 
   /** Ask the core again: anything new to say, and the files as they stand now. */
@@ -1665,6 +1667,13 @@
           return report();
         })
         .catch(() => undefined);
+    const checkVerifies = (): void =>
+      void verifyPackage(core.files, engines)
+        .then((found) => {
+          verified = found;
+          return report();
+        })
+        .catch(() => undefined);
     const checkExports = (): void => void exportProject();
     const checkViews = (): void => {
       const next = CHECK_VIEWS[views % CHECK_VIEWS.length];
@@ -1679,6 +1688,7 @@
       window.addEventListener(CHECK_ASIDE, checkAside);
       window.addEventListener(CHECK_EXPORT, checkExports);
       window.addEventListener(CHECK_PAPER, checkPaper);
+      window.addEventListener(CHECK_VERIFY, checkVerifies);
       window.addEventListener(CHECK_VIEW, checkViews);
     }
     // The window's two engine programs are started as it opens: the foot says which Zeff

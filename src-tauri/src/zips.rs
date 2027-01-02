@@ -41,7 +41,12 @@ pub async fn choose(app: &AppHandle, window: WebviewWindow) -> Result<Option<Vec
                     .await
                     .map(Some)
             }
-            What::Project | What::New | What::Run | What::Going | What::Windows => Ok(None),
+            What::Project
+            | What::New
+            | What::Run
+            | What::Going
+            | What::Windows
+            | What::Examples => Ok(None),
         };
     }
     if shared.with(|held| std::mem::replace(&mut held.choosing, true)) {
@@ -71,6 +76,19 @@ async fn given(app: &AppHandle, zip: PathBuf) -> Result<Vec<u8>, Refusal> {
     away(move || zipped::read(&zip).map(|chosen| zipped::framed(&chosen)))
         .await?
         .map_err(|why| words::zip_not_read(&why, home.as_deref()))
+}
+
+/// The zip of an example project, from the app's own files, as it crosses to the start
+/// window. The window makes a folder of it as it does of any zip, so the copy is the
+/// reader's and the one the app carries is never opened itself.
+pub async fn example(app: &AppHandle, name: &str) -> Result<Vec<u8>, Refusal> {
+    let missing = || words::example_not_there(name);
+    let file = zipped::example_file(name).ok_or_else(missing)?;
+    let carried = app.path().resource_dir().map_err(|_| missing())?;
+    let zip = carried.join(zipped::EXAMPLES).join(file);
+    away(move || zipped::read(&zip).map(|chosen| zipped::framed(&chosen)))
+        .await?
+        .map_err(|_| missing())
 }
 
 /// Do a piece of the work of a zip away from the thread that answers the windows.

@@ -32,7 +32,12 @@ async fn place(app: &AppHandle, window: WebviewWindow, name: String) -> Option<P
     if let Mode::Check(check) = &shared.mode {
         return match check.what {
             What::Zip => Some(check.exported()),
-            What::Project | What::New | What::Run | What::Going | What::Windows => None,
+            What::Project
+            | What::New
+            | What::Run
+            | What::Going
+            | What::Windows
+            | What::Examples => None,
         };
     }
     if shared.with(|held| std::mem::replace(&mut held.choosing, true)) {

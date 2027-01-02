@@ -211,6 +211,18 @@ pub async fn choose_zip(app: AppHandle, window: WebviewWindow) -> Result<Respons
     })
 }
 
+/// An example project the app carries, by its name among them: its zip, given to the window
+/// as a chosen zip is.
+#[tauri::command]
+pub async fn example_zip(
+    app: AppHandle,
+    window: WebviewWindow,
+    name: String,
+) -> Result<Response, Refusal> {
+    from_the_start(&window)?;
+    zips::example(&app, &name).await.map(Response::new)
+}
+
 /// Begin the folder of a zip's project in `place`, beside which it is built until it is whole.
 #[tauri::command]
 pub async fn zip_begin(

@@ -60,13 +60,31 @@ Built at step 4e; the item of the File menu at step 4f.
   name only when every file is on the disk. Where a file cannot be written, nothing is left, and
   the sentence under the form says which file and why.
 - **What is left out:** what the Finder adds to a zip (`__MACOSX`, `.DS_Store`), the interface's own
-  folder (`.zemp`) and the engine's (`.zeff`), as an exported zip leaves them out. The project's
+  folder (`.zemp`) and the engine's (`.zeff`), as an exported zip leaves them out. Of a replication
+  package, the record of its author's runs is kept (step 27). The project's
   `zeff.toml` is the zip's own, to the byte, whatever the folder is called.
 - **The most a zip may hold here:** the zip itself 250 MB, its files 1 GB together and 250 MB each,
   and 65,534 files and folders. A larger one is unzipped in the Finder and opened with **Open
   folder**, and the sentence says so.
 - **The two forms share the column,** one at a time: a zip chosen closes the form of a new project,
   and **New project** closes the zip's.
+
+### The example projects
+
+Built at step 27.
+
+- **The eight studies of #433,** under the projects opened last, in a table: the title of each with its
+  question, the study it is from, its data and the licence of the data. The words and their order are
+  the owner's, approved for Zemp Lite.
+- **A press on one opens a copy of it:** a new folder in Zeff, in the reader's documents, named as the
+  study's `zeff.toml` names it, with a number after the name where a folder of that name is there. It
+  opens in a window of its own, and the start window goes. Nothing is asked first. Where the Mac names
+  no folder of documents, the reader chooses the place.
+- **The one the app carries is never changed,** nor opened itself. Each press gives the study as it was
+  published.
+- **A copy holds the record of its author's runs** in `.zeff`, as a replication package does, so that
+  it can be verified. So does any package opened by **Open a zip**. 0.1 has no command in the window
+  that verifies; the app's check of itself verifies all eight.
 
 ### How the windows behave
 

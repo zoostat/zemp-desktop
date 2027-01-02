@@ -123,6 +123,20 @@ pub fn read(zip: &Path) -> Result<Chosen, NotRead> {
     })
 }
 
+/// Where the app keeps the zips of its example projects, in the folder of its own files.
+pub const EXAMPLES: &str = "examples";
+
+/// The file an example project's zip lies in, by the project's name among them; `None` for
+/// what is no such name, so that the page can name no other file.
+pub fn example_file(name: &str) -> Option<String> {
+    let plain = !name.is_empty()
+        && name.len() <= 64
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-');
+    plain.then(|| format!("study-{name}.zip"))
+}
+
 /// The chosen file as it crosses to the page, in one message: four bytes that count the
 /// bytes of a head (the least first), the head, and then the file's bytes as they are. The
 /// head is JSON: `{"name": …, "limits": {"whole": …, "file": …, "entries": …}}`.
@@ -249,8 +263,9 @@ impl Unpacking {
     }
 
     /// What the app never writes in a project is left out of one that is made from a zip, as
-    /// an exported zip leaves it out: the engine's own folder, and a file under a name the
-    /// app gives a file while it is being saved.
+    /// an exported zip leaves it out: the engine's own folder, but for the record a
+    /// replication package brings (`folder::of_a_record`), and a file under a name the app
+    /// gives a file while it is being saved.
     fn left_out(refused: &folder::Refused) -> bool {
         matches!(
             refused,
@@ -554,6 +569,11 @@ mod tests {
         let mut unpacking = given(&place);
         unpacking.file(".zeff/open.lock", b"held").unwrap();
         unpacking.file(".zeff/runs/1/record.json", b"{}").unwrap();
+        unpacking.file(".zeff/runs/../run.json", b"{}").unwrap_err();
+        unpacking.file(".zeff/runs/run.json", b"{}").unwrap();
+        unpacking.file(".zeff/runs/a b/run.json", b"{}").unwrap();
+        unpacking.file(".ZEFF/data.json", b"{}").unwrap();
+        unpacking.file(".zeff/roots/", b"{}").unwrap_err();
         unpacking.folder(".zeff/cache").unwrap();
         unpacking
             .file("scripts/.main.zeff.zemp-saving", b"cut short")
@@ -572,6 +592,53 @@ mod tests {
                 "zeff.toml"
             ]
         );
+    }
+
+    #[test]
+    fn the_record_a_replication_package_brings_is_kept_and_nothing_else_of_the_engines_folder() {
+        let (_kept, place) = place();
+        let mut unpacking = given(&place);
+        let run = ".zeff/runs/2026-12-27-140322/run.json";
+        for path in [".zeff/data.json", run, ".zeff/roots/survey/2026/wave.csv"] {
+            unpacking.file(path, path.as_bytes()).unwrap();
+        }
+        // The same file twice is refused, as any file is.
+        assert_eq!(
+            unpacking.file(run, b"{}"),
+            Err(NotUnpacked::Refused(folder::Refused::Taken {
+                path: run.to_string()
+            }))
+        );
+        // A path that would leave the folder is refused here too.
+        assert_eq!(
+            unpacking.file(".zeff/roots/../../../outside.txt", b"x"),
+            Err(NotUnpacked::Refused(folder::Refused::BadPath(
+                ".zeff/roots/../../../outside.txt".to_string()
+            )))
+        );
+        unpacking.file(".zeff/cache/frame.bin", b"planted").unwrap();
+        let made = unpacking.finish("wages.zip").unwrap();
+        assert_eq!(
+            all(&made)
+                .into_iter()
+                .filter(|(path, _)| path.starts_with(".zeff"))
+                .collect::<Vec<_>>(),
+            [".zeff/data.json", ".zeff/roots/survey/2026/wave.csv", run]
+                .map(|path| (path.to_string(), path.as_bytes().to_vec()))
+        );
+        assert_eq!(names(&place), ["wages"]);
+    }
+
+    #[test]
+    fn an_example_project_is_named_by_its_name_and_by_nothing_else() {
+        assert_eq!(
+            example_file("two-drugs-for-sleep").as_deref(),
+            Some("study-two-drugs-for-sleep.zip")
+        );
+        for bad in ["", "../cholera", "a/b", "Cholera", "a.zip", "a b", "a\\b"] {
+            assert_eq!(example_file(bad), None, "{bad}");
+        }
+        assert_eq!(example_file(&"a".repeat(65)), None);
     }
 
     #[test]

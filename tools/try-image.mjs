@@ -18,7 +18,7 @@
 //      engine's own test of that (`src/engine/program.node.test.ts`): it starts itself in its
 //      own environment, learns the computer's memory and runs a script;
 //   4. the app copied out is started on projects by its own check of itself
-//      (`tools/check-app.mjs`), all eight starts, which shows its windows for some minutes.
+//      (`tools/check-app.mjs`), all nine starts, which shows its windows for some minutes.
 //
 // Steps 2 to 4 are done for each half of the app this Mac can run: on a Mac with Apple's
 // processor, its own half and then the half for Intel's through the system's translator; on
@@ -51,6 +51,7 @@ import {
   PROGRAMS,
   PROGRAMS_IN,
   ran,
+  RESOURCES,
   sealOf,
 } from "./pack.mjs";
 
@@ -59,7 +60,12 @@ export const WHAT = {
   [INFO]: "its description of itself",
   [`${PROGRAMS_IN}/zemp-desktop`]: "the app's own program",
   [`${PROGRAMS_IN}/zemp-engine`]: "the engine program",
-  "Contents/Resources/icon.icns": "its picture",
+  ...Object.fromEntries(
+    RESOURCES.map((file) => [
+      file,
+      file.endsWith(".zip") ? `the example project ${path.basename(file)}` : "its picture",
+    ]),
+  ),
   [`${NOTICES_IN}/${NOTICES}`]: "its notices",
   [`${NOTICES_IN}/${LIBRARYS}`]: "the notices of the Rust standard library",
   "Contents/_CodeSignature/CodeResources": "its seal",
@@ -440,7 +446,7 @@ function main() {
 
   const megabytes = (fs.statSync(image).size / 1_000_000).toFixed(1);
   console.log(
-    `the trial of the disk image: ${path.basename(image)}, ${megabytes} MB, holds ${appName(facts)} and the way to the Applications folder, and nothing else; the app, copied out as a reader drags it, holds its two programs, each for both kinds of Mac, its notices, which name the ${kept.length} things it carries, and a seal that holds, with no one's name on it; the engine program inside it said which it is, proved itself on every case of the engine, and, started as the system starts an app, started itself in its own environment, learnt the computer's memory and ran a script${quiet ? "" : "; and the app itself passed its own check, all eight starts"}: ${tried.join("; ")}${untried.length > 0 ? `. Not tried: ${untried.join("; ")}` : ""}${quiet ? ". The app itself was not started (--quiet): this is no trial" : ""}`,
+    `the trial of the disk image: ${path.basename(image)}, ${megabytes} MB, holds ${appName(facts)} and the way to the Applications folder, and nothing else; the app, copied out as a reader drags it, holds its two programs, each for both kinds of Mac, its example projects, its notices, which name the ${kept.length} things it carries, and a seal that holds, with no one's name on it; the engine program inside it said which it is, proved itself on every case of the engine, and, started as the system starts an app, started itself in its own environment, learnt the computer's memory and ran a script${quiet ? "" : "; and the app itself passed its own check, all nine starts"}: ${tried.join("; ")}${untried.length > 0 ? `. Not tried: ${untried.join("; ")}` : ""}${quiet ? ". The app itself was not started (--quiet): this is no trial" : ""}`,
   );
 }
 

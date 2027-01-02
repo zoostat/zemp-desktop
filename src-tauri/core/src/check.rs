@@ -13,7 +13,9 @@
 //! quit); started with `--check-windows`, it opens every project of
 //! the folder it is given, each in a window of its own, and closes them all in one breath,
 //! round after round (`--times`), so that a fault of the windows as they come and go, which
-//! one opening seldom meets, is met. The checks of the release and GitHub's read that file.
+//! one opening seldom meets, is met; started with `--check-examples`, it opens each example
+//! project it carries as a copy in the place it is given, through the start window's own
+//! list, and has each verified by the window's own engine. The checks of the release and GitHub's read that file.
 //! A check keeps its settings in a folder of its own, so that it never touches the reader's
 //! list of projects; it makes its projects in a place of its own, never in the reader's
 //! documents; and it is not handed to a copy of the app that is already running.
@@ -48,6 +50,9 @@ pub enum What {
     /// It opens every project of the folder it is given and closes them all, round after
     /// round (`--check-windows`).
     Windows,
+    /// It opens every example project it carries, one after another, each as a copy in the
+    /// place it is given, and has each verified (`--check-examples`).
+    Examples,
 }
 
 /// How many rounds a check of the windows makes where it is not told (`--times`).
@@ -72,7 +77,7 @@ pub struct Check {
 
 /// How to start a check, said when it is started wrongly.
 pub const USAGE: &str =
-    "usage: zemp-desktop --check <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-new <a place for a project> --report <file> [--settings <folder>]\n       zemp-desktop --check-zip <a zip> --report <file> [--settings <folder>]\n       zemp-desktop --check-run <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-going <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-windows <a folder of projects> --report <file> [--settings <folder>] [--times <rounds>]";
+    "usage: zemp-desktop --check <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-new <a place for a project> --report <file> [--settings <folder>]\n       zemp-desktop --check-zip <a zip> --report <file> [--settings <folder>]\n       zemp-desktop --check-run <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-going <project folder> --report <file> [--settings <folder>]\n       zemp-desktop --check-windows <a folder of projects> --report <file> [--settings <folder>] [--times <rounds>]\n       zemp-desktop --check-examples <a place for the copies> --report <file> [--settings <folder>]";
 
 /// The mode the arguments ask for, the program's own name left out. Arguments the app does not
 /// know are passed over, since a system may add its own when it starts an app; a check that is
@@ -113,6 +118,10 @@ where
                 asked.push(What::Windows);
                 &mut given
             }
+            "--check-examples" => {
+                asked.push(What::Examples);
+                &mut given
+            }
             "--times" => {
                 match arguments.next().map(|count| count.parse::<u32>()) {
                     Some(Ok(count)) if count >= 1 => times = Some(count),
@@ -138,7 +147,7 @@ where
         [what] => what,
         _ => {
             return Err(format!(
-                "--check, --check-new, --check-zip, --check-run, --check-going and --check-windows are six checks, and one is run at a time\n{USAGE}"
+                "--check, --check-new, --check-zip, --check-run, --check-going, --check-windows and --check-examples are seven checks, and one is run at a time\n{USAGE}"
             ))
         }
     };
@@ -174,7 +183,7 @@ impl Check {
     /// where the folder of a zip is made. Never the reader's documents.
     pub fn place(&self) -> PathBuf {
         match self.what {
-            What::New => self.given.clone(),
+            What::New | What::Examples => self.given.clone(),
             What::Project | What::Zip | What::Run | What::Going | What::Windows => {
                 self.settings.join("projects")
             }
@@ -283,7 +292,7 @@ mod tests {
         // One check at a time, and a check that names no project is none.
         let both = asked(&["--check", "wages", "--check-run", "wages", "--report", "r"]);
         let said = both.expect_err("two checks");
-        assert!(said.contains("six checks") && said.contains(USAGE));
+        assert!(said.contains("seven checks") && said.contains(USAGE));
         assert!(asked(&["--check-run", "--report", "r"]).is_err());
         assert!(USAGE.contains("--check-run <project folder>"));
     }
@@ -319,7 +328,7 @@ mod tests {
             "--report",
             "r",
         ]);
-        assert!(both.expect_err("two checks").contains("six checks"));
+        assert!(both.expect_err("two checks").contains("seven checks"));
         assert!(asked(&["--check-going", "--report", "r"]).is_err());
         assert!(USAGE.contains("--check-going <project folder>"));
     }
@@ -419,7 +428,7 @@ mod tests {
         assert!(asked(&["--check-windows", "p", "--report", "r", "--times"]).is_err());
         // One check at a time.
         let both = asked(&["--check-windows", "p", "--check", "wages", "--report", "r"]);
-        assert!(both.expect_err("two checks").contains("six checks"));
+        assert!(both.expect_err("two checks").contains("seven checks"));
         assert!(USAGE.contains("--check-windows <a folder of projects>"));
     }
 

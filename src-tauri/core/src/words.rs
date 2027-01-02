@@ -523,6 +523,16 @@ pub fn zip_not_read(why: &NotRead, home: Option<&Path>) -> Refusal {
     Refusal { code, said }
 }
 
+/// What is said when an example project is not among the app's own files, or cannot be read.
+pub fn example_not_there(name: &str) -> Refusal {
+    Refusal {
+        code: "example-gone",
+        said: format!(
+            "The example project `{name}` is not in this copy of Zemp Desktop, so it was not opened. A new copy of the app has it."
+        ),
+    }
+}
+
 /// What is said when a project's zip is not saved where the reader chose.
 pub fn not_exported(why: &crate::exported::NotSaved, home: Option<&Path>) -> Refusal {
     use crate::exported::NotSaved;
@@ -1480,6 +1490,16 @@ mod tests {
         assert_eq!(
             zip_not_read(&NotRead::Gone(zip), None).said,
             "`/Users/asha/Downloads/wages.zip` is no longer there, so it was not opened."
+        );
+    }
+
+    #[test]
+    fn an_example_project_that_is_not_there_is_said_so_with_what_to_do() {
+        let gone = example_not_there("cholera");
+        assert_eq!(gone.code, "example-gone");
+        assert_eq!(
+            gone.said,
+            "The example project `cholera` is not in this copy of Zemp Desktop, so it was not opened. A new copy of the app has it."
         );
     }
 

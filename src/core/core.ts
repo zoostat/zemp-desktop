@@ -218,6 +218,11 @@ export interface Zips {
    */
   choose(): Promise<Uint8Array | null>;
   /**
+   * The zip of an example project the app carries, by the project's name among them, as it
+   * crosses for a chosen file. One that is not there fails with a `Refusal`.
+   */
+  example(name: string): Promise<Uint8Array>;
+  /**
    * Begin the folder of a zip's project in `place`, one the core gave: the usual place, or
    * one the reader chose. It is built beside its place until it is whole.
    */
@@ -236,6 +241,11 @@ export interface Zips {
 
 const zips: Zips = {
   choose: async () => bytesOf(await invoke<unknown>("choose_zip")),
+  example: async (name) => {
+    const zip = bytesOf(await invoke<unknown>("example_zip", { name }));
+    if (zip === null) throw new Error("the core gave no zip of an example project");
+    return zip;
+  },
   begin: async (place) => {
     await invoke<null>("zip_begin", { place });
   },

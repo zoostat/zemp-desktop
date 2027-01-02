@@ -345,9 +345,9 @@ impl Making {
 
     /// Put a file that is not there yet into the folder being made, by its path in it; the
     /// folders above it are made. What lies at the path already is left as it is, and the
-    /// file is refused.
+    /// file is refused. A replication package's record is put too (`Folder::put_record`).
     pub fn put(&self, path: &str, bytes: &[u8]) -> Result<(), folder::Refused> {
-        self.inside.put(path, bytes)
+        self.inside.put_record(path, bytes)
     }
 
     /// Make a folder of the folder being made, by its path in it.

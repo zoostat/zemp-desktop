@@ -12,8 +12,7 @@ amendment copied in the Zeff repository (`docs/releases/0.1-built.md`, part 1.1)
 ## 23 December 2026: steps 1 to 4f, folded on 31 December
 
 **Step 1, the repository** (74818d3): Zemp Lite became the base, a submodule at `lite/` at 6a7aab72, with the first
-routine, GitHub's check (`words`, and `routine` on a Mac) and the design. Question 10 of the checklist was answered as
-recommended; a preview `docs/releases/0.1.html` was found and left. **Step 2, one code, two builds** (b2f541e):
+routine, GitHub's check (`words`, and `routine` on a Mac) and the design. **Step 2, one code, two builds** (b2f541e):
 Desktop's own build reads Lite's code from `lite/`. **Step 3, the window on the Mac** (d38b645): an app for the Mac on
 Tauri 2 and the Mac's own web view: the start window, a window and a lock to each project, the menu bar, and the core.
 For the Zeff session (`0.1-built.md`, part 1.4): five MPL-2.0 crates that come with Tauri, and `serde` 1.0.229.
@@ -57,25 +56,15 @@ the other sessions: parts 1 and 2 of `0.1-built.md`.
 
 ## 31 December 2026: steps 5c to 5e, folded on 31 December
 
-**Step 5c, Progress, Cancel and Stop** (aac7ae1): a run tells where it is, and the window offers **Cancel**, which
-ends the run before its next step with the engine staying, and **Stop**, which ends the engine at once; an engine the
-system ends is said and started again. The Mac's web view gives a page no shared memory, so Cancel was built without
-it. For the owner: while a run goes, the results of the run before stay on the screen until the new ones come; step 9
-sets the results as a report.
-
-**Step 5d, the identity checks inside the app** (1a33229 to 8768d33): `zemp-engine --selftest` runs the engine's own
-identity cases inside the program the app carries, and every one matches the published result, on both kinds of Mac:
-here, also through Apple's translator, and on GitHub's two Macs, one a real Intel Mac. The engine's sample projects
-give, byte for byte, what the released command line gives. GitHub's check has a third job, `intel`, the whole routine
-on an Intel Mac. Question 2 is answered as it was taken: one installer for both kinds of Mac.
-
-**Step 5e, writing where a disk refuses the full flush** (85074ae): a project on a share that refuses the Mac's full
-flush can be written to, by the app's writer and by the engine program; the plain flush is asked where the full one is
-refused as a thing the disk cannot do. The call is one line of unsafe code in each of the two crates, held to its
-place by a check (`tools/unsafe-code.mjs`). Tried by hand on a WebDAV share on this Mac, which also showed that such a
-share will not name a file held open for writing (mended) and that the Mac lays a companion file (`._name`) beside
-each file (left out of the list of files). For the owner: not tried on SMB or NFS, nor the real app in its window on a
-share; both stay on the list of trials before the release.
+**5c, Progress, Cancel and Stop** (aac7ae1): a run tells where it is; **Cancel** ends it before its next step with the
+engine staying, and **Stop** ends the engine at once; an engine the system ends is said and started again. **5d, the
+identity checks inside the app** (1a33229 to 8768d33): `zemp-engine --selftest` runs the engine's own identity cases
+inside the program the app carries, and every one matches the published result on both kinds of Mac; GitHub's check
+has a third job, `intel`, the whole routine on an Intel Mac. One installer serves both kinds of Mac. **5e, writing
+where a disk refuses the full flush** (85074ae): a project on such a share can be written to, by the app and by the
+engine program, with one line of unsafe code in each of the two, held to its place by a check. Tried by hand on a
+WebDAV share. For the owner: not tried on SMB or NFS, nor the real app in its window on a share; both stay on the list
+of trials before the release.
 
 ## 31 December 2026: steps 6a to 6c, folded on 31 December
 
@@ -194,5 +183,9 @@ Data now keeps the run's own rows and can be stopped by itself; the usage of a c
 Help has a new front; Paper lists the papers. No figure moved. *To overrule if he wishes:* a paper with no settings
 file is listed too; Lite's card of arguments in the margin is not taken. *For the Lite session:* point 44.
 
-**Next.** Step 27, the eight example projects, `[function]`, model 2 at high effort. The owner asked on 2 January that
-steps 25 to 28 follow one another without a stop, all at high effort.
+**27, the example projects** (2 January): the eight studies under the projects in the start window; a press opens a
+copy in Documents/Zeff, and the app's check of itself verifies all eight as identical. They add 4.5 MB. *To overrule
+if he wishes:* a press opens the copy at once, with nothing asked.
+
+**Next.** Step 27b, a project that names another engine, `[function]`. The owner asked on 2 January that steps 25 to
+28 follow one another without a stop, all at high effort; after 28 comes 29a, `[engine]`, model 1 at high effort.

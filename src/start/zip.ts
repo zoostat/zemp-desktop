@@ -114,8 +114,12 @@ export interface Proved {
  * written outside its folder, that it holds a project, and that it is no more than a zip may
  * hold here. Nothing is written meanwhile. A file that is not all of that fails with
  * `NotOpened`, whose sentence says why: Zemp Lite's own, as it is said here.
+ *
+ * A replication package is a project too, with the record of its author's runs, which goes
+ * into the folder with it, and a note of the zip it came as. `example` says that the zip is
+ * an example project of the app's own, which the note then says.
  */
-export async function proved(chosen: Chosen): Promise<Proved> {
+export async function proved(chosen: Chosen, example = false): Promise<Proved> {
   const { limits } = chosen;
   try {
     const held = await readZip(chosen.bytes, {
@@ -124,7 +128,7 @@ export async function proved(chosen: Chosen): Promise<Proved> {
       app: APP,
       limitOf: LIMIT_OF,
     });
-    const { files, folders } = projectOf(held);
+    const { files, folders } = projectOf(held, chosen.name, example);
     const large = files.find((file) => file.bytes.length > limits.file);
     if (large !== undefined) {
       throw new NotOpened(

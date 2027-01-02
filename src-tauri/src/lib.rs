@@ -58,6 +58,7 @@ pub fn run() {
             commands::choose_place,
             commands::new_project,
             commands::choose_zip,
+            commands::example_zip,
             commands::zip_begin,
             commands::zip_file,
             commands::zip_folder,

@@ -2,6 +2,7 @@
 // folder holds, a folder's own files shown once it is opened. The project's folder is listed
 // when the window opens, and another folder only when the reader opens it, so a project with
 // a great many files opens as quickly as a small one.
+import { firstScript } from "$lite/app/views";
 import type { Entry } from "$lite/project/folder";
 
 /** A row of the list. */
@@ -122,8 +123,22 @@ export function entryAt(
   return held[folder]?.find((entry) => entry.name === name) ?? null;
 }
 
+/** The folder of a project's scripts, and the script a run starts from. */
+export const SCRIPTS = "scripts";
+const MAIN = `${SCRIPTS}/main.zeff`;
+const MANIFEST = "zeff.toml";
+
 /**
- * The file a window shows when it opens: the script a run starts from, where the project has
- * one, and otherwise the file that makes its folder a project.
+ * The file a window shows when it opens, of what has been listed: the script a run starts
+ * from; where the project has none, as an example project has none, the first of its scripts
+ * by name (Lite's `firstScript`); and otherwise the file that makes its folder a project.
  */
-export const FIRST: readonly string[] = ["scripts/main.zeff", "zeff.toml"];
+export function firstOf(held: Readonly<Record<string, readonly Entry[]>>): string | null {
+  const files = (folder: string): string[] =>
+    (held[folder] ?? [])
+      .filter((entry) => entry.kind === "file" && !isCompanion(entry, held[folder] ?? []))
+      .map((entry) => inside(folder, entry.name));
+  const scripts = files(SCRIPTS);
+  if (scripts.includes(MAIN)) return MAIN;
+  return firstScript(scripts) ?? (files("").includes(MANIFEST) ? MANIFEST : null);
+}

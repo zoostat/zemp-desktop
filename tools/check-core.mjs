@@ -217,6 +217,7 @@ export const MAKING = [
   "choose_place",
   "new_project",
   "choose_zip",
+  "example_zip",
   "zip_begin",
   "zip_file",
   "zip_folder",

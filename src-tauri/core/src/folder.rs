@@ -235,6 +235,28 @@ fn engines_own(name: &OsStr) -> bool {
         .is_some_and(|name| name.eq_ignore_ascii_case(ENGINES_OWN))
 }
 
+/// Whether a path is that of a file a replication package brings in the engine's own folder:
+/// the data manifest, the record of a run, or a file of a data root. Zemp Lite's own rule
+/// (`broughtByPackage` of its `package.ts`): nothing else of that folder is taken from a zip,
+/// since a cache or a lock planted in one would be believed by the next run.
+pub fn of_a_record(path: &str) -> bool {
+    let Some(rest) = path.strip_prefix(".zeff/") else {
+        return false;
+    };
+    let plain = |run: &str| {
+        !run.is_empty()
+            && run
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+    };
+    rest == "data.json"
+        || rest.strip_prefix("roots/").is_some_and(|of| !of.is_empty())
+        || rest
+            .strip_prefix("runs/")
+            .and_then(|run| run.strip_suffix("/run.json"))
+            .is_some_and(plain)
+}
+
 /// What a file is called while it is being written: its own name between a dot and
 /// `.zemp-saving`, or, where that would be longer than a name may be, a name made of the
 /// file's own. One file has one such name, so a save cut short by a crash leaves a file that
@@ -841,12 +863,54 @@ impl Folder {
             Found::Unfollowed(why) => return Err(why),
         };
         self.not_the_engines(&target, path, Deed::Write)?;
+        Self::made_anew(&target, path, bytes)
+    }
+
+    /// Put a file of the engine's own folder that a replication package brings (`of_a_record`)
+    /// into a folder that is being made and that no reader sees yet: the one thing the app
+    /// ever writes there, beside a lock. Any other path is put as `put` puts it, and refused
+    /// where `put` refuses it.
+    pub fn put_record(&self, path: &str, bytes: &[u8]) -> Result<(), Refused> {
+        if !of_a_record(path) {
+            return self.put(path, bytes);
+        }
+        let parts = parts(path)?;
+        Self::not_the_apps_own(&parts, path)?;
+        let Some((last, above)) = parts.split_last() else {
+            return Err(Refused::BadPath(path.to_string()));
+        };
+        // Nobody but the app has written in this folder, so each folder on the way is one
+        // made here or is not there; a link is neither, and is not followed.
+        let mut at = self.root.clone();
+        for part in above {
+            at.push(part);
+            match fs::create_dir(&at) {
+                Ok(()) => {}
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                    if !fs::symlink_metadata(&at).is_ok_and(|about| about.is_dir()) {
+                        return Err(Refused::FileInTheWay {
+                            path: path.to_string(),
+                        });
+                    }
+                }
+                Err(error) => return Err(io_refused(Deed::Write, path, &error)),
+            }
+        }
+        Self::made_anew(&at.join(last), path, bytes)
+    }
+
+    /// Make the file `target`, which is not there, and put its bytes on the disk; `path` is
+    /// its path as it was written.
+    fn made_anew(target: &Path, path: &str, bytes: &[u8]) -> Result<(), Refused> {
+        let taken = || Refused::Taken {
+            path: path.to_string(),
+        };
         // The file is made anew and never opened: what another program put there in this
         // instant stays, and is not written through.
         let mut file = OpenOptions::new()
             .write(true)
             .create_new(true)
-            .open(&target)
+            .open(target)
             .map_err(|error| match error.kind() {
                 io::ErrorKind::AlreadyExists => taken(),
                 _ => io_refused(Deed::Write, path, &error),
@@ -855,7 +919,7 @@ impl Folder {
             .and_then(|()| flush::safe(&file))
             .map_err(|error| {
                 // What was made here and cut short is taken away.
-                let _ = fs::remove_file(&target);
+                let _ = fs::remove_file(target);
                 io_refused(Deed::Write, path, &error)
             })
     }

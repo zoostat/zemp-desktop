@@ -16,6 +16,7 @@ import {
   viewKept,
   viewsFaults,
   enginesLeft,
+  examplesFaults,
   MENUS,
   OPEN,
   SHOWN,
@@ -85,6 +86,7 @@ const facts = {
   text: MAIN,
   listed: false,
   noted: [],
+  examples: ["cholera", "two-drugs-for-sleep"],
 };
 const RUNNING = ["Zemp Desktop 0.1-dev", "Zemp Lite 0.4.1-dev"];
 const CLEARED =
@@ -130,6 +132,7 @@ const startWindow = (listed, open = "No project open") => ({
   making: null,
   unzipping: null,
   columns: listed ? ["Project", "Folder", "Engine", "Opened"] : [],
+  examples: [...facts.examples],
   rows: listed ? [["wages-panel", "~/Documents/Zeff/wages", "Zeff 0.11.0", "today, 9:05"]] : [],
   code: [],
   editor: null,
@@ -2622,5 +2625,72 @@ test("an app that does not end with every project open, each in a window of its 
       report.open_at_the_end = ["project-7"];
     }),
     ['the projects open at the end is ["project-7"], not ["project-7","project-8"]'],
+  );
+});
+
+// The example projects, each opened as a copy and verified (`--check-examples`).
+const copies = facts.examples.map((name) => ({
+  name,
+  folder: `/Users/reader/check/copies/Zeff/${name}`,
+  title: name,
+  shown: "scripts/1_first.zeff",
+  answer: `Verdict: identical (${name})\n`,
+}));
+const examplesReport = () => ({
+  app: "Zemp Desktop 0.1.0-dev",
+  webview: "22625.2.8",
+  failed: null,
+  start: startWindow(false),
+  opened: copies.map(({ name, folder, title, shown, answer }) => ({
+    name,
+    folder,
+    title,
+    shown,
+    verified: { verdict: "identical", said: answer },
+  })),
+  windows_at_the_end: ["start"],
+});
+const examplesBut = (change) => {
+  const report = examplesReport();
+  change(report);
+  return examplesFaults(report, { ...facts, copies });
+};
+
+test("a report of an app whose example projects were all verified has no fault", () => {
+  assert.deepEqual(examplesFaults(examplesReport(), { ...facts, copies }), []);
+  assert.deepEqual(examplesFaults(null, { ...facts, copies }), ["the app wrote no report"]);
+});
+
+test("an example project that is missing, or is not verified as published, is told", () => {
+  assert.deepEqual(
+    examplesBut((report) => report.opened.pop()),
+    ['the example projects opened is ["cholera"], not ["cholera","two-drugs-for-sleep"]'],
+  );
+  assert.deepEqual(
+    examplesBut((report) => {
+      report.opened[0].verified = { verdict: "different", said: "Verdict: different\n" };
+    }),
+    [
+      'cholera: the engine\'s verdict is "different", not "identical"',
+      'cholera: what the engine said of it is "Verdict: different\\n", not "Verdict: identical (cholera)\\n"',
+    ],
+  );
+  assert.deepEqual(
+    examplesBut((report) => {
+      report.start.examples = ["cholera"];
+    }),
+    [
+      'the start window: the example projects is ["cholera"], not ["cholera","two-drugs-for-sleep"]',
+    ],
+  );
+  assert.deepEqual(
+    examplesBut((report) => {
+      report.windows_at_the_end = ["project-9", "start"];
+      report.opened[1].folder = "/Users/reader/Documents/Zeff/two-drugs-for-sleep";
+    }),
+    [
+      'two-drugs-for-sleep: its folder is "/Users/reader/Documents/Zeff/two-drugs-for-sleep", not "/Users/reader/check/copies/Zeff/two-drugs-for-sleep"',
+      'the windows at the end is ["project-9","start"], not ["start"]',
+    ],
   );
 });
