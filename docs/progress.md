@@ -185,5 +185,9 @@ the app's version, changing one line of its `zeff.toml`.
 Paper. Each is shown as Typst sets it, tried on the page when pointed at, and written by a press. *To overrule if he
 wishes:* the robust variance is written with the factor n/(n − k), as Zeff's `se: robust` computes it.
 
-**Next.** Step 28, the pages of Using Zemp Desktop, `[function]`. The owner asked on 2 January that steps 25 to 28
-follow one another without a stop, all at high effort; after 28 comes 29a, `[engine]`, model 1 at high effort.
+**28, Using Zemp Desktop** (2 January): eighteen pages in Help, from **Using Zemp Desktop** in the menu Help: fifteen
+of this app's own, and three of Lite's on Paper that hold here. Their pictures are those the tests hold the app to.
+*To overrule if he wishes:* Lite's other pages, which speak of a browser, are not shown.
+
+**Next.** Step 29a, the released versions carried, `[engine]`, model 1 at high effort. It is the owner's to set the
+model before it begins. Zemp Lite 0.5.0 is carried by its tag since 13e.

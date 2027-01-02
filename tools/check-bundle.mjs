@@ -15,7 +15,8 @@
 //   5. Svelte or CodeMirror is not there at all, so that the check would say nothing;
 //   6. a module of Lite's imports one that is neither Lite's nor a package. Lite never depends
 //      on Desktop (rule 2), and this build may not make it: no import of Lite's is led to a
-//      module of Desktop's. Lite's own edition check holds Lite's whole source, in Lite's
+//      module of Desktop's, but the two its Help asks for the pages on the app and their
+//      pictures (`LED`), since what those say is the app's. Lite's own edition check holds Lite's whole source, in Lite's
 //      repository, at the commit `check:base` holds the base to.
 //
 // Usage: node tools/check-bundle.mjs [root]      (the root is this repository by default;
@@ -35,11 +36,17 @@ export const SHARED = ["svelte", "@codemirror/state", "@codemirror/view"];
  */
 export const DESIGN = "docs/design/methods.json";
 
+/** The two modules of Desktop's that Lite's Help is given in the place of its own (step 28). */
+export const LED = ["src/using/pages.ts", "src/using/pictures.ts"];
+
+/** The kept pictures of the app, which the pages of Using Zemp Desktop show (step 28). */
+const PICTURES = /^tests\/browser\/pictures\/[a-z-]+-light-webkit\.png$/;
+
 /**
  * Where a module of the build comes from: Desktop's own source (`own`), Lite's (`lite`), a
  * package (`package`, with its `name` and the folder it is linked from, `dir`), the built half
- * of Lite's Paper module (`typst`), the design's table of methods (`design`), the build
- * itself (`made`), or somewhere else (`outside`). Lite's source, for this build, is its `src`
+ * of Lite's Paper module (`typst`), the design's table of methods (`design`), a kept picture of
+ * the app (`picture`), the build itself (`made`), or somewhere else (`outside`). Lite's source, for this build, is its `src`
  * and its Paper module, which lies beside its `src`.
  */
 export function placed(id) {
@@ -55,6 +62,7 @@ export function placed(id) {
   if (path.isAbsolute(file) || file.startsWith("..")) return { kind: "outside" };
   if (file.startsWith("src/")) return { kind: "own" };
   if (file === DESIGN) return { kind: "design" };
+  if (PICTURES.test(file)) return { kind: "picture" };
   if (/^lite\/(src|paper\/(js|fonts|templates|words))\//.test(file)) return { kind: "lite" };
   if (/^target\/paper\/pkg\/(web|math)\//.test(file)) return { kind: "typst" };
   return { kind: "outside" };
@@ -75,6 +83,7 @@ export function faults(graph, packages, liteLock) {
     }
     if (where.kind === "lite") {
       for (const asked of imports) {
+        if (LED.includes(asked)) continue;
         if (!["lite", "package", "made", "typst"].includes(placed(asked).kind)) {
           said.push(
             `a module of Zemp Lite's imports one that is not Lite's: ${id} imports ${asked}`,
@@ -120,7 +129,16 @@ export function faults(graph, packages, liteLock) {
 
 /** How many modules of each kind, and the packages by name. */
 export function counted(graph) {
-  const count = { own: 0, lite: 0, package: 0, made: 0, typst: 0, outside: 0 };
+  const count = {
+    own: 0,
+    lite: 0,
+    package: 0,
+    made: 0,
+    typst: 0,
+    design: 0,
+    picture: 0,
+    outside: 0,
+  };
   const names = new Set();
   for (const id of Object.keys(graph)) {
     const where = placed(id);

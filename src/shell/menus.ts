@@ -339,6 +339,7 @@ export const COMMON: readonly Menu[] = [
         name: "Help",
         items: [
           deed("Help home", "help-home"),
+          deed("Using Zemp Desktop", "help-using"),
           deed("The language", "help-language"),
           deed("The functions", "help-functions"),
           deed("The methods", "help-methods"),

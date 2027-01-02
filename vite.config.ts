@@ -79,6 +79,29 @@ function paperModule(): Plugin {
   };
 }
 
+/**
+ * The pages of Using Zemp Desktop in Lite's Help (release 0.1, step 28). Lite's Help asks two
+ * modules of its own for the pages on the app and for their pictures, `using/pages` and
+ * `using/pictures`, and knows no other app's. Asked by Lite's sources, the two are this app's
+ * (`src/using`), which have the same names and types. These are the only two modules of
+ * Lite's that are led to modules of Desktop's, and `check:bundle` holds the build to that.
+ */
+function usingPages(): Plugin {
+  const lite = here("./lite/src/");
+  return {
+    name: "zemp-desktop-using",
+    enforce: "pre",
+    resolveId(asked, importer) {
+      if (importer === undefined || !importer.startsWith(lite)) return null;
+      const from = path.dirname(importer.replace(/\?.*$/, ""));
+      const which = ["pages", "pictures"].find(
+        (one) => path.resolve(from, asked) === `${lite}using/${one}`,
+      );
+      return which === undefined ? null : here(`./src/using/${which}.ts`);
+    },
+  };
+}
+
 /** The modules of the build, each with those it imports: of the page, and of its workers. */
 const held = new Map<string, string[]>();
 const short = (id: string): string => {
@@ -125,7 +148,14 @@ function modulesOfTheBuild(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [svelte(), comingPage, exampleProjects, paperModule(), modulesOfTheBuild()],
+  plugins: [
+    svelte(),
+    comingPage,
+    exampleProjects,
+    paperModule(),
+    usingPages(),
+    modulesOfTheBuild(),
+  ],
   // Typst runs in a module worker of its own, as in Lite: it waits for its WebAssembly before
   // it listens.
   worker: {

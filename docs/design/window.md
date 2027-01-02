@@ -286,7 +286,7 @@ has 24. No menu runs past the window's foot; in a window too low for it, it scro
 | --- | --- |
 | Share | Export project (a zip, written by Lite's own writer), Open a zip |
 | View | Side pane: Files (shown or hidden, in this window). Paper, while a paper is open in front: Wrap long lines, Spelling, Outline, Page, each ticked while it is on (step 13c). Text size: Standard, Large, Larger. Theme: As the computer, Light, Dark. The size and the theme are the whole app's and are kept; the chosen item is ticked (settled at step 7d) |
-| Help | Help home, The language, The functions, The methods, Errors and warnings; from step 28 Using Zemp Desktop; the methods and their codes with the boxes. Help opens as a tab after the four places, closed by the button beside its name (settled at step 11a) |
+| Help | Help home, The language, The functions, The methods, Errors and warnings; Using Zemp Desktop, the pages on the app itself (step 28); the methods and their codes with the boxes. Help opens as a tab after the four places, closed by the button beside its name (settled at step 11a) |
 
 ### The Mac's own menu bar
 

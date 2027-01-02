@@ -46,7 +46,7 @@ import type { Detail } from "$lite/help/preview";
 import type { HelpFound, HelpRecord } from "$lite/help/record";
 import type { Drawn, ExampleRuns } from "$lite/help/runs.svelte";
 import { homesOf } from "$lite/help/trail";
-import { usingText } from "$lite/using/pages";
+import { usingText } from "../using/pages";
 import type { Said } from "../engine/language";
 import { comingOf } from "./coming";
 

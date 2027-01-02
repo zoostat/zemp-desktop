@@ -4263,3 +4263,21 @@ Each choice below is the engineer's and can be overruled.
   page in sight. The plan's word is a gallery.
 - **The step is done at high effort,** by the owner's word of 2 January, where its line recommends medium.
 - **No dependency added.**
+
+## 2 January 2027: step 28, the pages of Using Zemp Desktop
+
+- **Fifteen pages of this app's own, and three of Lite's.** The plan's word is "beside Lite's". Of Lite's pages
+  the three on an equation, a table and a paper's settings are shown, since Paper is Lite's own. The others
+  speak of a browser, its storage and Lite's places, and would mislead a reader here. One difference is left in
+  the three: they write the menu Paper as Lite shows it, with a small triangle. *The owner may overrule.*
+- **Lite's Help is led to this app's two modules,** the pages and their pictures, by a rule of the build
+  (`vite.config.ts`). Lite's Help has no place for another app's pages (`0.1-built.md`, part 2, point 46).
+  `check:bundle` allows exactly those two, and its test holds it to that.
+- **The pictures are the ones the browser's tests keep,** and no second set is made: each is held to the running
+  app at every routine, so none can grow old. Three scenes were added for Lite's three pages.
+- **Two scenes hide what they used to cover.** The versions in the start window, and the time Typst took, were
+  painted over in grey. They are now not drawn. What the two pictures hold is otherwise the same, and the
+  version of Typst is now held too.
+- **Every piece of code in a page is run or held.** What a page says a line gives is compared with what the
+  engine gives. A word that is code and is held in no way fails the test.
+- **No dependency added.**

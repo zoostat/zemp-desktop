@@ -14,6 +14,7 @@ import { startTheme } from "$lite/theme/theme.svelte";
 import App from "./app/App.svelte";
 import { startView } from "./shell/view.svelte";
 import { watchRefusals } from "./app/drawn";
+import { nameOwnPages } from "./using/named";
 
 const root = document.documentElement;
 const target = document.getElementById("app");
@@ -36,6 +37,7 @@ if (!root.hasAttribute("data-too-old")) {
   // by the switch Lite gives its reader for them, for this visit; nothing is kept.
   bars.paper.paper = false;
   bars.paper.view = false;
+  nameOwnPages();
   mount(App, { target });
   // The app has started: from here on a fault is the app's to tell, not `too-old.js`'s.
   root.setAttribute("data-started", "");

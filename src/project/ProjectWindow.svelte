@@ -1297,6 +1297,10 @@
       run: () => void help.showHelpHome(),
       does: "Where Help starts: the engine's language, functions, methods and codes.",
     },
+    "help-using": {
+      run: () => void help.showHelpStop({ kind: "using", page: null }),
+      does: "How this app is used: its places, its boxes, its keys.",
+    },
     "help-language": {
       run: () => void help.showHelpStop({ kind: "language", name: null }),
       does: "How a script is written, a page for each part of the language.",

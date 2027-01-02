@@ -198,7 +198,15 @@ const SCENES: Record<
     await page.goto("/");
     await expect(page.locator("[data-example]")).toHaveCount(8);
     await page.locator("[data-example]").last().scrollIntoViewIfNeeded();
-    return [page.locator("footer span").filter({ hasText: /^Zemp (Desktop|Lite) / })];
+    // The versions are another at each release. They are not drawn, and not covered either:
+    // this picture is shown in Help (`src/using/pictures.ts`).
+    await page
+      .locator("footer span")
+      .filter({ hasText: /^Zemp (Desktop|Lite) / })
+      .evaluateAll((parts: HTMLElement[]) =>
+        parts.forEach((part) => (part.style.visibility = "hidden")),
+      );
+    return [];
   },
   // A project's window as it opens: Code in front, the files beside the script.
   "project-code": async (page, project) => {
@@ -323,18 +331,8 @@ const SCENES: Record<
       .toBeGreaterThan(0);
     await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
     await page.mouse.move(0, 0);
-    // Which Typst set the paper, and how long the setting took: the second is another each
-    // time, and as wide as its figures. It is the last part before the bar's gap, and is
-    // given one width, so that what is not held is the same two boxes in every picture
-    // (GitHub's Macs drew its edge up to seven dots off, 126 dots of the picture).
-    const typst = foot(page).locator('[data-paper="typst"]');
-    const took = typst.last();
-    await expect(took).toHaveText(/^set in \d+ ms$/);
-    await took.evaluate((part: HTMLElement) => {
-      part.style.display = "inline-block";
-      part.style.inlineSize = "6rem";
-    });
-    return [typst];
+    await untimed(page);
+    return [];
   },
   // Output with a plot: under its statement and what it printed, as the engine drew it for
   // the ground the window has.
@@ -1099,6 +1097,127 @@ SCENES["project-equations"] = async (page, project) => {
   await page.mouse.move(0, 0);
   return [];
 };
+
+// Three pictures of Paper for Lite's own pages of Help that stand beside the app's (step 28):
+// an equation with its bar and the symbols, a typed table with its bar, and a new paper's
+// settings.
+/** A paper open in the window, its page set. */
+async function written(page: Page, project: Make, name: string, text: string): Promise<void> {
+  await opened(
+    page,
+    await project({
+      [SCRIPT]: TRAINING,
+      [`paper/${name}.typ`]: text,
+      [`paper/${name}.yml`]: "title: Wages and schooling\n",
+    }),
+  );
+  await places(page).locator('[data-place="paper"]').click();
+  await page.getByRole("button", { name: `paper/${name}.typ` }).click();
+  await expect(page.getByTestId("paper-page").first().locator("img")).toBeVisible({
+    timeout: 30_000,
+  });
+}
+/** The cursor put in the line of the paper that begins with a text, so many letters in. */
+async function cursorAt(page: Page, begins: string, right: number): Promise<void> {
+  await page
+    .locator('section[data-place="paper"] .cm-content .cm-line')
+    .filter({ hasText: begins })
+    .first()
+    .click({ position: { x: 1, y: 4 } });
+  await page.keyboard.press("Home");
+  for (let count = 0; count < right; count += 1) await page.keyboard.press("ArrowRight");
+}
+/** The page set again and everything at rest, for a picture of Paper. */
+async function rested(page: Page): Promise<[]> {
+  await expect(foot(page).locator("[data-state]")).toHaveText("Ready");
+  await untimed(page);
+  await page.mouse.move(0, 0);
+  return [];
+}
+SCENES["project-paper-equation"] = async (page, project) => {
+  await written(
+    page,
+    project,
+    "wages",
+    `= The model
+
+The wage of worker $i$ depends on schooling and on experience.
+
+$ ln(w_i) = alpha + beta s_i + gamma_1 x_i + gamma_2 x_i^2 + epsilon_i $
+
+The share by which a year of schooling raises the wage is $e^beta - 1$.
+`,
+  );
+  await cursorAt(page, "$ ln(w_i)", 12);
+  const bar = page.getByTestId("equation-bar");
+  await bar.getByRole("button", { name: "Symbols" }).click();
+  await expect(page.getByTestId("symbols")).toBeVisible();
+  return rested(page);
+};
+SCENES["project-paper-table"] = async (page, project) => {
+  await written(
+    page,
+    project,
+    "groups",
+    `= The groups
+
+The two groups are of much the same age.
+
+#figure(
+  table(
+    columns: 4,
+    align: (left, right, right, right),
+    stroke: none,
+    table.hline(stroke: 0.8pt),
+    table.header([Group], [People], [Mean age], [SD]),
+    table.hline(stroke: 0.5pt),
+    [Treated], [120], [41.2], [9.8],
+    [Control], [118], [40.7], [10.1],
+    table.hline(stroke: 0.8pt),
+  ),
+  caption: [The two groups before the course.],
+) <tbl-1>
+`,
+  );
+  await cursorAt(page, "    [Treated], [120]", 16);
+  await expect(page.getByTestId("table-name")).toHaveText("Table 1, row 1, column 2");
+  await expect(page.getByTestId("paper-cells")).toHaveCount(1);
+  return rested(page);
+};
+SCENES["project-paper-settings"] = async (page, project) => {
+  await opened(page, await project({ [SCRIPT]: TRAINING }));
+  await places(page).locator('[data-place="paper"]').click();
+  const choose = async (id: string): Promise<void> => {
+    await bar(page).locator('[data-menu="Paper"]').click();
+    await bar(page).locator(`[role="menu"] [data-item="${id}"]`).click();
+  };
+  await choose("pp");
+  const paper = page.locator('section[data-place="paper"]');
+  await paper.getByLabel("The new paper's name").fill("wages");
+  await paper.getByRole("button", { name: "Make", exact: true }).click();
+  await expect(page.getByTestId("paper-page").first().locator("img")).toBeVisible({
+    timeout: 30_000,
+  });
+  await choose("paper-settings");
+  await expect(paper.locator(".cm-content")).toContainText("running-head");
+  return rested(page);
+};
+
+// A page of Using Zemp Desktop, with its picture.
+SCENES["project-help-using"] = async (page, project) => {
+  await opened(page, await project({ [SCRIPT]: FRAMES }));
+  await bar(page).locator('[data-menu="Help"]').click();
+  await bar(page).locator('[role="menu"] [data-item="help-using"]').click();
+  const help = page.locator('section[data-place="help"]');
+  await help.getByRole("button", { name: "Boxes and their codes", exact: true }).click();
+  const shown = help.locator("article img");
+  await expect
+    .poll(() => shown.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+    .toBe(1200);
+  await page.mouse.move(0, 0);
+  return [];
+};
+
 SCENES["project-help-home"] = async (page, project) => {
   await opened(page, await project({ [SCRIPT]: FRAMES }));
   await bar(page).locator('[data-menu="Help"]').click();

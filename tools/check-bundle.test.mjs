@@ -1,7 +1,7 @@
 // The check of the build (`check-bundle.mjs`), held to what it passes and what it refuses.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { counted, faults, placed } from "./check-bundle.mjs";
+import { counted, faults, LED, placed } from "./check-bundle.mjs";
 
 /** A build as it should be: Desktop's root, Lite's editor, and one copy of each library. */
 const graph = {
@@ -91,6 +91,14 @@ test("where a module comes from is read from its path, whatever follows a questi
   assert.deepEqual(placed("docs/design/methods.json"), { kind: "design" });
   assert.deepEqual(placed("docs/design/methods.json?raw"), { kind: "design" });
   assert.deepEqual(placed("docs/design/other.json"), { kind: "outside" });
+  // The kept pictures of the app are carried for its own pages of Help, and no other test file.
+  assert.deepEqual(placed("tests/browser/pictures/project-data-light-webkit.png?url"), {
+    kind: "picture",
+  });
+  assert.deepEqual(placed("tests/browser/pictures/project-data-dark-webkit.png?url"), {
+    kind: "outside",
+  });
+  assert.deepEqual(placed("tests/browser/core.ts"), { kind: "outside" });
   assert.deepEqual(placed("docs/decisions.md?raw"), { kind: "outside" });
   assert.deepEqual(placed("lite/docs/design/methods.json"), { kind: "outside" });
   assert.deepEqual(placed("lite/worker/js/host.mjs"), { kind: "outside" });
@@ -124,6 +132,14 @@ test("the modules are counted by where they come from", () => {
     "style-mod",
     "svelte",
   ]);
+});
+
+test("Lite's Help is given the app's own two modules, and no other module of Desktop's", () => {
+  const lites = Object.keys(graph).find((id) => id.startsWith("lite/"));
+  const led = { ...graph, [lites]: [...graph[lites], ...LED] };
+  assert.deepEqual(faults(led, packages, liteLock), []);
+  const beyond = { ...graph, [lites]: [...graph[lites], "src/using/named.ts"] };
+  assert.match(faults(beyond, packages, liteLock).join(), /imports src\/using\/named\.ts/);
 });
 
 test("two copies of a library are refused", () => {
