@@ -161,7 +161,9 @@ describe("the dialog of a box, drawn", () => {
               ? Number(layout.definitions !== null) +
                 Number(layout.further !== null) +
                 // The name of the variable the call makes, where it makes one.
-                Number(layout.defined !== null)
+                Number(layout.defined !== null) +
+                // The layers of a plot that is built of them.
+                Number(open.offered.length > 0)
               : 0;
           // Every argument of the tab has its name and its control; every slot is drawn, and
           // holds what the line writes.
@@ -186,21 +188,22 @@ describe("the dialog of a box, drawn", () => {
           if (tab === "first") sizes.push(`${method.code}: ${shown.length + extra}`);
         }
       }
-      // 256 arguments on first tabs and 39 under More options, 6 tables of definitions, one
+      // 252 arguments on first tabs and 43 under More options, 6 tables of definitions, one
       // field of further values, and 5 names of a variable the call makes; the 124 slots of step 14e less the columns of a file to
       // be read, which are typed (step 17), holding 125 things. Three options less than the
       // pages have (step 23): two that are for another kind of fit than the one the line is
       // made on (a standardised table of a logit fit, the kind of residual of a linear one),
       // and the number of bins, which goes with two kinds of residual plot only. The 11
-      // arguments that are a fit have a button for each fit, and no field.
+      // arguments that are a fit have a button for each fit, and no field. The layers
+      // of a layered plot have one label, and a field for the settings of each that is written.
       expect(tally).toEqual({
         boxes: 83,
-        labels: 303,
+        labels: 304,
         slots: 122,
         held: 125,
         ticks: 25,
-        fields: 240,
-        pressed: 168,
+        fields: 241,
+        pressed: 171,
         withList: 58,
       });
       // The boxes with the most to set on their first tab, which the size must hold.
@@ -209,7 +212,7 @@ describe("the dialog of a box, drawn", () => {
         .sort((a, b) => Number(b[1]) - Number(a[1]))
         .slice(0, 6)
         .map((one) => one.join(": "));
-      expect(most).toEqual(["tt: 8", "wx: 8", "ly: 8", "op: 7", "ct: 7", "iv: 7"]);
+      expect(most).toEqual(["tt: 8", "wx: 8", "op: 7", "ct: 7", "iv: 7", "df: 7"]);
     },
     LONG,
   );

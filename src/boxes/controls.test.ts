@@ -101,9 +101,12 @@ describe("the control of an argument", () => {
       kind: "fit",
       kinds: ["linear", "iv", "binary"],
     });
-    // Beside another type it is no fit alone, and stays a text.
+    // Where several may be given too, one is chosen, and a list is written.
+    expect(controlOf(argument("Result | List<Result>"))).toEqual({ kind: "fit", kinds: null });
+    // Beside another type it is no fit alone, and stays a text; and so does a list alone.
     for (const type of [
-      "Result | List<Result>",
+      "List<Result>",
+      "Result | List<Var>",
       "Table | Result | Plot | Record",
       "Result | Var",
     ]) {

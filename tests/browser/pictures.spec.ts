@@ -765,6 +765,72 @@ const OVER_DATA: Record<string, { title: string; done: Done[]; line: string; scr
     done: [{ tick: "m3.ar_test()" }],
     line: "m3.first_stage()",
   },
+  // Plots (step 24a).
+  hi: {
+    title: "Histogram",
+    done: [
+      { click: "distance" },
+      { type: ["bins, a number", "20"] },
+      { word: ["scale", "percent"] },
+    ],
+    line: "staff.histogram(distance, bins: 20, scale: percent)",
+  },
+  dn: {
+    title: "Density",
+    done: [{ click: "productivity" }, { click: "training" }],
+    line: "staff.density(productivity, color: training)",
+  },
+  bx: {
+    title: "Box plot",
+    done: [{ click: "productivity" }, { click: "region" }],
+    line: "staff.boxplot(productivity, group: region)",
+  },
+  ba: {
+    title: "Bar chart",
+    done: [{ click: "region" }, { click: "training" }],
+    line: "staff.bar(region, color: training)",
+  },
+  sp: {
+    title: "Scatter plot",
+    done: [
+      { click: "tenure" },
+      { click: "productivity" },
+      { word: ["fit", "linear"] },
+      { slot: "color" },
+      { click: "training" },
+    ],
+    line: "staff.scatter(tenure, productivity, fit: linear, color: training)",
+  },
+  li: {
+    title: "Line plot",
+    script: "let firms = dataset(firms)\n",
+    done: [{ click: "founded" }, { click: "size" }],
+    line: "firms.line(founded, size)",
+  },
+  qq: {
+    title: "Q–Q plot",
+    done: [{ click: "productivity" }, { word: ["distribution, its family", "normal"] }],
+    line: "staff.qq_plot(productivity, distribution: dist.normal())",
+  },
+  hm: {
+    title: "Heatmap of correlations",
+    done: ["age", "distance", "tenure", "productivity"].map((click) => ({ click })),
+    line: "staff.heatmap([age, distance, tenure, productivity])",
+  },
+  ly: {
+    title: "Layered plot",
+    done: [
+      ...["tenure", "productivity", "training"].map((click) => ({ click })),
+      { word: ["layers", "lines"] },
+    ],
+    line: "staff.plot(x: tenure, y: productivity, color: training).points(alpha: 0.3).lines()",
+  },
+  cp: {
+    title: "Coefficient plot",
+    script: FITS,
+    done: [{ on: "m1" }, { type: ["terms", "age, offer"] }, { tick: "exponentiate" }],
+    line: 'm1.coef_plot(terms: ["age", "offer"], exponentiate: true)',
+  },
   // Describe (step 20), and Table 1.
   fr: {
     title: "Frequency table",

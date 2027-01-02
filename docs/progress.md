@@ -186,14 +186,13 @@ types a name; conditions, expressions, lists and pairs are typed plainly. **20, 
 tab for each of twelve functions; Table 1 in Output's new menu Report. **21, Test** (bc6a09d): a menu **Test** with
 twelve items, and the probability calculator. **22, Model** (28ad661): a menu **Model** with regression, instrumental
 variables and logit or probit. Terms are clicked from the list or typed where the names went (`log(distance)`, `age *
-tenure`); **Change** beside a fit opens its box. GitHub's check of step 21 failed in one test, by a fault of timing
-found and mended at step 22. **23, After a fit** (2 January): eight boxes under **Model**, each made on a fit of the
-script, which stand as buttons in its head; the wrong kind is greyed. The box follows the fit (odds ratios for a
-logit, the model's own variables for marginal effects); companion lines are ticks. *To overrule if he wishes:* a new
-box opens on the last fit it can take; the companions' lines are read beside their ticks, not at the foot. *For the
-Zeff session:* part 1.19 (thirteen kinds of line the check passes and a run refuses). *For the owner to decide:*
-whether a test's alternative and level should stand in sight, not under More options (a model's kind of standard error
-now does); which seven settings of a data file are in sight; whether old and new values (Recode, value labels) should
-be a small table to fill rather than one typed line.
+tenure`); **Change** beside a fit opens its box. **23, After a fit** (2 January): eight boxes under **Model**, each
+made on a fit of the script, which stand as buttons in its head; the wrong kind is greyed; companion lines are ticks.
+**24a, Plots** (2 January): a menu **Graphics** with ten plots; the layers of a layered plot are buttons. *To overrule
+if he wishes:* a new box opens on the last fit it can take; the companions' lines are read beside their ticks, not at
+the foot. *For the Zeff session:* part 1.19 (the kinds of line the check passes and a run refuses). *For the owner to
+decide:* whether a test's alternative and level should stand in sight, not under More options (a model's kind of
+standard error now does); which seven settings of a data file are in sight; whether old and new values (Recode, value
+labels) should be a small table to fill rather than one typed line.
 
-**Next.** Step 24, plots and causal graphs, `[function]`, model 2 at high effort.
+**Next.** Step 24b, causal graphs, `[function]`, model 2 at high effort.

@@ -735,6 +735,42 @@
           />
         </div>
       {/if}
+      {#if open.tab === "first" && open.offered.length > 0}
+        <!-- The layers of a plot: a press puts one in or takes it out, its settings are typed. -->
+        <span class="label tall">layers</span>
+        <div class="control">
+          <div class="words" role="group" aria-label="layers">
+            {#each open.offered as layer (layer)}
+              <button
+                type="button"
+                data-kind="form"
+                class="mono"
+                aria-pressed={open.layers.some((one) => one.name === layer)}
+                onclick={() => void open.turnLayer(layer)}>{layer}</button
+              >
+            {/each}
+          </div>
+          {#each open.layers as layer, at (at)}
+            <div class="layer">
+              <code class="mono">.{layer.name}(</code>
+              <input
+                class="mono"
+                data-kind="field"
+                data-names=""
+                aria-label={`${layer.name}, its settings`}
+                aria-invalid={open.mistyped?.field === `layers.${at}` ? "true" : undefined}
+                spellcheck="false"
+                autocomplete="off"
+                {@attach showing(
+                  open.mistyped?.field === `layers.${at}` ? open.mistyped.typed : layer.settings,
+                )}
+                onchange={(event) => void open.setLayer(at, event.currentTarget.value)}
+              />
+              <code class="mono">)</code>
+            </div>
+          {/each}
+        </div>
+      {/if}
       {#if open.tab === "first" && open.companions.length > 0}
         <span class="label">also</span>
         <div class="control also">
@@ -799,6 +835,12 @@
               >{/each}.
           {/if}
           The engine refuses a run with it.
+        </p>
+      {/each}
+      {#each open.clashing as one (`${one.layer} ${one.what}`)}
+        <p class="error">
+          <code class="mono">{one.layer}</code> has a <code class="mono">{one.what}</code> of its
+          own. The engine refuses a run while <code class="mono">{one.what}:</code> is set.
         </p>
       {/each}
       {#each open.early as name (name)}
@@ -994,6 +1036,11 @@
   .label {
     color: var(--ink-2);
   }
+  /* Beside more than one line of controls, the name stands at the first. */
+  .tall {
+    align-self: start;
+    line-height: var(--ctl);
+  }
   .control,
   .definitions {
     min-width: 0;
@@ -1094,6 +1141,16 @@
   /* The slot shows where the keyboard is, by its own outline. */
   .slot input.choose:focus-visible {
     outline: none;
+  }
+  .layer {
+    align-items: center;
+    display: flex;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .layer input {
+    flex: 1;
+    min-width: 0;
   }
   /* The companions a box offers to write with its line, each with its tick. */
   .also {

@@ -41,6 +41,8 @@ export const BUILT: readonly string[] = [
   ...["lg", "iv", "lp"],
   // After a fit (step 23).
   ...["ft", "te", "cf", "me", "pd", "dg", "ro", "wk"],
+  // Plots (step 24a).
+  ...["hi", "dn", "bx", "ba", "sp", "li", "qq", "hm", "ly", "cp"],
 ];
 
 /** Why a box cannot be opened where no script is shown. */

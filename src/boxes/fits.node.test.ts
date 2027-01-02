@@ -341,6 +341,9 @@ describe("what a run refuses on a fit and the check before a run passes", () => 
         "dg, type on a binary fit: runs",
         "dg, kind: binned on a linear fit: refused",
         "dg, kind: binned on a binary fit: runs",
+        "cp, exponentiate on a linear fit: refused",
+        "cp, exponentiate on a binary fit: runs",
+        "cp, exponentiate on a iv fit: refused",
       ]);
     },
     LONG,

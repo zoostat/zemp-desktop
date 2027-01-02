@@ -3,6 +3,7 @@
 // start from. What each part means is said in `docs/design/boxes.md`.
 import design from "../../docs/design/methods.json" with { type: "json" };
 import type { FitKind } from "./controls";
+import type { LayerRule } from "./layers";
 
 /** What a method's call is made on. */
 export type MadeOn = "frame" | "fit" | "graph" | "plot" | "dist" | "none";
@@ -67,6 +68,12 @@ export interface Method {
    * test). Their slots grey the variables the fit's formula does not name.
    */
   of_model?: string[];
+  /**
+   * For a plot built in layers, the layers its box offers, each with what a run refuses it
+   * without and with, which the check before a run does not say (held to be so by
+   * `plots.node.test.ts`).
+   */
+  layers?: Record<string, LayerRule>;
   /** The other functions of the method, each a tab beside the first: `tail` beside `head`. */
   tasks?: Task[];
   /**

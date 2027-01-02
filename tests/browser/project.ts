@@ -94,7 +94,7 @@ export { expect } from "@playwright/test";
 
 /** The menus each place has of its own, as far as their methods are built; Code has its own look. */
 export const OWN_MENUS: Record<"data" | "output" | "paper", string[]> = {
-  data: ["Describe", "Transform", "Test", "Model"],
+  data: ["Describe", "Transform", "Test", "Model", "Graphics"],
   output: ["Results", "Report"],
   paper: ["Paper"],
 };

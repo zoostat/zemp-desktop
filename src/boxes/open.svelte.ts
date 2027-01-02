@@ -16,6 +16,7 @@ import type { HelpData } from "../engine/carried";
 import { readFunction, type FunctionRead } from "./arguments";
 import { controlOf, typedAs } from "./controls";
 import { Misread, readCalls, writtenAt, type Call, type Reading, type Span } from "./calls";
+import { layerPut, layerSet, layersOf, layerTaken, type Layer } from "./layers";
 import {
   firstSlot,
   layoutOf,
@@ -428,6 +429,35 @@ export class OpenBox {
     return [...onFit, ...alone];
   }
 
+  /** The layers the box offers (`layers` of the table); none where its plot is not built of them. */
+  get offered(): string[] {
+    return this.read.asked === this.method.page ? Object.keys(this.method.layers ?? {}) : [];
+  }
+
+  /** The layers written after the call, in their order. */
+  get layers(): Layer[] {
+    return layersOf(this.box, this.offered);
+  }
+
+  /** The layers that a run refuses with an argument of the plot as the line stands. */
+  get clashing(): { layer: string; what: string }[] {
+    return this.layers.flatMap(({ name }) =>
+      (this.method.layers?.[name]?.without ?? [])
+        .filter((what) => this.#writes(what) !== null)
+        .map((what) => ({ layer: name, what })),
+    );
+  }
+
+  /** What the layers need of the plot, and neither it nor they write. */
+  get #bare(): string[] {
+    const needed = this.layers.flatMap((one) =>
+      (this.method.layers?.[one.name]?.needs ?? []).filter(
+        (name) => !one.gives.includes(name) && this.#writes(name) === null,
+      ),
+    );
+    return needed.filter((name, at) => needed.indexOf(name) === at);
+  }
+
   /** The box's lines, as they would be written. */
   get lines(): string {
     return this.text.slice(this.from, this.text.length - this.#after);
@@ -535,6 +565,10 @@ export class OpenBox {
     if (lacking !== undefined) return `The engine refuses a run without \`${lacking}:\`.`;
     const [early] = this.early;
     if (early !== undefined) return `The engine refuses a run with \`${early}:\` as yet.`;
+    const [clash] = this.clashing;
+    if (clash !== undefined) {
+      return `The engine refuses a run of \`${clash.layer}\` with \`${clash.what}:\`.`;
+    }
     const [misplaced] = this.misplaced;
     if (misplaced === undefined) return null;
     return misplaced.with.length === 0
@@ -559,11 +593,12 @@ export class OpenBox {
    */
   get lacking(): string[] {
     if (this.read.asked !== this.method.page) return [];
-    return (this.method.required ?? []).filter((name) =>
+    const required = (this.method.required ?? []).filter((name) =>
       name === FURTHER_FIELD
         ? (this.layout.further ?? "").trim() === ""
         : this.box.match.given.some((one) => one.argument.name === name && one.value === null),
     );
+    return [...required, ...this.#bare];
   }
 
   // What a click does. Each is done after the one before it is over.
@@ -771,6 +806,28 @@ export class OpenBox {
     word: string,
   ): Promise<void> {
     return this.set(name, ticked(words, now, word));
+  }
+
+  /** A layer is put in, or the last one of its name taken out. */
+  turnLayer(name: string): Promise<void> {
+    return this.#then(async () => {
+      const held = this.layers.filter((one) => one.name === name).at(-1);
+      await this.#change(
+        () =>
+          held === undefined ? layerPut(this.box, this.offered, name) : layerTaken(this.box, held),
+        name,
+        name,
+      );
+    });
+  }
+
+  /** What stands between the brackets of a layer, at its place among them, is typed anew. */
+  setLayer(at: number, settings: string): Promise<void> {
+    return this.#then(async () => {
+      const layer = this.layers[at];
+      if (layer === undefined) return;
+      await this.#change(() => layerSet(this.box, layer, settings), `layers.${at}`, settings);
+    });
   }
 
   /** The values after the function's own are typed anew. */

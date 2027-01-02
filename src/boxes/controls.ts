@@ -153,8 +153,14 @@ export function controlOf(argument: Argument): Control {
       default:
     }
   }
-  // A fit, of any kind or of those its type names (`RegFit | GlmFit`).
-  const fits = types.map((one) => FITS.get(plain(one) ?? ""));
+  // A fit, of any kind or of those its type names (`RegFit | GlmFit`); where it may be
+  // several too (`Result | List<Result>`) one is chosen, and a list is written.
+  const isFits = (one: Alternative): boolean =>
+    one.kind === "type" &&
+    one.name === "List" &&
+    one.of.length === 1 &&
+    one.of.flat().every((of) => FITS.has(plain(of) ?? ""));
+  const fits = types.filter((one) => !isFits(one)).map((one) => FITS.get(plain(one) ?? ""));
   if (fits.length > 0 && fits.every((one) => one !== undefined)) {
     const kinds = fits.filter((one) => one !== null && one !== undefined);
     return { kind: "fit", kinds: kinds.length === fits.length ? kinds : null };

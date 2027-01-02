@@ -4066,3 +4066,31 @@ Each choice below is the engineer's and can be overruled.
   (me) and `required` (te, pd). No line of the design was changed: the eight methods' lines ran on
   Zeff 0.11.0 as written.
 - **No dependency added.**
+
+## 2 January 2027: step 24a, the boxes of the plots
+
+- **Step 24 was split into 24a, the plots, and 24b, the causal graphs.** Ten of its seventeen methods
+  are boxes of the kind already made; a graph is no call of a function and needs a form of its own.
+- **A layered plot's layers are drawn in its box.** The design's line has one layer after the call
+  (`.points(alpha: 0.3)`), and a plot with none draws nothing. Six layers are offered as buttons:
+  points, lines, bars, histogram, density and boxplot, each with a field for its settings as they are
+  written. The engine has more (`ribbon`, `text`, `errorbars`, …): they are written in Code and kept as they
+  stand, as are `facet`, `labels` and the scales. Only the six that need nothing but the two axes are
+  buttons.
+- **What a layer needs is in the table** (`layers`), since the engine's check passes what a run then
+  refuses: points and lines need `x` and `y`, bars, a histogram and a density need `x`, a box plot
+  needs `y`, and a histogram and a density refuse a `y` of the plot's. The box says so and holds
+  **Insert** and **Run**. A layer that writes its own `x:` or `y:` needs none of the plot's. Every
+  combination of the two axes was run for each layer, as a test that stays.
+- **`x`, `y`, `color` and `size` stand on the first tab of the layered plot;** `fill`, `shape`, `group`
+  and `label` under More options, since the six layers of the box seldom need them.
+- **The coefficient plot is made on a fit of the script, as the other boxes for after a fit.** Its
+  function also takes a list of fits (`[m2, m3].coef_plot()`). One is chosen by a click; a line that
+  has a list shows it as written in the head, where it can be edited. *Known and left:* several fits
+  cannot be put together by clicks. `exponentiate:` is offered for a fit by `glm` alone.
+- **Left to a run's own words,** as the boxes of Describe and Test leave them: a category in a
+  histogram or a heatmap, a heatmap of one variable, a number without labels as the colour of a
+  density or a line, an `alpha:` outside 0 to 1, and a term the model has not in `terms:`.
+- **No line of the design was changed:** the ten methods' lines ran on Zeff 0.11.0 as written.
+  `methods.json` gained `layers` and `first` (ly) and `only_for` (cp).
+- **No dependency added.**

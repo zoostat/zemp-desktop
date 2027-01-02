@@ -1021,6 +1021,15 @@
           "page": "plot of a frame",
           "on": "frame",
           "plot": true,
+          "first": ["x", "y", "color", "size"],
+          "layers": {
+            "points": { "needs": ["x", "y"] },
+            "lines": { "needs": ["x", "y"] },
+            "bars": { "needs": ["x"] },
+            "histogram": { "needs": ["x"], "without": ["y"] },
+            "density": { "needs": ["x"], "without": ["y"] },
+            "boxplot": { "needs": ["y"] }
+          },
           "lines": [
             "staff.plot(x: tenure, y: productivity, color: training).points(alpha: 0.3)"
           ]
@@ -1032,6 +1041,7 @@
           "on": "fit",
           "fit": "any",
           "plot": true,
+          "only_for": { "exponentiate": ["binary"] },
           "need": [
             "let m1 = staff.glm(training ~ offer + age + distance + region, family: binomial)"
           ],

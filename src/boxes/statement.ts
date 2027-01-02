@@ -100,7 +100,7 @@ export function saidOf(box: Box, name: string): string | null {
 const inside = (box: Box, text: string): Change => ({ text, at: box.call.written.from });
 
 /** A change by cuts anywhere in the text: the name moves by what is cut before it. */
-function cut(box: Box, cuts: readonly Cut[]): Change {
+export function cut(box: Box, cuts: readonly Cut[]): Change {
   const from = box.call.written.from;
   let at = from;
   for (const one of cuts) {

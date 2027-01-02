@@ -510,10 +510,10 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
       expect(counted).toEqual({
         boxes: 83,
         withList: 58,
-        withMore: 17,
+        withMore: 18,
         withDefinitions: 6,
-        front: 256,
-        more: 38,
+        front: 252,
+        more: 42,
         slots: 122,
         put: 122,
         same: 120,
@@ -563,6 +563,7 @@ describe("each of the 86 methods' boxes, laid out on its own lines", () => {
         "iv: weight_type level",
         "lp: weight_type level",
         "im: level",
+        "ly: fill shape group label",
       ]);
       // A variable put in and taken out again gives the very lines in 122 slots of 124. In
       // the two others the lines wrote one variable between brackets, and a box writes one

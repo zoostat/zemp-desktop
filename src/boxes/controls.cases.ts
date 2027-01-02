@@ -48,7 +48,7 @@ const OF_NO_WORDS: [type: string, control: string][] = [
   ["Distribution", "distribution"],
   ["Type", "text"],
   ["Result", "fit"],
-  ["Result | List<Result>", "text"],
+  ["Result | List<Result>", "fit"],
   ["Table | Result | Plot | Record", "text"],
   ["RegFit | GlmFit", "fit"],
   ["RegFit | IvFit | GlmFit", "fit"],

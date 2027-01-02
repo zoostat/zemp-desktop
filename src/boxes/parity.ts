@@ -127,7 +127,11 @@ export type Choice =
   /** The name the result is kept under is typed. */
   | { keepAs: string }
   /** A companion of the box's line is ticked, by the line as the design writes it. */
-  | { also: string };
+  | { also: string }
+  /** A layer of a plot is pressed: put in, or taken out. */
+  | { layer: string }
+  /** The settings of a layer, at its place from 0, are typed. */
+  | { settings: [at: number, typed: string] };
 
 /** A case of the parity check. */
 export interface ParityCase {
@@ -221,6 +225,13 @@ export async function choose(open: OpenBox, choice: Choice): Promise<void> {
   } else if ("also" in choice) {
     if (!open.companions.some((one) => one.line === choice.also)) no("the box offers no such line");
     await open.accompany(choice.also, true);
+  } else if ("layer" in choice) {
+    if (!open.offered.includes(choice.layer)) no(`the box offers no layer \`${choice.layer}\``);
+    await open.turnLayer(choice.layer);
+  } else if ("settings" in choice) {
+    const [at, typed] = choice.settings;
+    if (open.layers[at] === undefined) no(`the plot has no layer at place ${at}`);
+    await open.setLayer(at, typed);
   } else {
     if (open.kept === null) no("the box keeps its result under no name");
     await open.keepAs(choice.keepAs);
